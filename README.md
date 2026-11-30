@@ -96,6 +96,7 @@ bun run deploy               # 构建并部署 Worker
 
 Playwright 默认复用系统 Chrome。需要改用 Playwright 自带的 Chromium 时，先运行
 `bun run test:e2e:install`，再以 `PLAYWRIGHT_USE_SYSTEM_CHROME=0` 执行测试。
+E2E 默认使用两个 worker；增加并发前需要重新验证共享本地 D1 的测试隔离。
 
 ## 架构
 

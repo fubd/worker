@@ -5,8 +5,8 @@ const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME !== '0';
 export default defineConfig({
   testDir: './tests/e2e',
   testIgnore: ['**/*.verify.spec.ts'],
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers: 2,
   timeout: 45_000,
   expect: {
     timeout: 10_000,
