@@ -1,0 +1,205 @@
+import type { JSONContent } from '@tiptap/react';
+import type { StoreContext } from './types';
+
+import { api } from '../../api/client';
+import { errorMessage, isUnauthorized } from '../document-utils';
+import { ApiError } from '../../api/client';
+import type { WorkspaceState } from './types';
+
+export function createSaveSlice(
+  ctx: StoreContext,
+): Pick<
+  WorkspaceState,
+  | 'markDirty'
+  | 'saveDocument'
+  | 'savePendingChanges'
+  | 'reloadActiveDocument'
+  | 'changeTitle'
+  | 'enterEditMode'
+  | 'finishEditing'
+> {
+  const { set, get, runtime } = ctx;
+  const {
+    feedback,
+    hasUnsavedChanges,
+    clearSaveTimer,
+    omitMode,
+    scheduleSave,
+    patchDocumentSummaries,
+  } = ctx.helpers;
+
+  return {
+    markDirty: () => {
+      set((state) => ({
+        revision: state.revision + 1,
+        saveState:
+          state.saveState === 'saving' || state.saveState === 'conflict'
+            ? state.saveState
+            : 'dirty',
+      }));
+      scheduleSave();
+    },
+
+    saveDocument: async () => {
+      const pending = runtime.savePromise;
+      if (pending) {
+        if (runtime.saveDocumentId === get().activeDocument?.id) return pending;
+        if (!(await pending)) return false;
+        return get().saveDocument();
+      }
+      const document = get().activeDocument;
+      const editor = get().editor;
+      if (!document || !editor) return false;
+      runtime.saveDocumentId = document.id;
+
+      const revision = get().revision;
+      clearSaveTimer();
+      set({ saveQueued: false, saveState: 'saving' });
+
+      const task = (async () => {
+        try {
+          const savedContent = editor.getJSON() as Record<string, unknown>;
+          const savedContentHtml = editor.getHTML();
+          const savedContentText = editor.getText();
+          const savedTitle = get().editorTitle.trim() || '无标题文档';
+          const updated = await api.updateDocument(document.id, {
+            version: document.version,
+            title: savedTitle,
+            content: savedContent,
+            contentHtml: savedContentHtml,
+            contentText: savedContentText,
+          });
+
+          patchDocumentSummaries(updated);
+
+          if (get().activeId === document.id) {
+            const typedTitle = get().editorTitle.trim() || '无标题文档';
+            const current = {
+              ...updated,
+              title: typedTitle,
+              content: savedContent,
+              contentHtml: savedContentHtml,
+              contentText: savedContentText,
+            };
+            // 保存期间又有输入时保留服务端那份作为基线，避免把未保存的内容当成已加载
+            const baseline = get().revision > revision ? updated : current;
+            const dirty = get().revision > revision;
+            set({
+              activeDocument: current,
+              hydratedDocument: { id: baseline.id, data: baseline },
+              editorTitle: typedTitle,
+              savedRevision: revision,
+              saveState: dirty ? 'dirty' : 'saved',
+            });
+            if (dirty) scheduleSave();
+          }
+          return true;
+        } catch (error) {
+          if (isUnauthorized(error)) {
+            runtime.markUnauthenticated();
+            return false;
+          }
+          if (get().activeId === document.id) {
+            set({
+              saveState: error instanceof ApiError && error.status === 409 ? 'conflict' : 'error',
+            });
+          }
+          return false;
+        }
+      })();
+
+      runtime.savePromise = task;
+      try {
+        return await task;
+      } finally {
+        if (runtime.savePromise === task) {
+          runtime.savePromise = null;
+          runtime.saveDocumentId = null;
+        }
+      }
+    },
+
+    savePendingChanges: async () => {
+      while (hasUnsavedChanges(get())) {
+        const saved = await get().saveDocument();
+        if (!saved) return false;
+      }
+      return true;
+    },
+
+    reloadActiveDocument: async () => {
+      const activeId = get().activeId;
+      if (!activeId) return;
+      set({ editorLoading: true });
+      try {
+        const document = await api.getDocument(activeId);
+        const editor = get().editor;
+        set({
+          activeDocument: document,
+          editorTitle: document.title,
+          revision: 0,
+          savedRevision: 0,
+          saveState: 'idle',
+        });
+        editor?.commands.setContent(document.content as JSONContent, { emitUpdate: false });
+        feedback().message.success('已加载其他页面的最新版本');
+      } catch (error) {
+        if (isUnauthorized(error)) {
+          runtime.markUnauthenticated();
+          return;
+        }
+        feedback().message.error(errorMessage(error, '重新加载失败'));
+      } finally {
+        set({ editorLoading: false });
+      }
+    },
+
+    changeTitle: (value) => {
+      const current = get().activeDocument;
+      const title = value.trim() || '无标题文档';
+      set((state) => ({
+        editorTitle: value,
+        documents: state.documents.map((document) =>
+          current && document.id === current.id ? { ...document, title } : document,
+        ),
+        documentChildren: Object.fromEntries(
+          Object.entries(state.documentChildren).map(([parentId, items]) => [
+            parentId,
+            items.map((item) => (current && item.id === current.id ? { ...item, title } : item)),
+          ]),
+        ),
+        activeDocument: current ? { ...current, title } : current,
+      }));
+      get().markDirty();
+    },
+
+    enterEditMode: () => {
+      if (get().saveState === 'conflict') {
+        feedback().message.error('请先处理当前文档的保存冲突');
+        return;
+      }
+      const document = get().activeDocument;
+      if (!document) return;
+      set((state) => ({ documentModes: { ...state.documentModes, [document.id]: 'edit' } }));
+    },
+
+    finishEditing: async () => {
+      if (get().saveState === 'conflict') {
+        feedback().message.error('请先处理当前文档的保存冲突');
+        return;
+      }
+      const saved = await get().savePendingChanges();
+      if (!saved) {
+        feedback().message.error('保存失败，暂时无法退出编辑模式');
+        return;
+      }
+      const document = get().activeDocument;
+      if (document) {
+        set((state) => ({
+          documentModes: omitMode(state.documentModes, document.id),
+          createdDocumentId: null,
+        }));
+      }
+    },
+  };
+}
