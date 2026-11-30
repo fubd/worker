@@ -1,3 +1,7 @@
+[install]
+# 固定官方源：本机 ~/.npmrc 指向内网镜像时，bun 会把内网 tarball 地址写进 bun.lock，GitHub CI 无法安装
+registry = "https://registry.npmjs.org"
+
 [fmt]
 # 与现有代码风格保持一致：100 列、单引号、保留分号
 printWidth = 100
