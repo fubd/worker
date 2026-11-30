@@ -76,6 +76,32 @@ bun run perf:budget                 # JS 体积预算
 - 样式写在 `global.css`，用 `swan-` 前缀的类名；先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `x-real-ip` / `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
 
+## 测试与验证策略（何时必须本地跑 E2E）
+
+本地 E2E 只用于「浏览器里才会暴露」的风险；其余场景用静态检查与接口冒烟，推送后依赖 CI 的完整 E2E 兜底。
+
+**必须先在本地跑 E2E：**
+
+- 前端运行时行为变化：React 组件 / 状态管理（store、hooks）、路由与 loader、编辑器（TipTap）、登录态与 Cookie、首页水合与静态壳。
+- 路由或中间件注册方式变化、API 路径 / 参数 / 响应契约变化，尤其是客户端与服务端同批改动。
+- 升级 React / Router / antd / TipTap / zustand 等运行时依赖。
+- 修复只有真实交互才能复现的问题：竞态、拖拽、移动端触控、布局与样式。
+- 改动无法被单测或接口冒烟覆盖，且横跨多个公共模块。
+
+**可以不跑本地 E2E（CI 会跑完整用例）：**
+
+- 纯文档、注释、README / AGENTS、CI 配置、体积预算数值。
+- 测试文件自身的重构，不改变产品代码。
+- 纯后端逻辑且已有单测或接口冒烟覆盖；删除死代码、类型与导入整理。
+- 补丁级依赖升级，且 `check` / `build` 通过、确认无运行时行为变化。
+
+**无论是否跑 E2E，本地最低门槛：**
+
+- `bun run fmt:check`、`bun run check`、`bun run test`、`bun run build`、`bun run perf:budget`。
+- 改了 Worker 路由或中间件时，额外做一次接口冒烟：启动 `wrangler dev`，覆盖注册、登录态、列表、保存、未登录 401 等关键路径。
+
+拿不准时按「要跑」处理。交付里写明是否本地跑过 E2E；未跑则明确写「依赖 CI 的 E2E 兜底」。
+
 ## React useEffect 使用规范（react-useeffect）
 
 React 函数组件中应优先使用「事件回调驱动」而非 useEffect 管理数据流与副作用。
