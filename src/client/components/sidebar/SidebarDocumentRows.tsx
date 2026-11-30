@@ -1,0 +1,352 @@
+import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
+import { Button, Dropdown, type MenuProps } from 'antd';
+import {
+  ChevronRight,
+  FileText,
+  GripVertical,
+  MoreVertical,
+  Pin,
+  RotateCcw,
+  Star,
+  Trash2,
+} from 'lucide-react';
+
+import { isPublicId, type PublicId } from '@/shared/ids';
+import type { DocumentSummary } from '@/shared/types';
+import { formatUpdatedAt, type DocumentView, type SaveState } from '../../workspace-utils';
+import { OverflowText } from '../OverflowText';
+import type { SidebarDragPayload } from '../../sidebar-drag';
+
+export function DocumentListSkeleton() {
+  return (
+    <div className="swan-sidebar-document-skeleton swan-loading-surface" aria-hidden="true">
+      {[0, 1, 2, 3].map((item) => (
+        <div className="swan-skeleton-document" key={item}>
+          <div className="swan-skeleton-bar is-document-title" />
+          <div className="swan-skeleton-bar is-document-copy" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DocumentDragHandle({
+  document,
+  dragging,
+  onBeginDrag,
+  onDragEnd,
+}: {
+  document: DocumentSummary;
+  dragging: boolean;
+  onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
+  onDragEnd: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={dragging ? 'swan-document-drag is-dragging' : 'swan-document-drag'}
+      aria-label={`拖动文档 ${document.title}`}
+      draggable
+      onClick={(event) => event.stopPropagation()}
+      onDragStart={(event) =>
+        onBeginDrag(event, { kind: 'document', id: document.id, label: document.title })
+      }
+      onDragEnd={onDragEnd}
+    >
+      <GripVertical aria-hidden="true" size={14} strokeWidth={1.8} />
+    </button>
+  );
+}
+
+export interface SidebarRowContext {
+  view: DocumentView;
+  activeId: PublicId | null;
+  selectionMode: boolean;
+  selectedDocumentIds: ReadonlySet<PublicId>;
+  expandedDocumentIds: ReadonlySet<PublicId>;
+  batchBusy: boolean;
+  saveState: SaveState;
+  deletingDocumentId: PublicId | null;
+  restoringId: PublicId | null;
+  purgingId: PublicId | null;
+  draggingItem: SidebarDragPayload | null;
+  documents: DocumentSummary[];
+  allChildDocuments: DocumentSummary[];
+  documentChildren: Record<PublicId, DocumentSummary[]>;
+  getDocumentMenuItems: (document: DocumentSummary) => MenuProps['items'];
+  onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
+  onDragEnd: () => void;
+  onDeleteDocument: (document: DocumentSummary) => void;
+  onCreateChildDocument: (parent: DocumentSummary) => void;
+  onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
+  onMoveDocumentToParent: (
+    document: DocumentSummary,
+    folderId: PublicId | null,
+    parentId: PublicId | null,
+  ) => void;
+  onPermanentlyDelete: (document: DocumentSummary) => void;
+  onRestore: (document: DocumentSummary) => void;
+  onSelect: (id: PublicId) => void;
+  onToggleDocumentExpanded: (documentId: PublicId) => void;
+  onToggleDocumentSelection: (id: PublicId) => void;
+  onToggleFavorite: (document: DocumentSummary) => void;
+  onTogglePinned: (document: DocumentSummary) => void;
+}
+
+export function SidebarDocumentRow({
+  document,
+  depth,
+  ctx,
+}: {
+  document: DocumentSummary;
+  depth: number;
+  ctx: SidebarRowContext;
+}) {
+  const {
+    view,
+    activeId,
+    selectionMode,
+    selectedDocumentIds,
+    expandedDocumentIds,
+    batchBusy,
+    saveState,
+    deletingDocumentId,
+    restoringId,
+    purgingId,
+    draggingItem,
+    documents,
+    allChildDocuments,
+    documentChildren: initialDocumentChildren,
+    getDocumentMenuItems,
+    onBeginDrag: beginDrag,
+    onDragEnd: resetDrag,
+    onDeleteDocument,
+    onCreateChildDocument,
+    onMoveDocument,
+    onMoveDocumentToParent,
+    onPermanentlyDelete,
+    onRestore,
+    onSelect,
+    onToggleDocumentExpanded,
+    onToggleDocumentSelection,
+    onToggleFavorite,
+    onTogglePinned,
+  } = ctx;
+
+  if (view === 'trash') {
+    return (
+      <div className="swan-sidebar-doc is-trash">
+        <OverflowText text={document.title} className="swan-sidebar-doc-title" />
+        <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
+        <span className="swan-sidebar-doc-time">
+          删除于 {formatUpdatedAt(document.deletedAt ?? document.updatedAt)}
+        </span>
+        <div className="swan-sidebar-trash-actions">
+          <Button
+            size="small"
+            icon={<RotateCcw aria-hidden="true" size={13} strokeWidth={1.8} />}
+            loading={restoringId === document.id}
+            disabled={purgingId === document.id}
+            onClick={() => onRestore(document)}
+          >
+            恢复
+          </Button>
+          <Button
+            size="small"
+            type="text"
+            danger
+            icon={<Trash2 aria-hidden="true" size={13} strokeWidth={1.8} />}
+            loading={purgingId === document.id}
+            disabled={restoringId === document.id}
+            aria-label={`永久删除 ${document.title}`}
+            onClick={() => onPermanentlyDelete(document)}
+          >
+            永久删除
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={[
+        'swan-sidebar-doc-item',
+        selectionMode ? 'is-selecting' : '',
+        document.childCount > 0 ? 'has-children' : '',
+        expandedDocumentIds.has(document.id) ? 'is-expanded' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={depth ? ({ '--swan-doc-depth': depth } as CSSProperties) : undefined}
+    >
+      {!selectionMode && document.childCount > 0 && (
+        <button
+          type="button"
+          className={
+            expandedDocumentIds.has(document.id)
+              ? 'swan-document-toggle is-expanded'
+              : 'swan-document-toggle'
+          }
+          aria-label={expandedDocumentIds.has(document.id) ? '收起子文档' : '展开子文档'}
+          aria-expanded={expandedDocumentIds.has(document.id)}
+          onClick={() => onToggleDocumentExpanded(document.id)}
+        >
+          <ChevronRight aria-hidden="true" size={12} strokeWidth={1.8} />
+        </button>
+      )}
+      {selectionMode ? (
+        <input
+          className="swan-sidebar-doc-checkbox"
+          checked={selectedDocumentIds.has(document.id)}
+          aria-label={`选择文档 ${document.title}`}
+          disabled={batchBusy}
+          type="checkbox"
+          onChange={() => onToggleDocumentSelection(document.id)}
+        />
+      ) : (
+        <DocumentDragHandle
+          document={document}
+          dragging={draggingItem?.kind === 'document' && draggingItem.id === document.id}
+          onBeginDrag={beginDrag}
+          onDragEnd={resetDrag}
+        />
+      )}
+      <button
+        type="button"
+        className={
+          selectionMode
+            ? selectedDocumentIds.has(document.id)
+              ? 'swan-sidebar-doc is-checked'
+              : 'swan-sidebar-doc'
+            : document.id === activeId
+              ? 'swan-sidebar-doc is-selected'
+              : 'swan-sidebar-doc'
+        }
+        aria-pressed={selectionMode ? selectedDocumentIds.has(document.id) : undefined}
+        disabled={
+          batchBusy ||
+          (!selectionMode && saveState === 'saving') ||
+          deletingDocumentId === document.id
+        }
+        onClick={() =>
+          selectionMode ? onToggleDocumentSelection(document.id) : onSelect(document.id)
+        }
+      >
+        <span className="swan-sidebar-doc-title-row">
+          <FileText
+            className="swan-sidebar-doc-icon"
+            aria-hidden="true"
+            size={14}
+            strokeWidth={1.7}
+          />
+          <OverflowText text={document.title} className="swan-sidebar-doc-title" />
+          {(document.favorite || document.pinned) && (
+            <span className="swan-sidebar-doc-markers">
+              {document.favorite && (
+                <Star
+                  className="swan-sidebar-doc-favorite"
+                  aria-label="已收藏"
+                  size={11}
+                  strokeWidth={1.8}
+                  fill="currentColor"
+                />
+              )}
+              {document.pinned && (
+                <Pin
+                  className="swan-sidebar-doc-pinned"
+                  aria-label="已置顶"
+                  size={10}
+                  strokeWidth={1.8}
+                  fill="currentColor"
+                />
+              )}
+            </span>
+          )}
+          <time>{formatUpdatedAt(document.updatedAt)}</time>
+        </span>
+        <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
+      </button>
+      {!selectionMode && (
+        <div className="swan-sidebar-doc-actions">
+          {document.childCount > 0 && <span aria-hidden="true" />}
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: getDocumentMenuItems(document),
+              onClick: ({ key }) => {
+                if (key === 'create-child') {
+                  onCreateChildDocument(document);
+                  return;
+                }
+                if (key === 'pin') {
+                  onTogglePinned(document);
+                  return;
+                }
+                if (key === 'favorite') {
+                  onToggleFavorite(document);
+                  return;
+                }
+                if (key === 'delete') {
+                  onDeleteDocument(document);
+                  return;
+                }
+                if (!key.startsWith('move:')) return;
+                const target = key.slice('move:'.length);
+                if (target === 'none') {
+                  onMoveDocument(document, null);
+                } else if (target.startsWith('folder:')) {
+                  const folderId = target.slice('folder:'.length);
+                  if (isPublicId(folderId)) onMoveDocument(document, folderId);
+                } else if (target.startsWith('document:')) {
+                  const parentId = target.slice('document:'.length);
+                  const parent = [...documents, ...allChildDocuments].find(
+                    (item) => item.id === parentId,
+                  );
+                  if (parent) onMoveDocumentToParent(document, parent.folderId, parent.id);
+                }
+              },
+            }}
+          >
+            <button
+              type="button"
+              className="swan-sidebar-doc-more"
+              aria-label={`更多操作 ${document.title}`}
+              disabled={saveState === 'saving' || deletingDocumentId === document.id}
+            >
+              <MoreVertical aria-hidden="true" size={16} strokeWidth={1.8} />
+            </button>
+          </Dropdown>
+        </div>
+      )}
+      {!selectionMode && expandedDocumentIds.has(document.id) && (
+        <div className="swan-document-children">
+          {(initialDocumentChildren[document.id] ?? [])
+            .filter((child) => child.parentId === document.id)
+            .map((child) => (
+              <SidebarDocumentRow key={child.id} document={child} depth={depth + 1} ctx={ctx} />
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SidebarDocumentRows({
+  items,
+  depth = 0,
+  ctx,
+}: {
+  items: DocumentSummary[];
+  depth?: number;
+  ctx: SidebarRowContext;
+}) {
+  return (
+    <>
+      {items.map((document) => (
+        <SidebarDocumentRow key={document.id} document={document} depth={depth} ctx={ctx} />
+      ))}
+    </>
+  );
+}
