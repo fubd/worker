@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
 import { timing, wrapTime } from 'hono/timing';
 import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
@@ -18,12 +20,22 @@ import type { AppEnv } from './types';
 const app = new Hono<AppEnv>();
 
 app.use('*', timing({ totalDescription: 'worker', crossOrigin: '*' }));
+app.use('/api/*', secureHeaders());
 app.use(
   '/api/*',
   cors({
     exposeHeaders: ['Server-Timing'],
   }),
 );
+const jsonBodyLimit = bodyLimit({
+  maxSize: 8 * 1024 * 1024,
+  onError: (c) => c.json({ error: '请求体过大' }, 413),
+});
+app.use('/api/*', async (c, next) => {
+  // 附件上传走 multipart，大小由附件配额控制
+  if ((c.req.header('content-type') ?? '').includes('multipart/form-data')) return next();
+  return jsonBodyLimit(c, next);
+});
 app.use('/api/*', async (c, next) => {
   await next();
   c.header('Cache-Control', 'no-store, max-age=0');
