@@ -1,0 +1,168 @@
+import { useEffect, useState } from 'react';
+import { App } from 'antd';
+import { useLoaderData, useNavigate, useParams, useSearchParams } from 'react-router';
+
+import { useAuth } from '../auth/AuthProvider';
+import type { DocsRouteData } from '../docs-loader';
+import { parseDocumentView, type DocumentView } from '../workspace-utils';
+import {
+  docsRoute,
+  errorMessage,
+  isUnauthorized,
+  parseFolderScope,
+  parsePublicId,
+} from './document-utils';
+import { resetWorkspace, useWorkspaceStore, workspaceRuntime } from './store';
+
+export function useWorkspaceRoute() {
+  const feedback = App.useApp();
+  const { status, markUnauthenticated } = useAuth();
+  const loaderData = useLoaderData() as DocsRouteData | undefined;
+  const { documentId } = useParams<{ documentId?: string }>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const view: DocumentView = parseDocumentView(searchParams.get('view'));
+  const urlActiveId = view !== 'trash' ? parsePublicId(documentId) : null;
+  const folderScope = parseFolderScope(searchParams.get('folder'));
+  const searchQuery = searchParams.get('q')?.trim() ?? '';
+  const authUnavailable = status === 'unauthenticated';
+  const listIdentity = `${view}:${folderScope}:${searchQuery}`;
+
+  workspaceRuntime.route = {
+    view,
+    folderScope,
+    searchQuery,
+    searchParams,
+    loaderData,
+    navigate,
+  };
+  workspaceRuntime.feedback = feedback;
+  workspaceRuntime.markUnauthenticated = markUnauthenticated;
+
+  const initialLoaderData = loaderData?.initialPlaceholder ? undefined : loaderData;
+  useState(() => {
+    if (typeof window === 'undefined') return;
+    resetWorkspace(initialLoaderData, urlActiveId);
+  });
+
+  const storeActiveId = useWorkspaceStore((state) => state.activeId);
+  const editor = useWorkspaceStore((state) => state.editor);
+  const pendingContent = useWorkspaceStore((state) => state.pendingContent);
+  const listRevision = useWorkspaceStore((state) => state.listRevision);
+  const documents = useWorkspaceStore((state) => state.documents);
+
+  // 地址栏是当前文档的最终事实：前进 / 后退、外部链接进入时以它为准
+  useEffect(() => {
+    if (useWorkspaceStore.getState().activeId !== urlActiveId) {
+      useWorkspaceStore.setState({ activeId: urlActiveId });
+    }
+  }, [urlActiveId]);
+
+  // 下面几个 effect 按声明顺序执行：先应用路由数据（其中可能带当前文档），再决定是否单独请求文档
+  useEffect(() => {
+    if (!loaderData || loaderData.initialPlaceholder) return;
+    if (loaderData.unauthorized) return;
+    useWorkspaceStore.getState().applyLoaderData(loaderData);
+  }, [loaderData]);
+
+  useEffect(() => {
+    const store = useWorkspaceStore;
+    const state = store.getState();
+    if (state.documentInfoOpen || state.historyOpen || state.attachmentsOpen) {
+      store.setState({
+        documentInfoOpen: false,
+        historyOpen: false,
+        attachmentsOpen: false,
+      });
+    }
+    if (state.createdDocumentId !== null && state.createdDocumentId !== state.activeId) {
+      store.setState({ createdDocumentId: null });
+    }
+
+    if (authUnavailable || view === 'trash' || state.activeId === null) {
+      state.leaveActiveDocument(authUnavailable);
+      return;
+    }
+    if (state.loadError !== null) store.setState({ loadError: null });
+  }, [storeActiveId, authUnavailable, view, editor]);
+
+  useEffect(() => {
+    if (!storeActiveId || view === 'trash') return;
+    const store = useWorkspaceStore;
+    if (store.getState().selectingDocument) return;
+    if (loaderData?.initialPlaceholder) return;
+
+    const state = store.getState();
+    const hydrated = state.hydratedDocument;
+    if (hydrated?.id === storeActiveId) {
+      if (hydrated.data !== state.activeDocument) state.applyDocument(hydrated.data);
+      return;
+    }
+
+    let cancelled = false;
+    void store
+      .getState()
+      .loadActiveDocument(storeActiveId)
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (isUnauthorized(error)) {
+          workspaceRuntime.markUnauthenticated();
+          return;
+        }
+        store.setState({ loadError: errorMessage(error, '文档加载失败') });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storeActiveId, listIdentity, loaderData, view]);
+
+  // 没有打开任何文档且列表非空时，自动打开列表第一篇
+  useEffect(() => {
+    if (storeActiveId || view === 'trash') return;
+    const store = useWorkspaceStore;
+    if (store.getState().selectingDocument) return;
+    const firstDocument = store.getState().documents[0];
+    if (!firstDocument) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('id');
+    navigate(docsRoute(firstDocument.id, next), { replace: true });
+  }, [storeActiveId, navigate, searchParams, searchQuery, view, documents]);
+
+  useEffect(() => {
+    if (!editor || !pendingContent) return;
+    editor.commands.setContent(pendingContent.content, { emitUpdate: false });
+    const store = useWorkspaceStore;
+    if (store.getState().pendingContent === pendingContent) {
+      store.setState({ pendingContent: null });
+    }
+    workspaceRuntime.childrenActivity.set(pendingContent.docId, Date.now());
+  }, [editor, pendingContent]);
+
+  useEffect(() => {
+    const state = useWorkspaceStore.getState();
+    if (state.selectionMode || state.selectedDocumentIds.size > 0) {
+      state.clearDocumentSelection();
+    }
+  }, [folderScope, searchQuery, view, listRevision]);
+
+  useEffect(() => {
+    if (workspaceRuntime.searchTimer !== null) return;
+    const state = useWorkspaceStore.getState();
+    if (state.searchDraft.trim() !== searchQuery) {
+      useWorkspaceStore.setState({ searchDraft: searchQuery });
+    }
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        useWorkspaceStore.setState({ commandPaletteOpen: true });
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
+  return { view, folderScope, searchQuery, searchParams, authUnavailable };
+}

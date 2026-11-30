@@ -1,0 +1,357 @@
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import type { Editor } from '@tiptap/react';
+
+import type { PublicId } from '../../src/shared/ids';
+import type { DocumentImportInput, DocumentRecord, DocumentSummary } from '../../src/shared/types';
+
+const unexpected = async (): Promise<never> => {
+  throw new Error('unexpected api call');
+};
+
+const apiState = {
+  getDocument: mock(unexpected),
+  updateDocument: mock(unexpected),
+  createDocument: mock(unexpected),
+  importDocument: mock(unexpected),
+  duplicateDocument: mock(unexpected),
+};
+
+class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+mock.module('../../src/client/api/client', () => ({ api: apiState, ApiError }));
+
+const apiModule = await import('../../src/client/api/client');
+const { createWorkspace } = await import('../../src/client/workspace/store');
+const StoreApiError = apiModule.ApiError;
+
+type Workspace = ReturnType<typeof createWorkspace>;
+type Feedback = NonNullable<Workspace['runtime']['feedback']>;
+
+const id = (char: string) => char.repeat(24) as PublicId;
+const NOW = '2026-11-30T08:00:00.000Z';
+
+function summary(char: string, title: string, overrides: Partial<DocumentSummary> = {}) {
+  return {
+    id: id(char),
+    title,
+    excerpt: '',
+    folderId: null,
+    parentId: null,
+    childCount: 0,
+    favorite: false,
+    pinned: false,
+    lastViewedAt: null,
+    shareId: null,
+    sharedAt: null,
+    version: 1,
+    createdAt: NOW,
+    updatedAt: NOW,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+function record(char: string, title: string, version = 1): DocumentRecord {
+  return {
+    ...summary(char, title, { version }),
+    content: { type: 'doc', content: [{ type: 'paragraph' }] },
+    contentHtml: '<p></p>',
+    contentText: '',
+  };
+}
+
+function fakeEditor(text: string): Editor {
+  return {
+    getJSON: () => ({ type: 'doc', content: [{ type: 'paragraph', text }] }),
+    getHTML: () => `<p>${text}</p>`,
+    getText: () => text,
+    commands: { setContent: () => true },
+  } as unknown as Editor;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function setup() {
+  const workspace = createWorkspace();
+  const feedback: Feedback = {
+    message: {
+      success: mock(() => 'success'),
+      error: mock(() => 'error'),
+      info: mock(() => 'info'),
+      warning: mock(() => 'warning'),
+      loading: mock(() => () => {}),
+    },
+    modal: { confirm: mock(() => {}) },
+    notification: { info: mock(() => {}), destroy: mock(() => {}) },
+  } as unknown as Feedback;
+  const navigate = mock(() => {});
+  const markUnauthenticated = mock(() => {});
+  workspace.runtime.feedback = feedback;
+  workspace.runtime.markUnauthenticated = markUnauthenticated;
+  workspace.runtime.route.navigate = navigate as never;
+  return { workspace, feedback, navigate, markUnauthenticated };
+}
+
+function openDocument(workspace: Workspace, document: DocumentRecord, editorText = '') {
+  const { useStore } = workspace;
+  useStore.setState({
+    activeId: document.id,
+    activeDocument: document,
+    hydratedDocument: { id: document.id, data: document },
+    editorTitle: document.title,
+    editor: fakeEditor(editorText),
+    documents: [document],
+  });
+}
+
+beforeEach(() => {
+  for (const fn of Object.values(apiState)) fn.mockReset();
+  for (const fn of Object.values(apiState)) fn.mockImplementation(unexpected);
+});
+
+describe('保存', () => {
+  test('改动后进入待保存状态，保存时带上当前标题与版本', async () => {
+    const { workspace } = setup();
+    openDocument(workspace, record('a', '原标题'));
+    const { useStore } = workspace;
+    const state = () => useStore.getState();
+
+    state().changeTitle('新标题');
+    expect(state().revision).toBe(1);
+    expect(state().savedRevision).toBe(0);
+    expect(state().saveQueued).toBe(true);
+    expect(state().saveState).toBe('dirty');
+    expect(state().documents[0].title).toBe('新标题');
+
+    const saved = record('a', '新标题', 2);
+    apiState.updateDocument.mockImplementation(async (documentId, payload) => {
+      expect(documentId).toBe(id('a'));
+      expect(payload.version).toBe(1);
+      expect(payload.title).toBe('新标题');
+      return { ...saved, title: payload.title };
+    });
+
+    expect(await state().saveDocument()).toBe(true);
+    expect(state().saveState).toBe('saved');
+    expect(state().savedRevision).toBe(1);
+    expect(state().saveQueued).toBe(false);
+    expect(state().activeDocument?.version).toBe(2);
+    expect(apiState.updateDocument).toHaveBeenCalledTimes(1);
+  });
+
+  test('保存期间继续输入时保留待保存状态，并在保存结束后重新排队', async () => {
+    const { workspace } = setup();
+    openDocument(workspace, record('a', '标题'), '初稿');
+    const pending = deferred<DocumentRecord>();
+    apiState.updateDocument.mockImplementation(() => pending.promise);
+    const state = workspace.useStore.getState;
+
+    state().markDirty();
+    const saving = state().saveDocument();
+    expect(state().saveState).toBe('saving');
+
+    state().changeTitle('保存中改的标题');
+    pending.resolve(record('a', '标题', 2));
+    expect(await saving).toBe(true);
+
+    expect(state().saveState).toBe('dirty');
+    expect(state().saveQueued).toBe(true);
+    expect(state().activeDocument?.title).toBe('保存中改的标题');
+    expect(state().activeDocument?.version).toBe(2);
+    expect(state().hydratedDocument?.data.title).toBe('标题');
+    void state().saveDocument();
+  });
+
+  test('空标题落为「无标题文档」', async () => {
+    const { workspace } = setup();
+    openDocument(workspace, record('a', '原标题'));
+    const state = workspace.useStore.getState;
+    apiState.updateDocument.mockImplementation(async (_id, payload) => ({
+      ...record('a', payload.title, 2),
+    }));
+
+    state().changeTitle('   ');
+    await state().saveDocument();
+    expect(apiState.updateDocument.mock.calls[0][1].title).toBe('无标题文档');
+    expect(state().editorTitle).toBe('无标题文档');
+    expect(state().saveState).toBe('saved');
+  });
+
+  test('409 进入冲突态，401 标记未登录', async () => {
+    const { workspace, markUnauthenticated } = setup();
+    openDocument(workspace, record('a', '标题'));
+    const state = workspace.useStore.getState;
+
+    apiState.updateDocument.mockImplementation(async () => {
+      throw new StoreApiError('conflict', 409);
+    });
+    state().markDirty();
+    expect(await state().saveDocument()).toBe(false);
+    expect(state().saveState).toBe('conflict');
+
+    apiState.updateDocument.mockImplementation(async () => {
+      throw new StoreApiError('unauthorized', 401);
+    });
+    expect(await state().saveDocument()).toBe(false);
+    expect(markUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('切换文档', () => {
+  test('切换前先保存当前文档', async () => {
+    const { workspace, navigate } = setup();
+    openDocument(workspace, record('a', '甲'));
+    const state = workspace.useStore.getState;
+    apiState.updateDocument.mockImplementation(async () => record('a', '甲', 2));
+    apiState.getDocument.mockImplementation(async () => record('b', '乙'));
+
+    state().changeTitle('甲改');
+    await state().selectDocument(id('b'));
+
+    expect(apiState.updateDocument).toHaveBeenCalledTimes(1);
+    expect(apiState.getDocument).toHaveBeenCalledTimes(1);
+    expect(state().activeId).toBe(id('b'));
+    expect(state().activeDocument?.title).toBe('乙');
+    expect(state().editorTitle).toBe('乙');
+    expect(state().pendingContent?.docId).toBe(id('b'));
+    expect(state().selectingDocument).toBe(false);
+    expect(navigate).toHaveBeenCalledWith({ pathname: `/docs/${id('b')}`, search: '' });
+  });
+
+  test('上一篇文档的迟到响应被忽略', async () => {
+    const { workspace } = setup();
+    openDocument(workspace, record('a', '甲'));
+    const state = workspace.useStore.getState;
+    const slow = deferred<DocumentRecord>();
+    let calls = 0;
+    apiState.getDocument.mockImplementation(() => {
+      calls += 1;
+      return calls === 1 ? slow.promise : Promise.resolve(record('b', '乙'));
+    });
+
+    const first = state().selectDocument(id('c'));
+    await state().selectDocument(id('b'));
+    slow.resolve(record('c', '迟到的丙'));
+    await first;
+
+    expect(state().activeDocument?.id).toBe(id('b'));
+    expect(state().activeDocument?.title).toBe('乙');
+  });
+
+  test('加载失败时清空当前文档并提示', async () => {
+    const { workspace, feedback } = setup();
+    openDocument(workspace, record('a', '甲'));
+    const state = workspace.useStore.getState;
+    apiState.getDocument.mockImplementation(async () => {
+      throw new Error('网络异常');
+    });
+
+    await state().selectDocument(id('b'));
+    expect(state().activeId).toBeNull();
+    expect(state().activeDocument).toBeNull();
+    expect(feedback.message.error).toHaveBeenCalledWith('网络异常');
+  });
+});
+
+describe('导入与副本', () => {
+  test('导入后直接使用接口返回的记录，不再请求文档', async () => {
+    const { workspace, navigate, feedback } = setup();
+    openDocument(workspace, record('a', '甲'));
+    workspace.runtime.route.folderScope = 'unfiled';
+    const imported = record('b', '导入的文档');
+    const input: DocumentImportInput = {
+      title: '导入的文档',
+      content: {},
+      contentHtml: '',
+      contentText: '',
+      folderId: null,
+    };
+    apiState.importDocument.mockImplementation(async () => imported);
+
+    await workspace.useStore.getState().importDocument(input);
+
+    expect(apiState.getDocument).not.toHaveBeenCalled();
+    expect(apiState.importDocument).toHaveBeenCalledWith(input);
+    const state = workspace.useStore.getState();
+    expect(state.activeId).toBe(id('b'));
+    expect(state.activeDocument).toBe(imported);
+    expect(state.pendingContent).toEqual({ docId: id('b'), content: imported.content });
+    expect(state.documents[0].id).toBe(id('b'));
+    expect(state.documentModes[id('b')]).toBe('edit');
+    expect(navigate).toHaveBeenCalledWith({ pathname: `/docs/${id('b')}`, search: '' });
+    expect(feedback.message.success).toHaveBeenCalledWith('文档已导入');
+  });
+
+  test('副本打开后处于编辑模式，并带上副本所在分组', async () => {
+    const { workspace, navigate } = setup();
+    openDocument(workspace, record('a', '甲'));
+    const duplicate = record('b', '甲（副本）');
+    duplicate.folderId = id('f');
+    apiState.duplicateDocument.mockImplementation(async () => duplicate);
+
+    await workspace.useStore.getState().duplicateDocument();
+
+    expect(apiState.duplicateDocument).toHaveBeenCalledWith(id('a'));
+    const state = workspace.useStore.getState();
+    expect(state.activeDocument).toBe(duplicate);
+    expect(state.createdDocumentId).toBe(id('b'));
+    expect(navigate).toHaveBeenCalledWith({
+      pathname: `/docs/${id('b')}`,
+      search: `?folder=${id('f')}`,
+    });
+  });
+});
+
+describe('编辑模式', () => {
+  test('完成编辑后清掉新建标记，不再自动回到编辑模式', async () => {
+    const { workspace } = setup();
+    const document = record('a', '甲');
+    openDocument(workspace, document);
+    workspace.useStore.setState({
+      createdDocumentId: document.id,
+      documentModes: { [document.id]: 'edit' },
+    });
+    const state = workspace.useStore.getState;
+
+    await state().finishEditing();
+
+    expect(state().createdDocumentId).toBeNull();
+    expect(state().documentModes[document.id]).toBeUndefined();
+  });
+});
+
+describe('搜索', () => {
+  test('输入后延迟 240ms 才更新地址，清空时移除关键字', async () => {
+    const { workspace, navigate } = setup();
+    const state = workspace.useStore.getState;
+
+    state().changeSearch('关键词');
+    expect(state().searchDraft).toBe('关键词');
+    expect(navigate).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(navigate).toHaveBeenCalledWith(
+      { pathname: '/docs', search: `?q=${encodeURIComponent('关键词')}` },
+      { replace: true },
+    );
+    expect(state().listLoading).toBe(true);
+
+    workspace.runtime.route.searchQuery = '关键词';
+    state().changeSearch('');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(navigate).toHaveBeenLastCalledWith({ pathname: '/docs', search: '' }, { replace: true });
+  });
+});

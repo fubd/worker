@@ -1,0 +1,193 @@
+import { Button, Dropdown, type MenuProps } from 'antd';
+import { ChevronRight, Menu, MoreVertical, Pin, Star } from 'lucide-react';
+
+import { SaveStatus } from './docs/DocsEditor';
+import { OverflowText } from './OverflowText';
+import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
+import type { DocumentView, FolderScope } from '../workspace-utils';
+import type { DocumentRecord, FolderSummary } from '@/shared/types';
+
+export function WorkspaceTopbar({
+  view,
+  folderScope,
+  searchQuery,
+  breadcrumbFolders,
+  mobileLocationLabel,
+  activeDocument,
+  documentPending,
+  reloadingActiveDocument,
+  actionItems,
+  onRunAction,
+}: {
+  view: DocumentView;
+  folderScope: FolderScope;
+  searchQuery: string;
+  breadcrumbFolders: FolderSummary[];
+  mobileLocationLabel: string;
+  activeDocument: DocumentRecord | null;
+  documentPending: boolean;
+  reloadingActiveDocument: boolean;
+  actionItems: MenuProps['items'];
+  onRunAction: (key: string) => void;
+}) {
+  const saveState = useWorkspaceStore((state) => state.saveState);
+  const documentMode = useWorkspaceStore(selectDocumentMode);
+  const {
+    enterEditMode,
+    finishEditing,
+    patch,
+    reloadActiveDocument,
+    saveDocument,
+    selectFolder,
+    toggleFavorite,
+    togglePinned,
+  } = useWorkspaceStore();
+
+  return (
+    <header className="swan-workspace-topbar">
+      <div className="swan-workspace-location">
+        <button
+          type="button"
+          className="swan-workspace-menu-button"
+          aria-label="打开菜单"
+          onClick={() => patch({ sidebarOpen: true })}
+        >
+          <Menu aria-hidden="true" size={18} strokeWidth={1.8} />
+        </button>
+        <button
+          type="button"
+          className="swan-mobile-location"
+          aria-label={`打开位置菜单：${mobileLocationLabel}`}
+          onClick={() => patch({ sidebarOpen: true })}
+        >
+          {mobileLocationLabel}
+        </button>
+        <nav className="swan-editor-breadcrumb" aria-label="当前位置">
+          {view === 'documents' ? (
+            <>
+              <button
+                type="button"
+                className="swan-editor-breadcrumb-link"
+                onClick={() => void selectFolder('all')}
+              >
+                全部文档
+              </button>
+              {folderScope === 'unfiled' && (
+                <span className="swan-editor-breadcrumb-segment">
+                  <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+                  <span className="swan-editor-breadcrumb-current">根目录</span>
+                </span>
+              )}
+              {breadcrumbFolders.map((folder, index) => (
+                <span className="swan-editor-breadcrumb-segment" key={folder.id}>
+                  <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+                  {index === breadcrumbFolders.length - 1 ? (
+                    <OverflowText text={folder.name} className="swan-editor-breadcrumb-folder" />
+                  ) : (
+                    <button
+                      type="button"
+                      className="swan-editor-breadcrumb-link"
+                      onClick={() => void selectFolder(folder.id)}
+                    >
+                      <OverflowText text={folder.name} className="swan-editor-breadcrumb-folder" />
+                    </button>
+                  )}
+                </span>
+              ))}
+              {searchQuery && (
+                <span className="swan-editor-breadcrumb-segment">
+                  <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+                  <OverflowText
+                    text={`搜索：${searchQuery}`}
+                    className="swan-editor-breadcrumb-current"
+                  />
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="swan-editor-breadcrumb-current">
+              {view === 'trash' ? '回收站' : view === 'favorites' ? '收藏' : '最近浏览'}
+            </span>
+          )}
+        </nav>
+      </div>
+
+      {view !== 'trash' && activeDocument && !documentPending && !reloadingActiveDocument && (
+        <div className="swan-workspace-actions">
+          <SaveStatus state={saveState} updatedAt={activeDocument.updatedAt} />
+          {saveState === 'error' && (
+            <Button size="small" type="link" onClick={() => void saveDocument()}>
+              重试
+            </Button>
+          )}
+          {saveState === 'conflict' && (
+            <Button size="small" type="link" onClick={() => void reloadActiveDocument()}>
+              重新加载
+            </Button>
+          )}
+          <Button
+            className={
+              activeDocument.pinned
+                ? 'swan-document-pin-button is-active'
+                : 'swan-document-pin-button'
+            }
+            type="text"
+            icon={
+              <Pin
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+                fill={activeDocument.pinned ? 'currentColor' : 'none'}
+              />
+            }
+            aria-label={activeDocument.pinned ? '取消置顶' : '置顶文档'}
+            aria-pressed={activeDocument.pinned}
+            onClick={() => void togglePinned(activeDocument)}
+          />
+          <Button
+            className={
+              activeDocument.favorite
+                ? 'swan-document-favorite-button is-active'
+                : 'swan-document-favorite-button'
+            }
+            type="text"
+            icon={
+              <Star
+                aria-hidden="true"
+                size={17}
+                strokeWidth={1.8}
+                fill={activeDocument.favorite ? 'currentColor' : 'none'}
+              />
+            }
+            aria-label={activeDocument.favorite ? '取消收藏' : '收藏'}
+            aria-pressed={activeDocument.favorite}
+            onClick={() => void toggleFavorite(activeDocument)}
+          />
+          <Button
+            className={
+              documentMode === 'edit'
+                ? 'swan-document-mode-button is-completing'
+                : 'swan-document-mode-button'
+            }
+            type="text"
+            onClick={() => (documentMode === 'edit' ? void finishEditing() : enterEditMode())}
+          >
+            {documentMode === 'edit' ? '完成' : '编辑'}
+          </Button>
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{ items: actionItems, onClick: ({ key }) => onRunAction(key) }}
+          >
+            <Button
+              className="swan-workspace-more"
+              type="text"
+              icon={<MoreVertical aria-hidden="true" size={18} strokeWidth={1.8} />}
+              aria-label="文档操作"
+            />
+          </Dropdown>
+        </div>
+      )}
+    </header>
+  );
+}
