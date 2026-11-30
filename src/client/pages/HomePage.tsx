@@ -45,8 +45,7 @@ function HomePaperScene() {
 export default function HomePage() {
   const memberRender =
     typeof document !== 'undefined' &&
-    (document.documentElement.dataset.homeVariant === 'member' ||
-      document.querySelector('[data-yuyan-home-variant="member"]') !== null);
+    document.querySelector('[data-yuyan-home-variant="member"]') !== null;
   const homeText = memberRender ? HOME_MEMBER_TEXT : HOME_VISITOR_TEXT;
   return (
     <div className="swan-home">

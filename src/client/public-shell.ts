@@ -124,7 +124,3 @@ export function syncHomeSession(
     }),
   ]);
 }
-
-export function readHomeVariant(): 'member' | 'visitor' {
-  return document.querySelector(SERVER_HOME_AUTH_META) ? 'member' : 'visitor';
-}

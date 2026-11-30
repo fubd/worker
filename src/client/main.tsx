@@ -8,9 +8,6 @@ import './styles/public.css';
 
 import { AppProviders } from './app-providers';
 import { createAppRouter } from './router';
-import { readHomeVariant } from './public-shell';
-
-document.documentElement.dataset.homeVariant ||= readHomeVariant();
 
 const container = document.getElementById('root');
 
@@ -28,10 +25,7 @@ const app = (
   </StrictMode>
 );
 
-if (
-  rootElement.childElementCount > 0 &&
-  !document.documentElement.hasAttribute('data-swan-public-shell')
-) {
+if (rootElement.childElementCount > 0) {
   // Reuse the build-time DOM and the server-generated Ant Design styles.
   hydrateRoot(rootElement, app);
 } else {
