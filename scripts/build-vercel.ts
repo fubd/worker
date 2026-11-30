@@ -123,6 +123,14 @@ const config = {
         { key: 'CDN-Cache-Control', value: VISITOR_HOME_CACHE },
       ],
     },
+    {
+      source: '/',
+      headers: [
+        { key: 'Cache-Control', value: 'no-store, max-age=0' },
+        { key: 'CDN-Cache-Control', value: 'no-store' },
+        { key: 'Vary', value: 'Cookie' },
+      ],
+    },
     ...['/login', '/docs', '/docs/:path*', '/share/:path*'].map((source) => ({
       source,
       headers: [{ key: 'CDN-Cache-Control', value: HOME_EDGE_CACHE }],

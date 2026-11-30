@@ -57,7 +57,11 @@ if (!docsHtml.includes('swan-workspace-is-loading')) {
 const config = JSON.parse(readFileSync(`${OUT}/vercel.json`, 'utf8')) as {
   redirects?: Array<{ source?: string; destination?: string }>;
   rewrites?: Array<{ source?: string; destination?: string }>;
-  headers?: Array<{ source?: string; has?: Array<{ type?: string; key?: string }> }>;
+  headers?: Array<{
+    source?: string;
+    headers?: Array<{ key?: string; value?: string }>;
+    has?: Array<{ type?: string; key?: string }>;
+  }>;
 };
 
 if (
@@ -69,6 +73,18 @@ if (
   )
 ) {
   throw new Error('the homepage is missing its server session rewrite');
+}
+const homeCacheHeaders = config.headers?.find((header) => header.source === '/')?.headers;
+if (
+  !homeCacheHeaders?.some(
+    (header) => header.key === 'Cache-Control' && /no-store/.test(header.value),
+  ) ||
+  !homeCacheHeaders?.some(
+    (header) => header.key === 'CDN-Cache-Control' && /no-store/.test(header.value),
+  ) ||
+  !homeCacheHeaders?.some((header) => header.key === 'Vary' && /Cookie/.test(header.value))
+) {
+  throw new Error('/ must not be cached across sessions');
 }
 for (const path of ['/login', '/docs', '/docs/:path*']) {
   if (
