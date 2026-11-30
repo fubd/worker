@@ -5,7 +5,7 @@ import * as attachments from '../db/attachments';
 import { getDocument } from '../db/documents';
 import { createPublicId } from '../db/public-ids';
 import { checkAttachmentQuota } from '../quota';
-import { apiRateLimit, attachmentUploadRateLimit } from '../rate-limit';
+import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
 import { isPublicId, type PublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
 
@@ -14,7 +14,7 @@ export const attachmentRoutes = new Hono<AppEnv>();
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 
 attachmentRoutes.use('*', requireAuth);
-attachmentRoutes.use('*', apiRateLimit);
+attachmentRoutes.use('*', apiWriteRateLimit);
 
 function parsePublicId(value: string): PublicId | null {
   return isPublicId(value) ? value : null;

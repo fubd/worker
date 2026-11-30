@@ -1,7 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 
 import {
-  API_READS_PER_MINUTE,
   API_WRITES_PER_MINUTE,
   ATTACHMENT_UPLOADS_PER_MINUTE,
   DOCUMENT_CREATES_PER_MINUTE,
@@ -131,15 +130,18 @@ function createPublicRateLimitMiddleware(
   };
 }
 
-export const apiRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const write = c.req.method !== 'GET' && c.req.method !== 'HEAD';
-  const middleware = createRateLimitMiddleware({
-    name: write ? 'api:write' : 'api:read',
-    limit: write ? API_WRITES_PER_MINUTE : API_READS_PER_MINUTE,
-    windowMs: 60_000,
-    blockMs: 60_000,
-  });
-  return middleware(c, next);
+const writeRateLimit = createRateLimitMiddleware({
+  name: 'api:write',
+  limit: API_WRITES_PER_MINUTE,
+  windowMs: 60_000,
+  blockMs: 60_000,
+});
+
+export const apiWriteRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') {
+    return next();
+  }
+  return writeRateLimit(c, next);
 };
 
 export const documentCreateRateLimit = createRateLimitMiddleware({

@@ -5,7 +5,7 @@ import * as versions from '../db/document-versions';
 import { folderExists } from '../db/folders';
 import { requireAuth } from '../auth/session';
 import { checkDocumentQuota } from '../quota';
-import { apiRateLimit, documentCreateRateLimit } from '../rate-limit';
+import { apiWriteRateLimit, documentCreateRateLimit } from '../rate-limit';
 import { DOCUMENT_TITLE_MAX_LENGTH } from '../../shared/limits';
 import { isPublicId, type PublicId } from '../../shared/ids';
 import { decodeDocumentListCursor } from '../../shared/pagination';
@@ -20,7 +20,7 @@ const MAX_BATCH_DOCUMENTS = 200;
 const INVALID_PUBLIC_ID = Symbol('invalid-public-id');
 
 documentRoutes.use('*', requireAuth);
-documentRoutes.use('*', apiRateLimit);
+documentRoutes.use('*', apiWriteRateLimit);
 
 function normalizeTitle(value: unknown, fallback = ''): string | null {
   if (value === undefined && fallback) return fallback;
