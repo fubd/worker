@@ -23,6 +23,13 @@
     "enabled": true,
     "head_sampling_rate": 1,
   },
+  "ratelimits": [
+    { "name": "RATE_WRITE", "namespace_id": "101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RATE_CREATE", "namespace_id": "102", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RATE_UPLOAD", "namespace_id": "103", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RATE_PUBLIC", "namespace_id": "104", "simple": { "limit": 120, "period": 60 } },
+  ],
+
   "vars": {
     "ENVIRONMENT": "production",
     "PUBLIC_ORIGIN": "https://deephos.com",

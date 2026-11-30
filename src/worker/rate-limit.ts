@@ -93,10 +93,31 @@ async function consumeRateLimit(
   };
 }
 
+type RateLimiterBinding = { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+
+async function limitAtEdge(
+  binding: RateLimiterBinding | undefined,
+  key: string,
+): Promise<boolean | null> {
+  if (!binding) return null;
+  const { success } = await binding.limit({ key });
+  return success;
+}
+
 function createRateLimitMiddleware(
   policy: Omit<RateLimitPolicy, 'key'> & { name: string },
+  bindingName?: 'RATE_WRITE' | 'RATE_CREATE' | 'RATE_UPLOAD',
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    const edgeAllowed = await limitAtEdge(
+      bindingName ? (c.env[bindingName] as RateLimiterBinding | undefined) : undefined,
+      `user:${c.get('user').id}`,
+    );
+    if (edgeAllowed === false) {
+      c.header('Retry-After', '60');
+      return c.json({ error: '请求过于频繁，请稍后再试', retryAfter: 60 }, 429);
+    }
+    if (edgeAllowed === true) return next();
     const result = await consumeRateLimit(c.env.DB, `user:${c.get('user').id}`, {
       key: policy.name,
       limit: policy.limit,
@@ -118,9 +139,19 @@ function createRateLimitMiddleware(
 
 function createPublicRateLimitMiddleware(
   policy: Omit<RateLimitPolicy, 'key'> & { name: string },
+  bindingName?: 'RATE_PUBLIC',
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const clientIp = clientIpFromHeaders(c.req.raw.headers);
+    const edgeAllowed = await limitAtEdge(
+      bindingName ? (c.env[bindingName] as RateLimiterBinding | undefined) : undefined,
+      `ip:${clientIp}`,
+    );
+    if (edgeAllowed === false) {
+      c.header('Retry-After', '60');
+      return c.json({ error: '请求过于频繁，请稍后再试', retryAfter: 60 }, 429);
+    }
+    if (edgeAllowed === true) return next();
     const result = await consumeRateLimit(c.env.DB, `ip:${clientIp}`, {
       key: policy.name,
       limit: policy.limit,
@@ -140,12 +171,15 @@ function createPublicRateLimitMiddleware(
   };
 }
 
-const writeRateLimit = createRateLimitMiddleware({
-  name: 'api:write',
-  limit: API_WRITES_PER_MINUTE,
-  windowMs: 60_000,
-  blockMs: 60_000,
-});
+const writeRateLimit = createRateLimitMiddleware(
+  {
+    name: 'api:write',
+    limit: API_WRITES_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_WRITE',
+);
 
 export const apiWriteRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') {
@@ -154,23 +188,32 @@ export const apiWriteRateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   return writeRateLimit(c, next);
 };
 
-export const documentCreateRateLimit = createRateLimitMiddleware({
-  name: 'documents:create',
-  limit: DOCUMENT_CREATES_PER_MINUTE,
-  windowMs: 60_000,
-  blockMs: 60_000,
-});
+export const documentCreateRateLimit = createRateLimitMiddleware(
+  {
+    name: 'documents:create',
+    limit: DOCUMENT_CREATES_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_CREATE',
+);
 
-export const attachmentUploadRateLimit = createRateLimitMiddleware({
-  name: 'attachments:upload',
-  limit: ATTACHMENT_UPLOADS_PER_MINUTE,
-  windowMs: 60_000,
-  blockMs: 60_000,
-});
+export const attachmentUploadRateLimit = createRateLimitMiddleware(
+  {
+    name: 'attachments:upload',
+    limit: ATTACHMENT_UPLOADS_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_UPLOAD',
+);
 
-export const publicShareRateLimit = createPublicRateLimitMiddleware({
-  name: 'shares:read',
-  limit: PUBLIC_READS_PER_MINUTE,
-  windowMs: 60_000,
-  blockMs: 60_000,
-});
+export const publicShareRateLimit = createPublicRateLimitMiddleware(
+  {
+    name: 'shares:read',
+    limit: PUBLIC_READS_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_PUBLIC',
+);
