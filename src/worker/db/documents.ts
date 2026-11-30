@@ -271,37 +271,43 @@ export async function listDeletedDocuments(
   };
 }
 
-export async function getDocument(
-  db: D1Database,
-  ownerId: number,
-  id: PublicId,
-): Promise<DocumentRecord | null> {
-  const row = await db
+function documentSelect(db: D1Database, ownerId: number, id: PublicId): D1PreparedStatement {
+  return db
     .prepare(
       `SELECT ${FULL_COLUMNS}
        FROM documents d
        ${DOCUMENT_JOINS}
        WHERE d.public_id = ? AND d.owner_id = ? AND d.deleted_at IS NULL`,
     )
-    .bind(id, ownerId)
-    .first<DocumentRow>();
-
-  return row ? toDocument(row) : null;
+    .bind(id, ownerId);
 }
 
-export async function touchDocumentViewed(
+export async function getDocument(
   db: D1Database,
   ownerId: number,
   id: PublicId,
-): Promise<void> {
-  await db
-    .prepare(
-      `UPDATE documents
-       SET last_viewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
-    )
-    .bind(id, ownerId)
-    .run();
+): Promise<DocumentRecord | null> {
+  const row = await documentSelect(db, ownerId, id).first<DocumentRow>();
+  return row ? toDocument(row) : null;
+}
+
+export async function getDocumentForView(
+  db: D1Database,
+  ownerId: number,
+  id: PublicId,
+): Promise<DocumentRecord | null> {
+  const [, selectResult] = await db.batch<DocumentRow>([
+    db
+      .prepare(
+        `UPDATE documents
+         SET last_viewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
+      )
+      .bind(id, ownerId),
+    documentSelect(db, ownerId, id),
+  ]);
+  const row = selectResult.results?.[0];
+  return row ? toDocument(row) : null;
 }
 
 export async function listDocumentChildren(

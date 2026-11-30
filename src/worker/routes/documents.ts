@@ -361,8 +361,7 @@ documentRoutes.get('/:id', async (c) => {
   if (!id) return c.json({ error: 'id 非法' }, 400);
 
   const ownerId = c.get('user').id;
-  await wrapTime(c, 'db', repo.touchDocumentViewed(c.env.DB, ownerId, id));
-  const document = await wrapTime(c, 'db', repo.getDocument(c.env.DB, ownerId, id));
+  const document = await wrapTime(c, 'db', repo.getDocumentForView(c.env.DB, ownerId, id));
   if (!document) return c.json({ error: '文档不存在' }, 404);
   return c.json(document);
 });
