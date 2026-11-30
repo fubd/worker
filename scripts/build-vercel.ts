@@ -6,7 +6,6 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { execFileSync } from 'node:child_process';
 
 import { BRAND } from '../src/shared/brand';
-import { HOME_COOKIE } from '../src/shared/home-session';
 import { SESSION_COOKIE } from '../src/worker/auth/session';
 
 const DIST = 'dist';
@@ -98,10 +97,7 @@ const config = {
     {
       source: '/',
       destination: '/_home/member.html',
-      has: [
-        { type: 'cookie', key: HOME_COOKIE },
-        { type: 'cookie', key: SESSION_COOKIE },
-      ],
+      has: [{ type: 'cookie', key: SESSION_COOKIE }],
     },
     { source: '/', destination: '/_home/visitor.html' },
     { source: '/login', destination: '/_home/login.html' },

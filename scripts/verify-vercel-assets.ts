@@ -5,7 +5,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
-import { HOME_COOKIE } from '../src/shared/home-session';
 import { SESSION_COOKIE } from '../src/worker/auth/session';
 
 const OUT = 'dist/vercel';
@@ -81,8 +80,8 @@ if (
     (item) =>
       item.source === '/' &&
       item.destination === '/_home/member.html' &&
-      [HOME_COOKIE, SESSION_COOKIE].every((cookie) =>
-        item.has?.some((condition) => condition.type === 'cookie' && condition.key === cookie),
+      item.has?.some(
+        (condition) => condition.type === 'cookie' && condition.key === SESSION_COOKIE,
       ),
   )
 ) {

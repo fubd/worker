@@ -6,7 +6,6 @@
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 
-import { HOME_COOKIE } from '../src/shared/home-session';
 import { SESSION_COOKIE } from '../src/worker/auth/session';
 
 const root = resolve('dist/vercel');
@@ -27,10 +26,7 @@ function headers(request: Request): Headers {
 
 function hasHomeCookie(request: Request): boolean {
   const value = request.headers.get('cookie') ?? '';
-  return value.split(';').some((part) => {
-    const name = part.trim().split('=', 1)[0];
-    return name === HOME_COOKIE || name === SESSION_COOKIE;
-  });
+  return value.split(';').some((part) => part.trim().startsWith(`${SESSION_COOKIE}=`));
 }
 
 function htmlResponse(file: string): Response {
