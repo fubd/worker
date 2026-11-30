@@ -804,3 +804,26 @@ test('permanently deletes a trashed document and its attachment metadata', async
     (await page.context().request.get(`/api/documents/${documentId}/attachments`)).status(),
   ).toBe(404);
 });
+
+test('typing right after creating a document keeps the typed title', async ({ page }) => {
+  // 降速放大「新建 → 路由加载 → 补设当前文档」之间的窗口，标题在这一拍曾被服务端标题覆盖
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+
+  await isolateClient(page);
+  await registerByApi(page);
+  // 竞态需要一次「已打开文档 → 新文档」的切换，空账号不会触发
+  const existing = await page.context().request.post('/api/documents', {
+    data: { title: '根目录文档', folderId: null },
+  });
+  expect(existing.status()).toBe(201);
+
+  await page.goto('/docs');
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  await createDocumentFromSidebar(page);
+  const title = page.getByRole('textbox', { name: '无标题文档' });
+  await title.fill('新建后立刻输入的标题');
+  await expect(page.getByText('已保存')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(title).toHaveValue('新建后立刻输入的标题');
+});
