@@ -11,7 +11,10 @@ const DIST = 'dist';
 const OUT = `${DIST}/vercel`;
 const API_ORIGIN = 'https://api.deephos.com';
 const WORKER_UPLOAD_ORIGIN = 'swan-worker.fubd.workers.dev';
-const HOME_ORIGIN = `${API_ORIGIN}/home?fresh`;
+const buildHash = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+  encoding: 'utf8',
+}).trim();
+const HOME_ORIGIN = `${API_ORIGIN}/home?fresh=${buildHash}`;
 const APP_SHELL_EDGE_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
 const HOME_EDGE_CACHE = 'public, s-maxage=10, stale-while-revalidate=60';
 const VISITOR_HOME_CACHE = 'public, max-age=0, must-revalidate';
@@ -56,7 +59,7 @@ mkdirSync(`${OUT}/_home`, { recursive: true });
 for (const file of ['login.html', 'docs.html', 'share.html']) {
   cpSync(`${DIST}/${file}`, `${OUT}/_home/${file}`);
 }
-const commit = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).trim();
+const commit = buildHash;
 for (const file of ['visitor.html', 'member.html']) {
   writeFileSync(
     `${OUT}/_home/${file}`,

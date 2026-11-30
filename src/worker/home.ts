@@ -15,9 +15,9 @@ const [freshVisitorShell, freshMemberShell] = shellParts(freshHomeHtml);
 
 export function responseFor(html: string, member: boolean): Response {
   const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
+  headers.set('Vary', 'Cookie');
   if (member) {
     headers.set('Cache-Control', 'no-store');
-    headers.set('Vary', 'Cookie');
     headers.set('X-Yuyan-Home-Auth', 'member');
   } else {
     headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
