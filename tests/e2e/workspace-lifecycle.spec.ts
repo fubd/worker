@@ -67,7 +67,8 @@ test('typing right after creating a document keeps the typed title', async ({ pa
   const title = page.getByRole('textbox', { name: '无标题文档' });
   await title.fill('新建后立刻输入的标题');
   await expect(page.getByText('已保存')).toBeVisible();
-  await page.waitForTimeout(1500);
+  // 等网络彻底静默，覆盖「晚到的路由加载把标题覆盖」的窗口，替代固定等待
+  await page.waitForLoadState('networkidle');
   await expect(title).toHaveValue('新建后立刻输入的标题');
 });
 
@@ -97,7 +98,8 @@ test('typing right after importing a document edits the imported one and keeps t
   await expect(title).toHaveValue('导入笔记');
   await title.fill('导入后立刻输入的标题');
   await expect(page.getByText('已保存')).toBeVisible();
-  await page.waitForTimeout(1500);
+  // 等网络彻底静默，覆盖「晚到的路由加载把标题覆盖」的窗口，替代固定等待
+  await page.waitForLoadState('networkidle');
   await expect(title).toHaveValue('导入后立刻输入的标题');
   await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
   expect(page.url()).not.toBe(beforeImportUrl);
