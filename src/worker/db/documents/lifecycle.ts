@@ -1,0 +1,108 @@
+import type { DocumentRecord } from '../../types';
+import type { PublicId } from '../../../shared/ids';
+import { getDocument } from './queries';
+
+export async function deleteDocument(
+  db: D1Database,
+  ownerId: number,
+  id: PublicId,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE documents
+       SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           version = version + 1,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(id, ownerId)
+    .run();
+
+  return (result.meta.changes ?? 0) > 0;
+}
+
+export async function restoreDocument(
+  db: D1Database,
+  ownerId: number,
+  id: PublicId,
+): Promise<DocumentRecord | null> {
+  const restored = await db
+    .prepare(
+      `UPDATE documents
+       SET deleted_at = NULL,
+           version = version + 1,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+       RETURNING public_id`,
+    )
+    .bind(id, ownerId)
+    .first<{ public_id: PublicId }>();
+
+  return restored ? getDocument(db, ownerId, restored.public_id) : null;
+}
+
+export interface PermanentDeleteResult {
+  deletedAttachmentCount: number;
+  objectKeys: string[];
+}
+
+export async function permanentlyDeleteDocument(
+  db: D1Database,
+  ownerId: number,
+  id: PublicId,
+): Promise<PermanentDeleteResult | null> {
+  const document = await db
+    .prepare(
+      `SELECT id
+       FROM documents
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL`,
+    )
+    .bind(id, ownerId)
+    .first<{ id: number }>();
+  if (!document) return null;
+
+  const attachmentRows = await db
+    .prepare(
+      `SELECT object_key
+       FROM document_attachments
+       WHERE owner_id = ? AND document_id = ?`,
+    )
+    .bind(ownerId, document.id)
+    .all<{ object_key: string }>();
+  const objectKeys = (attachmentRows.results ?? []).map((row) => row.object_key);
+
+  const [, attachmentResult, documentResult] = await db.batch([
+    db
+      .prepare(
+        `DELETE FROM document_versions
+         WHERE owner_id = ?
+           AND document_id = (
+             SELECT id FROM documents
+             WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+           )`,
+      )
+      .bind(ownerId, id, ownerId),
+    db
+      .prepare(
+        `DELETE FROM document_attachments
+         WHERE owner_id = ?
+           AND document_id = (
+             SELECT id FROM documents
+             WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+           )`,
+      )
+      .bind(ownerId, id, ownerId),
+    db
+      .prepare(
+        `DELETE FROM documents
+         WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL`,
+      )
+      .bind(id, ownerId),
+  ]);
+
+  if ((documentResult.meta.changes ?? 0) === 0) return null;
+  return {
+    deletedAttachmentCount: attachmentResult.meta.changes ?? 0,
+    objectKeys,
+  };
+}

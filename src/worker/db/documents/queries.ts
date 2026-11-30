@@ -1,0 +1,256 @@
+import type { DocumentListSort, DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
+import type { PublicId } from '../../../shared/ids';
+import { encodeDocumentListCursor } from '../../../shared/pagination';
+import type { DocumentListCursor } from '../../../shared/pagination';
+import { LIST_COLUMNS, FULL_COLUMNS, toSummary, toDocument, DOCUMENT_JOINS } from './columns';
+
+export async function listDocuments(
+  db: D1Database,
+  ownerId: number,
+  options: {
+    limit?: number;
+    offset?: number;
+    folderId?: PublicId | null;
+    query?: string;
+    favoriteOnly?: boolean;
+    recentOnly?: boolean;
+    sort?: DocumentListSort;
+    cursor?: DocumentListCursor | null;
+  } = {},
+) {
+  const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
+  const offset = Math.max(options.offset ?? 0, 0);
+  const conditions = ['d.owner_id = ?', 'd.deleted_at IS NULL'];
+  const params: unknown[] = [ownerId];
+
+  if (options.folderId === null) {
+    conditions.push('d.folder_id IS NULL');
+  } else if (options.folderId) {
+    conditions.push(
+      `d.folder_id = (
+         SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
+       )`,
+    );
+    params.push(ownerId, options.folderId);
+  }
+
+  conditions.push('d.parent_document_id IS NULL');
+
+  if (options.favoriteOnly) {
+    conditions.push('d.is_favorite = 1');
+  }
+  if (options.recentOnly) {
+    conditions.push('d.last_viewed_at IS NOT NULL');
+  }
+
+  const editedOrder = options.sort === 'edited';
+  if (options.cursor) {
+    conditions.push(
+      editedOrder
+        ? '(d.is_pinned, d.is_favorite, d.updated_at, d.id) < (?, ?, ?, ?)'
+        : `(
+             d.is_pinned,
+             d.is_favorite,
+             COALESCE(d.last_viewed_at, d.updated_at),
+             d.id
+           ) < (?, ?, ?, ?)`,
+    );
+    params.push(
+      options.cursor.pinned ? 1 : 0,
+      options.cursor.favorite ? 1 : 0,
+      options.cursor.activityAt,
+      options.cursor.id,
+    );
+  }
+
+  const query = options.query?.trim();
+  if (query) {
+    conditions.push(
+      '(instr(lower(d.title), lower(?)) > 0 OR instr(lower(d.content_text), lower(?)) > 0)',
+    );
+    params.push(query, query);
+  }
+
+  const result = await db
+    .prepare(
+      `SELECT ${LIST_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY
+         d.is_pinned DESC,
+         d.is_favorite DESC,
+         ${editedOrder ? 'd.updated_at DESC' : 'COALESCE(d.last_viewed_at, d.updated_at) DESC'},
+         d.id DESC
+       LIMIT ? OFFSET ?`,
+    )
+    .bind(...params, limit + 1, offset)
+    .all<DocumentRow>();
+
+  const rows = result.results ?? [];
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows.at(-1);
+  return {
+    items: pageRows.map(toSummary),
+    nextCursor:
+      rows.length > limit && last
+        ? encodeDocumentListCursor(
+            {
+              pinned: last.is_pinned === 1,
+              favorite: last.is_favorite === 1,
+              activityAt: editedOrder ? last.updated_at : (last.last_viewed_at ?? last.updated_at),
+              id: last.id,
+            },
+            editedOrder ? 'updatedAt' : 'activityAt',
+          )
+        : null,
+  };
+}
+
+export async function listDeletedDocuments(
+  db: D1Database,
+  ownerId: number,
+  options: { limit?: number; offset?: number; cursor?: DocumentListCursor | null } = {},
+) {
+  const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
+  const offset = Math.max(options.offset ?? 0, 0);
+
+  const conditions = ['d.owner_id = ?', 'd.deleted_at IS NOT NULL'];
+  const params: unknown[] = [ownerId];
+  if (options.cursor) {
+    conditions.push('(d.deleted_at, d.id) < (?, ?)');
+    params.push(options.cursor.activityAt, options.cursor.id);
+  }
+
+  const result = await db
+    .prepare(
+      `SELECT ${LIST_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY d.deleted_at DESC, d.id DESC
+       LIMIT ? OFFSET ?`,
+    )
+    .bind(...params, limit + 1, offset)
+    .all<DocumentRow>();
+
+  const rows = result.results ?? [];
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows.at(-1);
+  return {
+    items: pageRows.map(toSummary),
+    nextCursor:
+      rows.length > limit && last?.deleted_at
+        ? encodeDocumentListCursor({
+            pinned: false,
+            favorite: false,
+            activityAt: last.deleted_at,
+            id: last.id,
+          })
+        : null,
+  };
+}
+
+function documentSelect(db: D1Database, ownerId: number, id: PublicId): D1PreparedStatement {
+  return db
+    .prepare(
+      `SELECT ${FULL_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE d.public_id = ? AND d.owner_id = ? AND d.deleted_at IS NULL`,
+    )
+    .bind(id, ownerId);
+}
+
+export async function getDocument(
+  db: D1Database,
+  ownerId: number,
+  id: PublicId,
+): Promise<DocumentRecord | null> {
+  const row = await documentSelect(db, ownerId, id).first<DocumentRow>();
+  return row ? toDocument(row) : null;
+}
+
+export async function getDocumentForView(
+  db: D1Database,
+  ownerId: number,
+  id: PublicId,
+): Promise<DocumentRecord | null> {
+  const [, selectResult] = await db.batch<DocumentRow>([
+    db
+      .prepare(
+        `UPDATE documents
+         SET last_viewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
+      )
+      .bind(id, ownerId),
+    documentSelect(db, ownerId, id),
+  ]);
+  const row = selectResult.results?.[0];
+  return row ? toDocument(row) : null;
+}
+
+export async function listDocumentChildren(
+  db: D1Database,
+  ownerId: number,
+  parentId: PublicId,
+): Promise<{ items: DocumentSummary[] } | null> {
+  const parent = await db
+    .prepare(
+      `SELECT id FROM documents
+       WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(ownerId, parentId)
+    .first<{ id: number }>();
+  if (!parent) return null;
+
+  const result = await db
+    .prepare(
+      `SELECT ${LIST_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE d.owner_id = ? AND d.deleted_at IS NULL
+         AND d.parent_document_id = ?
+       ORDER BY d.is_pinned DESC, d.is_favorite DESC, d.updated_at DESC, d.id DESC`,
+    )
+    .bind(ownerId, parent.id)
+    .all<DocumentRow>();
+  return { items: (result.results ?? []).map(toSummary) };
+}
+
+export async function listDescendantDocuments(
+  db: D1Database,
+  ownerId: number,
+  rootId: PublicId,
+): Promise<{ items: DocumentSummary[] } | null> {
+  const root = await db
+    .prepare(
+      `SELECT id FROM documents
+       WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(ownerId, rootId)
+    .first<{ id: number }>();
+  if (!root) return null;
+
+  const result = await db
+    .prepare(
+      `WITH RECURSIVE document_tree(id) AS (
+         SELECT id FROM documents
+         WHERE owner_id = ? AND parent_document_id = ? AND deleted_at IS NULL
+         UNION ALL
+         SELECT child.id
+         FROM documents child
+         JOIN document_tree parent ON child.parent_document_id = parent.id
+         WHERE child.owner_id = ? AND child.deleted_at IS NULL
+       )
+       SELECT ${LIST_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE d.owner_id = ? AND d.deleted_at IS NULL
+         AND d.id IN (SELECT id FROM document_tree)
+       ORDER BY d.is_pinned DESC, d.is_favorite DESC, d.updated_at DESC, d.id DESC`,
+    )
+    .bind(ownerId, root.id, ownerId, ownerId)
+    .all<DocumentRow>();
+  return { items: (result.results ?? []).map(toSummary) };
+}
