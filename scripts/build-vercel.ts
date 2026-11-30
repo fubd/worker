@@ -43,7 +43,6 @@ rmSync(`${OUT}/_home`, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 for (const file of [
-  'index.html',
   'login.html',
   'docs.html',
   'share.html',

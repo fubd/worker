@@ -24,6 +24,9 @@ function walk(dir: string): string[] {
 if (!existsSync(`${OUT}/static`)) {
   throw new Error('Vercel bundle is missing static/');
 }
+if (existsSync(`${OUT}/index.html`)) {
+  throw new Error('Vercel bundle must not ship a static / index.html; it bypasses cookie rewrites');
+}
 
 const homeHtml = readFileSync(`${OUT}/visitor.html`, 'utf8');
 const memberHtml = readFileSync(`${OUT}/member.html`, 'utf8');
