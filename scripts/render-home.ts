@@ -1,5 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'react-router';
@@ -38,14 +37,6 @@ const visitorHtml = html.replace(
   '<div class="swan-home">',
   '<div class="swan-home" data-yuyan-home-variant="visitor">',
 );
-const indexHtml = 'dist/index.html';
-if (!readFileSync(indexHtml, 'utf8').includes('<div id="root"></div>')) {
-  const pristine = process.env.YUYAN_PREVIOUS_INDEX;
-  if (!pristine || !readFileSync(pristine, 'utf8').includes('<div id="root"></div>')) {
-    throw new Error('build-static must run before a standalone home render');
-  }
-  writeFileSync(indexHtml, readFileSync(pristine, 'utf8'));
-}
 const publicStyles = readFileSync('src/client/styles/public.css', 'utf8');
 const publicBaseStyles = `
 *,
@@ -73,10 +64,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 `;
-mkdirSync('dist/static/css', { recursive: true });
-const cssHash = createHash('sha256').update(publicStyles).digest('hex').slice(0, 8);
-const publicCss = `dist/static/css/public.${cssHash}.css`;
-writeFileSync(publicCss, publicStyles);
 const shell = `<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -122,9 +109,11 @@ const visitorShell = shell
 mkdirSync('dist/server', { recursive: true });
 writeFileSync(
   'dist/server/home-template.mjs',
-  `export const homeShell = ${JSON.stringify(shell)};\nexport const visitorShell = ${JSON.stringify(visitorShell)};\nexport const memberShell = ${JSON.stringify(memberShell)};`,
+  `export const visitorShell = ${JSON.stringify(visitorShell)};\nexport const memberShell = ${JSON.stringify(memberShell)};`,
 );
 if (memberHtml.includes('>开始写作<') || !memberHtml.includes('进入文档')) {
   throw new Error('member home was not prepared correctly');
 }
-console.log(`[static] wrote ${publicCss.slice('dist'.length)} (${statSync(publicCss).size} bytes)`);
+console.log(
+  `[static] wrote home shells (${Buffer.byteLength(visitorShell)} visitor, ${Buffer.byteLength(memberShell)} member)`,
+);

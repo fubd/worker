@@ -70,9 +70,6 @@ Bun.serve({
     }
     if (url.pathname.startsWith('/api/'))
       return proxy(request, worker, `${url.pathname}${url.search}`);
-    if (url.pathname.startsWith('/_home/')) {
-      // Production sends this to the Worker's routes; local E2E uses the bundle.
-    }
     const file = resolve(root, `.${targetPath(url.pathname)}`);
     if (!file.startsWith(`${root}${sep}`) || !existsSync(file)) {
       return new Response('Not Found', { status: 404 });

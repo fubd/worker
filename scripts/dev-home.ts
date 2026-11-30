@@ -1,7 +1,7 @@
 /**
- * Rsbuild serves development assets and proxies API requests. In production,
- * Vercel sends `/` to the Worker's `/home` endpoint so the first response has
- * the correct session; provide the same route during local development.
+ * Local stand-in for the deployed home: the Worker's `/home` endpoint picks the
+ * member or visitor shell from the session cookie before any HTML is sent.
+ * Rsbuild serves development assets and proxies API requests.
  */
 
 import { existsSync } from 'node:fs';
