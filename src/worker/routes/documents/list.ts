@@ -8,84 +8,79 @@ import type { AppEnv } from '../../types';
 
 import { INVALID_PUBLIC_ID, MAX_SEARCH_LENGTH, parseFolderFilter, parsePublicId } from './helpers';
 
-export const listRoutes = new Hono<AppEnv>();
+export const listRoutes = new Hono<AppEnv>()
+  .get('/', async (c) => {
+    const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
+    const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
+    const folderId = parseFolderFilter(c.req.query('folder'));
+    if (folderId === INVALID_PUBLIC_ID) return c.json({ error: 'folder 非法' }, 400);
+    const query = (c.req.query('q') ?? '').trim();
+    if (query.length > MAX_SEARCH_LENGTH) {
+      return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);
+    }
+    const favoriteOnly = c.req.query('favorite') === '1';
+    const recentOnly = c.req.query('recent') === '1';
+    const sort: DocumentListSort = c.req.query('sort') === 'edited' ? 'edited' : 'activity';
+    const cursorValue = c.req.query('cursor');
+    const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
+    if (cursorValue && !cursor) return c.json({ error: 'cursor 非法' }, 400);
+    const ownerId = c.get('user').id;
+    const result = await wrapTime(
+      c,
+      'db',
+      repo.listDocuments(c.env.DB, ownerId, {
+        limit,
+        offset,
+        folderId,
+        query,
+        favoriteOnly,
+        recentOnly,
+        sort,
+        cursor,
+      }),
+    );
+    return c.json(result);
+  })
+  .get('/trash', async (c) => {
+    const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
+    const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
+    const cursorValue = c.req.query('cursor');
+    const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
+    if (cursorValue && !cursor) return c.json({ error: 'cursor 非法' }, 400);
+    const ownerId = c.get('user').id;
+    const result = await wrapTime(
+      c,
+      'db',
+      repo.listDeletedDocuments(c.env.DB, ownerId, { limit, offset, cursor }),
+    );
+    return c.json(result);
+  })
+  .get('/:id/children', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
+    const ownerId = c.get('user').id;
+    const children = await wrapTime(c, 'db', repo.listDocumentChildren(c.env.DB, ownerId, id));
+    if (!children) return c.json({ error: '文档不存在' }, 404);
+    const items = children.items;
+    return c.json({ items });
+  })
+  .get('/:id', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
 
-listRoutes.get('/', async (c) => {
-  const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
-  const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
-  const folderId = parseFolderFilter(c.req.query('folder'));
-  if (folderId === INVALID_PUBLIC_ID) return c.json({ error: 'folder 非法' }, 400);
-  const query = (c.req.query('q') ?? '').trim();
-  if (query.length > MAX_SEARCH_LENGTH) {
-    return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);
-  }
-  const favoriteOnly = c.req.query('favorite') === '1';
-  const recentOnly = c.req.query('recent') === '1';
-  const sort: DocumentListSort = c.req.query('sort') === 'edited' ? 'edited' : 'activity';
-  const cursorValue = c.req.query('cursor');
-  const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
-  if (cursorValue && !cursor) return c.json({ error: 'cursor 非法' }, 400);
-  const ownerId = c.get('user').id;
-  const result = await wrapTime(
-    c,
-    'db',
-    repo.listDocuments(c.env.DB, ownerId, {
-      limit,
-      offset,
-      folderId,
-      query,
-      favoriteOnly,
-      recentOnly,
-      sort,
-      cursor,
-    }),
-  );
-  return c.json(result);
-});
-
-listRoutes.get('/trash', async (c) => {
-  const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
-  const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
-  const cursorValue = c.req.query('cursor');
-  const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
-  if (cursorValue && !cursor) return c.json({ error: 'cursor 非法' }, 400);
-  const ownerId = c.get('user').id;
-  const result = await wrapTime(
-    c,
-    'db',
-    repo.listDeletedDocuments(c.env.DB, ownerId, { limit, offset, cursor }),
-  );
-  return c.json(result);
-});
-
-listRoutes.get('/:id/children', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
-  const ownerId = c.get('user').id;
-  const children = await wrapTime(c, 'db', repo.listDocumentChildren(c.env.DB, ownerId, id));
-  if (!children) return c.json({ error: '文档不存在' }, 404);
-  const items = children.items;
-  return c.json({ items });
-});
-
-listRoutes.get('/:id', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
-
-  const ownerId = c.get('user').id;
-  const document = await wrapTime(c, 'db', repo.getDocumentForView(c.env.DB, ownerId, id));
-  if (!document) return c.json({ error: '文档不存在' }, 404);
-  return c.json(document);
-});
-
-listRoutes.get('/:id/tree', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
-  const children = await wrapTime(
-    c,
-    'db',
-    repo.listDescendantDocuments(c.env.DB, c.get('user').id, id),
-  );
-  if (!children) return c.json({ error: '文档不存在' }, 404);
-  return c.json({ items: children.items });
-});
+    const ownerId = c.get('user').id;
+    const document = await wrapTime(c, 'db', repo.getDocumentForView(c.env.DB, ownerId, id));
+    if (!document) return c.json({ error: '文档不存在' }, 404);
+    return c.json(document);
+  })
+  .get('/:id/tree', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
+    const children = await wrapTime(
+      c,
+      'db',
+      repo.listDescendantDocuments(c.env.DB, c.get('user').id, id),
+    );
+    if (!children) return c.json({ error: '文档不存在' }, 404);
+    return c.json({ items: children.items });
+  });

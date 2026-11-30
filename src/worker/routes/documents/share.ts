@@ -6,9 +6,7 @@ import type { AppEnv } from '../../types';
 
 import { parsePublicId } from './helpers';
 
-export const shareRoutes = new Hono<AppEnv>();
-
-shareRoutes.patch('/:id/share', async (c) => {
+export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const id = parsePublicId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
 

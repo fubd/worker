@@ -8,11 +8,10 @@ import { shareRoutes } from './share';
 import { updateRoutes } from './update';
 import { versionsRoutes } from './versions';
 
-export const documentRoutes = new Hono<AppEnv>();
-
-documentRoutes.route('/', listRoutes);
-documentRoutes.route('/', createRoutes);
-documentRoutes.route('/', versionsRoutes);
-documentRoutes.route('/', shareRoutes);
-documentRoutes.route('/', updateRoutes);
-documentRoutes.route('/', removeRoutes);
+export const documentRoutes = new Hono<AppEnv>()
+  .route('/', listRoutes)
+  .route('/', createRoutes)
+  .route('/', versionsRoutes)
+  .route('/', shareRoutes)
+  .route('/', updateRoutes)
+  .route('/', removeRoutes);

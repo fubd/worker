@@ -7,11 +7,7 @@ import * as documents from '../db/documents';
 import * as folders from '../db/folders';
 import type { AppEnv } from '../types';
 
-export const workspaceRoutes = new Hono<AppEnv>();
-
 const MAX_SEARCH_LENGTH = 100;
-
-workspaceRoutes.use('*', requireAuth);
 
 function buildDocumentChildren(items: DocumentSummary[]): Record<PublicId, DocumentSummary[]> {
   const children = new Map<PublicId, DocumentSummary[]>();
@@ -24,7 +20,7 @@ function buildDocumentChildren(items: DocumentSummary[]): Record<PublicId, Docum
   return Object.fromEntries(children);
 }
 
-workspaceRoutes.get('/', async (c) => {
+export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/', async (c) => {
   const ownerId = c.get('user').id;
   const trash = c.req.query('trash') === '1';
   const activeIdValue = c.req.query('activeId');

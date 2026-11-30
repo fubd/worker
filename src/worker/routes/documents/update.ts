@@ -8,106 +8,106 @@ import type { AppEnv } from '../../types';
 import { firstIssue, moveDocumentBody, updateDocumentBody } from '../../validation';
 import { parsePublicId } from './helpers';
 
-export const updateRoutes = new Hono<AppEnv>();
+export const updateRoutes = new Hono<AppEnv>()
+  .patch('/:id', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
 
-updateRoutes.patch('/:id', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
+    const rawBody = (await c.req.json().catch(() => null)) as unknown;
+    if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
+    const parsed = updateDocumentBody.safeParse(rawBody);
+    if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+    const { version, title, content, contentHtml, contentText } = parsed.data;
 
-  const rawBody = (await c.req.json().catch(() => null)) as unknown;
-  if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
-  const parsed = updateDocumentBody.safeParse(rawBody);
-  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-  const { version, title, content, contentHtml, contentText } = parsed.data;
+    const input: repo.UpdateDocumentInput = {};
+    if (title !== undefined) input.title = title;
+    if (content !== undefined) input.content = content;
+    if (contentHtml !== undefined) input.contentHtml = contentHtml;
+    if (contentText !== undefined) input.contentText = contentText;
 
-  const input: repo.UpdateDocumentInput = {};
-  if (title !== undefined) input.title = title;
-  if (content !== undefined) input.content = content;
-  if (contentHtml !== undefined) input.contentHtml = contentHtml;
-  if (contentText !== undefined) input.contentText = contentText;
-
-  const result = await wrapTime(
-    c,
-    'db',
-    repo.updateDocument(c.env.DB, c.get('user').id, id, version, input),
-  );
-  if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
-  if (result.kind === 'conflict') {
-    return c.json(
-      {
-        error: '文档已在其他页面更新，请重新加载后再保存',
-        currentVersion: result.currentVersion,
-      },
-      409,
+    const result = await wrapTime(
+      c,
+      'db',
+      repo.updateDocument(c.env.DB, c.get('user').id, id, version, input),
     );
-  }
-  return c.json(result.document);
-});
-
-updateRoutes.patch('/:id/folder', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
-
-  const rawBody = (await c.req.json().catch(() => null)) as unknown;
-  if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'folderId')) {
-    return c.json({ error: '请求体必须包含 folderId' }, 400);
-  }
-  const parsed = moveDocumentBody.safeParse(rawBody);
-  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-  const { folderId } = parsed.data;
-  const parentId = parsed.data.parentId ?? null;
-  if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
-    return c.json({ error: '分组不存在' }, 404);
-  }
-  if (parentId !== null) {
-    const parent = await wrapTime(c, 'db', repo.getDocument(c.env.DB, c.get('user').id, parentId));
-    if (!parent) return c.json({ error: '父文档不存在' }, 404);
-    if (parent.folderId !== folderId) {
-      return c.json({ error: '子文档必须和父文档位于同一分组' }, 400);
+    if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
+    if (result.kind === 'conflict') {
+      return c.json(
+        {
+          error: '文档已在其他页面更新，请重新加载后再保存',
+          currentVersion: result.currentVersion,
+        },
+        409,
+      );
     }
-  }
+    return c.json(result.document);
+  })
+  .patch('/:id/folder', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
 
-  const document = await wrapTime(
-    c,
-    'db',
-    repo.moveDocument(c.env.DB, c.get('user').id, id, folderId, parentId),
-  );
-  if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
-  return c.json(document);
-});
+    const rawBody = (await c.req.json().catch(() => null)) as unknown;
+    if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'folderId')) {
+      return c.json({ error: '请求体必须包含 folderId' }, 400);
+    }
+    const parsed = moveDocumentBody.safeParse(rawBody);
+    if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+    const { folderId } = parsed.data;
+    const parentId = parsed.data.parentId ?? null;
+    if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
+      return c.json({ error: '分组不存在' }, 404);
+    }
+    if (parentId !== null) {
+      const parent = await wrapTime(
+        c,
+        'db',
+        repo.getDocument(c.env.DB, c.get('user').id, parentId),
+      );
+      if (!parent) return c.json({ error: '父文档不存在' }, 404);
+      if (parent.folderId !== folderId) {
+        return c.json({ error: '子文档必须和父文档位于同一分组' }, 400);
+      }
+    }
 
-updateRoutes.patch('/:id/favorite', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
+    const document = await wrapTime(
+      c,
+      'db',
+      repo.moveDocument(c.env.DB, c.get('user').id, id, folderId, parentId),
+    );
+    if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
+    return c.json(document);
+  })
+  .patch('/:id/favorite', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
 
-  const body = (await c.req.json().catch(() => null)) as { favorite?: unknown } | null;
-  if (!body || typeof body.favorite !== 'boolean') {
-    return c.json({ error: 'favorite 必须是布尔值' }, 400);
-  }
+    const body = (await c.req.json().catch(() => null)) as { favorite?: unknown } | null;
+    if (!body || typeof body.favorite !== 'boolean') {
+      return c.json({ error: 'favorite 必须是布尔值' }, 400);
+    }
 
-  const document = await wrapTime(
-    c,
-    'db',
-    repo.setDocumentFavorite(c.env.DB, c.get('user').id, id, body.favorite),
-  );
-  if (!document) return c.json({ error: '文档不存在' }, 404);
-  return c.json(document);
-});
+    const document = await wrapTime(
+      c,
+      'db',
+      repo.setDocumentFavorite(c.env.DB, c.get('user').id, id, body.favorite),
+    );
+    if (!document) return c.json({ error: '文档不存在' }, 404);
+    return c.json(document);
+  })
+  .patch('/:id/pin', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
 
-updateRoutes.patch('/:id/pin', async (c) => {
-  const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
+    const body = (await c.req.json().catch(() => null)) as { pinned?: unknown } | null;
+    if (!body || typeof body.pinned !== 'boolean') {
+      return c.json({ error: 'pinned 必须是布尔值' }, 400);
+    }
 
-  const body = (await c.req.json().catch(() => null)) as { pinned?: unknown } | null;
-  if (!body || typeof body.pinned !== 'boolean') {
-    return c.json({ error: 'pinned 必须是布尔值' }, 400);
-  }
-
-  const document = await wrapTime(
-    c,
-    'db',
-    repo.setDocumentPinned(c.env.DB, c.get('user').id, id, body.pinned),
-  );
-  if (!document) return c.json({ error: '文档不存在' }, 404);
-  return c.json(document);
-});
+    const document = await wrapTime(
+      c,
+      'db',
+      repo.setDocumentPinned(c.env.DB, c.get('user').id, id, body.pinned),
+    );
+    if (!document) return c.json({ error: '文档不存在' }, 404);
+    return c.json(document);
+  });
