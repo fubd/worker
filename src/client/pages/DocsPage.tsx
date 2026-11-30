@@ -1104,6 +1104,9 @@ function DocsPageContent() {
         return next;
       });
       activeIdRef.current = document.id;
+      // 不等加载 effect 补设：那一拍会用服务端标题/内容覆盖用户刚输入的内容
+      activeDocumentRef.current = document;
+      setActiveDocument(document);
       titleRef.current = document.title;
       setEditorTitle(document.title);
       revisionRef.current = 0;
