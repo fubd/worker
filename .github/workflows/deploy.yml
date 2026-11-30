@@ -47,7 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           message="$(git log -1 --pretty=%B)"
-          if [[ "$message" != *"[skip-e2e]"* ]]; then
+          # 必须单独成行，避免提交说明里提到这个词就误触发
+          if ! printf '%s\n' "$message" | grep -qxF '[skip-e2e]'; then
             echo "skip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
