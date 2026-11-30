@@ -115,7 +115,8 @@ Browser
 src/client/auth/AuthProvider.tsx    前端登录状态
 src/client/pages/HomePage.tsx       公开首页
 src/client/pages/LoginPage.tsx      独立登录页
-src/client/pages/DocsPage.tsx       工作区交互与数据变更
+src/client/pages/DocsPage.tsx       工作区页面骨架与弹层组合
+src/client/workspace/store.ts       工作区状态（zustand，按域分 slice）
 src/client/docs-loader.ts           React Router Data Mode loader
 src/client/components/docs/         编辑器展示组件
 src/worker/auth/session.ts          服务端会话 Cookie

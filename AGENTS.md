@@ -21,9 +21,11 @@
 
 ```text
 src/client/            前端
-  pages/DocsPage.tsx     工作区的主要交互与数据变更（最大、最复杂的文件）
+  pages/DocsPage.tsx     工作区页面骨架与弹层组合
+  workspace/store.ts     工作区状态入口（zustand；store/ 下按域分 slice）
   components/docs/       编辑器展示组件
   components/WorkspaceSidebar.tsx、SidebarFolderTree.tsx
+  components/sidebar/    侧栏区块、文档行、菜单与文件夹展开状态
   auth/AuthProvider.tsx  登录状态
   docs-loader.ts、route-loaders.ts  React Router loader
   api/client.ts          接口调用
