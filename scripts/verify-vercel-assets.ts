@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
 import { HOME_COOKIE } from '../src/shared/home-session';
+import { SESSION_COOKIE } from '../src/worker/auth/session';
 
 const OUT = 'dist/vercel';
 const TEXT_EXTENSIONS = new Set(['.html', '.json', '.mjs', '.css', '.svg']);
@@ -80,7 +81,9 @@ if (
     (item) =>
       item.source === '/' &&
       item.destination === '/_home/member.html' &&
-      item.has?.some((condition) => condition.type === 'cookie' && condition.key === HOME_COOKIE),
+      [HOME_COOKIE, SESSION_COOKIE].every((cookie) =>
+        item.has?.some((condition) => condition.type === 'cookie' && condition.key === cookie),
+      ),
   )
 ) {
   throw new Error('the homepage is missing its cookie-aware member rewrite');
