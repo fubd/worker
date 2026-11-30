@@ -90,7 +90,7 @@ const server = Bun.serve({
 
     const pathname =
       url.pathname === '/'
-        ? '/index.html'
+        ? '/visitor.html'
         : url.pathname === '/login'
           ? '/login.html'
           : url.pathname === '/docs' || url.pathname.startsWith('/docs/')
