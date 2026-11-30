@@ -14,6 +14,7 @@ import type {
   FolderListResponse,
   FolderSummary,
   SharedDocument,
+  WorkspaceBootstrapResponse,
 } from '@/shared/types';
 import type { PublicId } from '@/shared/ids';
 import { apiPath } from '@/shared/api-config';
@@ -299,6 +300,32 @@ export const api = {
       cache: 'no-store',
       signal: options.signal,
     }),
+
+  getWorkspace: (options: {
+    activeId?: PublicId;
+    folderId?: PublicId | null;
+    query?: string;
+    favoriteOnly?: boolean;
+    recentOnly?: boolean;
+    sort?: DocumentListSort;
+    trash?: boolean;
+    signal?: AbortSignal;
+  }) => {
+    const params = new URLSearchParams();
+    if (options.activeId) params.set('activeId', options.activeId);
+    if (options.folderId === null) params.set('folder', 'unfiled');
+    if (options.folderId) params.set('folder', options.folderId);
+    if (options.query?.trim()) params.set('q', options.query.trim());
+    if (options.favoriteOnly) params.set('favorite', '1');
+    if (options.recentOnly) params.set('recent', '1');
+    if (options.sort) params.set('sort', options.sort);
+    if (options.trash) params.set('trash', '1');
+    const search = params.size > 0 ? `?${params}` : '';
+    return request<WorkspaceBootstrapResponse>(`/workspace${search}`, {
+      cache: 'no-store',
+      signal: options.signal,
+    });
+  },
 
   createFolder: (name: string, parentId: PublicId | null = null) =>
     request<FolderSummary>('/folders', {

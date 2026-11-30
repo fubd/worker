@@ -62,6 +62,30 @@ const server = Bun.serve({
     if (url.pathname === '/api/documents') {
       return Response.json({ items: DOCUMENTS }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    if (url.pathname === '/api/workspace') {
+      return Response.json(
+        {
+          folders: [],
+          documents: { items: DOCUMENTS, nextCursor: null },
+          activeDocument: {
+            ...DOCUMENTS[0],
+            content: {
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: '这是用于性能审计的文档快照。' }],
+                },
+              ],
+            },
+            contentHtml: '<p>这是用于性能审计的文档快照。</p>',
+            contentText: '这是用于性能审计的文档快照。',
+          },
+          documentChildren: {},
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
     if (url.pathname === '/api/documents/trash') {
       return Response.json({ items: [] }, { headers: { 'Cache-Control': 'no-store' } });
     }

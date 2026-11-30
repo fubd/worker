@@ -105,6 +105,13 @@ export interface FolderListResponse {
   items: FolderSummary[];
 }
 
+export interface WorkspaceBootstrapResponse {
+  folders: FolderSummary[];
+  documents: DocumentListResponse;
+  activeDocument: DocumentRecord | null;
+  documentChildren: Record<PublicId, DocumentSummary[]>;
+}
+
 export interface AuthUser {
   id: number;
   username: string | null;

@@ -1,10 +1,5 @@
 import { isPublicId, type PublicId } from '@/shared/ids';
-import type {
-  DocumentChildrenResponse,
-  DocumentRecord,
-  DocumentSummary,
-  FolderSummary,
-} from '@/shared/types';
+import type { DocumentRecord, DocumentSummary, FolderSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
 import { parseDocumentView, type DocumentView, type FolderScope } from './workspace-utils';
 
@@ -49,28 +44,6 @@ export function emptyDocsRouteData(request: Request): DocsRouteData {
   };
 }
 
-function buildDocumentChildren(documents: DocumentSummary[]): Record<PublicId, DocumentSummary[]> {
-  const children = new Map<PublicId, DocumentSummary[]>();
-  for (const document of documents) {
-    if (!document.parentId) continue;
-    if (!children.has(document.parentId)) children.set(document.parentId, []);
-    children.get(document.parentId)!.push(document);
-  }
-  return Object.fromEntries(children);
-}
-
-function buildDocumentTree(items: DocumentSummary[]): Record<PublicId, DocumentSummary[]> {
-  const descendants = new Map<PublicId, DocumentSummary[]>();
-  const parentIds = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
-  for (const parentId of parentIds) {
-    descendants.set(
-      parentId,
-      items.filter((item) => item.parentId === parentId),
-    );
-  }
-  return Object.fromEntries(descendants);
-}
-
 export async function loadDocsRouteData(request: Request): Promise<DocsRouteData> {
   const url = new URL(request.url);
   const routeView = parseDocumentView(url.searchParams.get('view'));
@@ -81,34 +54,23 @@ export async function loadDocsRouteData(request: Request): Promise<DocsRouteData
     folderScope === 'all' ? undefined : folderScope === 'unfiled' ? null : folderScope;
 
   try {
-    const [folderResponse, listResponse, document] = await Promise.all([
-      api.listFolders(),
-      routeView === 'trash'
-        ? api.listTrashDocuments()
-        : typeof window === 'undefined'
-          ? Promise.resolve({ items: [], nextCursor: null })
-          : api.listDocuments({
-              folderId: routeView === 'documents' ? folderId : undefined,
-              query: searchQuery,
-              favoriteOnly: routeView === 'favorites',
-              recentOnly: routeView === 'recent',
-              sort: routeView === 'recent' ? 'activity' : 'edited',
-            }),
-      activeId ? api.getDocument(activeId) : Promise.resolve(null),
-    ]);
-    let documentChildren = buildDocumentChildren(listResponse.items);
-    if (routeView === 'documents' && document && document.childCount > 0) {
-      const tree: DocumentChildrenResponse = await api.listDocumentTree(document.id);
-      documentChildren = { ...documentChildren, ...buildDocumentTree(tree.items) };
-    }
+    const response = await api.getWorkspace({
+      activeId: activeId ?? undefined,
+      folderId: routeView === 'documents' ? folderId : undefined,
+      query: searchQuery,
+      favoriteOnly: routeView === 'favorites',
+      recentOnly: routeView === 'recent',
+      sort: routeView === 'recent' ? 'activity' : 'edited',
+      trash: routeView === 'trash',
+    });
     return {
       activeId,
-      document,
-      documentChildren,
-      documents: listResponse.items,
+      document: response.activeDocument,
+      documentChildren: response.documentChildren,
+      documents: response.documents.items,
       error: null,
-      folders: folderResponse.items,
-      nextCursor: listResponse.nextCursor,
+      folders: response.folders,
+      nextCursor: response.documents.nextCursor,
       unauthorized: false,
       view: routeView,
     };

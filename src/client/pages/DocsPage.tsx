@@ -325,12 +325,16 @@ function DocsPageContent() {
   const navigate = useNavigate();
   const view: DocumentView = parseDocumentView(searchParams.get('view'));
   const activeId = view !== 'trash' ? parsePublicId(documentId) : null;
-  const hydratedDocumentRef = useRef<{ id: PublicId; data: DocumentRecord } | null>(null);
   const folderScope = parseFolderScope(searchParams.get('folder'));
   const searchQuery = searchParams.get('q')?.trim() ?? '';
   const authUnavailable = status === 'unauthenticated';
 
   const initialLoaderData = loaderData?.initialPlaceholder ? undefined : loaderData;
+  const hydratedDocumentRef = useRef<{ id: PublicId; data: DocumentRecord } | null>(
+    initialLoaderData?.document
+      ? { id: initialLoaderData.document.id, data: initialLoaderData.document }
+      : null,
+  );
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialLoaderData?.documents ?? []);
   const hydratedLoaderDataRef = useRef(initialLoaderData);
   const [nextCursor, setNextCursor] = useState<string | null>(
@@ -712,6 +716,12 @@ function DocsPageContent() {
     if (loaderData.unauthorized) {
       return;
     }
+    if (loaderData.document) {
+      hydratedDocumentRef.current = {
+        id: loaderData.document.id,
+        data: loaderData.document,
+      };
+    }
     setFolders(loaderData.folders);
     setDocumentChildren((current) => {
       const merged = { ...current };
@@ -888,6 +898,7 @@ function DocsPageContent() {
   useEffect(() => {
     if (!activeId || view === 'trash') return;
     if (selectingDocumentRef.current) return;
+    if (loaderData?.initialPlaceholder) return;
     const hydrated = hydratedDocumentRef.current;
     if (hydrated?.id === activeId) {
       if (hydrated.data !== activeDocumentRef.current) {
@@ -912,7 +923,7 @@ function DocsPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [activeId, loadActiveDocument, markUnauthenticated, view]);
+  }, [activeId, loadActiveDocument, loaderData, markUnauthenticated, view]);
 
   saveDocumentRef.current = async (): Promise<boolean> => {
     const document = activeDocumentRef.current;
