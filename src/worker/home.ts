@@ -1,12 +1,10 @@
 import type { Context } from 'hono';
-import { setCookie } from 'hono/cookie';
 
 import homeHtml from 'virtual:yuyan-home-html';
 import freshHomeHtml from 'virtual:yuyan-home-fresh-html';
 import { shellFor, shellParts } from './home-session';
 import { hashSessionToken, invalidateCurrentSession, SESSION_COOKIE } from './auth/session';
 import { getUserBySession } from './db/auth';
-import { HOME_COOKIE } from '../shared/home-session';
 import type { AppEnv } from './types';
 
 const MEMBER_META = '<meta name="yuyan-home-auth" content="member">';
@@ -55,13 +53,6 @@ export async function resolveHome(c: Context<AppEnv>): Promise<Response> {
         false,
       );
     }
-    setCookie(c, HOME_COOKIE, apiToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'Lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 30,
-    });
   }
   const fresh = new URL(c.req.url).searchParams.has('fresh');
 

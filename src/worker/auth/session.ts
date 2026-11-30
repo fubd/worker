@@ -2,7 +2,6 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
 import { deleteOtherSessions, deleteSession, getUserBySession } from '../db/auth';
-import { HOME_COOKIE } from '@/shared/home-session';
 import type { AppEnv } from '../types';
 
 export const SESSION_COOKIE = 'yuyan_session';
@@ -56,7 +55,6 @@ export function setSessionCookie(c: Context<AppEnv>, token: string): void {
     maxAge: SESSION_TTL_SECONDS,
   } as const;
   setCookie(c, SESSION_COOKIE, token, options);
-  setCookie(c, HOME_COOKIE, token, options);
   setCookie(c, SESSION_HINT_COOKIE, '1', { ...options, httpOnly: false });
 }
 
@@ -66,7 +64,6 @@ export function clearSessionCookie(c: Context<AppEnv>): void {
     secure: new URL(c.req.url).protocol === 'https:',
   } as const;
   deleteCookie(c, SESSION_COOKIE, options);
-  deleteCookie(c, HOME_COOKIE, options);
   deleteCookie(c, SESSION_HINT_COOKIE, { ...options, httpOnly: false });
 }
 
