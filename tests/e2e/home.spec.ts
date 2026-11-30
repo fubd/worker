@@ -84,6 +84,7 @@ test('home action renders the final state without changing its label', async ({ 
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('.swan-home-actions')).toBeVisible();
+  await expect(page.locator('script[src], link[rel="stylesheet"]')).toHaveCount(0);
   await trackPrimaryLabelChanges(page);
   await page.waitForTimeout(1_000);
   const primary = page.locator('.swan-home-actions .swan-public-button.is-primary');

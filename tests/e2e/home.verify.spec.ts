@@ -41,6 +41,9 @@ test('home stays stable while the session check completes', async ({ browser }) 
       resourceBytes: entries.reduce((total, entry) => total + entry.transferSize, 0),
       jsRequestCount: entries.filter((entry) => /\.m?js(?:\?|$)/.test(new URL(entry.name).pathname))
         .length,
+      stylesheetCount: entries.filter(
+        (entry) => entry.initiatorType === 'link' && entry.name.endsWith('.css'),
+      ).length,
       resources: entries.map((entry) => ({
         path: new URL(entry.name).pathname,
         bytes: entry.transferSize,
@@ -51,6 +54,8 @@ test('home stays stable while the session check completes', async ({ browser }) 
   }, primary);
   console.log(`HOME_RESOURCES=${JSON.stringify(resources)}`);
   expect(resources.label).toBe('开始写作');
-  expect(resources.jsRequestCount).toBeLessThanOrEqual(7);
+  expect(resources.jsRequestCount).toBe(0);
+  expect(resources.stylesheetCount).toBe(0);
+  expect(resources.resourceBytes).toBeLessThan(30_000);
   await context.close();
 });

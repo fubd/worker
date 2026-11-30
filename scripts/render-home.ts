@@ -38,7 +38,6 @@ const visitorHtml = html.replace(
   '<div class="swan-home">',
   '<div class="swan-home" data-yuyan-home-variant="visitor">',
 );
-const styles = '';
 const indexHtml = 'dist/index.html';
 if (!readFileSync(indexHtml, 'utf8').includes('<div id="root"></div>')) {
   const pristine = process.env.YUYAN_PREVIOUS_INDEX;
@@ -47,29 +46,39 @@ if (!readFileSync(indexHtml, 'utf8').includes('<div id="root"></div>')) {
   }
   writeFileSync(indexHtml, readFileSync(pristine, 'utf8'));
 }
-const browserShell = readFileSync(indexHtml, 'utf8');
-const moduleScripts = [
-  ...browserShell.matchAll(/<script type="module" src="[^"]+"><\/script>/g),
-].map(([script]) => script);
-const stylesheetLinks = [...browserShell.matchAll(/<link href="[^"]+" rel="stylesheet">/g)].map(
-  ([link]) => link,
-);
-if (!browserShell.includes('<div id="root"></div>')) {
-  throw new Error('build-static must run before a standalone home render');
-}
 const publicStyles = readFileSync('src/client/styles/public.css', 'utf8');
+const publicBaseStyles = `
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+`;
 mkdirSync('dist/static/css', { recursive: true });
 const cssHash = createHash('sha256').update(publicStyles).digest('hex').slice(0, 8);
 const publicCss = `dist/static/css/public.${cssHash}.css`;
 writeFileSync(publicCss, publicStyles);
-const publicCssName = publicCss.slice('dist'.length);
-const render = JSON.stringify({
-  html: visitorHtml,
-  styles,
-  hydrationData: { loaderData: context.loaderData, actionData: context.actionData },
-});
 const shell = `<!doctype html>
-<html lang="zh-CN" data-swan-public-shell>
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,15 +88,10 @@ const shell = `<!doctype html>
     <title>雨燕 · 让文字飞起来</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <link rel="preload" href="${publicCssName}" as="style">
-    <link rel="stylesheet" href="${publicCssName}">
-    ${moduleScripts.join('')}
-    ${stylesheetLinks.join('')}
-    ${styles}
+    <style>${publicBaseStyles}${publicStyles}</style>
   </head>
   <body>
     <div id="root">${visitorHtml}</div>
-    <script data-yuyan-public-shell>window.__staticRouterHydrationData=${JSON.stringify({ loaderData: context.loaderData, actionData: context.actionData }).replaceAll('<', '\\u003c')}</script>
   </body>
 </html>`;
 
@@ -118,9 +122,9 @@ const visitorShell = shell
 mkdirSync('dist/server', { recursive: true });
 writeFileSync(
   'dist/server/home-template.mjs',
-  `export const homeShell = ${JSON.stringify(shell)};\nexport const visitorShell = ${JSON.stringify(visitorShell)};\nexport const memberShell = ${JSON.stringify(memberShell)};\nexport async function renderStaticRoute() { return ${render}; }`,
+  `export const homeShell = ${JSON.stringify(shell)};\nexport const visitorShell = ${JSON.stringify(visitorShell)};\nexport const memberShell = ${JSON.stringify(memberShell)};`,
 );
 if (memberHtml.includes('>开始写作<') || !memberHtml.includes('进入文档')) {
   throw new Error('member home was not prepared correctly');
 }
-console.log(`[static] wrote ${publicCssName} (${statSync(publicCss).size} bytes)`);
+console.log(`[static] wrote ${publicCss.slice('dist'.length)} (${statSync(publicCss).size} bytes)`);

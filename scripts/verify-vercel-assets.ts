@@ -42,6 +42,12 @@ for (const html of [homeHtml, memberHtml]) {
   ) {
     throw new Error('/ is missing its complete public homepage');
   }
+  if (/<script\b/i.test(html) || /<link\b[^>]*rel=["']stylesheet["']/i.test(html)) {
+    throw new Error('/ must remain a static HTML response without runtime scripts or external CSS');
+  }
+  if (!/<style>[\s\S]*swan-home-hero[\s\S]*<\/style>/i.test(html)) {
+    throw new Error('/ must inline the public home CSS');
+  }
 }
 
 const loginHtml = readFileSync(`${OUT}/login.html`, 'utf8');
