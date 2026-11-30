@@ -94,6 +94,9 @@ bun run db:migrate:remote    # 线上迁移
 bun run deploy               # 构建并部署 Worker
 ```
 
+Playwright 默认复用系统 Chrome。需要改用 Playwright 自带的 Chromium 时，先运行
+`bun run test:e2e:install`，再以 `PLAYWRIGHT_USE_SYSTEM_CHROME=0` 执行测试。
+
 ## 架构
 
 ```text

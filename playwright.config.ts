@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME !== '0';
+
 export default defineConfig({
   testDir: './tests/e2e',
   testIgnore: ['**/*.verify.spec.ts'],
@@ -18,7 +20,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
-    ...(process.env.CI ? {} : { channel: 'chrome' }),
+    // Use the browser already installed on the host. Set
+    // PLAYWRIGHT_USE_SYSTEM_CHROME=0 to fall back to Playwright's bundled Chromium.
+    ...(useSystemChrome ? { channel: 'chrome' as const } : {}),
   },
   webServer: process.env.PLAYWRIGHT_REUSE_SERVER
     ? undefined

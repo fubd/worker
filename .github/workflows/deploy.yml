@@ -44,8 +44,10 @@ jobs:
       - name: Unit tests
         run: bun run test
 
-      - name: Install Playwright browser
-        run: bunx playwright install --with-deps chromium
+      # ubuntu-latest includes Chrome and its system dependencies. Reusing that
+      # browser avoids downloading Playwright Chromium on every deployment.
+      - name: Verify system Chrome
+        run: google-chrome --version
 
       # E2E and deployment consume the same Worker home template and Vercel
       # bundle. Build both before Playwright starts Wrangler.
