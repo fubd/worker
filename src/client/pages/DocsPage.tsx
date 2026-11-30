@@ -94,9 +94,11 @@ const DocumentAttachmentsModal = lazy(
     import(/* webpackChunkName: "document-attachments" */ '../components/DocumentAttachmentsModal'),
 );
 const DocumentHistoryModal = lazy(() =>
-  import('../components/DocumentHistoryModal').then((module) => ({
-    default: module.DocumentHistoryModal,
-  })),
+  import(/* webpackChunkName: "document-history" */ '../components/DocumentHistoryModal').then(
+    (module) => ({
+      default: module.DocumentHistoryModal,
+    }),
+  ),
 );
 const CommandPalette = lazy(() =>
   import(/* webpackChunkName: "command-palette" */ '../components/CommandPalette').then(
@@ -105,7 +107,9 @@ const CommandPalette = lazy(() =>
     }),
   ),
 );
-const DocsEditorRuntime = lazy(() => import('../components/docs/DocsEditorRuntime'));
+const DocsEditorRuntime = lazy(
+  () => import(/* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime'),
+);
 
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 type ActiveDocumentLoader = {
@@ -208,7 +212,9 @@ function safeExportFilename(title: string, extension: string): string {
 }
 
 async function editorMarkdown(editor: Editor, title: string): Promise<string> {
-  const { default: TurndownService } = await import('turndown');
+  const { default: TurndownService } = await import(
+    /* webpackChunkName: "document-export" */ 'turndown'
+  );
   const converter = new TurndownService({
     headingStyle: 'atx',
     bulletListMarker: '-',

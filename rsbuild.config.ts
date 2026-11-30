@@ -70,6 +70,12 @@ export default defineConfig(({ command }) => ({
             chunks: 'async',
             priority: 20,
           },
+          'document-editor-vendor': {
+            name: 'document-editor-vendor',
+            test: /node_modules[\\/](?:@tiptap|prosemirror-[^\\/]+)[\\/]/,
+            chunks: 'async',
+            priority: 20,
+          },
         },
       },
 
