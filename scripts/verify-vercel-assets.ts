@@ -5,6 +5,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
+import { HOME_COOKIE } from '../src/shared/home-session';
+
 const OUT = 'dist/vercel';
 const TEXT_EXTENSIONS = new Set(['.html', '.json', '.mjs', '.css', '.svg']);
 const FORBIDDEN = ['aliyuncs.com', 'oss-cn-', 'cdn.npmmirror.com'];
@@ -48,6 +50,11 @@ for (const file of ['login.html', 'docs.html', 'share.html']) {
     throw new Error(`Vercel rewrite target /_home/${file} is missing`);
   }
 }
+for (const file of ['visitor.html', 'member.html']) {
+  if (!existsSync(`${OUT}/_home/${file}`)) {
+    throw new Error(`Vercel rewrite target /_home/${file} is missing`);
+  }
+}
 
 const docsHtml = readFileSync(`${OUT}/docs.html`, 'utf8');
 if (!docsHtml.includes('swan-workspace-is-loading')) {
@@ -56,10 +63,14 @@ if (!docsHtml.includes('swan-workspace-is-loading')) {
 
 const config = JSON.parse(readFileSync(`${OUT}/vercel.json`, 'utf8')) as {
   redirects?: Array<{ source?: string; destination?: string }>;
-  rewrites?: Array<{ source?: string; destination?: string }>;
   headers?: Array<{
     source?: string;
     headers?: Array<{ key?: string; value?: string }>;
+    has?: Array<{ type?: string; key?: string }>;
+  }>;
+  rewrites?: Array<{
+    source?: string;
+    destination?: string;
     has?: Array<{ type?: string; key?: string }>;
   }>;
 };
@@ -68,23 +79,32 @@ if (
   !config.rewrites?.some(
     (item) =>
       item.source === '/' &&
-      typeof item.destination === 'string' &&
-      item.destination.startsWith('https://api.deephos.com/home'),
+      item.destination === '/_home/member.html' &&
+      item.has?.some((condition) => condition.type === 'cookie' && condition.key === HOME_COOKIE),
   )
 ) {
-  throw new Error('the homepage is missing its server session rewrite');
+  throw new Error('the homepage is missing its cookie-aware member rewrite');
 }
-const homeCacheHeaders = config.headers?.find((header) => header.source === '/')?.headers;
 if (
-  !homeCacheHeaders?.some(
-    (header) => header.key === 'Cache-Control' && /no-store/.test(header.value),
-  ) ||
-  !homeCacheHeaders?.some(
-    (header) => header.key === 'CDN-Cache-Control' && /no-store/.test(header.value),
-  ) ||
-  !homeCacheHeaders?.some((header) => header.key === 'Vary' && /Cookie/.test(header.value))
+  !config.rewrites?.some(
+    (item) => item.source === '/' && item.destination === '/_home/visitor.html',
+  )
 ) {
-  throw new Error('/ must not be cached across sessions');
+  throw new Error('the homepage is missing its default visitor rewrite');
+}
+for (const source of ['/', '/_home/member.html']) {
+  const homeCacheHeaders = config.headers?.find((header) => header.source === source)?.headers;
+  if (
+    !homeCacheHeaders?.some(
+      (header) => header.key === 'Cache-Control' && /no-store/.test(header.value),
+    ) ||
+    !homeCacheHeaders?.some(
+      (header) => header.key === 'CDN-Cache-Control' && /no-store/.test(header.value),
+    ) ||
+    !homeCacheHeaders?.some((header) => header.key === 'Vary' && /Cookie/.test(header.value))
+  ) {
+    throw new Error(`${source} must not be cached across sessions`);
+  }
 }
 for (const path of ['/login', '/docs', '/docs/:path*']) {
   if (

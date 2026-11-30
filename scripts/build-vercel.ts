@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { execFileSync } from 'node:child_process';
 
 import { BRAND } from '../src/shared/brand';
+import { HOME_COOKIE } from '../src/shared/home-session';
 
 const DIST = 'dist';
 const OUT = `${DIST}/vercel`;
@@ -14,10 +15,10 @@ const WORKER_UPLOAD_ORIGIN = 'swan-worker.fubd.workers.dev';
 const buildHash = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
   encoding: 'utf8',
 }).trim();
-const HOME_ORIGIN = `${API_ORIGIN}/home?fresh=${buildHash}`;
 const APP_SHELL_EDGE_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
 const HOME_EDGE_CACHE = 'public, s-maxage=10, stale-while-revalidate=60';
 const VISITOR_HOME_CACHE = 'public, max-age=0, must-revalidate';
+const HOME_EDGE_CACHE_NO_STORE = 'no-store, max-age=0';
 
 const required = [
   'index.html',
@@ -93,7 +94,12 @@ const config = {
   ],
   rewrites: [
     { source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` },
-    { source: '/', destination: HOME_ORIGIN },
+    {
+      source: '/',
+      destination: '/_home/member.html',
+      has: [{ type: 'cookie', key: HOME_COOKIE }],
+    },
+    { source: '/', destination: '/_home/visitor.html' },
     { source: '/login', destination: '/_home/login.html' },
     { source: '/docs', destination: '/_home/docs.html' },
     { source: '/docs/:path*', destination: '/_home/docs.html' },
@@ -129,8 +135,16 @@ const config = {
     {
       source: '/',
       headers: [
-        { key: 'Cache-Control', value: 'no-store, max-age=0' },
-        { key: 'CDN-Cache-Control', value: 'no-store' },
+        { key: 'Cache-Control', value: HOME_EDGE_CACHE_NO_STORE },
+        { key: 'CDN-Cache-Control', value: HOME_EDGE_CACHE_NO_STORE },
+        { key: 'Vary', value: 'Cookie' },
+      ],
+    },
+    {
+      source: '/_home/member.html',
+      headers: [
+        { key: 'Cache-Control', value: HOME_EDGE_CACHE_NO_STORE },
+        { key: 'CDN-Cache-Control', value: HOME_EDGE_CACHE_NO_STORE },
         { key: 'Vary', value: 'Cookie' },
       ],
     },

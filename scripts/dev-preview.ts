@@ -1,9 +1,12 @@
 /**
- * Mirror Vercel's public rewrites for local E2E checks. Root requests go to
- * the Worker, public pages stay static, and all other API traffic is proxied.
+ * Mirror Vercel's public rewrites for local E2E checks. The root is selected
+ * from the session cookie, public pages stay static, and API traffic is
+ * proxied to the Worker.
  */
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
+
+import { HOME_COOKIE } from '../src/shared/home-session';
 
 const root = resolve('dist/vercel');
 const worker = process.env.YUYAN_HOME_WORKER_ORIGIN ?? 'http://127.0.0.1:8787';
@@ -19,6 +22,26 @@ function headers(request: Request): Headers {
   const result = new Headers(request.headers);
   for (const key of ['host', 'connection', 'content-length', 'accept-encoding']) result.delete(key);
   return result;
+}
+
+function hasHomeCookie(request: Request): boolean {
+  const value = request.headers.get('cookie') ?? '';
+  return value.split(';').some((part) => part.trim().startsWith(`${HOME_COOKIE}=`));
+}
+
+function htmlResponse(file: string): Response {
+  const path = resolve(root, `.${file}`);
+  if (!path.startsWith(`${root}${sep}`) || !existsSync(path)) {
+    return new Response('Not Found', { status: 404 });
+  }
+  return new Response(Bun.file(path), {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store, max-age=0',
+      'CDN-Cache-Control': 'no-store, max-age=0',
+      Vary: 'Cookie',
+    },
+  });
 }
 
 async function proxy(request: Request, origin: string, path: string): Promise<Response> {
@@ -42,7 +65,9 @@ Bun.serve({
   hostname: 'localhost',
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname === '/') return proxy(request, worker, '/home?fresh');
+    if (url.pathname === '/') {
+      return htmlResponse(hasHomeCookie(request) ? '/_home/member.html' : '/_home/visitor.html');
+    }
     if (url.pathname.startsWith('/api/'))
       return proxy(request, worker, `${url.pathname}${url.search}`);
     if (url.pathname.startsWith('/_home/')) {
