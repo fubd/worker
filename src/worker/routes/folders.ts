@@ -5,11 +5,9 @@ import { apiWriteRateLimit } from '../rate-limit';
 import * as repo from '../db/folders';
 import { isPublicId, type PublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
+import { createFolderBody, firstIssue, folderNameBody, moveFolderBody } from '../validation';
 
 export const folderRoutes = new Hono<AppEnv>();
-
-const MAX_FOLDER_NAME_LENGTH = 30;
-const INVALID_PUBLIC_ID = Symbol('invalid-public-id');
 
 folderRoutes.use('*', requireAuth);
 folderRoutes.use('*', apiWriteRateLimit);
@@ -18,32 +16,17 @@ function parseId(value: string): PublicId | null {
   return isPublicId(value) ? value : null;
 }
 
-function normalizeName(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const name = value.trim();
-  if (!name || name.length > MAX_FOLDER_NAME_LENGTH) return null;
-  return name;
-}
-
-function parseOptionalFolderId(value: unknown): PublicId | null | typeof INVALID_PUBLIC_ID {
-  if (value === null || value === undefined) return null;
-  return isPublicId(value) ? value : INVALID_PUBLIC_ID;
-}
-
 folderRoutes.get('/', async (c) => {
   const result = await wrapTime(c, 'db', repo.listFolders(c.env.DB, c.get('user').id));
   return c.json(result);
 });
 
 folderRoutes.post('/', async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as {
-    name?: unknown;
-    parentId?: unknown;
-  };
-  const name = normalizeName(body.name);
-  if (!name) return c.json({ error: '分组名称需在 1~30 个字符之间' }, 400);
-  const parentId = parseOptionalFolderId(body.parentId);
-  if (parentId === INVALID_PUBLIC_ID) return c.json({ error: 'parentId 非法' }, 400);
+  const rawBody = (await c.req.json().catch(() => ({}))) as unknown;
+  const parsed = createFolderBody.safeParse(rawBody);
+  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+  const { name } = parsed.data;
+  const parentId = parsed.data.parentId ?? null;
 
   const result = await wrapTime(
     c,
@@ -62,9 +45,10 @@ folderRoutes.patch('/:id', async (c) => {
   const id = parseId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
 
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown };
-  const name = normalizeName(body.name);
-  if (!name) return c.json({ error: '分组名称需在 1~30 个字符之间' }, 400);
+  const rawBody = (await c.req.json().catch(() => ({}))) as unknown;
+  const parsed = folderNameBody.safeParse(rawBody);
+  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+  const { name } = parsed.data;
 
   const result = await wrapTime(c, 'db', repo.renameFolder(c.env.DB, c.get('user').id, id, name));
   if (result.kind === 'not_found') return c.json({ error: '分组不存在' }, 404);
@@ -76,12 +60,13 @@ folderRoutes.patch('/:id/move', async (c) => {
   const id = parseId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
 
-  const body = (await c.req.json().catch(() => null)) as { parentId?: unknown } | null;
-  if (!body || !Object.hasOwn(body, 'parentId')) {
+  const rawBody = (await c.req.json().catch(() => null)) as unknown;
+  if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'parentId')) {
     return c.json({ error: '请求体必须包含 parentId' }, 400);
   }
-  const parentId = parseOptionalFolderId(body.parentId);
-  if (parentId === INVALID_PUBLIC_ID) return c.json({ error: 'parentId 非法' }, 400);
+  const parsed = moveFolderBody.safeParse(rawBody);
+  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+  const { parentId } = parsed.data;
 
   const result = await wrapTime(c, 'db', repo.moveFolder(c.env.DB, c.get('user').id, id, parentId));
   if (result.kind === 'not_found') return c.json({ error: '分组不存在' }, 404);

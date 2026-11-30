@@ -3,17 +3,10 @@ import { wrapTime } from 'hono/timing';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
-import { DOCUMENT_TITLE_MAX_LENGTH } from '../../../shared/limits';
 import type { AppEnv } from '../../types';
 
-import {
-  INVALID_PUBLIC_ID,
-  normalizeContent,
-  normalizeText,
-  normalizeTitle,
-  parseOptionalFolderId,
-  parsePublicId,
-} from './helpers';
+import { firstIssue, moveDocumentBody, updateDocumentBody } from '../../validation';
+import { parsePublicId } from './helpers';
 
 export const updateRoutes = new Hono<AppEnv>();
 
@@ -21,47 +14,17 @@ updateRoutes.patch('/:id', async (c) => {
   const id = parsePublicId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
 
-  const body = (await c.req.json().catch(() => null)) as {
-    title?: unknown;
-    content?: unknown;
-    contentHtml?: unknown;
-    contentText?: unknown;
-    version?: unknown;
-  } | null;
-  if (!body) return c.json({ error: '请求体必须是合法 JSON' }, 400);
-
-  const version = Number(body.version);
-  if (!Number.isInteger(version) || version < 1) {
-    return c.json({ error: 'version 必须是正整数' }, 400);
-  }
+  const rawBody = (await c.req.json().catch(() => null)) as unknown;
+  if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
+  const parsed = updateDocumentBody.safeParse(rawBody);
+  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+  const { version, title, content, contentHtml, contentText } = parsed.data;
 
   const input: repo.UpdateDocumentInput = {};
-
-  if (body.title !== undefined) {
-    const title = normalizeTitle(body.title);
-    if (!title) {
-      return c.json({ error: `title 长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 之间` }, 400);
-    }
-    input.title = title;
-  }
-
-  if (body.content !== undefined) {
-    const content = normalizeContent(body.content);
-    if (!content) return c.json({ error: 'content 必须是 JSON 对象' }, 400);
-    input.content = content;
-  }
-
-  if (body.contentHtml !== undefined) {
-    const contentHtml = normalizeText(body.contentHtml, 'contentHtml');
-    if (contentHtml === null) return c.json({ error: 'contentHtml 非法或过长' }, 400);
-    input.contentHtml = contentHtml;
-  }
-
-  if (body.contentText !== undefined) {
-    const contentText = normalizeText(body.contentText, 'contentText');
-    if (contentText === null) return c.json({ error: 'contentText 非法或过长' }, 400);
-    input.contentText = contentText;
-  }
+  if (title !== undefined) input.title = title;
+  if (content !== undefined) input.content = content;
+  if (contentHtml !== undefined) input.contentHtml = contentHtml;
+  if (contentText !== undefined) input.contentText = contentText;
 
   const result = await wrapTime(
     c,
@@ -85,20 +48,17 @@ updateRoutes.patch('/:id/folder', async (c) => {
   const id = parsePublicId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
 
-  const body = (await c.req.json().catch(() => null)) as {
-    folderId?: unknown;
-    parentId?: unknown;
-  } | null;
-  if (!body || !Object.hasOwn(body, 'folderId')) {
+  const rawBody = (await c.req.json().catch(() => null)) as unknown;
+  if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'folderId')) {
     return c.json({ error: '请求体必须包含 folderId' }, 400);
   }
-  const folderId = parseOptionalFolderId(body.folderId);
-  if (folderId === INVALID_PUBLIC_ID) return c.json({ error: 'folderId 非法' }, 400);
+  const parsed = moveDocumentBody.safeParse(rawBody);
+  if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+  const { folderId } = parsed.data;
+  const parentId = parsed.data.parentId ?? null;
   if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
     return c.json({ error: '分组不存在' }, 404);
   }
-  const parentId = parseOptionalFolderId(body.parentId);
-  if (parentId === INVALID_PUBLIC_ID) return c.json({ error: 'parentId 非法' }, 400);
   if (parentId !== null) {
     const parent = await wrapTime(c, 'db', repo.getDocument(c.env.DB, c.get('user').id, parentId));
     if (!parent) return c.json({ error: '父文档不存在' }, 404);
