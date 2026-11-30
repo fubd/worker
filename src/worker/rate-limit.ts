@@ -7,7 +7,6 @@ import {
   PUBLIC_READS_PER_MINUTE,
 } from '../shared/limits';
 import { hashRateLimitKey } from './auth/password';
-import { getPasswordRateLimit } from './db/auth';
 import type { AppEnv } from './types';
 
 export interface RateLimitPolicy {
@@ -17,10 +16,10 @@ export interface RateLimitPolicy {
   blockMs: number;
 }
 
-export interface RateLimitState {
+interface RateLimitRow {
   attempts: number;
-  windowStartedAt: number;
-  blockedUntil: number;
+  window_started_at: number;
+  blocked_until: number;
 }
 
 export interface RateLimitResult {
@@ -28,21 +27,8 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-export function nextRateLimitState(
-  current: RateLimitState | null,
-  policy: Pick<RateLimitPolicy, 'limit' | 'windowMs' | 'blockMs'>,
-  now: number,
-): RateLimitState {
-  if (current && current.blockedUntil > now) return current;
-
-  const windowExpired = !current || now - current.windowStartedAt >= policy.windowMs;
-  const attempts = windowExpired ? 1 : current.attempts + 1;
-  const windowStartedAt = windowExpired ? now : current.windowStartedAt;
-  return {
-    attempts,
-    windowStartedAt,
-    blockedUntil: attempts > policy.limit ? now + policy.blockMs : 0,
-  };
+export function rateLimitRetryAfterSeconds(blockedUntil: number, now = Date.now()): number {
+  return blockedUntil > now ? Math.max(1, Math.ceil((blockedUntil - now) / 1_000)) : 0;
 }
 
 async function consumeRateLimit(
@@ -52,31 +38,57 @@ async function consumeRateLimit(
   now = Date.now(),
 ): Promise<RateLimitResult> {
   const key = await hashRateLimitKey(`${policy.key}:${subject}`);
-  const current = await getPasswordRateLimit(db, key);
-
-  const next = nextRateLimitState(current, policy, now);
-  if (next === current && current && current.blockedUntil > now) {
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.max(1, Math.ceil((current.blockedUntil - now) / 1_000)),
-    };
-  }
-
-  await db
+  const windowStartedAtCutoff = now - policy.windowMs;
+  const nextBlockedUntil = now + policy.blockMs;
+  const row = await db
     .prepare(
       `INSERT INTO auth_rate_limits (key, attempts, window_started_at, blocked_until)
-       VALUES (?, ?, ?, ?)
+       VALUES (?, 1, ?, CASE WHEN 1 > ? THEN ? ELSE 0 END)
        ON CONFLICT(key) DO UPDATE SET
-         attempts = excluded.attempts,
-         window_started_at = excluded.window_started_at,
-         blocked_until = excluded.blocked_until`,
+         attempts = CASE
+           WHEN blocked_until > ? THEN attempts
+           WHEN window_started_at <= ? THEN 1
+           ELSE attempts + 1
+         END,
+         window_started_at = CASE
+           WHEN blocked_until > ? THEN window_started_at
+           WHEN window_started_at <= ? THEN ?
+           ELSE window_started_at
+         END,
+         blocked_until = CASE
+           WHEN blocked_until > ? THEN blocked_until
+           WHEN (
+             CASE
+               WHEN window_started_at <= ? THEN 1
+               ELSE attempts + 1
+             END
+           ) > ? THEN ?
+           ELSE 0
+         END
+       RETURNING attempts, window_started_at, blocked_until`,
     )
-    .bind(key, next.attempts, next.windowStartedAt, next.blockedUntil)
-    .run();
+    .bind(
+      key,
+      now,
+      policy.limit,
+      nextBlockedUntil,
+      now,
+      windowStartedAtCutoff,
+      now,
+      windowStartedAtCutoff,
+      now,
+      now,
+      windowStartedAtCutoff,
+      policy.limit,
+      nextBlockedUntil,
+    )
+    .first<RateLimitRow>();
+  if (!row) throw new Error('Rate limit state was not returned');
+  const retryAfterSeconds = rateLimitRetryAfterSeconds(row.blocked_until, now);
 
   return {
-    allowed: next.blockedUntil === 0,
-    retryAfterSeconds: next.blockedUntil ? Math.ceil(policy.blockMs / 1_000) : 0,
+    allowed: retryAfterSeconds === 0,
+    retryAfterSeconds,
   };
 }
 
