@@ -14,14 +14,20 @@ test('paginates documents and isolates ownership', async ({ browser }) => {
   const firstPage = await firstContext.newPage();
   await isolateClient(firstPage);
   await registerByApi(firstPage);
-  const createdIds: string[] = [];
+  const createdIds = new Array<string>(60);
 
-  for (let index = 0; index < 60; index += 1) {
-    const response = await firstContext.request.post('/api/documents', {
-      data: { title: `分页文档 ${index + 1}`, folderId: null },
-    });
-    expect(response.status()).toBe(201);
-    createdIds.push(((await response.json()) as { id: string }).id);
+  // 分批并发造数：顺序创建 60 篇是这条用例的主要耗时
+  for (let start = 0; start < 60; start += 10) {
+    await Promise.all(
+      Array.from({ length: Math.min(10, 60 - start) }, async (_, offset) => {
+        const index = start + offset;
+        const response = await firstContext.request.post('/api/documents', {
+          data: { title: `分页文档 ${index + 1}`, folderId: null },
+        });
+        expect(response.status()).toBe(201);
+        createdIds[index] = ((await response.json()) as { id: string }).id;
+      }),
+    );
   }
 
   const seen: string[] = [];
