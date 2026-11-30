@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+
+import { isolateClient, registerByApi } from './workspace-helpers';
+
+test('paginates documents and isolates ownership', async ({ browser }) => {
+  const healthContext = await browser.newContext();
+  const healthResponse = await healthContext.request.get('/api/health/db');
+  expect(healthResponse.status()).toBe(200);
+  expect(await healthResponse.json()).toEqual({ ok: true });
+  expect(healthResponse.headers()['server-timing']).toContain('db;');
+  await healthContext.close();
+
+  const firstContext = await browser.newContext();
+  const firstPage = await firstContext.newPage();
+  await isolateClient(firstPage);
+  await registerByApi(firstPage);
+  const createdIds: string[] = [];
+
+  for (let index = 0; index < 60; index += 1) {
+    const response = await firstContext.request.post('/api/documents', {
+      data: { title: `分页文档 ${index + 1}`, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    createdIds.push(((await response.json()) as { id: string }).id);
+  }
+
+  const seen: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const suffix: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const response = await firstContext.request.get(`/api/documents?limit=10${suffix}`);
+    expect(response.status()).toBe(200);
+    const body = (await response.json()) as {
+      items: Array<{ id: string }>;
+      nextCursor: string | null;
+    };
+    seen.push(...body.items.map((item) => item.id));
+    cursor = body.nextCursor;
+  } while (cursor);
+
+  expect(new Set(seen).size).toBe(createdIds.length);
+  expect(seen.sort()).toEqual([...createdIds].sort());
+
+  await firstPage.goto('/docs');
+  await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(50);
+  await firstPage.getByRole('button', { name: '载入更多文档' }).click();
+  await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(60);
+
+  const secondContext = await browser.newContext();
+  const secondPage = await secondContext.newPage();
+  await isolateClient(secondPage);
+  await registerByApi(secondPage);
+  const isolated = await secondContext.request.get(`/api/documents/${createdIds[0]}`);
+  expect(isolated.status()).toBe(404);
+
+  await firstContext.close();
+  await secondContext.close();
+});
+
+test('enforces document creation limits for a single account', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await isolateClient(page);
+  await registerByApi(page);
+
+  for (let index = 0; index < 60; index += 1) {
+    const response = await context.request.post('/api/documents', {
+      data: { title: `限流文档 ${index + 1}`, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  const rateLimited = await context.request.post('/api/documents', {
+    data: { title: '超过创建频率', folderId: null },
+  });
+  expect(rateLimited.status()).toBe(429);
+  await context.close();
+});

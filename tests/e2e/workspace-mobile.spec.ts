@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test';
+
+import {
+  isolateClient,
+  registerByApi,
+  createDocumentFromSidebar,
+  expectVisibleTouchTargets,
+} from './workspace-helpers';
+
+test('mobile workspace keeps the topbar readable and primary targets at least 44px', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  await page.goto('/docs');
+  await createDocumentFromSidebar(page);
+  await page.getByPlaceholder('无标题文档').fill('移动端走查');
+  await page.getByRole('textbox', { name: '文档正文' }).fill('移动端正文');
+  await expect(page.getByText('已保存')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: /打开位置菜单/ })).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+
+  for (const name of [/打开菜单/, /打开位置菜单/, /文档操作/, /完成|编辑/]) {
+    const locator = page.getByRole('button', { name });
+    const box = await locator.boundingBox();
+    expect(box, String(name)).not.toBeNull();
+    expect(box?.width ?? 0, `${name} width`).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44);
+  }
+
+  await expect(page.locator('.swan-format-more')).toBeVisible();
+  await expect(page.locator('.swan-format-secondary').first()).toBeHidden();
+
+  await page.getByRole('button', { name: '打开菜单' }).click();
+  const addButton = page.getByRole('button', { name: '新建或导入' });
+  await expect(addButton).toHaveCount(1);
+  const addButtonBox = await addButton.boundingBox();
+  expect(addButtonBox).not.toBeNull();
+  expect(Math.round(addButtonBox?.width ?? 0)).toBeGreaterThanOrEqual(44);
+  expect(Math.round(addButtonBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+});
+
+test('mobile public entry controls keep 44px touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '让文字 飞起来。' })).toBeVisible();
+  await expectVisibleTouchTargets(page, [
+    '.swan-public-brand',
+    '.swan-public-nav a',
+    '.swan-home-actions .swan-public-button',
+    '.swan-public-footer a',
+  ]);
+
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: '回到你的文字' })).toBeVisible();
+  await expectVisibleTouchTargets(page, [
+    '.swan-public-brand',
+    '.swan-login-back',
+    '.swan-login-form .ant-input-suffix',
+    '.swan-login-switch button',
+  ]);
+});

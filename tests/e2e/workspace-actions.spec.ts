@@ -1,0 +1,117 @@
+import { expect, test } from '@playwright/test';
+
+import { isolateClient, registerByApi } from './workspace-helpers';
+
+test('groups document creation and batch actions into compact menus', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  for (const title of ['批量文档一', '批量文档二']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  await page.goto('/docs');
+  await expect(page.getByRole('button', { name: '新建或导入' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '新建文档' })).toHaveCount(0);
+  await expect(page.getByLabel('导入文档')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '批量选择' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '新建或导入' }).click();
+  const createMenu = page.getByRole('menu');
+  await expect(createMenu.getByRole('menuitem', { name: '新建文档' })).toBeVisible();
+  await expect(createMenu.getByRole('menuitem', { name: '新建分组' })).toBeVisible();
+  await expect(createMenu.getByRole('menuitem', { name: '导入文档' })).toBeVisible();
+  await createMenu.getByRole('menuitem', { name: '批量选择' }).click();
+
+  await page.getByRole('checkbox', { name: '选择文档 批量文档一' }).check();
+  await page.getByRole('button', { name: '所选文档操作' }).click();
+  const batchMenu = page.getByRole('menu').last();
+  for (const name of ['移动到', '收藏', '导出', '移入回收站']) {
+    await expect(batchMenu.getByRole('menuitem', { name })).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '退出批量选择' }).click();
+  await expect(page.getByRole('button', { name: '新建或导入' })).toBeVisible();
+});
+
+test('moves documents between folders and document parents', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '移动目标', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folderId = ((await folderResponse.json()) as { id: string }).id;
+
+  const create = async (title: string) => {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string };
+  };
+  const parent = await create('移动父文档');
+  const child = await create('移动子文档');
+  const grandchild = await create('移动孙文档');
+
+  let response = await page.context().request.patch(`/api/documents/${parent.id}/folder`, {
+    data: { folderId, parentId: null },
+  });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ folderId, parentId: null });
+
+  response = await page.context().request.patch(`/api/documents/${child.id}/folder`, {
+    data: { folderId, parentId: parent.id },
+  });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ folderId, parentId: parent.id });
+
+  response = await page.context().request.patch(`/api/documents/${grandchild.id}/folder`, {
+    data: { folderId, parentId: child.id },
+  });
+  expect(response.status()).toBe(200);
+
+  response = await page.context().request.patch(`/api/documents/${parent.id}/folder`, {
+    data: { folderId, parentId: child.id },
+  });
+  expect(response.status()).toBe(409);
+  response = await page.context().request.patch(`/api/documents/${parent.id}/folder`, {
+    data: { folderId, parentId: parent.id },
+  });
+  expect(response.status()).toBe(409);
+
+  response = await page.context().request.post('/api/documents/batch', {
+    data: { ids: [parent.id], action: 'move', folderId },
+  });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ updatedCount: 1 });
+  expect(
+    await (await page.context().request.get(`/api/documents/${parent.id}`)).json(),
+  ).toMatchObject({ folderId, parentId: null });
+  expect(
+    await (await page.context().request.get(`/api/documents/${child.id}`)).json(),
+  ).toMatchObject({ folderId, parentId: parent.id });
+  response = await page.context().request.post('/api/documents/batch', {
+    data: { ids: [parent.id, child.id], action: 'move', folderId },
+  });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ updatedCount: 2 });
+  expect(
+    await (await page.context().request.get(`/api/documents/${parent.id}`)).json(),
+  ).toMatchObject({ folderId, parentId: null });
+  expect(
+    await (await page.context().request.get(`/api/documents/${child.id}`)).json(),
+  ).toMatchObject({ folderId, parentId: null });
+
+  await page.goto('/docs');
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('移动子文档')).toHaveCount(0);
+  await expect(page.locator('.swan-folder-row').filter({ hasText: '移动目标' })).toBeVisible();
+  await page.getByRole('button', { name: '分组操作 移动目标' }).click();
+  const renameItem = page.getByRole('menuitem', { name: '重命名' });
+  await renameItem.click();
+  await expect(page.getByRole('dialog', { name: '重命名分组' })).toBeVisible();
+});

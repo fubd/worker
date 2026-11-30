@@ -1,0 +1,334 @@
+import { expect, test } from '@playwright/test';
+
+import { isolateClient, registerByApi } from './workspace-helpers';
+
+test('creating a group preserves the current workspace tree', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const createdDirectory = await page.context().request.post('/api/documents', {
+    data: { title: '根目录文档', folderId: null },
+  });
+  expect(createdDirectory.status()).toBe(201);
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '已有分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folderId = ((await folderResponse.json()) as { id: string }).id;
+  const folderDocumentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '分组文档', folderId },
+  });
+  expect(folderDocumentResponse.status()).toBe(201);
+
+  await page.goto('/docs');
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await expect(page.locator('.swan-folder-row').filter({ hasText: '已有分组' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /(?:展开|收起) 分组 已有分组/ })).toBeVisible();
+  if (await page.getByRole('button', { name: '收起 分组 已有分组' }).count()) {
+    await page.getByRole('button', { name: '收起 分组 已有分组' }).click();
+  }
+  await expect(page.getByRole('button', { name: '展开 分组 已有分组' })).toBeVisible();
+  await page.locator('.swan-folder-row.is-root').filter({ hasText: '已有分组' }).click();
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await expect(
+    page.locator('.swan-sidebar-doc-item').filter({ hasText: '分组文档' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '收起 分组 已有分组' })).toBeVisible();
+  await page.getByRole('button', { name: '收起 分组 已有分组' }).click();
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('分组文档')).toHaveCount(0);
+  await page.locator('.swan-folder-row.is-root').filter({ hasText: '已有分组' }).click();
+  await expect(
+    page.locator('.swan-sidebar-doc-item').filter({ hasText: '分组文档' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: '全部文档' }).click();
+  await expect(page).not.toHaveURL(/[?&]folder=/);
+
+  await page.goto('/docs');
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await page.getByRole('button', { name: '新建或导入' }).click();
+  await page.getByRole('menuitem', { name: '新建分组' }).click();
+  await page.getByLabel('新分组名称').fill('项目资料');
+  const createdProjectFolder = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/folders' &&
+      response.status() === 201,
+  );
+  await page.getByRole('button', { name: '创建分组' }).click();
+  await createdProjectFolder;
+
+  await expect(page.getByText('分组已创建')).toBeVisible();
+  const projectFolder = page.locator('.swan-folder-tree-node').filter({
+    has: page.locator('.swan-folder-row .swan-overflow-text', { hasText: /^项目资料$/ }),
+  });
+  const projectFolderButton = projectFolder.locator('.swan-folder-row');
+  await expect(projectFolder.locator('.swan-overflow-text')).toHaveText('项目资料');
+  await expect(page.getByLabel('新分组名称')).toHaveCount(0);
+  await page.reload();
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  await expect(page.getByRole('button', { name: '收起 分组 已有分组' })).toBeVisible();
+  const reloaded = projectFolder;
+  await expect(reloaded.locator('.swan-overflow-text')).toHaveText('项目资料');
+  expect(await projectFolderButton.evaluate((element) => element.clientWidth)).toBeGreaterThan(32);
+  expect(
+    await projectFolderButton.evaluate(
+      (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+    ),
+  ).toBe(3);
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await page.getByRole('button', { name: '收起 分组 已有分组' }).click();
+  await expect(page.getByRole('button', { name: '展开 分组 已有分组' })).toBeVisible();
+  await page.getByRole('button', { name: '展开 分组 已有分组' }).click();
+  await expect(page.getByRole('button', { name: '收起 分组 已有分组' })).toBeVisible();
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await expect(page.locator('.swan-folder-row').filter({ hasText: '项目资料' })).toBeVisible();
+
+  await page.getByRole('button', { name: '在 已有分组 中新建' }).click();
+  const createdInFolder = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/documents' &&
+      response.status() === 201,
+  );
+  await page.getByRole('menuitem', { name: '新建文档' }).click();
+  const createdInFolderResponse = await createdInFolder;
+  const createdInFolderFolderId = (
+    (await createdInFolderResponse.json()) as {
+      folderId: string | null;
+    }
+  ).folderId;
+  expect(createdInFolderFolderId).toBe(folderId);
+  await expect(page.getByRole('textbox', { name: '文档正文' })).not.toHaveAttribute(
+    'aria-readonly',
+    'true',
+  );
+  await page.getByRole('textbox', { name: '无标题文档' }).fill('分组内新建文档');
+  await expect(page.getByText('已保存')).toBeVisible();
+  await page.locator('.swan-folder-row.is-root').filter({ hasText: '已有分组' }).click();
+  await expect(page).not.toHaveURL(new RegExp(`folder=${folderId}`));
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await expect(
+    page.locator('.swan-sidebar-root-documents').getByText('分组内新建文档'),
+  ).toHaveCount(0);
+
+  await page.locator('.swan-folder-row.is-root').filter({ hasText: '已有分组' }).click();
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await expect(
+    page.locator('.swan-sidebar-doc-item').filter({ hasText: '分组内新建文档' }),
+  ).toBeVisible();
+  const folderDocuments = await page.context().request.get(`/api/documents?folderId=${folderId}`);
+  expect(folderDocuments.status()).toBe(200);
+  expect(
+    ((await folderDocuments.json()) as { items: Array<{ title: string; folderId: string }> }).items,
+  ).toContainEqual(expect.objectContaining({ title: '分组内新建文档', folderId }));
+
+  await page.getByRole('button', { name: '分组操作 已有分组' }).click();
+  const parentMenu = page.getByRole('menu').filter({ hasText: '新建分组' });
+  await expect(parentMenu.getByRole('menuitem', { name: '重命名' })).toBeVisible();
+  await expect(parentMenu.getByRole('menuitem', { name: '删除' })).toBeVisible();
+  await parentMenu.getByRole('menuitem', { name: '新建分组' }).click();
+  await page.getByLabel('新分组名称').fill('子目录');
+  await page.getByRole('button', { name: '创建分组' }).click();
+  await expect(page.locator('.swan-folder-row').filter({ hasText: '子目录' })).toBeVisible();
+
+  await page.getByRole('button', { name: '分组操作 子目录' }).click();
+  await page.getByRole('menuitem', { name: '重命名' }).last().click();
+  await expect(page.getByRole('dialog', { name: '重命名分组' })).toBeVisible();
+  await page.getByLabel('名称').fill('重命名后的目录');
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(
+    page.locator('.swan-folder-row').filter({ hasText: '重命名后的目录' }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: '分组操作 重命名后的目录' }).click();
+  await page.getByRole('menuitem', { name: '删除' }).last().click();
+  await expect(
+    page.getByRole('dialog').filter({ hasText: '删除“重命名后的目录”？' }),
+  ).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: '删除“重命名后的目录”？' })
+    .getByRole('button', { name: /^删\s*除$/ })
+    .click();
+  await expect(page.locator('.swan-folder-row').filter({ hasText: '重命名后的目录' })).toHaveCount(
+    0,
+  );
+});
+
+test('creates and nests documents under existing documents', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await page.context().request.post('/api/documents', {
+    data: { title: '父文档', folderId: null },
+  });
+  expect(parent.status()).toBe(201);
+  const child = await page.context().request.post('/api/documents', {
+    data: {
+      title: '子文档',
+      folderId: null,
+      parentId: ((await parent.json()) as { id: string }).id,
+    },
+  });
+  expect(child.status()).toBe(201);
+
+  await page.goto('/docs');
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('父文档')).toBeVisible();
+  await expect(page.getByText('子文档')).toHaveCount(0);
+  await page.getByRole('button', { name: '展开子文档' }).click();
+  await expect(page.locator('.swan-document-children').getByText('子文档')).toBeVisible();
+  await page.getByRole('button', { name: '收起子文档' }).click();
+  await expect(page.locator('.swan-document-children')).toHaveCount(0);
+
+  await page.getByRole('button', { name: '更多操作 父文档' }).click();
+  const menu = page.getByRole('menu').filter({ hasText: '新建子文档' });
+  await menu.getByRole('menuitem', { name: '新建子文档' }).click();
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}/);
+  await expect(page.getByPlaceholder('无标题文档')).toBeVisible();
+});
+
+test('keeps document list order stable while browsing documents', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const titles = ['第一份文档', '第二份文档', '第三份文档'];
+  const rankedTitles = [...titles].reverse();
+  for (const title of rankedTitles) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  const initialList = await page.context().request.get('/api/documents?sort=edited');
+  expect(initialList.status()).toBe(200);
+  const initialOrder = (
+    (await initialList.json()) as { items: Array<{ id: string; title: string }> }
+  ).items.map((document) => document.id);
+  expect(initialOrder).toHaveLength(3);
+
+  await page.goto('/docs');
+  await page.waitForTimeout(25);
+  const rows = page.locator(
+    '.swan-sidebar-root-documents button.swan-sidebar-doc, .swan-sidebar-doc-list button.swan-sidebar-doc',
+  );
+  await expect(rows).toHaveCount(3);
+  const titlesInOrder = async () =>
+    await rows.evaluateAll((items) => items.map((item) => item.textContent));
+  const orderBefore = await titlesInOrder();
+  const rowTitles = await rows.evaluateAll((items) =>
+    items.map((item) => item.textContent?.match(/^(.*?)\d\d\/\d\d\s/)?.[1] ?? ''),
+  );
+  expect([...rowTitles].sort()).toEqual([...titles].sort());
+
+  for (const index of [0, 2, 1]) {
+    const title = rowTitles[index];
+    const row = rows.filter({ hasText: title });
+    await row.click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(row).toHaveClass(/is-selected/);
+    await expect.poll(titlesInOrder).toEqual(orderBefore);
+  }
+
+  const editedList = await page.context().request.get('/api/documents?sort=edited');
+  expect(editedList.status()).toBe(200);
+  expect(
+    ((await editedList.json()) as { items: Array<{ id: string }> }).items.map(
+      (document) => document.id,
+    ),
+  ).toEqual(initialOrder);
+
+  const recentList = await page.context().request.get('/api/documents?recent=1&sort=activity');
+  expect(recentList.status()).toBe(200);
+  const recentItems = (
+    (await recentList.json()) as { items: Array<{ lastViewedAt: string | null }> }
+  ).items;
+  expect(recentItems).toHaveLength(3);
+  expect(recentItems.every((document) => document.lastViewedAt !== null)).toBe(true);
+
+  await page.getByRole('link', { name: '最近浏览' }).click();
+  const recentRows = page.locator('.swan-sidebar-doc-list .swan-sidebar-doc');
+  await expect(recentRows).toHaveCount(3);
+  await expect(recentRows.first()).toHaveClass(/is-selected/);
+});
+
+test('keeps list order stable while editing and loads one document on switch', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  for (const title of ['第一份文档', '第二份文档', '第三份文档']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  const initialDocuments = await page.context().request.get('/api/documents?sort=edited');
+  expect(initialDocuments.status()).toBe(200);
+  const initialItems = (
+    (await initialDocuments.json()) as {
+      items: Array<{ id: string; title: string; parentId: string | null }>;
+    }
+  ).items;
+  const initialDocument = initialItems.find((item) => item.parentId === null)!;
+  const initialDocumentId = initialDocument.id;
+  await page.goto(`/docs/${initialDocumentId}`);
+  const rows = page.locator('.swan-sidebar-root-documents .swan-sidebar-doc');
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: initialDocument.title })).toBeVisible();
+  const order = async () =>
+    rows.evaluateAll((items) =>
+      items.map((item) => item.textContent?.match(/^(.*?)\d\d\/\d\d\s/)?.[1]),
+    );
+  await rows.filter({ hasText: initialDocument.title }).click();
+  await expect(page.getByRole('heading', { name: initialDocument.title })).toBeVisible();
+  const orderBefore = await order();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('textbox', { name: '文档正文' }).fill('验证保存不会改变列表顺序。');
+  await expect(page.getByText('已保存')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toContainText(
+    '验证保存不会改变列表顺序。',
+  );
+  await expect.poll(order).toEqual(orderBefore);
+  await page.reload();
+  await expect(page.getByRole('button', { name: '完成', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toContainText(
+    '验证保存不会改变列表顺序。',
+  );
+
+  const documentRequests: Array<{ path: string; preview: boolean }> = [];
+  const listRequests: string[] = [];
+  const onRequest = (request: { method(): string; url(): string }) => {
+    const url = new URL(request.url());
+    if (request.method() !== 'GET') return;
+    if (/^\/api\/documents\/[A-Za-z0-9]{24}$/.test(url.pathname)) {
+      documentRequests.push({
+        path: url.pathname,
+        preview: url.searchParams.get('preview') === '1',
+      });
+    }
+    if (url.pathname === '/api/documents' || url.pathname === '/api/folders')
+      listRequests.push(url.pathname);
+  };
+  const secondRow = rows.filter({ hasText: '第二份文档' });
+  await secondRow.click();
+  await expect(page.getByRole('heading', { name: '第二份文档' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toBeVisible();
+  page.on('request', onRequest);
+  const startedAt = performance.now();
+  await rows.filter({ hasText: initialDocument.title }).click();
+  await expect(page.getByRole('button', { name: '完成', exact: true })).toBeVisible();
+  const switchDuration = performance.now() - startedAt;
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toContainText(
+    '验证保存不会改变列表顺序。',
+  );
+  page.off('request', onRequest);
+  expect(documentRequests).toHaveLength(1);
+  expect(documentRequests[0].path).toMatch(/^\/api\/documents\/[A-Za-z0-9]{24}$/);
+  expect(documentRequests.every((document) => !document.preview)).toBe(true);
+  expect(listRequests).toEqual([]);
+  expect(await order()).toEqual(orderBefore);
+  expect(switchDuration).toBeLessThan(1500);
+  console.log(`DOCUMENT_SWITCH_MS=${Math.round(switchDuration)}`);
+});
