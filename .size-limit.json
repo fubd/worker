@@ -5,7 +5,12 @@
     "limit": "14 kB"
   },
   {
-    "name": "docs route",
+    "name": "docs page",
+    "path": "dist/static/js/async/docs-page.*.mjs",
+    "limit": "25 kB"
+  },
+  {
+    "name": "other async chunks",
     "path": [
       "dist/static/js/async/*.mjs",
       "!dist/static/js/async/share-page.*.mjs",
@@ -15,9 +20,34 @@
       "!dist/static/js/async/document-import.*.mjs",
       "!dist/static/js/async/document-import-parser.*.mjs",
       "!dist/static/js/async/document-attachments.*.mjs",
-      "!dist/static/js/async/batch-export.*.mjs"
+      "!dist/static/js/async/batch-export.*.mjs",
+      "!dist/static/js/async/docs-page.*.mjs",
+      "!dist/static/js/async/document-editor.*.mjs",
+      "!dist/static/js/async/document-editor-vendor.*.mjs",
+      "!dist/static/js/async/document-history.*.mjs",
+      "!dist/static/js/async/document-export.*.mjs"
     ],
-    "limit": "218 kB"
+    "limit": "100 kB"
+  },
+  {
+    "name": "document editor",
+    "path": "dist/static/js/async/document-editor.*.mjs",
+    "limit": "6 kB"
+  },
+  {
+    "name": "document editor vendor",
+    "path": "dist/static/js/async/document-editor-vendor.*.mjs",
+    "limit": "105 kB"
+  },
+  {
+    "name": "document history",
+    "path": "dist/static/js/async/document-history.*.mjs",
+    "limit": "3 kB"
+  },
+  {
+    "name": "document export",
+    "path": "dist/static/js/async/document-export.*.mjs",
+    "limit": "5 kB"
   },
   {
     "name": "document import",
