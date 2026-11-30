@@ -154,11 +154,23 @@ for (const [source, destination] of [
 
 const files = walk(OUT);
 let checkedRefs = 0;
+let foundDocsRoute = false;
+let foundEditorRuntime = false;
 
 for (const file of files) {
   if (!TEXT_EXTENSIONS.has(extname(file))) continue;
   const content = readFileSync(file, 'utf8');
   const name = relative(OUT, file);
+
+  if (extname(file) === '.mjs') {
+    const hasDocsWorkspace = content.includes('swan-workspace');
+    const hasEditorRuntime = content.includes('ProseMirror') || content.includes('tiptap');
+    if (hasDocsWorkspace && hasEditorRuntime) {
+      throw new Error(`${name} still bundles the editor runtime into the docs route`);
+    }
+    foundDocsRoute ||= hasDocsWorkspace;
+    foundEditorRuntime ||= hasEditorRuntime;
+  }
 
   for (const origin of FORBIDDEN) {
     if (content.includes(origin)) {
@@ -176,6 +188,10 @@ for (const file of files) {
     }
     checkedRefs += 1;
   }
+}
+
+if (!foundDocsRoute || !foundEditorRuntime) {
+  throw new Error('the docs route and lazy editor runtime were not emitted as separate chunks');
 }
 
 console.log(`[vercel] verified ${checkedRefs} local static references`);

@@ -6,7 +6,6 @@ import {
   Clock3,
   Copy,
   FileDown,
-  Folder,
   Info,
   Link2,
   Link2Off,
@@ -20,9 +19,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import Placeholder from '@tiptap/extension-placeholder';
-import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
+import type { Editor, JSONContent } from '@tiptap/react';
 import {
   Navigate,
   useLoaderData,
@@ -38,14 +35,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import FolderDialog from '../components/FolderDialog';
 import { sortDocumentSummaries } from '../document-order';
-import {
-  DocumentOutline,
-  DocumentSkeleton,
-  DocumentTitleInput,
-  EditorCharacterCount,
-  EditorToolbar,
-  SaveStatus,
-} from '../components/docs/DocsEditor';
+import { DocumentSkeleton, SaveStatus } from '../components/docs/DocsEditor';
 import { OverflowText } from '../components/OverflowText';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { emptyDocsRouteData, loadDocsRouteData, type DocsRouteData } from '../docs-loader';
@@ -57,7 +47,6 @@ import {
   isFolderInSubtree,
 } from '../folder-utils';
 import {
-  formatUpdatedAt,
   parseDocumentView,
   type DocumentMode,
   type DocumentView,
@@ -116,6 +105,7 @@ const CommandPalette = lazy(() =>
     }),
   ),
 );
+const DocsEditorRuntime = lazy(() => import('../components/docs/DocsEditorRuntime'));
 
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 type ActiveDocumentLoader = {
@@ -397,6 +387,8 @@ function DocsPageContent() {
   const selectingDocumentRef = useRef(false);
   const activeDocumentLoaderRef = useRef<ActiveDocumentLoader | null>(null);
   const editorRef = useRef<Editor | null>(null);
+  const editorRuntimeIdRef = useRef<symbol | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const titleRef = useRef('');
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
@@ -643,31 +635,18 @@ function DocsPageContent() {
   };
   markDirtyRef.current = markDirty;
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      Placeholder.configure({
-        placeholder: '开始写点什么，内容会自动保存。',
-      }),
-    ],
-    content: pendingContent ?? EMPTY_CONTENT,
-    immediatelyRender: false,
-    onDestroy: () => {
-      editorRef.current = null;
-    },
-    shouldRerenderOnTransaction: false,
-    editorProps: {
-      attributes: {
-        class: 'swan-prosemirror',
-        role: 'textbox',
-        'aria-label': '文档正文',
-        spellcheck: 'false',
-      },
-    },
-    onUpdate: () => markDirty(),
-  });
-
-  editorRef.current = editor;
+  const handleEditorReady = useCallback((nextEditor: Editor | null, runtimeId: symbol) => {
+    if (nextEditor) {
+      editorRuntimeIdRef.current = runtimeId;
+      editorRef.current = nextEditor;
+      setEditor((current) => (current === nextEditor ? current : nextEditor));
+      return;
+    }
+    if (editorRuntimeIdRef.current !== runtimeId) return;
+    editorRuntimeIdRef.current = null;
+    editorRef.current = null;
+    setEditor(null);
+  }, []);
 
   useEffect(() => {
     activeIdRef.current = activeId;
@@ -683,12 +662,6 @@ function DocsPageContent() {
       documentChildrenActivityRef.current.set(activeIdRef.current, Date.now());
     }
   }, [editor, pendingContent]);
-
-  useEffect(() => {
-    if (!editor) return;
-    editor.setEditable(documentMode === 'edit', false);
-    editor.view.dom.setAttribute('aria-readonly', String(documentMode !== 'edit'));
-  }, [documentMode, editor]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -1121,6 +1094,7 @@ function DocsPageContent() {
       setSaveState('idle');
       hydratedDocumentRef.current = { id: document.id, data: document };
       pendingContentDocumentIdRef.current = document.id;
+      setPendingContent(document.content as JSONContent);
       const next = new URLSearchParams(searchParams);
       next.delete('view');
       next.delete('q');
@@ -2594,7 +2568,7 @@ function DocsPageContent() {
               <span>恢复后会重新出现在全部文档中。</span>
             </div>
           </div>
-        ) : !editor || documentLoadingVisible ? (
+        ) : documentLoadingVisible ? (
           <DocumentSkeleton />
         ) : !activeDocument ? (
           <div className="swan-workspace-empty">
@@ -2625,62 +2599,22 @@ function DocsPageContent() {
             </div>
           </div>
         ) : (
-          <div
-            className={
-              documentPending || reloadingActiveDocument
-                ? 'swan-editor-canvas is-document-switching'
-                : 'swan-editor-canvas'
-            }
-            aria-busy={documentPending || reloadingActiveDocument || undefined}
-          >
-            <div className="swan-editor-stage">
-              <aside className="swan-editor-margin">
-                <span>DOCUMENT</span>
-                <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
-                <span>第 {activeDocument.version} 版</span>
-                <span>
-                  <EditorCharacterCount editor={editor} /> 字
-                </span>
-              </aside>
-
-              <article className={`swan-editor-page is-${documentMode}-mode`}>
-                <span className="swan-editor-kicker">私人笔记 · 写作</span>
-                <DocumentTitleInput
-                  key={activeDocument.id}
-                  value={editorTitle}
-                  mode={documentMode}
-                  autoFocus={createdDocumentIdRef.current === activeDocument.id}
-                  onChange={handleTitleChange}
-                />
-                <div className="swan-editor-submeta">
-                  <span>{documentMode === 'edit' ? '更改会自动保存' : '最近更新'}</span>
-                  <span>
-                    {documentMode === 'edit' ? '最近保存 ' : ''}
-                    {formatUpdatedAt(activeDocument.updatedAt)}
-                  </span>
-                  <span className="swan-doc-folder">
-                    <Folder aria-hidden="true" size={13} strokeWidth={1.8} />
-                    <span className="swan-doc-folder-value">
-                      <OverflowText text={activeFolderName} className="swan-doc-folder-label" />
-                    </span>
-                  </span>
-                </div>
-
-                {documentMode === 'edit' && <EditorToolbar editor={editor} />}
-                <div className="swan-tiptap">
-                  <EditorContent editor={editor} />
-                </div>
-                <div className="swan-editor-meta">
-                  <span>
-                    <EditorCharacterCount editor={editor} /> 字
-                  </span>
-                  <span>V{activeDocument.version}</span>
-                </div>
-              </article>
-
-              <DocumentOutline editor={editor} />
-            </div>
-          </div>
+          <Suspense fallback={<DocumentSkeleton />}>
+            <DocsEditorRuntime
+              key={activeDocument.id}
+              activeDocument={activeDocument}
+              activeFolderName={activeFolderName}
+              autoFocusTitle={createdDocumentIdRef.current === activeDocument.id}
+              content={pendingContent}
+              documentMode={documentMode}
+              documentPending={documentPending}
+              editorTitle={editorTitle}
+              reloadingActiveDocument={reloadingActiveDocument}
+              onEditorReady={handleEditorReady}
+              onTitleChange={handleTitleChange}
+              onUpdate={markDirty}
+            />
+          </Suspense>
         )}
       </main>
 
