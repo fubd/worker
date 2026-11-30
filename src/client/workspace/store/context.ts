@@ -23,23 +23,6 @@ export const EDITOR_MODE_STORAGE_KEY = 'swan:document-modes';
 const SAVE_DELAY_MS = 900;
 export const SEARCH_DELAY_MS = 240;
 
-function loadDocumentModes(): Partial<Record<PublicId, 'edit'>> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const stored = JSON.parse(
-      window.sessionStorage.getItem(EDITOR_MODE_STORAGE_KEY) ?? '{}',
-    ) as Record<string, unknown> | null;
-    if (!stored || typeof stored !== 'object') return {};
-    return Object.fromEntries(
-      Object.entries(stored).filter(
-        (entry): entry is [PublicId, 'edit'] => isPublicId(entry[0]) && entry[1] === 'edit',
-      ),
-    );
-  } catch {
-    return {};
-  }
-}
-
 export function initialData(
   initial: DocsRouteData | undefined,
   urlActiveId: PublicId | null,
@@ -57,7 +40,7 @@ export function initialData(
     pendingContent: document
       ? { docId: document.id, content: document.content as JSONContent }
       : null,
-    documentModes: loadDocumentModes(),
+    documentModes: {},
     createdDocumentId: null,
     requestId: 0,
     selectingDocument: false,

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { DocsRouteData } from '../docs-loader';
 import type { DocumentMode } from '../workspace-utils';
@@ -18,6 +19,22 @@ export type {
   WorkspaceRuntime,
   WorkspaceState,
 } from './store/types';
+
+function createMemoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() {
+      return values.size;
+    },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => void values.delete(key),
+    setItem: (key, value) => void values.set(key, value),
+  };
+}
+
+const memoryStorage = typeof window === 'undefined' ? createMemoryStorage() : window.sessionStorage;
 
 export function createWorkspace() {
   const runtime: WorkspaceRuntime = {
@@ -40,32 +57,42 @@ export function createWorkspace() {
     childrenActivity: new Map(),
   };
 
-  const useStore = create<WorkspaceState>()((set, get) => {
-    const helpers = createStoreHelpers(set, get, runtime);
-    const ctx = { set, get, runtime, helpers };
-    return {
-      ...initialData(undefined, null),
+  const useStore = create<WorkspaceState>()(
+    persist(
+      (set, get) => {
+        const helpers = createStoreHelpers(set, get, runtime);
+        const ctx = { set, get, runtime, helpers };
+        return {
+          ...initialData(undefined, null),
 
-      patch: (partial) => set(partial),
+          patch: (partial) => set(partial),
 
-      setEditor: (editor, runtimeId) => {
-        if (editor) {
-          runtime.editorRuntimeId = runtimeId;
-          set({ editor });
-          return;
-        }
-        if (runtime.editorRuntimeId !== runtimeId) return;
-        runtime.editorRuntimeId = null;
-        set({ editor: null });
+          setEditor: (editor, runtimeId) => {
+            if (editor) {
+              runtime.editorRuntimeId = runtimeId;
+              set({ editor });
+              return;
+            }
+            if (runtime.editorRuntimeId !== runtimeId) return;
+            runtime.editorRuntimeId = null;
+            set({ editor: null });
+          },
+
+          ...createDocumentsSlice(ctx),
+          ...createSaveSlice(ctx),
+          ...createCrudSlice(ctx),
+          ...createBatchSlice(ctx),
+          ...createFoldersSlice(ctx),
+        };
       },
-
-      ...createDocumentsSlice(ctx),
-      ...createSaveSlice(ctx),
-      ...createCrudSlice(ctx),
-      ...createBatchSlice(ctx),
-      ...createFoldersSlice(ctx),
-    };
-  });
+      {
+        name: EDITOR_MODE_STORAGE_KEY,
+        storage: createJSONStorage(() => memoryStorage),
+        partialize: (state) => ({ documentModes: state.documentModes }),
+        version: 1,
+      },
+    ),
+  );
 
   const reset = (initial?: DocsRouteData, urlActiveId: PublicId | null = null) => {
     clearTimeout(runtime.saveTimer ?? undefined);
@@ -79,17 +106,10 @@ export function createWorkspace() {
       searchTimer: null,
     });
     runtime.childrenActivity = new Map();
-    useStore.setState(initialData(initial, urlActiveId));
+    // 编辑模式由 persist 从会话存储水合，重置状态时保留
+    const documentModes = useStore.getState().documentModes;
+    useStore.setState({ ...initialData(initial, urlActiveId), documentModes });
   };
-
-  useStore.subscribe((state, previous) => {
-    if (state.documentModes === previous.documentModes) return;
-    try {
-      window.sessionStorage.setItem(EDITOR_MODE_STORAGE_KEY, JSON.stringify(state.documentModes));
-    } catch {
-      // 会话存储不可用时，当前页面的编辑模式仍然有效
-    }
-  });
 
   return { useStore, runtime, reset };
 }

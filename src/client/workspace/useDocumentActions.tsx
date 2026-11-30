@@ -1,4 +1,5 @@
 import { App, Button, type MenuProps } from 'antd';
+import { useShallow } from 'zustand/react/shallow';
 import {
   ClipboardCopy,
   Clock3,
@@ -27,7 +28,27 @@ import type { DocumentSummary } from '@/shared/types';
 
 export function useDocumentActions() {
   const { message, modal, notification } = App.useApp();
-  const ws = useWorkspaceStore();
+  const ws = useWorkspaceStore(
+    useShallow((state) => ({
+      activeDocument: state.activeDocument,
+      editor: state.editor,
+      editorTitle: state.editorTitle,
+      batchBusy: state.batchBusy,
+      deletingDocumentId: state.deletingDocumentId,
+      purgingId: state.purgingId,
+      batchDeleteDocuments: state.batchDeleteDocuments,
+      copyShareLink: state.copyShareLink,
+      createShareLink: state.createShareLink,
+      deleteDocument: state.deleteDocument,
+      duplicateDocument: state.duplicateDocument,
+      patch: state.patch,
+      permanentlyDeleteDocument: state.permanentlyDeleteDocument,
+      restoreBatchDocuments: state.restoreBatchDocuments,
+      revokeShareLink: state.revokeShareLink,
+      toggleFavorite: state.toggleFavorite,
+      togglePinned: state.togglePinned,
+    })),
+  );
   const { activeDocument, editor, editorTitle } = ws;
 
   const requestDeleteDocument = (document: Pick<DocumentSummary, 'id' | 'title'>) => {

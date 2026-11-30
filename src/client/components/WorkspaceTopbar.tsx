@@ -1,6 +1,8 @@
 import { Button, Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, Menu, MoreVertical, Pin, Star } from 'lucide-react';
 
+import { useShallow } from 'zustand/react/shallow';
+
 import { SaveStatus } from './docs/DocsEditor';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
@@ -41,7 +43,18 @@ export function WorkspaceTopbar({
     selectFolder,
     toggleFavorite,
     togglePinned,
-  } = useWorkspaceStore();
+  } = useWorkspaceStore(
+    useShallow((state) => ({
+      enterEditMode: state.enterEditMode,
+      finishEditing: state.finishEditing,
+      patch: state.patch,
+      reloadActiveDocument: state.reloadActiveDocument,
+      saveDocument: state.saveDocument,
+      selectFolder: state.selectFolder,
+      toggleFavorite: state.toggleFavorite,
+      togglePinned: state.togglePinned,
+    })),
+  );
 
   return (
     <header className="swan-workspace-topbar">
