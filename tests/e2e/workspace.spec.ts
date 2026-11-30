@@ -827,3 +827,41 @@ test('typing right after creating a document keeps the typed title', async ({ pa
   await page.waitForTimeout(1500);
   await expect(title).toHaveValue('新建后立刻输入的标题');
 });
+
+test('typing right after importing a document edits the imported one and keeps the title', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  // 导入前先打开一篇文档：导入后必须切到新文档，输入不能落到旧文档上
+  const existing = await page.context().request.post('/api/documents', {
+    data: { title: '导入前的文档', folderId: null },
+  });
+  expect(existing.status()).toBe(201);
+  await page.goto('/docs');
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  const beforeImportUrl = page.url();
+  await page.getByRole('button', { name: '新建或导入' }).click();
+  await page.getByRole('menuitem', { name: '导入文档' }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: '导入笔记.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('导入的正文段落'),
+  });
+  await page.getByRole('button', { name: '导入并打开' }).click();
+
+  const title = page.getByRole('textbox', { name: '无标题文档' });
+  await expect(title).toHaveValue('导入笔记');
+  await title.fill('导入后立刻输入的标题');
+  await expect(page.getByText('已保存')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(title).toHaveValue('导入后立刻输入的标题');
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  expect(page.url()).not.toBe(beforeImportUrl);
+  await expect(page.locator('.swan-prosemirror')).toContainText('导入的正文段落');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: '无标题文档' })).toHaveValue(
+    '导入后立刻输入的标题',
+  );
+  await expect(page.locator('.swan-prosemirror')).toContainText('导入的正文段落');
+});
