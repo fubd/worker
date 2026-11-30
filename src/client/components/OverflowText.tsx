@@ -1,15 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Tooltip } from 'antd';
 
-export function OverflowText({
-  text,
-  className,
-  onOverflowChange,
-}: {
-  text: string;
-  className?: string;
-  onOverflowChange?: (overflowing: boolean) => void;
-}) {
+export function OverflowText({ text, className }: { text: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [overflowing, setOverflowing] = useState(false);
 
@@ -29,10 +21,6 @@ export function OverflowText({
       observer.disconnect();
     };
   }, [text]);
-
-  useEffect(() => {
-    onOverflowChange?.(overflowing);
-  }, [onOverflowChange, overflowing]);
 
   return (
     <Tooltip
