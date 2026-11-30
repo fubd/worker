@@ -12,6 +12,7 @@ import {
   Redo2,
   Undo2,
 } from 'lucide-react';
+import CharacterCount from '@tiptap/extension-character-count';
 import Placeholder from '@tiptap/extension-placeholder';
 import {
   EditorContent,
@@ -74,6 +75,7 @@ export default function DocsEditorRuntime({
   const editor = useEditor({
     extensions: [
       StarterKit,
+      CharacterCount,
       Placeholder.configure({
         placeholder: '开始写点什么，内容会自动保存。',
       }),
@@ -165,7 +167,7 @@ export default function DocsEditorRuntime({
 function EditorCharacterCount({ editor }: { editor: Editor }) {
   return useEditorState({
     editor,
-    selector: ({ editor: currentEditor }) => currentEditor.getText().trim().length,
+    selector: ({ editor: currentEditor }) => currentEditor.storage.characterCount.characters(),
   });
 }
 
