@@ -3,6 +3,10 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # 纯文档提交不部署（README/AGENTS/docs）；混有代码的提交仍会完整执行
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 # 同一分支只跑一个部署，新提交会取消还在跑的旧任务
@@ -26,11 +30,43 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # [skip-e2e] 校验需要用 github.event.before 做 diff，浅克隆拿不到该提交
+          fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+
+      # 显式逃生口：提交信息包含 [skip-e2e] 时跳过 E2E，但仅当本次推送的变更
+      # 全部是文档/测试/CI 配置；否则直接失败，避免误跳过集成门禁。
+      - name: Evaluate E2E skip
+        id: e2e-skip
+        shell: bash
+        run: |
+          set -euo pipefail
+          message="$(git log -1 --pretty=%B)"
+          if [[ "$message" != *"[skip-e2e]"* ]]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.before }}"
+          if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::[skip-e2e] 无法确定基线提交，仍执行 E2E"
+            exit 0
+          fi
+          files="$(git diff --name-only "$base" HEAD)"
+          disallowed="$(printf '%s\n' "$files" | grep -Ev '^(docs/|tests/|\.github/|.*\.md$)' || true)"
+          if [[ -n "$disallowed" ]]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "::error::[skip-e2e] 未生效：本次推送包含非文档/测试/CI 文件："
+            printf '%s\n' "$disallowed"
+            exit 1
+          fi
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::[skip-e2e] 生效：本次推送仅含文档/测试/CI 变更"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -55,6 +91,7 @@ jobs:
         run: bun run build
 
       - name: E2E tests
+        if: steps.e2e-skip.outputs.skip != 'true'
         run: bun run test:e2e
 
       - name: Bundle budgets
