@@ -130,6 +130,9 @@ if (!config.redirects?.some((item) => item.source === '/todos' && item.destinati
 if (!config.redirects?.some((item) => item.source === '/about' && item.destination === '/')) {
   throw new Error('/about is missing its homepage redirect');
 }
+if (!config.redirects?.some((item) => item.source === '/index.html' && item.destination === '/')) {
+  throw new Error('/index.html is missing its homepage redirect');
+}
 for (const [source, destination] of [
   ['/login', '/_home/login.html'],
   ['/docs', '/_home/docs.html'],

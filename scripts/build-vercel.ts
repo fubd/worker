@@ -90,6 +90,7 @@ const config = {
   redirects: [
     { source: '/todos', destination: '/docs', permanent: false },
     { source: '/about', destination: '/', permanent: false },
+    { source: '/index.html', destination: '/', permanent: false },
   ],
   rewrites: [
     { source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` },
