@@ -10,7 +10,7 @@ async function isolateClient(page: Page): Promise<void> {
   const octet = () => Math.floor(Math.random() * 250) + 1;
   await page.context().setExtraHTTPHeaders({
     'cf-connecting-ip': `10.${octet()}.${octet()}.${octet()}`,
-    'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}`,
+    'x-real-ip': `10.${octet()}.${octet()}.${octet()}`,
   });
 }
 

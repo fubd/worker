@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { clientIpFromHeaders } from '../client-ip';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import * as oauth from 'oauth4webapi';
 
@@ -103,11 +104,7 @@ function authDomain(c: Context<AppEnv>): string | null {
 }
 
 function clientIp(c: Context<AppEnv>): string {
-  return (
-    c.req.header('cf-connecting-ip') ??
-    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'unknown'
-  );
+  return clientIpFromHeaders(c.req.raw.headers);
 }
 
 function oauthCookieOptions(c: Context<AppEnv>) {

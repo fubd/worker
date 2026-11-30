@@ -7,6 +7,7 @@ import {
   PUBLIC_READS_PER_MINUTE,
 } from '../shared/limits';
 import { hashRateLimitKey } from './auth/password';
+import { clientIpFromHeaders } from './client-ip';
 import type { AppEnv } from './types';
 
 export interface RateLimitPolicy {
@@ -119,10 +120,7 @@ function createPublicRateLimitMiddleware(
   policy: Omit<RateLimitPolicy, 'key'> & { name: string },
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const clientIp =
-      c.req.header('cf-connecting-ip') ??
-      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
-      'unknown';
+    const clientIp = clientIpFromHeaders(c.req.raw.headers);
     const result = await consumeRateLimit(c.env.DB, `ip:${clientIp}`, {
       key: policy.name,
       limit: policy.limit,
