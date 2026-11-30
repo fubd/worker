@@ -1,24 +1,5 @@
-/**
- * Worker 运行环境绑定（与 wrangler.jsonc 中一一对应）
- */
-export interface Env {
-  /** D1 数据库 */
-  DB: D1Database;
-  /** 文档附件对象存储 */
-  ATTACHMENTS: R2Bucket;
-  /** 站点公开地址，用于 OAuth 回调和登录后跳转 */
-  PUBLIC_ORIGIN?: string;
-  /** Google OAuth 客户端 */
-  GOOGLE_ID?: string;
-  GOOGLE_SECRET?: string;
-  /** GitHub OAuth App */
-  GITHUB_ID?: string;
-  GITHUB_SECRET?: string;
-  /** 历史所有者邮箱，仅用于首次登录时接管 owner_id 为空的旧文档 */
-  OWNER_EMAIL?: string;
-  /** 环境标识，可在 wrangler.jsonc 的 vars 里覆盖 */
-  ENVIRONMENT?: string;
-}
+/** 绑定类型由 `wrangler types --include-runtime=false` 生成，避免与 wrangler.jsonc 漂移 */
+export type Env = Cloudflare.Env;
 
 export type AppEnv = {
   Bindings: Env;

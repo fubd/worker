@@ -13,6 +13,7 @@
     "build:static": "NODE_ENV=production bun scripts/build-static.ts",
     "build:vercel": "bun scripts/build-vercel.ts",
     "verify:vercel": "bun scripts/verify-vercel-assets.ts",
+    "types": "wrangler types --include-runtime=false",
     "perf:api": "bun scripts/perf-probe.ts",
     "perf:budget": "size-limit",
     "perf:lighthouse": "bun node_modules/@lhci/cli/src/cli.js autorun",
@@ -35,6 +36,7 @@
   },
   "dependencies": {
     "@ant-design/cssinjs": "^2.1.2",
+    "@tiptap/extension-character-count": "^3.35.1",
     "@tiptap/extension-placeholder": "^3.35.0",
     "@tiptap/html": "^3.35.0",
     "@tiptap/react": "^3.35.0",
