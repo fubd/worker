@@ -113,8 +113,12 @@ test('home and direct document links keep the active login', async ({ page }) =>
   await page.getByLabel('确认密码').fill('Playwright-pass-2026');
   await page.getByRole('button', { name: '创建并进入' }).click();
   await expect(page).toHaveURL(DOCS_URL);
-  await createDocumentFromSidebar(page);
-  const documentUrl = new URL(page.url()).pathname;
+  // 这条用例验证的是登录态；从侧栏新建会以编辑态打开并记进 sessionStorage，刷新后就没有标题元素
+  const created = await page.context().request.post('/api/documents', {
+    data: { title: '无标题文档', folderId: null },
+  });
+  expect(created.status()).toBe(201);
+  const documentUrl = `/docs/${((await created.json()) as { id: string }).id}`;
 
   await page.goto('/');
   await expect(page.locator('.swan-public-login')).toHaveText('进入文档');
