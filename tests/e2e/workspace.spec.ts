@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const DOCS_URL = /\/docs(?:\/[A-Za-z0-9]{24})?(?:\?|$)/;
+
 function uniqueUsername(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`.slice(0, 32);
 }
@@ -74,7 +76,7 @@ test('registers through the UI, edits, saves, and reloads a document', async ({ 
   await page.getByLabel('确认密码').fill(password);
   await page.getByRole('button', { name: '创建并进入' }).click();
 
-  await expect(page).toHaveURL(/\/docs(?:\?|$)/);
+  await expect(page).toHaveURL(DOCS_URL);
   await createDocumentFromSidebar(page);
   await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}/);
 
@@ -110,14 +112,14 @@ test('home and direct document links keep the active login', async ({ page }) =>
   await page.getByLabel('密码', { exact: true }).fill('Playwright-pass-2026');
   await page.getByLabel('确认密码').fill('Playwright-pass-2026');
   await page.getByRole('button', { name: '创建并进入' }).click();
-  await expect(page).toHaveURL(/\/docs(?:\?|$)/);
+  await expect(page).toHaveURL(DOCS_URL);
   await createDocumentFromSidebar(page);
   const documentUrl = new URL(page.url()).pathname;
 
   await page.goto('/');
   await expect(page.locator('.swan-public-login')).toHaveText('进入文档');
   await page.locator('.swan-home-actions').getByRole('link', { name: '进入文档' }).click();
-  await expect(page).toHaveURL(/\/docs(?:\?|$)/);
+  await expect(page).toHaveURL(DOCS_URL);
   await expect(page.getByRole('button', { name: '新建或导入' })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
 
