@@ -94,6 +94,8 @@ jobs:
       - name: E2E tests
         if: steps.e2e-skip.outputs.skip != 'true'
         run: bun run test:e2e
+        env:
+          RUN_FULL_STATIC_BUILD: '1'
 
       - name: Bundle budgets
         run: bun run perf:budget

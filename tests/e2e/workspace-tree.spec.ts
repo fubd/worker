@@ -83,6 +83,27 @@ test('creating a group preserves the current workspace tree', async ({ page }) =
   await expect(page.getByRole('button', { name: '收起 分组 已有分组' })).toBeVisible();
   await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
   await expect(page.locator('.swan-folder-row').filter({ hasText: '项目资料' })).toBeVisible();
+});
+
+test('creates documents and child groups inside a group', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const createdDirectory = await page.context().request.post('/api/documents', {
+    data: { title: '根目录文档', folderId: null },
+  });
+  expect(createdDirectory.status()).toBe(201);
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '已有分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folderId = ((await folderResponse.json()) as { id: string }).id;
+
+  await page.goto('/docs');
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
+  await page.locator('.swan-folder-row.is-root').filter({ hasText: '已有分组' }).click();
+  await expect(page.getByRole('button', { name: '在 已有分组 中新建' })).toBeVisible();
 
   await page.getByRole('button', { name: '在 已有分组 中新建' }).click();
   const createdInFolder = page.waitForResponse(
@@ -354,9 +375,13 @@ test('keeps document topbar actions mounted while switching', async ({ page }) =
   await expect(actions).toBeVisible();
 
   let documentIntercepted = false;
+  let releaseDocument!: () => void;
+  const documentGate = new Promise<void>((resolve) => {
+    releaseDocument = resolve;
+  });
   await page.route(`**/api/documents/${secondId}`, async (route) => {
     documentIntercepted = true;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await documentGate;
     await route.continue();
   });
   await page
@@ -368,6 +393,7 @@ test('keeps document topbar actions mounted while switching', async ({ page }) =
   await expect(actions).toBeVisible();
   await expect(actions.getByRole('button', { name: '编辑', exact: true })).toBeDisabled();
 
+  releaseDocument();
   await expect(page.getByRole('heading', { name: '顶栏稳定文档 B' })).toBeVisible();
   await expect(actions).toBeVisible();
   await expect(actions.getByRole('button', { name: '编辑', exact: true })).toBeEnabled();

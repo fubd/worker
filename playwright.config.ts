@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   testIgnore: ['**/*.verify.spec.ts'],
   fullyParallel: true,
-  workers: 3,
+  workers: 4,
   timeout: 45_000,
   expect: {
     timeout: 10_000,

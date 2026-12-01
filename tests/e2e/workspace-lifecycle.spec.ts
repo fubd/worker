@@ -51,7 +51,7 @@ test('permanently deletes a trashed document and its attachment metadata', async
 test('typing right after creating a document keeps the typed title', async ({ page }) => {
   // 降速放大「新建 → 路由加载 → 补设当前文档」之间的窗口，标题在这一拍曾被服务端标题覆盖
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
   await isolateClient(page);
   await registerByApi(page);

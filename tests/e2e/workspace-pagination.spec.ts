@@ -14,12 +14,13 @@ test('paginates documents and isolates ownership', async ({ browser }) => {
   const firstPage = await firstContext.newPage();
   await isolateClient(firstPage);
   await registerByApi(firstPage);
-  const createdIds = new Array<string>(60);
+  const documentCount = 30;
+  const createdIds = new Array<string>(documentCount);
 
-  // 分批并发造数：顺序创建 60 篇是这条用例的主要耗时
-  for (let start = 0; start < 60; start += 10) {
+  // 分批并发造数：覆盖首屏 24 篇和下一页即可，不需要创建完整上限
+  for (let start = 0; start < documentCount; start += 10) {
     await Promise.all(
-      Array.from({ length: Math.min(10, 60 - start) }, async (_, offset) => {
+      Array.from({ length: Math.min(10, documentCount - start) }, async (_, offset) => {
         const index = start + offset;
         const response = await firstContext.request.post('/api/documents', {
           data: { title: `分页文档 ${index + 1}`, folderId: null },
@@ -50,7 +51,7 @@ test('paginates documents and isolates ownership', async ({ browser }) => {
   await firstPage.goto('/docs');
   await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(24);
   await firstPage.getByRole('button', { name: '载入更多文档' }).click();
-  await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(60);
+  await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(documentCount);
 
   const secondContext = await browser.newContext();
   const secondPage = await secondContext.newPage();
