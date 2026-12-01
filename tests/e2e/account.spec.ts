@@ -19,16 +19,20 @@ test('opens the account center, updates the display name, and persists it', asyn
   await expect(accountPanel.getByText('登录与安全')).toBeVisible();
   await expect(accountPanel.locator('.swan-account-panel-method')).toHaveCount(1);
   await expect(accountPanel.getByText('1 种方式')).toHaveCount(0);
-  const settingsText = await page
-    .getByRole('link', { name: '账号设置' })
-    .locator('span')
-    .first()
-    .boundingBox();
-  const signOutText = await page
-    .getByRole('button', { name: '退出登录' })
-    .locator('span')
-    .boundingBox();
-  expect(Math.abs((settingsText?.x ?? 0) - (signOutText?.x ?? 0))).toBeLessThanOrEqual(1);
+  await expect
+    .poll(async () => {
+      const settingsText = await page
+        .getByRole('link', { name: '账号设置' })
+        .locator('span')
+        .first()
+        .boundingBox();
+      const signOutText = await page
+        .getByRole('button', { name: '退出登录' })
+        .locator('span')
+        .boundingBox();
+      return Math.abs((settingsText?.x ?? 0) - (signOutText?.x ?? 0));
+    })
+    .toBeLessThanOrEqual(1);
   await page.getByRole('link', { name: '账号设置' }).click();
 
   await expect(page).toHaveURL(/\/account$/);
