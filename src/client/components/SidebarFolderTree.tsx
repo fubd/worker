@@ -1,6 +1,6 @@
 import { useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 import { Dropdown, type MenuProps } from 'antd';
-import { Check, ChevronRight, FileText, Folder, MoreHorizontal, X } from 'lucide-react';
+import { Check, ChevronRight, FileText, Folder, MoreHorizontal, Plus, X } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -28,7 +28,7 @@ function FolderCreateForm({ draft, saving, onCancel, onChange, onSubmit }: Folde
         onSubmit();
       }}
     >
-      <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
+      <Folder className="swan-icon-tone-amber" aria-hidden="true" size={15} strokeWidth={1.8} />
       <input
         autoFocus
         maxLength={30}
@@ -161,7 +161,12 @@ export function FolderTreeItem({
             aria-expanded={expanded}
             onClick={() => onSetExpanded(folder.id, !expanded)}
           >
-            <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+            <ChevronRight
+              className="swan-icon-tone-slate"
+              aria-hidden="true"
+              size={13}
+              strokeWidth={1.8}
+            />
           </button>
         )}
         <div className="swan-folder-actions">
@@ -222,7 +227,7 @@ export function FolderTreeItem({
               className="swan-folder-add"
               aria-label={`在 ${folder.name} 中新建`}
             >
-              +
+              <Plus aria-hidden="true" size={15} strokeWidth={1.9} />
             </button>
           </Dropdown>
           <Dropdown
@@ -239,7 +244,12 @@ export function FolderTreeItem({
               className="swan-folder-edit"
               aria-label={`分组操作 ${folder.name}`}
             >
-              <MoreHorizontal aria-hidden="true" size={15} strokeWidth={1.8} />
+              <MoreHorizontal
+                className="swan-icon-tone-slate"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
             </button>
           </Dropdown>
         </div>

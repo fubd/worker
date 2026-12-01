@@ -281,14 +281,23 @@ export function WorkspaceSidebar({
   ].map(({ key, label }) => ({
     key,
     label,
-    icon: <Folder aria-hidden="true" size={15} strokeWidth={1.8} />,
+    icon: (
+      <Folder className="swan-icon-tone-amber" aria-hidden="true" size={15} strokeWidth={1.8} />
+    ),
   }));
 
   const batchMenuItems: MenuProps['items'] = [
     {
       key: 'move',
       label: '移动到',
-      icon: <FolderInput aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <FolderInput
+          className="swan-icon-tone-blue"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+        />
+      ),
       children: batchMoveItems,
     },
     {
@@ -296,6 +305,7 @@ export function WorkspaceSidebar({
       label: allSelectedFavorite ? '取消收藏' : '收藏',
       icon: (
         <Star
+          className="swan-icon-tone-amber"
           aria-hidden="true"
           size={15}
           strokeWidth={1.8}
@@ -307,7 +317,9 @@ export function WorkspaceSidebar({
     {
       key: 'export',
       label: '导出',
-      icon: <FileDown aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <FileDown className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
     },
     { type: 'divider' },
     {
@@ -466,7 +478,7 @@ export function WorkspaceSidebar({
         />
         {hasSearch ? (
           <button type="button" aria-label="清除搜索" onClick={() => onSearchChange('')}>
-            <X aria-hidden="true" size={13} strokeWidth={1.8} />
+            <X className="swan-icon-tone-slate" aria-hidden="true" size={13} strokeWidth={1.8} />
           </button>
         ) : (
           <kbd>⌘K</kbd>

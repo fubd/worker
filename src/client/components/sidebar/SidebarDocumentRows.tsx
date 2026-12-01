@@ -53,7 +53,12 @@ function DocumentDragHandle({
       }
       onDragEnd={onDragEnd}
     >
-      <GripVertical aria-hidden="true" size={14} strokeWidth={1.8} />
+      <GripVertical
+        className="swan-icon-tone-slate"
+        aria-hidden="true"
+        size={14}
+        strokeWidth={1.8}
+      />
     </button>
   );
 }
@@ -144,7 +149,14 @@ export function SidebarDocumentRow({
         <div className="swan-sidebar-trash-actions">
           <Button
             size="small"
-            icon={<RotateCcw aria-hidden="true" size={13} strokeWidth={1.8} />}
+            icon={
+              <RotateCcw
+                className="swan-icon-tone-success"
+                aria-hidden="true"
+                size={13}
+                strokeWidth={1.8}
+              />
+            }
             loading={restoringId === document.id}
             disabled={purgingId === document.id}
             onClick={() => onRestore(document)}
@@ -155,7 +167,14 @@ export function SidebarDocumentRow({
             size="small"
             type="text"
             danger
-            icon={<Trash2 aria-hidden="true" size={13} strokeWidth={1.8} />}
+            icon={
+              <Trash2
+                className="swan-icon-tone-danger"
+                aria-hidden="true"
+                size={13}
+                strokeWidth={1.8}
+              />
+            }
             loading={purgingId === document.id}
             disabled={restoringId === document.id}
             aria-label={`永久删除 ${document.title}`}
@@ -192,7 +211,12 @@ export function SidebarDocumentRow({
           aria-expanded={expandedDocumentIds.has(document.id)}
           onClick={() => onToggleDocumentExpanded(document.id)}
         >
-          <ChevronRight aria-hidden="true" size={12} strokeWidth={1.8} />
+          <ChevronRight
+            className="swan-icon-tone-slate"
+            aria-hidden="true"
+            size={12}
+            strokeWidth={1.8}
+          />
         </button>
       )}
       {selectionMode ? (
@@ -235,7 +259,7 @@ export function SidebarDocumentRow({
       >
         <span className="swan-sidebar-doc-title-row">
           <FileText
-            className="swan-sidebar-doc-icon"
+            className="swan-sidebar-doc-icon swan-icon-tone-blue"
             aria-hidden="true"
             size={14}
             strokeWidth={1.7}
@@ -245,7 +269,7 @@ export function SidebarDocumentRow({
             <span className="swan-sidebar-doc-markers">
               {document.favorite && (
                 <Star
-                  className="swan-sidebar-doc-favorite"
+                  className="swan-sidebar-doc-favorite swan-icon-tone-amber"
                   aria-label="已收藏"
                   size={11}
                   strokeWidth={1.8}
@@ -254,7 +278,7 @@ export function SidebarDocumentRow({
               )}
               {document.pinned && (
                 <Pin
-                  className="swan-sidebar-doc-pinned"
+                  className="swan-sidebar-doc-pinned swan-icon-tone-blue"
                   aria-label="已置顶"
                   size={10}
                   strokeWidth={1.8}
@@ -315,7 +339,12 @@ export function SidebarDocumentRow({
               aria-label={`更多操作 ${document.title}`}
               disabled={saveState === 'saving' || deletingDocumentId === document.id}
             >
-              <MoreVertical aria-hidden="true" size={16} strokeWidth={1.8} />
+              <MoreVertical
+                className="swan-icon-tone-slate"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
             </button>
           </Dropdown>
         </div>

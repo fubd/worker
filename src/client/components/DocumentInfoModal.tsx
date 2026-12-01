@@ -1,4 +1,5 @@
 import { Modal } from 'antd';
+import { CalendarClock, CalendarPlus, Folder, GitBranch, Hash, Pilcrow, Type } from 'lucide-react';
 
 import { displayTitle, formatDocumentDate } from '../workspace/document-utils';
 import { useWorkspaceStore } from '../workspace/store';
@@ -32,33 +33,84 @@ export function DocumentInfoModal({
     >
       <dl className="swan-document-info-list">
         <div>
-          <dt>标题</dt>
+          <dt>
+            <Type className="swan-icon-tone-blue" aria-hidden="true" size={14} strokeWidth={1.8} />
+            标题
+          </dt>
           <dd>{displayTitle(editorTitle, activeDocument.title)}</dd>
         </div>
         <div>
-          <dt>文档 ID</dt>
+          <dt>
+            <Hash
+              className="swan-icon-tone-violet"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+            文档 ID
+          </dt>
           <dd>
             <code>{activeDocument.id}</code>
           </dd>
         </div>
         <div>
-          <dt>所在位置</dt>
+          <dt>
+            <Folder
+              className="swan-icon-tone-amber"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+            所在位置
+          </dt>
           <dd>{activeFolderName}</dd>
         </div>
         <div>
-          <dt>创建时间</dt>
+          <dt>
+            <CalendarPlus
+              className="swan-icon-tone-teal"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+            创建时间
+          </dt>
           <dd>{formatDocumentDate(activeDocument.createdAt)}</dd>
         </div>
         <div>
-          <dt>最后更新</dt>
+          <dt>
+            <CalendarClock
+              className="swan-icon-tone-teal"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+            最后更新
+          </dt>
           <dd>{formatDocumentDate(activeDocument.updatedAt)}</dd>
         </div>
         <div>
-          <dt>当前版本</dt>
+          <dt>
+            <GitBranch
+              className="swan-icon-tone-blue"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+            当前版本
+          </dt>
           <dd>第 {activeDocument.version} 版</dd>
         </div>
         <div>
-          <dt>字数</dt>
+          <dt>
+            <Pilcrow
+              className="swan-icon-tone-slate"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+            字数
+          </dt>
           <dd>{editor.getText().trim().length} 字</dd>
         </div>
       </dl>

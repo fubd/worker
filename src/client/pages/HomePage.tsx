@@ -1,5 +1,12 @@
 import { SpeedInsights } from '@vercel/speed-insights/react';
-import { ArrowRight } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  CloudCheck,
+  CornerDownRight,
+  LockKeyhole,
+  ShieldCheck,
+} from 'lucide-react';
 
 import { BRAND } from '@/shared/brand';
 import { BrandMark } from '../components/BrandMark';
@@ -86,12 +93,37 @@ export default function HomePage() {
               </a>
               <a className="swan-public-button is-secondary" href="#about-yuyan">
                 看看雨燕
+                <ArrowDown aria-hidden="true" size={15} strokeWidth={1.8} />
               </a>
             </div>
             <ul className="swan-home-proof" aria-label="产品特点">
-              <li>私人空间</li>
-              <li>自动保存</li>
-              <li>随时续写</li>
+              <li>
+                <LockKeyhole
+                  className="swan-home-proof-icon is-private"
+                  aria-hidden="true"
+                  size={14}
+                  strokeWidth={1.8}
+                />
+                私人空间
+              </li>
+              <li>
+                <CloudCheck
+                  className="swan-home-proof-icon is-saved"
+                  aria-hidden="true"
+                  size={14}
+                  strokeWidth={1.8}
+                />
+                自动保存
+              </li>
+              <li>
+                <CornerDownRight
+                  className="swan-home-proof-icon is-continue"
+                  aria-hidden="true"
+                  size={14}
+                  strokeWidth={1.8}
+                />
+                随时续写
+              </li>
             </ul>
           </div>
           <HomePaperScene />
@@ -104,16 +136,31 @@ export default function HomePage() {
           </div>
           <div className="swan-home-about-points">
             <p>
-              <strong>属于自己</strong>
-              文档只对所有者开放，内容不会进入公开信息流。
+              <span className="swan-home-about-icon is-private">
+                <ShieldCheck aria-hidden="true" size={17} strokeWidth={1.8} />
+              </span>
+              <span>
+                <strong>属于自己</strong>
+                文档只对所有者开放，内容不会进入公开信息流。
+              </span>
             </p>
             <p>
-              <strong>一直保存</strong>
-              每一次修改都会自动保存，不必反复点击保存按钮。
+              <span className="swan-home-about-icon is-saved">
+                <CloudCheck aria-hidden="true" size={17} strokeWidth={1.8} />
+              </span>
+              <span>
+                <strong>一直保存</strong>
+                每一次修改都会自动保存，不必反复点击保存按钮。
+              </span>
             </p>
             <p>
-              <strong>继续向前</strong>
-              下次回来时，仍然从停下的那一句话继续写。
+              <span className="swan-home-about-icon is-continue">
+                <CornerDownRight aria-hidden="true" size={17} strokeWidth={1.8} />
+              </span>
+              <span>
+                <strong>继续向前</strong>
+                下次回来时，仍然从停下的那一句话继续写。
+              </span>
             </p>
           </div>
         </section>

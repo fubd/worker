@@ -1,6 +1,19 @@
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
 import { Button, Dropdown, Tooltip, type MenuProps } from 'antd';
-import { CheckSquare, FileText, FileUp, FolderPlus, MoreVertical, Plus, X } from 'lucide-react';
+import {
+  CheckSquare,
+  ChevronDown,
+  Clock3,
+  FileText,
+  FileUp,
+  FolderPlus,
+  MoreVertical,
+  Plus,
+  SearchX,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -127,6 +140,36 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onToggleSelectionMode,
     onAddExpandedFolder,
   } = ctx;
+  const emptyState =
+    view === 'trash'
+      ? {
+          label: '回收站是空的',
+          icon: <Trash2 aria-hidden="true" size={20} strokeWidth={1.7} />,
+          tone: 'is-trash',
+        }
+      : view === 'favorites'
+        ? {
+            label: hasSearch ? '收藏中没有匹配的文档' : '还没有收藏文档',
+            icon: <Star aria-hidden="true" size={20} strokeWidth={1.7} />,
+            tone: 'is-favorite',
+          }
+        : view === 'recent'
+          ? {
+              label: hasSearch ? '最近浏览中没有匹配的文档' : '还没有浏览记录',
+              icon: <Clock3 aria-hidden="true" size={20} strokeWidth={1.7} />,
+              tone: 'is-recent',
+            }
+          : hasSearch
+            ? {
+                label: '没有匹配的文档',
+                icon: <SearchX aria-hidden="true" size={20} strokeWidth={1.7} />,
+                tone: 'is-search',
+              }
+            : {
+                label: '这里还没有文档',
+                icon: <FileText aria-hidden="true" size={20} strokeWidth={1.7} />,
+                tone: 'is-document',
+              };
 
   return (
     <div className="swan-sidebar-scroll">
@@ -184,7 +227,12 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                 disabled={batchBusy}
                 onClick={onClearSelection}
               >
-                <X aria-hidden="true" size={15} strokeWidth={1.8} />
+                <X
+                  className="swan-icon-tone-slate"
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={1.8}
+                />
               </button>
             </Tooltip>
           ) : (
@@ -245,7 +293,14 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                             {
                               key: 'select',
                               label: '批量选择',
-                              icon: <CheckSquare aria-hidden="true" size={16} strokeWidth={1.8} />,
+                              icon: (
+                                <CheckSquare
+                                  className="swan-icon-tone-violet"
+                                  aria-hidden="true"
+                                  size={16}
+                                  strokeWidth={1.8}
+                                />
+                              ),
                               disabled: listLoading,
                             },
                           ]
@@ -364,24 +419,18 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
             ))}
 
             {documents.length === 0 && folders.length === 0 && (
-              <div className="swan-sidebar-empty">这里还没有文档</div>
+              <div className="swan-sidebar-empty">
+                <span className={`swan-sidebar-empty-icon ${emptyState.tone}`}>
+                  {emptyState.icon}
+                </span>
+                <span>{emptyState.label}</span>
+              </div>
             )}
           </div>
         ) : !listLoading && documents.length === 0 ? (
           <div className="swan-sidebar-empty">
-            {view === 'trash'
-              ? '回收站是空的'
-              : view === 'favorites'
-                ? hasSearch
-                  ? '收藏中没有匹配的文档'
-                  : '还没有收藏文档'
-                : view === 'recent'
-                  ? hasSearch
-                    ? '最近浏览中没有匹配的文档'
-                    : '还没有浏览记录'
-                  : hasSearch
-                    ? '没有匹配的文档'
-                    : '这里还没有文档'}
+            <span className={`swan-sidebar-empty-icon ${emptyState.tone}`}>{emptyState.icon}</span>
+            <span>{emptyState.label}</span>
           </div>
         ) : (
           renderDocumentRows(documents)
@@ -391,6 +440,16 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
             className="swan-sidebar-load-more"
             type="text"
             size="small"
+            icon={
+              loadingMore ? undefined : (
+                <ChevronDown
+                  className="swan-icon-tone-slate"
+                  aria-hidden="true"
+                  size={14}
+                  strokeWidth={1.8}
+                />
+              )
+            }
             loading={loadingMore}
             onClick={onLoadMore}
           >

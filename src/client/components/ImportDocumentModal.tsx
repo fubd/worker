@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Modal } from 'antd';
-import { FileText, Inbox, LoaderCircle } from 'lucide-react';
+import { FileText, Inbox, LoaderCircle, X } from 'lucide-react';
 import type { DocumentImportInput } from '@/shared/types';
 
 const MAX_IMPORT_BYTES = 1_000_000;
@@ -76,7 +76,12 @@ export default function ImportDocumentModal({
       destroyOnHidden
       onCancel={close}
       footer={[
-        <Button key="cancel" disabled={importing} onClick={close}>
+        <Button
+          key="cancel"
+          disabled={importing}
+          icon={<X aria-hidden="true" size={14} strokeWidth={1.8} />}
+          onClick={close}
+        >
           取消
         </Button>,
         <Button
@@ -84,7 +89,16 @@ export default function ImportDocumentModal({
           type="primary"
           disabled={!file}
           loading={importing}
-          icon={importing ? undefined : <FileText aria-hidden="true" size={15} />}
+          icon={
+            importing ? undefined : (
+              <FileText
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            )
+          }
           onClick={() => void submit()}
         >
           导入并打开
@@ -134,9 +148,13 @@ export default function ImportDocumentModal({
         />
         <p className="swan-import-icon">
           {importing ? (
-            <LoaderCircle className="is-spinning" aria-hidden="true" size={24} />
+            <LoaderCircle
+              className="is-spinning swan-icon-tone-teal"
+              aria-hidden="true"
+              size={24}
+            />
           ) : (
-            <Inbox aria-hidden="true" size={24} strokeWidth={1.7} />
+            <Inbox className="swan-icon-tone-teal" aria-hidden="true" size={24} strokeWidth={1.7} />
           )}
         </p>
         <p className="swan-import-title">{file ? file.name : '拖入文件，或点击选择'}</p>

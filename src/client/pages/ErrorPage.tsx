@@ -1,4 +1,5 @@
 import { Button, Result, Typography } from 'antd';
+import { House, RefreshCw } from 'lucide-react';
 import { isRouteErrorResponse, useNavigate, useRouteError } from 'react-router';
 
 /**
@@ -21,10 +22,19 @@ export default function ErrorPage() {
           title={title}
           subTitle="刷新页面可以重试；如果一直出现，请查看 Worker 日志。"
           extra={[
-            <Button key="reload" type="primary" onClick={() => window.location.reload()}>
+            <Button
+              key="reload"
+              type="primary"
+              icon={<RefreshCw aria-hidden="true" size={15} strokeWidth={1.8} />}
+              onClick={() => window.location.reload()}
+            >
               刷新
             </Button>,
-            <Button key="home" onClick={() => navigate('/')}>
+            <Button
+              key="home"
+              icon={<House aria-hidden="true" size={15} strokeWidth={1.8} />}
+              onClick={() => navigate('/')}
+            >
               返回首页
             </Button>,
           ]}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { Eye, Link2Off } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Eye, Link2Off } from 'lucide-react';
 import { useParams } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -89,13 +89,19 @@ export default function SharePage() {
             </span>
             <h1>这篇分享已经结束</h1>
             <p>{error}</p>
-            <a href="/">返回雨燕首页</a>
+            <a href="/">
+              <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.8} />
+              返回雨燕首页
+            </a>
           </section>
         ) : (
           <article className="swan-share-document">
             <div className="swan-share-document-meta">
               <span>YUYAN / SHARED DOCUMENT</span>
-              <time>更新于 {formatShareDate(document.updatedAt)}</time>
+              <time>
+                <CalendarDays aria-hidden="true" size={13} strokeWidth={1.8} />
+                更新于 {formatShareDate(document.updatedAt)}
+              </time>
             </div>
             <h1>{document.title}</h1>
             {document.contentText.trim() ? (
@@ -112,7 +118,10 @@ export default function SharePage() {
 
       <footer className="swan-share-footer">
         <span>由 {BRAND.name} 分享</span>
-        <a href="/">也去写下你的文字</a>
+        <a href="/">
+          也去写下你的文字
+          <ArrowRight aria-hidden="true" size={13} strokeWidth={1.8} />
+        </a>
       </footer>
     </div>
   );

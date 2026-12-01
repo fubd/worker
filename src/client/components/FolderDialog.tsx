@@ -1,3 +1,5 @@
+import { Check, FolderPen, X } from 'lucide-react';
+
 export default function RenameFolderDialog({
   name,
   saving,
@@ -28,10 +30,18 @@ export default function RenameFolderDialog({
         }}
       >
         <header>
-          <span>GROUP</span>
+          <span>
+            <FolderPen
+              className="swan-icon-tone-amber"
+              aria-hidden="true"
+              size={13}
+              strokeWidth={1.8}
+            />
+            GROUP
+          </span>
           <h2 id="swan-folder-dialog-title">重命名分组</h2>
           <button type="button" aria-label="关闭" onClick={onClose}>
-            ×
+            <X className="swan-icon-tone-slate" aria-hidden="true" size={17} strokeWidth={1.8} />
           </button>
         </header>
 
@@ -54,9 +64,11 @@ export default function RenameFolderDialog({
           <div className="swan-folder-dialog-actions">
             <span />
             <button type="button" onClick={onClose}>
+              <X aria-hidden="true" size={14} strokeWidth={1.8} />
               取消
             </button>
             <button type="submit" className="is-primary" disabled={saving || !name.trim()}>
+              <Check aria-hidden="true" size={14} strokeWidth={2} />
               {saving ? '保存中…' : '保存'}
             </button>
           </div>

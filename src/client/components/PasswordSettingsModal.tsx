@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Form, Input, Modal } from 'antd';
+import { KeyRound, LockKeyhole, Save } from 'lucide-react';
 
 import { useAuth } from '../auth/AuthProvider';
 
@@ -45,6 +46,7 @@ export default function PasswordSettingsModal({
     <Modal
       open
       title={hasPassword ? '修改登录密码' : '设置登录密码'}
+      className="swan-password-modal"
       footer={null}
       maskClosable={!saving}
       onCancel={close}
@@ -67,7 +69,11 @@ export default function PasswordSettingsModal({
             label="当前密码"
             rules={[{ required: true, message: '请输入当前密码' }]}
           >
-            <Input.Password autoComplete="current-password" placeholder="验证当前密码" />
+            <Input.Password
+              prefix={<LockKeyhole aria-hidden="true" size={15} strokeWidth={1.8} />}
+              autoComplete="current-password"
+              placeholder="验证当前密码"
+            />
           </Form.Item>
         )}
         <Form.Item
@@ -79,7 +85,11 @@ export default function PasswordSettingsModal({
             { max: 128, message: '密码不能超过 128 个字符' },
           ]}
         >
-          <Input.Password autoComplete="new-password" placeholder="至少 10 个字符" />
+          <Input.Password
+            prefix={<KeyRound aria-hidden="true" size={15} strokeWidth={1.8} />}
+            autoComplete="new-password"
+            placeholder="至少 10 个字符"
+          />
         </Form.Item>
         <Form.Item
           name="confirmation"
@@ -96,9 +106,19 @@ export default function PasswordSettingsModal({
             }),
           ]}
         >
-          <Input.Password autoComplete="new-password" placeholder="再次输入新密码" />
+          <Input.Password
+            prefix={<KeyRound aria-hidden="true" size={15} strokeWidth={1.8} />}
+            autoComplete="new-password"
+            placeholder="再次输入新密码"
+          />
         </Form.Item>
-        <Button type="primary" htmlType="submit" block loading={saving}>
+        <Button
+          type="primary"
+          htmlType="submit"
+          block
+          loading={saving}
+          icon={<Save aria-hidden="true" size={15} strokeWidth={1.8} />}
+        >
           {hasPassword ? '更新密码' : '设置密码'}
         </Button>
       </Form>

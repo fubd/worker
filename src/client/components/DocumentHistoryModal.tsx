@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Modal } from 'antd';
-import { Clock3, LoaderCircle, RotateCcw, Save } from 'lucide-react';
+import { Clock3, FileText, LoaderCircle, RotateCcw, Save } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentVersionRecord, DocumentVersionSummary } from '@/shared/types';
@@ -154,7 +154,9 @@ export function DocumentHistoryModal({
         <span>当前为第 {currentVersion} 版，最多保留最近 30 个版本</span>
         <Button
           size="small"
-          icon={<Save aria-hidden="true" size={14} strokeWidth={1.8} />}
+          icon={
+            <Save className="swan-icon-tone-blue" aria-hidden="true" size={14} strokeWidth={1.8} />
+          }
           loading={saving}
           onClick={() => void saveCurrentVersion()}
         >
@@ -166,12 +168,19 @@ export function DocumentHistoryModal({
         <div className="swan-history-list" aria-label="历史版本列表">
           {loading ? (
             <div className="swan-history-loading">
-              <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
+              <LoaderCircle
+                className="swan-save-icon is-spinning swan-icon-tone-teal"
+                aria-hidden="true"
+                size={18}
+              />
               正在加载
             </div>
           ) : items.length === 0 ? (
             <div className="swan-history-empty">
-              还没有历史版本。保存当前版本，或等待编辑后的自动检查点。
+              <span className="swan-history-empty-icon is-history">
+                <Clock3 aria-hidden="true" size={20} strokeWidth={1.7} />
+              </span>
+              <span>还没有历史版本。保存当前版本，或等待编辑后的自动检查点。</span>
             </div>
           ) : (
             items.map((item) => (
@@ -199,7 +208,11 @@ export function DocumentHistoryModal({
         <div className="swan-history-preview">
           {previewLoading ? (
             <div className="swan-history-loading">
-              <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
+              <LoaderCircle
+                className="swan-save-icon is-spinning swan-icon-tone-teal"
+                aria-hidden="true"
+                size={18}
+              />
               正在加载
             </div>
           ) : preview ? (
@@ -208,14 +221,26 @@ export function DocumentHistoryModal({
                 <div>
                   <strong>{preview.title}</strong>
                   <span>
-                    <Clock3 aria-hidden="true" size={13} strokeWidth={1.8} />
+                    <Clock3
+                      className="swan-icon-tone-teal"
+                      aria-hidden="true"
+                      size={13}
+                      strokeWidth={1.8}
+                    />
                     {formatVersionTime(preview.createdAt)}
                   </span>
                 </div>
                 <Button
                   type="primary"
                   size="small"
-                  icon={<RotateCcw aria-hidden="true" size={14} strokeWidth={1.8} />}
+                  icon={
+                    <RotateCcw
+                      className="swan-icon-tone-blue"
+                      aria-hidden="true"
+                      size={14}
+                      strokeWidth={1.8}
+                    />
+                  }
                   loading={restoring}
                   onClick={restoreSelectedVersion}
                 >
@@ -227,7 +252,12 @@ export function DocumentHistoryModal({
               </div>
             </>
           ) : (
-            <div className="swan-history-empty">选择一个版本查看内容</div>
+            <div className="swan-history-empty">
+              <span className="swan-history-empty-icon is-preview">
+                <FileText aria-hidden="true" size={20} strokeWidth={1.7} />
+              </span>
+              <span>选择一个版本查看内容</span>
+            </div>
           )}
         </div>
       </div>

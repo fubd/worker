@@ -5,10 +5,13 @@ import {
   ChevronRight,
   CodeXml,
   Folder,
+  Heading1,
+  Heading2,
   Italic,
   List,
   ListOrdered,
   MoreVertical,
+  Quote,
   Redo2,
   Undo2,
 } from 'lucide-react';
@@ -218,7 +221,7 @@ function DocumentOutline({ editor }: { editor: Editor }) {
           onClick={() => setCollapsed((value) => !value)}
         >
           <ChevronRight
-            className={collapsed ? undefined : 'is-expanded'}
+            className={collapsed ? 'swan-icon-tone-slate' : 'is-expanded swan-icon-tone-slate'}
             aria-hidden="true"
             size={14}
             strokeWidth={1.8}
@@ -328,10 +331,54 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         placement="bottomLeft"
         menu={{
           items: [
-            { key: 'h1', label: '一级标题' },
-            { key: 'h2', label: '二级标题' },
-            { key: 'quote', label: '引用' },
-            { key: 'code', label: '代码块' },
+            {
+              key: 'h1',
+              label: '一级标题',
+              icon: (
+                <Heading1
+                  className="swan-icon-tone-blue"
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={1.8}
+                />
+              ),
+            },
+            {
+              key: 'h2',
+              label: '二级标题',
+              icon: (
+                <Heading2
+                  className="swan-icon-tone-blue"
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={1.8}
+                />
+              ),
+            },
+            {
+              key: 'quote',
+              label: '引用',
+              icon: (
+                <Quote
+                  className="swan-icon-tone-violet"
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={1.8}
+                />
+              ),
+            },
+            {
+              key: 'code',
+              label: '代码块',
+              icon: (
+                <CodeXml
+                  className="swan-icon-tone-teal"
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={1.8}
+                />
+              ),
+            },
           ],
           onClick: ({ key }) => {
             if (key === 'h1') editor.chain().focus().toggleHeading({ level: 1 }).run();
@@ -345,7 +392,14 @@ function EditorToolbar({ editor }: { editor: Editor }) {
           className="swan-format-more"
           size="small"
           type="text"
-          icon={<MoreVertical aria-hidden="true" size={18} strokeWidth={1.8} />}
+          icon={
+            <MoreVertical
+              className="swan-icon-tone-slate"
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.8}
+            />
+          }
           aria-label="更多格式"
         />
       </Dropdown>

@@ -130,9 +130,19 @@ export default function DocumentAttachmentsModal({
       >
         <span>
           {uploading ? (
-            <Upload className="is-spinning" aria-hidden="true" size={19} strokeWidth={1.8} />
+            <Upload
+              className="is-spinning swan-icon-tone-blue"
+              aria-hidden="true"
+              size={19}
+              strokeWidth={1.8}
+            />
           ) : (
-            <Paperclip aria-hidden="true" size={19} strokeWidth={1.8} />
+            <Paperclip
+              className="swan-icon-tone-blue"
+              aria-hidden="true"
+              size={19}
+              strokeWidth={1.8}
+            />
           )}
         </span>
         <span>
@@ -146,14 +156,24 @@ export default function DocumentAttachmentsModal({
           <div className="swan-attachment-empty">正在加载附件…</div>
         ) : items.length === 0 ? (
           <div className="swan-attachment-empty">
-            <FileText aria-hidden="true" size={20} strokeWidth={1.7} />
+            <FileText
+              className="swan-icon-tone-slate"
+              aria-hidden="true"
+              size={20}
+              strokeWidth={1.7}
+            />
             <span>还没有附件</span>
           </div>
         ) : (
           items.map((attachment) => (
             <div className="swan-attachment-row" key={attachment.id}>
               <span className="swan-attachment-file-icon">
-                <FileText aria-hidden="true" size={17} strokeWidth={1.7} />
+                <FileText
+                  className="swan-icon-tone-blue"
+                  aria-hidden="true"
+                  size={17}
+                  strokeWidth={1.7}
+                />
               </span>
               <span className="swan-attachment-copy">
                 <strong title={attachment.fileName}>{attachment.fileName}</strong>
@@ -162,7 +182,14 @@ export default function DocumentAttachmentsModal({
               <Button
                 type="text"
                 size="small"
-                icon={<Download aria-hidden="true" size={15} strokeWidth={1.8} />}
+                icon={
+                  <Download
+                    className="swan-icon-tone-teal"
+                    aria-hidden="true"
+                    size={15}
+                    strokeWidth={1.8}
+                  />
+                }
                 aria-label={`下载 ${attachment.fileName}`}
                 onClick={() => download(attachment)}
               />
@@ -171,7 +198,14 @@ export default function DocumentAttachmentsModal({
                 type="text"
                 size="small"
                 loading={deletingId === attachment.id}
-                icon={<Trash2 aria-hidden="true" size={15} strokeWidth={1.8} />}
+                icon={
+                  <Trash2
+                    className="swan-icon-tone-danger"
+                    aria-hidden="true"
+                    size={15}
+                    strokeWidth={1.8}
+                  />
+                }
                 aria-label={`删除 ${attachment.fileName}`}
                 onClick={() => remove(attachment)}
               />

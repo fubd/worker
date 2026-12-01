@@ -1,3 +1,22 @@
+:root {
+  /* 首页静态壳只内联 public.css，图标色板必须在这里也可用。 */
+  --swan-icon-blue: #4f7fe8;
+  --swan-icon-blue-deep: #3c6fd1;
+  --swan-icon-teal: #2f9b94;
+  --swan-icon-amber: #c18428;
+  --swan-icon-rose: #ce7378;
+  --swan-icon-violet: #8175d6;
+  --swan-icon-slate: #6b7890;
+  --swan-icon-success: #3f9468;
+  --swan-icon-danger: #cf5f68;
+  --swan-icon-blue-bg: #edf3ff;
+  --swan-icon-teal-bg: #ebf8f5;
+  --swan-icon-amber-bg: #fff7e8;
+  --swan-icon-rose-bg: #fff1f2;
+  --swan-icon-violet-bg: #f3f0ff;
+  --swan-icon-slate-bg: #f2f4f7;
+}
+
 .swan-home,
 .swan-login {
   --public-ink: #14243a;
@@ -193,13 +212,35 @@
 }
 
 .swan-home-proof li {
+  display: inline-flex;
   padding: 0 18px;
+  align-items: center;
+  gap: 7px;
   border-left: 1px solid rgba(23, 52, 92, 0.12);
 }
 
 .swan-home-proof li:first-child {
   padding-left: 0;
   border-left: 0;
+}
+
+.swan-home-proof-icon {
+  flex: none;
+}
+
+.swan-home-proof-icon.is-private,
+.swan-home-about-icon.is-private {
+  color: var(--swan-icon-blue);
+}
+
+.swan-home-proof-icon.is-saved,
+.swan-home-about-icon.is-saved {
+  color: var(--swan-icon-teal);
+}
+
+.swan-home-proof-icon.is-continue,
+.swan-home-about-icon.is-continue {
+  color: var(--swan-icon-violet);
 }
 
 .swan-home-scene {
@@ -346,7 +387,11 @@
 }
 
 .swan-home-about-points p {
+  display: grid;
   margin: 0;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 11px;
   color: var(--public-muted);
   font-size: 12px;
   line-height: 1.8;
@@ -357,6 +402,27 @@
   margin-bottom: 9px;
   color: var(--public-ink);
   font-size: 14px;
+}
+
+.swan-home-about-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin-top: 1px;
+  place-items: center;
+  border: 1px solid rgba(79, 127, 232, 0.12);
+  border-radius: 10px;
+  background: var(--swan-icon-blue-bg);
+}
+
+.swan-home-about-icon.is-saved {
+  border-color: rgba(47, 155, 148, 0.14);
+  background: var(--swan-icon-teal-bg);
+}
+
+.swan-home-about-icon.is-continue {
+  border-color: rgba(129, 117, 214, 0.14);
+  background: var(--swan-icon-violet-bg);
 }
 
 .swan-public-footer {
@@ -546,7 +612,7 @@
 
 .swan-login-form .ant-input-prefix {
   margin-inline-end: 10px;
-  color: #7b8b9e;
+  color: var(--swan-icon-blue);
 }
 
 .swan-login-form > .ant-btn {
@@ -1144,10 +1210,23 @@
 }
 
 .swan-share-unavailable a {
+  display: inline-flex;
   margin-top: 26px;
+  align-items: center;
+  gap: 6px;
   color: var(--share-blue);
   font-size: 13px;
   text-decoration: none;
+}
+
+.swan-share-document-meta time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swan-share-document-meta time svg {
+  color: var(--swan-icon-teal);
 }
 
 .swan-share-footer {
@@ -1163,6 +1242,9 @@
 }
 
 .swan-share-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: #586b7e;
   text-decoration: none;
 }

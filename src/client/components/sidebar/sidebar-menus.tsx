@@ -32,14 +32,28 @@ export function folderMenuItems(
     {
       key: 'create-child',
       label: '新建分组',
-      icon: <FolderPlus aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <FolderPlus
+          className="swan-icon-tone-amber"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+        />
+      ),
     },
     ...(moveTargets.length
       ? [
           {
             key: 'move',
             label: '移动到分组',
-            icon: <Folder aria-hidden="true" size={15} strokeWidth={1.8} />,
+            icon: (
+              <Folder
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
             children: moveTargets,
           },
         ]
@@ -48,13 +62,17 @@ export function folderMenuItems(
     {
       key: 'rename',
       label: '重命名',
-      icon: <Pencil aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <Pencil className="swan-icon-tone-violet" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
     },
     {
       key: 'delete',
       label: '删除',
       danger: true,
-      icon: <Trash2 aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <Trash2 className="swan-icon-tone-danger" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
     },
   ];
 }
@@ -94,13 +112,14 @@ export function documentMenuItems(
     {
       key: 'create-child',
       label: '新建子文档',
-      icon: <Plus aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: <Plus className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />,
     },
     {
       key: 'pin',
       label: document.pinned ? '取消置顶' : '置顶文档',
       icon: (
         <Pin
+          className="swan-icon-tone-blue"
           aria-hidden="true"
           size={15}
           strokeWidth={1.8}
@@ -111,14 +130,29 @@ export function documentMenuItems(
     {
       key: 'favorite',
       label: document.favorite ? '取消收藏' : '收藏',
-      icon: <Star aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <Star
+          className="swan-icon-tone-amber"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+          fill={document.favorite ? 'currentColor' : 'none'}
+        />
+      ),
     },
     ...(moveTargets.length
       ? [
           {
             key: 'move',
             label: '移动到',
-            icon: <Folder aria-hidden="true" size={15} strokeWidth={1.8} />,
+            icon: (
+              <Folder
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
             children: moveTargets,
           },
         ]
@@ -128,7 +162,9 @@ export function documentMenuItems(
       key: 'delete',
       label: '移入回收站',
       danger: true,
-      icon: <Trash2 aria-hidden="true" size={15} strokeWidth={1.8} />,
+      icon: (
+        <Trash2 className="swan-icon-tone-danger" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
     },
   ];
 }

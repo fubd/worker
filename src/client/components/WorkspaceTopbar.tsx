@@ -1,5 +1,16 @@
 import { Button, Dropdown, type MenuProps } from 'antd';
-import { ChevronRight, Menu, MoreVertical, Pin, Star } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Menu,
+  MoreVertical,
+  PencilLine,
+  Pin,
+  RefreshCw,
+  RotateCw,
+  Star,
+} from 'lucide-react';
 
 import { useShallow } from 'zustand/react/shallow';
 
@@ -66,7 +77,7 @@ export function WorkspaceTopbar({
           aria-label="打开菜单"
           onClick={() => patch({ sidebarOpen: true })}
         >
-          <Menu aria-hidden="true" size={18} strokeWidth={1.8} />
+          <Menu className="swan-icon-tone-slate" aria-hidden="true" size={18} strokeWidth={1.8} />
         </button>
         <button
           type="button"
@@ -74,7 +85,13 @@ export function WorkspaceTopbar({
           aria-label={`打开位置菜单：${mobileLocationLabel}`}
           onClick={() => patch({ sidebarOpen: true })}
         >
-          {mobileLocationLabel}
+          <span>{mobileLocationLabel}</span>
+          <ChevronDown
+            className="swan-icon-tone-slate"
+            aria-hidden="true"
+            size={13}
+            strokeWidth={1.8}
+          />
         </button>
         <nav className="swan-editor-breadcrumb" aria-label="当前位置">
           {view === 'documents' ? (
@@ -88,13 +105,23 @@ export function WorkspaceTopbar({
               </button>
               {folderScope === 'unfiled' && (
                 <span className="swan-editor-breadcrumb-segment">
-                  <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+                  <ChevronRight
+                    className="swan-icon-tone-slate"
+                    aria-hidden="true"
+                    size={13}
+                    strokeWidth={1.8}
+                  />
                   <span className="swan-editor-breadcrumb-current">根目录</span>
                 </span>
               )}
               {breadcrumbFolders.map((folder, index) => (
                 <span className="swan-editor-breadcrumb-segment" key={folder.id}>
-                  <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+                  <ChevronRight
+                    className="swan-icon-tone-slate"
+                    aria-hidden="true"
+                    size={13}
+                    strokeWidth={1.8}
+                  />
                   {index === breadcrumbFolders.length - 1 ? (
                     <OverflowText text={folder.name} className="swan-editor-breadcrumb-folder" />
                   ) : (
@@ -110,7 +137,12 @@ export function WorkspaceTopbar({
               ))}
               {searchQuery && (
                 <span className="swan-editor-breadcrumb-segment">
-                  <ChevronRight aria-hidden="true" size={13} strokeWidth={1.8} />
+                  <ChevronRight
+                    className="swan-icon-tone-slate"
+                    aria-hidden="true"
+                    size={13}
+                    strokeWidth={1.8}
+                  />
                   <OverflowText
                     text={`搜索：${searchQuery}`}
                     className="swan-editor-breadcrumb-current"
@@ -133,6 +165,7 @@ export function WorkspaceTopbar({
             <Button
               size="small"
               type="link"
+              icon={<RefreshCw aria-hidden="true" size={13} strokeWidth={1.8} />}
               disabled={actionsBusy}
               onClick={() => void saveDocument()}
             >
@@ -143,6 +176,7 @@ export function WorkspaceTopbar({
             <Button
               size="small"
               type="link"
+              icon={<RotateCw aria-hidden="true" size={13} strokeWidth={1.8} />}
               disabled={actionsBusy}
               onClick={() => void reloadActiveDocument()}
             >
@@ -197,6 +231,13 @@ export function WorkspaceTopbar({
             }
             type="text"
             disabled={actionsBusy}
+            icon={
+              documentMode === 'edit' ? (
+                <Check aria-hidden="true" size={15} strokeWidth={2} />
+              ) : (
+                <PencilLine aria-hidden="true" size={15} strokeWidth={1.8} />
+              )
+            }
             onClick={() => (documentMode === 'edit' ? void finishEditing() : enterEditMode())}
           >
             {documentMode === 'edit' ? '完成' : '编辑'}
@@ -211,7 +252,14 @@ export function WorkspaceTopbar({
               className="swan-workspace-more"
               type="text"
               disabled={actionsBusy}
-              icon={<MoreVertical aria-hidden="true" size={18} strokeWidth={1.8} />}
+              icon={
+                <MoreVertical
+                  className="swan-icon-tone-slate"
+                  aria-hidden="true"
+                  size={18}
+                  strokeWidth={1.8}
+                />
+              }
               aria-label="文档操作"
             />
           </Dropdown>

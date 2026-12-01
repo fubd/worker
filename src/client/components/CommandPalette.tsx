@@ -90,10 +90,28 @@ export function CommandPalette({
     folder.name.toLocaleLowerCase('zh-CN').includes(normalizedQuery),
   );
   const navigationItems = [
-    { value: 'navigate-all', label: '全部文档', path: '/docs', icon: FileText },
-    { value: 'navigate-recent', label: '最近浏览', path: '/docs?view=recent', icon: Clock3 },
-    { value: 'navigate-favorites', label: '收藏', path: '/docs?view=favorites', icon: Star },
-    { value: 'navigate-trash', label: '回收站', path: '/docs?view=trash', icon: Trash2 },
+    { value: 'navigate-all', label: '全部文档', path: '/docs', icon: FileText, tone: 'blue' },
+    {
+      value: 'navigate-recent',
+      label: '最近浏览',
+      path: '/docs?view=recent',
+      icon: Clock3,
+      tone: 'teal',
+    },
+    {
+      value: 'navigate-favorites',
+      label: '收藏',
+      path: '/docs?view=favorites',
+      icon: Star,
+      tone: 'amber',
+    },
+    {
+      value: 'navigate-trash',
+      label: '回收站',
+      path: '/docs?view=trash',
+      icon: Trash2,
+      tone: 'rose',
+    },
   ].filter((item) => matches(item.label));
   const commandValues = [
     ...(!normalizedQuery ? ['action-new-document'] : []),
@@ -141,7 +159,11 @@ export function CommandPalette({
             onValueChange={setQuery}
           />
           {loading ? (
-            <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={15} />
+            <LoaderCircle
+              className="swan-save-icon is-spinning swan-icon-tone-teal"
+              aria-hidden="true"
+              size={15}
+            />
           ) : (
             <kbd>ESC</kbd>
           )}
@@ -159,7 +181,12 @@ export function CommandPalette({
                   onClose();
                 }}
               >
-                <FilePlus2 aria-hidden="true" size={16} strokeWidth={1.8} />
+                <FilePlus2
+                  className="swan-icon-tone-blue"
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={1.8}
+                />
                 <span>新建文档</span>
                 <small>创建一篇空白文档</small>
               </Command.Item>
@@ -176,7 +203,12 @@ export function CommandPalette({
                     value={item.value}
                     onSelect={() => navigate(item.path)}
                   >
-                    <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
+                    <Icon
+                      className={`swan-icon-tone-${item.tone}`}
+                      aria-hidden="true"
+                      size={16}
+                      strokeWidth={1.8}
+                    />
                     <span>{item.label}</span>
                   </Command.Item>
                 );
@@ -192,7 +224,12 @@ export function CommandPalette({
                   value={`folder-${folder.id}`}
                   onSelect={() => navigate(`/docs?folder=${folder.id}`)}
                 >
-                  <Folder aria-hidden="true" size={16} strokeWidth={1.8} />
+                  <Folder
+                    className="swan-icon-tone-amber"
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={1.8}
+                  />
                   <OverflowText text={folder.name} />
                   <small>
                     {folder.parentId ? getFolderPathLabel(folders, folder.parentId) : '顶层'} ·{' '}
@@ -210,7 +247,12 @@ export function CommandPalette({
                 value={commandDocumentTarget(document.id)}
                 onSelect={() => openDocument(document.id)}
               >
-                <FileText aria-hidden="true" size={16} strokeWidth={1.8} />
+                <FileText
+                  className="swan-icon-tone-blue"
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={1.8}
+                />
                 <span className="swan-command-document-copy">
                   <strong>{document.title}</strong>
                   <small>
@@ -220,7 +262,7 @@ export function CommandPalette({
                 </span>
                 {document.favorite && (
                   <Star
-                    className="swan-command-favorite"
+                    className="swan-command-favorite swan-icon-tone-amber"
                     aria-label="已收藏"
                     size={12}
                     strokeWidth={1.8}

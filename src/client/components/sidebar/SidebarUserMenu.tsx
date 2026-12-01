@@ -1,7 +1,8 @@
 import { Avatar, Dropdown } from 'antd';
-import { ChevronDown, Link2, LockKeyhole, LogOut } from 'lucide-react';
+import { ChevronDown, LockKeyhole, LogOut } from 'lucide-react';
 
 import type { AuthUser } from '@/shared/types';
+import { GithubIcon, GoogleIcon } from '../BrandIcons';
 
 export function SidebarUserMenu({
   user,
@@ -23,14 +24,25 @@ export function SidebarUserMenu({
         items: [
           {
             key: 'password',
-            icon: <LockKeyhole aria-hidden="true" size={16} strokeWidth={1.8} />,
+            icon: (
+              <LockKeyhole
+                className="swan-icon-tone-violet"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+            ),
             label: user.hasPassword ? '修改登录密码' : '设置登录密码',
           },
           ...(!linkedProviders.includes('google')
             ? [
                 {
                   key: 'bind-google',
-                  icon: <Link2 aria-hidden="true" size={16} strokeWidth={1.8} />,
+                  icon: (
+                    <span className="swan-brand-menu-icon">
+                      <GoogleIcon size={16} />
+                    </span>
+                  ),
                   label: '绑定 Google',
                 },
               ]
@@ -39,7 +51,11 @@ export function SidebarUserMenu({
             ? [
                 {
                   key: 'bind-github',
-                  icon: <Link2 aria-hidden="true" size={16} strokeWidth={1.8} />,
+                  icon: (
+                    <span className="swan-brand-menu-icon">
+                      <GithubIcon size={16} />
+                    </span>
+                  ),
                   label: '绑定 GitHub',
                 },
               ]
@@ -47,7 +63,14 @@ export function SidebarUserMenu({
           { type: 'divider' as const },
           {
             key: 'logout',
-            icon: <LogOut aria-hidden="true" size={16} strokeWidth={1.8} />,
+            icon: (
+              <LogOut
+                className="swan-icon-tone-rose"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+            ),
             label: '退出登录',
           },
         ],
@@ -67,7 +90,12 @@ export function SidebarUserMenu({
           <strong>{user.name}</strong>
           <small>{user.email ?? `@${user.username ?? '未绑定'}`}</small>
         </span>
-        <ChevronDown aria-hidden="true" size={14} strokeWidth={1.8} />
+        <ChevronDown
+          className="swan-icon-tone-slate"
+          aria-hidden="true"
+          size={14}
+          strokeWidth={1.8}
+        />
       </button>
     </Dropdown>
   );
