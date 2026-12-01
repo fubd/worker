@@ -37,7 +37,8 @@ test('account center remains usable on mobile', async ({ page }) => {
 
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: '个人资料' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '登录与安全' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '数据与用量' })).toBeVisible();
+  await expect(page.getByText('登录与安全')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '保存资料' })).toBeVisible();
 
   const saveButton = await page.getByRole('button', { name: '保存资料' }).boundingBox();

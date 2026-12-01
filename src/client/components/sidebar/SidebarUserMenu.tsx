@@ -8,7 +8,6 @@ import {
   KeyRound,
   LogOut,
   Settings2,
-  ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router';
 
@@ -72,14 +71,6 @@ export function SidebarUserMenu({
           <strong>{user.name}</strong>
           <small>{user.email ?? (user.username ? `@${user.username}` : '尚未绑定邮箱')}</small>
         </span>
-      </div>
-
-      <div className="swan-account-panel-status">
-        <span>
-          <ShieldCheck className="swan-icon-tone-teal" size={16} strokeWidth={1.8} />
-          登录与安全
-        </span>
-        <strong>{Number(user.hasPassword) + linkedProviders.length} 种方式</strong>
       </div>
 
       <div className="swan-account-panel-usage">
