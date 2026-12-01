@@ -3,9 +3,11 @@ import { Alert, App, Avatar, Button, Form, Input, Progress } from 'antd';
 import {
   ArrowLeft,
   AtSign,
+  CheckCircle2,
   Cloud,
   Database,
   HardDrive,
+  KeyRound,
   LockKeyhole,
   LogOut,
   Mail,
@@ -20,6 +22,7 @@ import type { AccountUsage, AuthUser } from '@/shared/types';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
+import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 
 interface ProfileValues {
@@ -37,6 +40,10 @@ function formatBytes(bytes: number): string {
 function accountLabel(user: AuthUser): string {
   if (user.username) return `@${user.username}`;
   return user.email ?? '未绑定邮箱';
+}
+
+function loginMethodCount(user: AuthUser): number {
+  return Number(user.hasPassword) + user.linkedProviders.length;
 }
 
 function AccountLoadingShell() {
@@ -83,7 +90,8 @@ export default function AccountPage() {
 function AccountPageContent() {
   const { message } = App.useApp();
   const { status, user, hydrateUser } = useAuth();
-  const { signOut } = useOutletContext<WorkspaceOutletContext>();
+  const { openPasswordSettings, bindProvider, signOut } =
+    useOutletContext<WorkspaceOutletContext>();
   const [usage, setUsage] = useState<AccountUsage | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -122,6 +130,7 @@ function AccountPageContent() {
   const attachmentPercent = usage
     ? Math.min(100, Math.round((usage.attachments.bytes / usage.attachments.limitBytes) * 100))
     : 0;
+  const methods = loginMethodCount(user);
 
   const submitProfile = async (values: ProfileValues) => {
     setSavingProfile(true);
@@ -160,7 +169,11 @@ function AccountPageContent() {
           <div className="swan-account-hero-copy">
             <span className="swan-account-eyebrow">私人账号</span>
             <h1>{user.name}</h1>
-            <p>{accountLabel(user)}</p>
+            <p>
+              {accountLabel(user)}
+              <span aria-hidden="true">·</span>
+              {methods} 种登录方式
+            </p>
           </div>
           <Button
             className="swan-account-signout"
@@ -174,6 +187,7 @@ function AccountPageContent() {
         <div className="swan-account-layout">
           <nav className="swan-account-nav" aria-label="账号设置">
             <a href="#profile">个人资料</a>
+            <a href="#security">登录与安全</a>
             <a href="#usage">数据与用量</a>
             <a href="#recovery">账号恢复</a>
           </nav>
@@ -230,6 +244,81 @@ function AccountPageContent() {
                   <dd>{user.email ?? '尚未绑定'}</dd>
                 </div>
               </dl>
+            </section>
+
+            <section id="security" className="swan-account-card">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-security">
+                  <ShieldCheck aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>登录与安全</h2>
+                  <p>三种方式进入同一个雨燕账号，文档不会分裂到不同身份。</p>
+                </div>
+              </div>
+
+              <div className="swan-account-method-list">
+                <div className="swan-account-method">
+                  <span className="swan-account-method-icon is-password">
+                    <KeyRound aria-hidden="true" size={17} strokeWidth={1.8} />
+                  </span>
+                  <div>
+                    <strong>账号密码</strong>
+                    <small>{user.hasPassword ? '已设置登录密码' : '尚未设置登录密码'}</small>
+                  </div>
+                  <Button size="small" onClick={openPasswordSettings}>
+                    {user.hasPassword ? '修改密码' : '设置密码'}
+                  </Button>
+                </div>
+
+                <div className="swan-account-method">
+                  <span className="swan-account-method-icon is-google">
+                    <GoogleIcon size={18} />
+                  </span>
+                  <div>
+                    <strong>Google</strong>
+                    <small>
+                      {user.linkedProviders.includes('google')
+                        ? '已验证并绑定'
+                        : '可用于登录和找回账号'}
+                    </small>
+                  </div>
+                  {user.linkedProviders.includes('google') ? (
+                    <span className="swan-account-linked">
+                      <CheckCircle2 aria-hidden="true" size={14} strokeWidth={1.9} />
+                      已绑定
+                    </span>
+                  ) : (
+                    <Button size="small" onClick={() => bindProvider('google')}>
+                      绑定
+                    </Button>
+                  )}
+                </div>
+
+                <div className="swan-account-method">
+                  <span className="swan-account-method-icon is-github">
+                    <GithubIcon size={18} />
+                  </span>
+                  <div>
+                    <strong>GitHub</strong>
+                    <small>
+                      {user.linkedProviders.includes('github')
+                        ? '已验证并绑定'
+                        : '可用于登录和找回账号'}
+                    </small>
+                  </div>
+                  {user.linkedProviders.includes('github') ? (
+                    <span className="swan-account-linked">
+                      <CheckCircle2 aria-hidden="true" size={14} strokeWidth={1.9} />
+                      已绑定
+                    </span>
+                  ) : (
+                    <Button size="small" onClick={() => bindProvider('github')}>
+                      绑定
+                    </Button>
+                  )}
+                </div>
+              </div>
             </section>
 
             <section id="usage" className="swan-account-card">

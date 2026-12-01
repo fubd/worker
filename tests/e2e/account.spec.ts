@@ -14,10 +14,15 @@ test('opens the account center, updates the display name, and persists it', asyn
 
   await page.locator('.swan-sidebar-user').click();
   await expect(page.getByRole('link', { name: '账号设置' })).toBeVisible();
+  const accountPanel = page.locator('.swan-account-panel');
+  await expect(accountPanel.getByText('登录与安全')).toBeVisible();
+  await expect(accountPanel.locator('.swan-account-panel-method')).toHaveCount(1);
+  await expect(accountPanel.getByText('1 种方式')).toHaveCount(0);
   await page.getByRole('link', { name: '账号设置' }).click();
 
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: username })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '登录与安全' })).toBeVisible();
   await expect(page.getByText('账号恢复边界')).toBeVisible();
 
   await page.getByLabel('显示名称').fill(displayName);
@@ -37,8 +42,7 @@ test('account center remains usable on mobile', async ({ page }) => {
 
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: '个人资料' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '数据与用量' })).toBeVisible();
-  await expect(page.getByText('登录与安全')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '登录与安全' })).toBeVisible();
   await expect(page.getByRole('button', { name: '保存资料' })).toBeVisible();
 
   const saveButton = await page.getByRole('button', { name: '保存资料' }).boundingBox();
