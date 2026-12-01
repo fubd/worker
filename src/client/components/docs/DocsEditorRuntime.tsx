@@ -28,6 +28,7 @@ import StarterKit from '@tiptap/starter-kit';
 
 import type { DocumentRecord } from '@/shared/types';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
+import { DocumentLoading } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
 import { DocumentTitleInput } from './DocsEditor';
 
@@ -106,7 +107,7 @@ export default function DocsEditorRuntime({
     editor.view.dom.setAttribute('aria-readonly', String(documentMode !== 'edit'));
   }, [documentMode, editor]);
 
-  if (!editor) return <div className="swan-editor-canvas" aria-busy="true" />;
+  if (!editor) return <DocumentLoading label="正在准备编辑器" />;
 
   return (
     <div

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { App, Alert, Button } from 'antd';
 import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
@@ -20,7 +20,6 @@ import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import { BRAND } from '@/shared/brand';
 
 const isStaticRender = typeof window === 'undefined';
-const LOADING_STATUS_DELAY_MS = 500;
 
 const ImportDocumentModal = lazy(
   () => import(/* webpackChunkName: "document-import" */ '../components/ImportDocumentModal'),
@@ -134,13 +133,6 @@ export function shouldRevalidate({
 }
 
 export function HydrateFallback() {
-  const [showStatus, setShowStatus] = useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setShowStatus(true), LOADING_STATUS_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   return (
     <div className="swan-workspace swan-workspace-is-loading">
       <aside className="swan-sidebar">
@@ -161,7 +153,7 @@ export function HydrateFallback() {
             <span>最近浏览</span>
           </a>
         </nav>
-        {showStatus && <SidebarListSkeleton label="正在读取文档列表" />}
+        <SidebarListSkeleton label="正在读取文档列表" />
       </aside>
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">
@@ -169,11 +161,7 @@ export function HydrateFallback() {
             <strong>全部文档</strong>
           </div>
         </header>
-        {showStatus ? (
-          <DocumentLoading label="正在打开工作区" />
-        ) : (
-          <div className="swan-editor-canvas" aria-hidden="true" />
-        )}
+        <DocumentLoading label="正在打开工作区" />
       </main>
     </div>
   );
@@ -229,8 +217,6 @@ function DocsPageContent() {
     selectionMode,
     sidebarOpen,
   } = ws;
-  const [showDocumentLoading, setShowDocumentLoading] = useState(false);
-
   // 选中的文档可能已被移出当前列表，展示与批量操作都用过滤后的集合
   const selectedDocumentIds = useMemo(() => {
     const availableIds = new Set(documents.map((document) => document.id));
@@ -243,11 +229,12 @@ function DocsPageContent() {
   const documentMode = selectDocumentMode(ws);
   const documentPending =
     !loadError &&
-    (pendingContent !== null && activeId !== null
-      ? pendingContent.docId !== activeId
-      : activeId === null
-        ? activeDocument !== null || (!searchQuery && (listLoading || documents.length > 0))
-        : activeDocument?.id !== activeId);
+    (listLoading ||
+      (pendingContent !== null && activeId !== null
+        ? pendingContent.docId !== activeId
+        : activeId === null
+          ? activeDocument !== null || (!searchQuery && documents.length > 0)
+          : activeDocument?.id !== activeId));
   const topbarDocument = useMemo(() => {
     if (!activeId) return null;
     if (activeDocument?.id === activeId) return activeDocument;
@@ -262,16 +249,6 @@ function DocsPageContent() {
 
   const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
   const documentWaiting = !loadError && (documentPending || reloadingActiveDocument);
-
-  useEffect(() => {
-    if (!documentWaiting) {
-      setShowDocumentLoading(false);
-      return;
-    }
-
-    const timer = window.setTimeout(() => setShowDocumentLoading(true), LOADING_STATUS_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [documentWaiting]);
 
   const {
     requestDeleteDocument,
@@ -307,8 +284,6 @@ function DocsPageContent() {
             : view === 'recent'
               ? '最近浏览'
               : '全部文档'));
-  const documentLoadingVisible = documentWaiting && showDocumentLoading;
-
   const closeSidebar = () => ws.patch({ sidebarOpen: false });
 
   return (
@@ -470,7 +445,7 @@ function DocsPageContent() {
               <span>恢复后会重新出现在全部文档中。</span>
             </div>
           </div>
-        ) : documentLoadingVisible ? (
+        ) : documentWaiting ? (
           <DocumentLoading />
         ) : loadError ? (
           <div className="swan-workspace-empty">
@@ -520,7 +495,7 @@ function DocsPageContent() {
             </div>
           </div>
         ) : (
-          <Suspense fallback={<div className="swan-editor-canvas" aria-hidden="true" />}>
+          <Suspense fallback={<DocumentLoading label="正在准备编辑器" />}>
             <EditorRuntime
               key={activeDocument.id}
               activeDocument={activeDocument}

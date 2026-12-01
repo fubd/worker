@@ -50,11 +50,7 @@ test('docs entry shows stable navigation while workspace data resolves', async (
   expect(workspaceRequests).toBe(1);
 });
 
-test('docs entry skips loading status when workspace resolves quickly', async ({ page }) => {
-  test.skip(
-    !process.env.PLAYWRIGHT_PRODUCTION_PROXY,
-    'Requires the production HTML prefetch path served by dev:preview',
-  );
+test('docs entry keeps the skeleton until the editor can render', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
   const title = `快速加载 ${Date.now()}`;
@@ -62,35 +58,89 @@ test('docs entry skips loading status when workspace resolves quickly', async ({
     data: { title, folderId: null },
   });
   expect(created.ok()).toBe(true);
+  const documentId = ((await created.json()) as { id: string }).id;
 
   await page.addInitScript(() => {
-    const state = { loadingTextSeen: false };
+    const state = {
+      blankMainSeen: false,
+      blankCanvasSeen: false,
+      emptyStateSeen: false,
+      skeletonSeen: false,
+      done: false,
+    };
     Object.assign(window, { __docsLoadingState: state });
+    let editorFrames = 0;
+    let frames = 0;
     const record = () => {
-      const text = document.documentElement?.textContent ?? '';
-      if (text.includes('正在打开工作区') || text.includes('正在打开文档')) {
-        state.loadingTextSeen = true;
+      const root = document.getElementById('root');
+      if (!root || root.childElementCount === 0) return false;
+
+      const skeleton = root.querySelector(
+        '.swan-document-loading, .swan-document-skeleton, .swan-skeleton-bar',
+      );
+      const empty = root.querySelector('.swan-workspace-empty');
+      const editor = root.querySelector('.swan-editor-page:not(.swan-document-skeleton)');
+      const main = root.querySelector('.swan-workspace-main');
+      const canvases = [...root.querySelectorAll('.swan-editor-canvas')];
+      const blankCanvas = canvases.some(
+        (canvas) =>
+          !canvas.classList.contains('swan-document-loading') &&
+          canvas.querySelector('.swan-editor-page') === null,
+      );
+
+      if (skeleton) state.skeletonSeen = true;
+      if (empty) state.emptyStateSeen = true;
+      if (blankCanvas) state.blankCanvasSeen = true;
+      if (
+        main &&
+        !main.querySelector('.swan-document-loading, .swan-workspace-empty, .swan-editor-page')
+      ) {
+        state.blankMainSeen = true;
       }
+      return editor !== null;
     };
-    const observe = () => {
-      record();
-      new MutationObserver(record).observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
+    const tick = () => {
+      editorFrames = record() ? editorFrames + 1 : 0;
+      frames += 1;
+      if (editorFrames >= 3 || frames >= 900) {
+        state.done = true;
+        return;
+      }
+      requestAnimationFrame(tick);
     };
-    if (document.documentElement) observe();
-    else document.addEventListener('readystatechange', observe, { once: true });
+    requestAnimationFrame(tick);
   });
 
-  await page.goto('/docs', { waitUntil: 'domcontentloaded' });
+  await page.route('**/static/js/async/document-editor*.mjs', async (route) => {
+    await delay(700);
+    await route.continue();
+  });
+
+  await page.goto(`/docs/${documentId}`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(title).first()).toBeVisible();
+  await page.waitForFunction(
+    () => (window as { __docsLoadingState?: { done: boolean } }).__docsLoadingState?.done,
+  );
   expect(
     await page.evaluate(
-      () => (window as { __docsLoadingState?: { loadingTextSeen: boolean } }).__docsLoadingState,
+      () =>
+        (
+          window as {
+            __docsLoadingState?: {
+              blankMainSeen: boolean;
+              blankCanvasSeen: boolean;
+              emptyStateSeen: boolean;
+              skeletonSeen: boolean;
+            };
+          }
+        ).__docsLoadingState,
     ),
-  ).toEqual({ loadingTextSeen: false });
+  ).toMatchObject({
+    blankMainSeen: false,
+    blankCanvasSeen: false,
+    emptyStateSeen: false,
+    skeletonSeen: true,
+  });
   await expectNoSkeleton(page);
 });
 
