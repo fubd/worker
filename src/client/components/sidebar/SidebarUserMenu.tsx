@@ -220,17 +220,19 @@ export function SidebarUserMenu({
         aria-expanded={open}
         aria-label="打开用户菜单"
       >
-        <UserAvatar user={user} size={32} />
+        <UserAvatar className="swan-sidebar-user-avatar" user={user} size={34} />
         <span className="swan-sidebar-user-copy">
           <strong>{user.name}</strong>
           <small>{user.email ?? `@${user.username ?? '未绑定'}`}</small>
         </span>
-        <ChevronDown
-          className="swan-icon-tone-slate swan-sidebar-user-chevron"
-          aria-hidden="true"
-          size={14}
-          strokeWidth={1.8}
-        />
+        <span className="swan-sidebar-user-action">
+          <ChevronDown
+            className="swan-icon-tone-slate swan-sidebar-user-chevron"
+            aria-hidden="true"
+            size={14}
+            strokeWidth={1.8}
+          />
+        </span>
       </button>
     </Popover>
   );
