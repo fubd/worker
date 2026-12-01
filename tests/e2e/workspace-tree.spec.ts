@@ -217,7 +217,7 @@ test('keeps document list order stable while browsing documents', async ({ page 
     await rows.evaluateAll((items) => items.map((item) => item.textContent));
   const orderBefore = await titlesInOrder();
   const rowTitles = await rows.evaluateAll((items) =>
-    items.map((item) => item.textContent?.match(/^(.*?)\d\d\/\d\d\s/)?.[1] ?? ''),
+    items.map((item) => item.textContent?.match(/^(.*?)\d{1,2}\/\d{1,2}\s/)?.[1] ?? ''),
   );
   expect([...rowTitles].sort()).toEqual([...titles].sort());
 
@@ -279,7 +279,7 @@ test('keeps list order stable while editing and loads one document on switch', a
   await expect(page.getByRole('heading', { name: initialDocument.title })).toBeVisible();
   const order = async () =>
     rows.evaluateAll((items) =>
-      items.map((item) => item.textContent?.match(/^(.*?)\d\d\/\d\d\s/)?.[1]),
+      items.map((item) => item.textContent?.match(/^(.*?)\d{1,2}\/\d{1,2}\s/)?.[1]),
     );
   await rows.filter({ hasText: initialDocument.title }).click();
   await expect(page.getByRole('heading', { name: initialDocument.title })).toBeVisible();
