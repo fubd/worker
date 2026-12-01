@@ -106,6 +106,7 @@ export interface FolderListResponse {
 }
 
 export interface WorkspaceBootstrapResponse {
+  user: AuthUser;
   folders: FolderSummary[];
   documents: DocumentListResponse;
   activeDocument: DocumentRecord | null;

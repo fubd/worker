@@ -171,23 +171,19 @@ export async function getDocument(
   return row ? toDocument(row) : null;
 }
 
-export async function getDocumentForView(
+export function markDocumentViewed(
   db: D1Database,
   ownerId: number,
   id: PublicId,
-): Promise<DocumentRecord | null> {
-  const [, selectResult] = await db.batch<DocumentRow>([
-    db
-      .prepare(
-        `UPDATE documents
-         SET last_viewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
-      )
-      .bind(id, ownerId),
-    documentSelect(db, ownerId, id),
-  ]);
-  const row = selectResult.results?.[0];
-  return row ? toDocument(row) : null;
+): Promise<D1Result> {
+  return db
+    .prepare(
+      `UPDATE documents
+       SET last_viewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(id, ownerId)
+    .run();
 }
 
 export async function listDocumentChildren(

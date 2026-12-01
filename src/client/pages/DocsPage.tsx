@@ -41,10 +41,13 @@ const CommandPalette = lazy(() =>
     }),
   ),
 );
-const loadDocsEditorRuntime = () =>
-  import(/* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime');
 type DocsEditorRuntimeComponent =
   (typeof import('../components/docs/DocsEditorRuntime'))['default'];
+let docsEditorRuntimePromise: Promise<{ default: DocsEditorRuntimeComponent }> | null = null;
+const loadDocsEditorRuntime = () =>
+  (docsEditorRuntimePromise ??= import(
+    /* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime'
+  ));
 
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 

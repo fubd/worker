@@ -8,6 +8,7 @@ import * as folders from '../db/folders';
 import type { AppEnv } from '../types';
 
 const MAX_SEARCH_LENGTH = 100;
+const INITIAL_DOCUMENT_LIMIT = 24;
 
 function buildDocumentChildren(items: DocumentSummary[]): Record<PublicId, DocumentSummary[]> {
   const children = new Map<PublicId, DocumentSummary[]>();
@@ -52,22 +53,26 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     trash
       ? documents.listDeletedDocuments(c.env.DB, ownerId)
       : documents.listDocuments(c.env.DB, ownerId, {
-          limit: 50,
+          limit: INITIAL_DOCUMENT_LIMIT,
           folderId,
           query,
           favoriteOnly,
           recentOnly,
           sort,
         }),
-    activeId && !trash ? documents.getDocumentForView(c.env.DB, ownerId, activeId) : null,
+    activeId && !trash ? documents.getDocument(c.env.DB, ownerId, activeId) : null,
   ]);
 
   const firstDocument = documentResult.items[0];
   const activeDocument =
     requestedDocument ??
     (!trash && firstDocument
-      ? await documents.getDocumentForView(c.env.DB, ownerId, firstDocument.id)
+      ? await documents.getDocument(c.env.DB, ownerId, firstDocument.id)
       : null);
+
+  if (activeDocument) {
+    c.executionCtx.waitUntil(documents.markDocumentViewed(c.env.DB, ownerId, activeDocument.id));
+  }
 
   let documentChildren = buildDocumentChildren(documentResult.items);
   if (!trash && activeDocument && activeDocument.childCount > 0) {
@@ -81,6 +86,7 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   }
 
   return c.json({
+    user: c.get('user'),
     folders: folderResult.items,
     documents: documentResult,
     activeDocument,

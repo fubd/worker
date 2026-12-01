@@ -1,5 +1,5 @@
 import { isPublicId, type PublicId } from '@/shared/ids';
-import type { DocumentRecord, DocumentSummary, FolderSummary } from '@/shared/types';
+import type { AuthUser, DocumentRecord, DocumentSummary, FolderSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
 import { parseDocumentView, type DocumentView, type FolderScope } from './workspace-utils';
 
@@ -13,6 +13,7 @@ export interface DocsRouteData {
   initialPlaceholder?: boolean;
   nextCursor: string | null;
   unauthorized: boolean;
+  user: AuthUser | null;
   view: DocumentView;
 }
 
@@ -40,6 +41,7 @@ export function emptyDocsRouteData(request: Request): DocsRouteData {
     initialPlaceholder: true,
     nextCursor: null,
     unauthorized: false,
+    user: null,
     view,
   };
 }
@@ -72,6 +74,7 @@ export async function loadDocsRouteData(request: Request): Promise<DocsRouteData
       folders: response.folders,
       nextCursor: response.documents.nextCursor,
       unauthorized: false,
+      user: response.user,
       view: routeView,
     };
   } catch (error) {
@@ -85,6 +88,7 @@ export async function loadDocsRouteData(request: Request): Promise<DocsRouteData
         folders: [],
         nextCursor: null,
         unauthorized: true,
+        user: null,
         view: routeView,
       };
     }
@@ -98,6 +102,7 @@ export async function loadDocsRouteData(request: Request): Promise<DocsRouteData
       folders: [],
       nextCursor: null,
       unauthorized: false,
+      user: null,
       view: routeView,
     };
   }

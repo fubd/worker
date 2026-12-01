@@ -89,11 +89,13 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
   expect(created.status()).toBe(201);
 
   let workspaceRequests = 0;
+  let sessionRequests = 0;
   let activeDocumentRequests = 0;
   page.on('request', (request) => {
     if (request.method() !== 'GET') return;
     const pathname = new URL(request.url()).pathname;
     if (pathname === '/api/workspace') workspaceRequests += 1;
+    if (pathname === '/api/auth/me') sessionRequests += 1;
     if (/^\/api\/documents\/[A-Za-z0-9]{24}$/.test(pathname)) activeDocumentRequests += 1;
   });
 
@@ -102,14 +104,17 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
   await expect(page.getByRole('button', { name: '新建或导入' })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
   expect(workspaceRequests).toBe(1);
+  expect(sessionRequests).toBe(0);
   expect(activeDocumentRequests).toBe(0);
 
   workspaceRequests = 0;
+  sessionRequests = 0;
   activeDocumentRequests = 0;
   await page.reload();
   await expect(page.getByRole('button', { name: '新建或导入' })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
   expect(workspaceRequests).toBe(1);
+  expect(sessionRequests).toBe(0);
   expect(activeDocumentRequests).toBe(0);
 });
 
@@ -123,5 +128,22 @@ test('unauthenticated home resolves to its final login action', async ({ browser
   await expect(primary).toHaveText('开始写作');
   await expect(nav).toHaveAttribute('href', '/login');
   await expect(nav).toHaveText('登录');
+  await context.close();
+});
+
+test('unauthenticated docs redirects from the workspace bootstrap', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await isolateClient(page);
+  await clearSession(page);
+
+  let sessionRequests = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/me') sessionRequests += 1;
+  });
+
+  await page.goto('/docs');
+  await expect(page).toHaveURL(/\/login$/);
+  expect(sessionRequests).toBe(0);
   await context.close();
 });

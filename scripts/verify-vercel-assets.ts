@@ -69,6 +69,13 @@ const docsHtml = readFileSync(`${OUT}/docs.html`, 'utf8');
 if (!docsHtml.includes('swan-workspace-is-loading')) {
   throw new Error('/docs is missing its authentication shell');
 }
+if (
+  !/document-editor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
+  !/document-editor-vendor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
+  !docsHtml.includes('rel="prefetch"')
+) {
+  throw new Error('/docs is missing editor runtime prefetch hints');
+}
 
 const config = JSON.parse(readFileSync(`${OUT}/vercel.json`, 'utf8')) as {
   redirects?: Array<{ source?: string; destination?: string }>;

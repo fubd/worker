@@ -75,24 +75,32 @@
 
 `GET /api/documents/trash` 使用相同分页结构，只返回回收站文档。
 
+## 工作区初始化
+
+`GET /api/workspace`
+
+工作区首屏使用一个请求同时返回当前用户、分组、首批文档和当前文档。首批最多返回 24 篇文档；
+后续文档继续通过 `GET /api/documents` 的 `nextCursor` 加载。响应中的 `user` 与
+`GET /api/auth/me` 的 `user` 结构一致。
+
 ## 文档
 
-| 方法     | 路径                           | 说明                        |
-| -------- | ------------------------------ | --------------------------- |
-| `GET`    | `/api/documents/:id`           | 读取文档并更新最近浏览时间  |
-| `POST`   | `/api/documents`               | 新建文档                    |
-| `POST`   | `/api/documents/import`        | 导入完整正文                |
-| `PATCH`  | `/api/documents/:id`           | 使用 `version` 乐观并发保存 |
-| `DELETE` | `/api/documents/:id`           | 移入回收站                  |
-| `POST`   | `/api/documents/:id/restore`   | 从回收站恢复                |
-| `DELETE` | `/api/documents/:id/permanent` | 永久删除回收站文档          |
-| `POST`   | `/api/documents/:id/duplicate` | 创建副本                    |
-| `GET`    | `/api/documents/:id/children`  | 读取直属子文档              |
-| `PATCH`  | `/api/documents/:id/folder`    | 移动文档                    |
-| `PATCH`  | `/api/documents/:id/favorite`  | 设置收藏                    |
-| `PATCH`  | `/api/documents/:id/pin`       | 设置置顶                    |
-| `PATCH`  | `/api/documents/:id/share`     | 创建或停止只读分享          |
-| `POST`   | `/api/documents/batch`         | 批量移动、收藏、删除或恢复  |
+| 方法     | 路径                           | 说明                           |
+| -------- | ------------------------------ | ------------------------------ |
+| `GET`    | `/api/documents/:id`           | 读取文档，后台更新最近浏览时间 |
+| `POST`   | `/api/documents`               | 新建文档                       |
+| `POST`   | `/api/documents/import`        | 导入完整正文                   |
+| `PATCH`  | `/api/documents/:id`           | 使用 `version` 乐观并发保存    |
+| `DELETE` | `/api/documents/:id`           | 移入回收站                     |
+| `POST`   | `/api/documents/:id/restore`   | 从回收站恢复                   |
+| `DELETE` | `/api/documents/:id/permanent` | 永久删除回收站文档             |
+| `POST`   | `/api/documents/:id/duplicate` | 创建副本                       |
+| `GET`    | `/api/documents/:id/children`  | 读取直属子文档                 |
+| `PATCH`  | `/api/documents/:id/folder`    | 移动文档                       |
+| `PATCH`  | `/api/documents/:id/favorite`  | 设置收藏                       |
+| `PATCH`  | `/api/documents/:id/pin`       | 设置置顶                       |
+| `PATCH`  | `/api/documents/:id/share`     | 创建或停止只读分享             |
+| `POST`   | `/api/documents/batch`         | 批量移动、收藏、删除或恢复     |
 
 保存请求必须带当前版本：
 

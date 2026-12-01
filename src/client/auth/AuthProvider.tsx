@@ -26,6 +26,7 @@ interface AuthContextValue {
   setPassword: (input: { currentPassword?: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  hydrateUser: (user: AuthUser) => void;
   markUnauthenticated: () => void;
 }
 
@@ -35,6 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useRef<Promise<AuthSessionResponse> | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
+  const docsBootstrap =
+    typeof window !== 'undefined' && /^\/docs(?:\/|$)/.test(window.location.pathname);
 
   const refresh = useCallback(async () => {
     setStatus('loading');
@@ -55,8 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (!docsBootstrap) void refresh();
+  }, [docsBootstrap, refresh]);
 
   const signIn = useCallback((provider: LoginProvider) => {
     window.location.assign(`/api/auth/${provider}`);
@@ -94,8 +97,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const markUnauthenticated = useCallback(() => {
+    session.current = null;
     setUser(null);
     setStatus('unauthenticated');
+  }, []);
+
+  const hydrateUser = useCallback((nextUser: AuthUser) => {
+    session.current = null;
+    setUser(nextUser);
+    setStatus('authenticated');
   }, []);
 
   const value = useMemo(
@@ -109,10 +119,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPassword,
       signOut,
       refresh,
+      hydrateUser,
       markUnauthenticated,
     }),
     [
       bindProvider,
+      hydrateUser,
       markUnauthenticated,
       refresh,
       register,

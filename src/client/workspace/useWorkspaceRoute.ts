@@ -16,7 +16,7 @@ import { resetWorkspace, useWorkspaceStore, workspaceRuntime } from './store';
 
 export function useWorkspaceRoute() {
   const feedback = App.useApp();
-  const { status, markUnauthenticated } = useAuth();
+  const { status, refresh, hydrateUser, markUnauthenticated } = useAuth();
   const loaderData = useLoaderData() as DocsRouteData | undefined;
   const { documentId } = useParams<{ documentId?: string }>();
   const [searchParams] = useSearchParams();
@@ -38,6 +38,18 @@ export function useWorkspaceRoute() {
   };
   workspaceRuntime.feedback = feedback;
   workspaceRuntime.markUnauthenticated = markUnauthenticated;
+
+  useEffect(() => {
+    if (loaderData?.user) {
+      hydrateUser(loaderData.user);
+      return;
+    }
+    if (loaderData?.unauthorized) {
+      markUnauthenticated();
+      return;
+    }
+    if (loaderData?.error && status === 'loading') void refresh();
+  }, [hydrateUser, loaderData, markUnauthenticated, refresh, status]);
 
   const initialLoaderData = loaderData?.initialPlaceholder ? undefined : loaderData;
   useState(() => {

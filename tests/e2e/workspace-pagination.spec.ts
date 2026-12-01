@@ -48,7 +48,7 @@ test('paginates documents and isolates ownership', async ({ browser }) => {
   expect(seen.sort()).toEqual([...createdIds].sort());
 
   await firstPage.goto('/docs');
-  await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(50);
+  await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(24);
   await firstPage.getByRole('button', { name: '载入更多文档' }).click();
   await expect(firstPage.locator('.swan-sidebar-doc-item')).toHaveCount(60);
 

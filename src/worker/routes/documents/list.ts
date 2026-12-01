@@ -69,8 +69,9 @@ export const listRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
     const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', repo.getDocumentForView(c.env.DB, ownerId, id));
+    const document = await wrapTime(c, 'db', repo.getDocument(c.env.DB, ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
+    c.executionCtx.waitUntil(repo.markDocumentViewed(c.env.DB, ownerId, id));
     return c.json(document);
   })
   .get('/:id/tree', async (c) => {
