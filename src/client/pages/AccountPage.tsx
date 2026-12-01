@@ -55,33 +55,60 @@ function loginMethodCount(user: AuthUser): number {
   return Number(user.hasPassword) + user.linkedProviders.length;
 }
 
+function AccountHeader() {
+  return (
+    <header className="swan-account-header">
+      <Link className="swan-account-brand" to="/">
+        <BrandMark size={38} />
+        <span>
+          <strong>{BRAND.name}</strong>
+          <small>{BRAND.tagline}</small>
+        </span>
+      </Link>
+      <Link className="swan-account-back" to="/docs">
+        <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />
+        返回文档
+      </Link>
+    </header>
+  );
+}
+
 function AccountLoadingShell() {
   return (
-    <div className="swan-account-page" aria-busy="true">
-      <header className="swan-account-header">
-        <Link className="swan-account-brand" to="/">
-          <BrandMark size={38} />
-          <span>
-            <strong>{BRAND.name}</strong>
-            <small>{BRAND.tagline}</small>
-          </span>
-        </Link>
-        <Link className="swan-account-back" to="/docs">
-          <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />
-          返回文档
-        </Link>
-      </header>
+    <div className="swan-account-page">
+      <AccountHeader />
       <main className="swan-account-main">
-        <div className="swan-account-loading-hero swan-loading-surface">
-          <div className="swan-skeleton-bar is-account-avatar" />
-          <div>
-            <div className="swan-skeleton-bar is-account-title" />
-            <div className="swan-skeleton-bar is-account-copy" />
+        <section className="swan-account-hero">
+          <span className="swan-account-avatar is-static" aria-hidden="true">
+            <UserRound size={28} strokeWidth={1.6} />
+          </span>
+          <div className="swan-account-hero-copy">
+            <span className="swan-account-eyebrow">私人账号</span>
+            <h1>账号设置</h1>
+            <p>正在读取你的账号信息</p>
           </div>
-        </div>
-        <div className="swan-account-loading-grid swan-loading-surface">
-          <div className="swan-skeleton-bar is-account-card" />
-          <div className="swan-skeleton-bar is-account-card" />
+        </section>
+        <div className="swan-account-layout">
+          <nav className="swan-account-nav" aria-label="账号设置">
+            <a href="#profile">个人资料</a>
+            <a href="#security">登录与安全</a>
+            <a href="#usage">数据与用量</a>
+            <a href="#recovery">账号恢复</a>
+          </nav>
+          <div className="swan-account-content">
+            <section className="swan-account-card">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-profile">
+                  <UserRound aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>个人资料</h2>
+                  <p>显示名称会出现在工作区和后续的协作场景中。</p>
+                </div>
+              </div>
+              <p className="swan-account-static-status">正在确认登录状态并读取账号资料…</p>
+            </section>
+          </div>
         </div>
       </main>
     </div>
@@ -186,19 +213,7 @@ function AccountPageContent() {
 
   return (
     <div className="swan-account-page">
-      <header className="swan-account-header">
-        <Link className="swan-account-brand" to="/">
-          <BrandMark size={38} />
-          <span>
-            <strong>{BRAND.name}</strong>
-            <small>{BRAND.tagline}</small>
-          </span>
-        </Link>
-        <Link className="swan-account-back" to="/docs">
-          <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />
-          返回文档
-        </Link>
-      </header>
+      <AccountHeader />
 
       <main className="swan-account-main">
         <section className="swan-account-hero">

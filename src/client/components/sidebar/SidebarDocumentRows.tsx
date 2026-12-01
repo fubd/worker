@@ -17,19 +17,6 @@ import { formatUpdatedAt, type DocumentView, type SaveState } from '../../worksp
 import { OverflowText } from '../OverflowText';
 import type { SidebarDragPayload } from '../../sidebar-drag';
 
-export function DocumentListSkeleton() {
-  return (
-    <div className="swan-sidebar-document-skeleton swan-loading-surface" aria-hidden="true">
-      {[0, 1, 2, 3].map((item) => (
-        <div className="swan-skeleton-document" key={item}>
-          <div className="swan-skeleton-bar is-document-title" />
-          <div className="swan-skeleton-bar is-document-copy" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function DocumentDragHandle({
   document,
   dragging,

@@ -5,36 +5,18 @@ import { CircleAlert, Clock3, CloudCheck, LoaderCircle, TriangleAlert } from 'lu
 import { DOCUMENT_TITLE_MAX_LENGTH } from '@/shared/limits';
 import { formatLastEditedAt, type DocumentMode, type SaveState } from '../../workspace-utils';
 
-export function DocumentSkeleton() {
+export function DocumentLoading({ label = '正在打开文档' }: { label?: string }) {
   return (
-    <div
-      className="swan-editor-canvas swan-document-loading"
-      role="status"
-      aria-label="正在加载文档"
-    >
+    <div className="swan-editor-canvas swan-document-loading" role="status" aria-label={label}>
       <div className="swan-editor-stage">
         <aside className="swan-editor-margin" aria-hidden="true">
           <span>DOCUMENT</span>
-          <div className="swan-skeleton-bar is-margin" />
-          <div className="swan-skeleton-bar is-margin is-short" />
-          <div className="swan-skeleton-bar is-margin is-short" />
         </aside>
         <article className="swan-editor-page">
           <span className="swan-editor-kicker">私人笔记 · 写作</span>
-          <div className="swan-document-skeleton swan-loading-surface" aria-hidden="true">
-            <div className="swan-skeleton-bar is-title" />
-            <div className="swan-skeleton-meta">
-              <div className="swan-skeleton-bar is-meta" />
-              <div className="swan-skeleton-bar is-meta is-short" />
-              <div className="swan-skeleton-bar is-meta is-folder-meta" />
-            </div>
-            <div className="swan-skeleton-bar is-toolbar" />
-            <div className="swan-skeleton-copy">
-              <div className="swan-skeleton-bar is-copy" />
-              <div className="swan-skeleton-bar is-copy is-wide" />
-              <div className="swan-skeleton-bar is-copy" />
-              <div className="swan-skeleton-bar is-copy is-short" />
-            </div>
+          <div className="swan-document-loading-state">
+            <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
+            <span>{label}</span>
           </div>
         </article>
         <aside className="swan-editor-margin is-right" aria-hidden="true" />

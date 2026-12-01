@@ -29,7 +29,7 @@ import StarterKit from '@tiptap/starter-kit';
 import type { DocumentRecord } from '@/shared/types';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { OverflowText } from '../OverflowText';
-import { DocumentSkeleton, DocumentTitleInput } from './DocsEditor';
+import { DocumentLoading, DocumentTitleInput } from './DocsEditor';
 
 const EMPTY_CONTENT: JSONContent = {
   type: 'doc',
@@ -106,7 +106,7 @@ export default function DocsEditorRuntime({
     editor.view.dom.setAttribute('aria-readonly', String(documentMode !== 'edit'));
   }, [documentMode, editor]);
 
-  if (!editor) return <DocumentSkeleton />;
+  if (!editor) return <DocumentLoading />;
 
   return (
     <div

@@ -1138,40 +1138,15 @@
   min-height: 620px;
   padding: 66px clamp(38px, 7vw, 88px);
   flex-direction: column;
-  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   border: 1px solid rgba(30, 49, 73, 0.08);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 24px 70px rgba(35, 62, 94, 0.07);
-}
-
-.swan-share-loading span {
-  height: 13px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #edf0f2, #f7f8f8, #edf0f2);
-  background-size: 220% 100%;
-  animation: swan-share-loading 1.4s ease-in-out infinite;
-}
-
-.swan-share-loading span:first-child {
-  width: 28%;
-  height: 10px;
-  margin-bottom: 12px;
-}
-
-.swan-share-loading span:nth-child(2) {
-  width: 72%;
-  height: 46px;
-  border-radius: 10px;
-}
-
-.swan-share-loading span:nth-child(3) {
-  width: 92%;
-  margin-top: 22px;
-}
-
-.swan-share-loading span:nth-child(4) {
-  width: 68%;
+  color: var(--share-muted);
+  font-size: 12px;
 }
 
 .swan-share-unavailable {
@@ -1249,16 +1224,6 @@
   text-decoration: none;
 }
 
-@keyframes swan-share-loading {
-  from {
-    background-position: 100% 0;
-  }
-
-  to {
-    background-position: -100% 0;
-  }
-}
-
 @media (max-width: 700px) {
   .swan-share-header {
     width: calc(100% - 32px);
@@ -1297,11 +1262,5 @@
 
   .swan-share-footer {
     width: calc(100% - 32px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .swan-share-loading span {
-    animation: none;
   }
 }

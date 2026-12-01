@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { ArrowLeft, ArrowRight, CalendarDays, Eye, Link2Off } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Eye, Link2Off, LoaderCircle } from 'lucide-react';
 import { useParams } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -77,10 +77,8 @@ export default function SharePage() {
       <main className="swan-share-main">
         {state === 'loading' ? (
           <div className="swan-share-loading" role="status" aria-label="正在加载分享文档">
-            <span />
-            <span />
-            <span />
-            <span />
+            <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
+            <span>正在打开分享文档</span>
           </div>
         ) : state === 'error' || !document ? (
           <section className="swan-share-unavailable">

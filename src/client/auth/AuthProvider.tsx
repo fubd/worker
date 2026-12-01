@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     typeof window !== 'undefined' && /^\/docs(?:\/|$)/.test(window.location.pathname);
 
   const refresh = useCallback(async () => {
-    setStatus('loading');
+    setStatus((current) => (current === 'authenticated' ? current : 'loading'));
     const response = (session.current ??= api.getSession());
     try {
       await syncHomeSession(() => response);

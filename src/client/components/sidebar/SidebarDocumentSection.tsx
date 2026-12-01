@@ -22,7 +22,6 @@ import type { SidebarDragPayload } from '../../sidebar-drag';
 import type { DocumentView, FolderScope, SaveState } from '../../workspace-utils';
 import { OverflowText } from '../OverflowText';
 import { FolderCreateForm, FolderTreeItem } from '../SidebarFolderTree';
-import { DocumentListSkeleton } from './SidebarDocumentRows';
 
 export interface SidebarSectionContext {
   allSelected: boolean;
@@ -367,7 +366,9 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
 
       <div className={showDocumentTree ? 'swan-sidebar-doc-list is-tree' : 'swan-sidebar-doc-list'}>
         {listLoading && documents.length === 0 ? (
-          <DocumentListSkeleton />
+          <div className="swan-sidebar-loading-note" role="status">
+            正在载入文档…
+          </div>
         ) : showDocumentTree ? (
           <div className="swan-sidebar-tree">
             {creatingFolder && creatingFolderParentId === null && (

@@ -1,12 +1,21 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Alert, Button } from 'antd';
-import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star, Trash2 } from 'lucide-react';
-import { Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
+import {
+  CircleAlert,
+  Clock3,
+  FilePlus2,
+  FileText,
+  Plus,
+  RefreshCw,
+  Star,
+  Trash2,
+} from 'lucide-react';
+import { Link, Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
 
 import { BrandMark } from '../components/BrandMark';
 import FolderDialog from '../components/FolderDialog';
 import { DocumentInfoModal } from '../components/DocumentInfoModal';
-import { DocumentSkeleton } from '../components/docs/DocsEditor';
+import { DocumentLoading } from '../components/docs/DocsEditor';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { WorkspaceTopbar } from '../components/WorkspaceTopbar';
 import { emptyDocsRouteData, loadDocsRouteData } from '../docs-loader';
@@ -87,7 +96,7 @@ export function shouldRevalidate({
 
 export function HydrateFallback() {
   return (
-    <div className="swan-workspace swan-workspace-is-loading" aria-busy="true">
+    <div className="swan-workspace swan-workspace-is-loading">
       <aside className="swan-sidebar">
         <div className="swan-sidebar-brand">
           <span className="swan-sidebar-brand-mark">
@@ -98,38 +107,67 @@ export function HydrateFallback() {
             <small>{BRAND.tagline}</small>
           </span>
         </div>
-        <div className="swan-sidebar-loading" aria-hidden="true">
-          <div className="swan-loading-surface">
-            <div className="swan-skeleton-bar is-search" />
-            <div className="swan-skeleton-bar is-nav" />
-            <div className="swan-skeleton-bar is-nav is-short" />
-            <div className="swan-skeleton-bar is-section" />
-            <div className="swan-skeleton-bar is-folder" />
-            <div className="swan-skeleton-bar is-folder" />
-            <div className="swan-skeleton-bar is-section" />
-            <div className="swan-skeleton-document">
-              <div className="swan-skeleton-bar is-document-title" />
-              <div className="swan-skeleton-bar is-document-copy" />
-            </div>
-            <div className="swan-skeleton-document">
-              <div className="swan-skeleton-bar is-document-title" />
-              <div className="swan-skeleton-bar is-document-copy" />
-            </div>
-            <div className="swan-skeleton-document">
-              <div className="swan-skeleton-bar is-document-title" />
-              <div className="swan-skeleton-bar is-document-copy" />
-            </div>
+        <nav className="swan-sidebar-nav" aria-label="文档视图">
+          <Link className="is-selected" to="/docs">
+            <FileText
+              className="swan-nav-icon is-documents"
+              aria-hidden="true"
+              size={16}
+              strokeWidth={1.8}
+            />
+            <span>全部文档</span>
+          </Link>
+          <Link to="/docs?view=favorites">
+            <Star
+              className="swan-nav-icon is-favorites"
+              aria-hidden="true"
+              size={16}
+              strokeWidth={1.8}
+            />
+            <span>收藏</span>
+          </Link>
+          <Link to="/docs?view=recent">
+            <Clock3
+              className="swan-nav-icon is-recent"
+              aria-hidden="true"
+              size={16}
+              strokeWidth={1.8}
+            />
+            <span>最近浏览</span>
+          </Link>
+        </nav>
+        <div className="swan-sidebar-loading-note is-page">
+          <span>正在读取文档列表</span>
+        </div>
+        <div className="swan-sidebar-footer">
+          <nav className="swan-sidebar-footer-tools" aria-label="数据工具">
+            <Link to="/docs?view=trash">
+              <Trash2
+                className="swan-nav-icon is-trash"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+              <span>回收站</span>
+            </Link>
+          </nav>
+          <div className="swan-sidebar-footer-divider" />
+          <div className="swan-sidebar-user is-static">
+            <span className="swan-sidebar-user-avatar-placeholder" aria-hidden="true" />
+            <span className="swan-sidebar-user-copy">
+              <strong>正在读取账号</strong>
+              <small>登录状态确认中</small>
+            </span>
           </div>
         </div>
       </aside>
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">
-          <div className="swan-topbar-skeleton swan-loading-surface" aria-hidden="true">
-            <div className="swan-skeleton-bar is-topbar-title" />
-            <div className="swan-skeleton-bar is-topbar-actions" />
+          <div className="swan-workspace-location">
+            <strong>全部文档</strong>
           </div>
         </header>
-        <DocumentSkeleton />
+        <DocumentLoading label="正在打开工作区" />
       </main>
     </div>
   );
@@ -450,7 +488,7 @@ function DocsPageContent() {
             </div>
           </div>
         ) : documentLoadingVisible ? (
-          <DocumentSkeleton />
+          <DocumentLoading />
         ) : !activeDocument ? (
           <div className="swan-workspace-empty">
             <div className="swan-empty-state">
@@ -514,7 +552,7 @@ function DocsPageContent() {
             </div>
           </div>
         ) : (
-          <DocumentSkeleton />
+          <DocumentLoading />
         )}
       </main>
 
