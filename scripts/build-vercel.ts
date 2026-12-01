@@ -1,6 +1,6 @@
 /**
  * Assemble the Vercel deployment. The public site lives at /, authentication
- * at /login, and the private workspace at /docs.
+ * at /login, the private workspace at /docs, and account settings at /account.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -23,6 +23,7 @@ const HOME_EDGE_CACHE_NO_STORE = 'no-store, max-age=0';
 const required = [
   'index.html',
   'login.html',
+  'account.html',
   'docs.html',
   'share.html',
   'favicon.svg',
@@ -44,6 +45,7 @@ mkdirSync(OUT, { recursive: true });
 
 for (const file of [
   'login.html',
+  'account.html',
   'docs.html',
   'share.html',
   'favicon.svg',
@@ -56,7 +58,7 @@ for (const file of [
 cpSync(`${DIST}/brand`, `${OUT}/brand`, { recursive: true });
 cpSync(`${DIST}/static`, `${OUT}/static`, { recursive: true });
 mkdirSync(`${OUT}/_home`, { recursive: true });
-for (const file of ['login.html', 'docs.html', 'share.html']) {
+for (const file of ['login.html', 'account.html', 'docs.html', 'share.html']) {
   cpSync(`${DIST}/${file}`, `${OUT}/_home/${file}`);
 }
 const commit = buildHash;
@@ -82,6 +84,9 @@ if (!readFileSync(`${OUT}/login.html`, 'utf8').includes('swan-login-card')) {
 if (!readFileSync(`${OUT}/docs.html`, 'utf8').includes('swan-workspace-is-loading')) {
   throw new Error('/docs is missing its authentication shell');
 }
+if (!readFileSync(`${OUT}/account.html`, 'utf8').includes('swan-account-page')) {
+  throw new Error('/account is missing its account shell');
+}
 if (!readFileSync(`${OUT}/share.html`, 'utf8').includes('swan-share-shell')) {
   throw new Error('/share is missing its public document shell');
 }
@@ -101,6 +106,7 @@ const config = {
     },
     { source: '/', destination: '/_home/visitor.html' },
     { source: '/login', destination: '/_home/login.html' },
+    { source: '/account', destination: '/_home/account.html' },
     { source: '/docs', destination: '/_home/docs.html' },
     { source: '/docs/:path*', destination: '/_home/docs.html' },
     { source: '/share/:path*', destination: '/_home/share.html' },
@@ -148,7 +154,7 @@ const config = {
         { key: 'Vary', value: 'Cookie' },
       ],
     },
-    ...['/login', '/docs', '/docs/:path*', '/share/:path*'].map((source) => ({
+    ...['/login', '/account', '/docs', '/docs/:path*', '/share/:path*'].map((source) => ({
       source,
       headers: [{ key: 'CDN-Cache-Control', value: HOME_EDGE_CACHE }],
       has: [{ type: 'cookie', key: 'yuyan_session' }],
@@ -162,6 +168,13 @@ const config = {
     },
     {
       source: '/docs',
+      headers: [
+        { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+        { key: 'CDN-Cache-Control', value: APP_SHELL_EDGE_CACHE },
+      ],
+    },
+    {
+      source: '/account',
       headers: [
         { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
         { key: 'CDN-Cache-Control', value: APP_SHELL_EDGE_CACHE },
@@ -206,4 +219,4 @@ const notFound = `<!doctype html>
 writeFileSync(`${OUT}/404.html`, notFound);
 writeFileSync(`${OUT}/_home/404.html`, notFound);
 
-console.log('[vercel] wrote public, login, docs, and share entry pages');
+console.log('[vercel] wrote public, login, account, docs, and share entry pages');

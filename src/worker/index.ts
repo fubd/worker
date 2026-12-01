@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { timing, wrapTime } from 'hono/timing';
+import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
 import { documentRoutes } from './routes/documents';
@@ -51,6 +52,7 @@ const app = new Hono<AppEnv>()
     );
     return c.json({ ok: result?.ok === 1 });
   })
+  .route('/api/account', accountRoutes)
   .route('/api/auth', authRoutes)
   .route('/api/documents', attachmentRoutes)
   .route('/api/documents', documentRoutes)

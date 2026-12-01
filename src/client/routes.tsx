@@ -3,18 +3,26 @@ import type { RouteObject } from 'react-router';
 import RootLayout from './layouts/RootLayout';
 import ErrorPage from './pages/ErrorPage';
 import NotFoundPage from './pages/NotFoundPage';
-import { loadDocsRoute, loadHomeRoute, loadLoginRoute, loadShareRoute } from './route-loaders';
+import {
+  loadAccountRoute,
+  loadDocsRoute,
+  loadHomeRoute,
+  loadLoginRoute,
+  loadShareRoute,
+} from './route-loaders';
 
 type HomeModule = typeof import('./pages/HomePage');
 type LoginModule = typeof import('./pages/LoginPage');
 type DocsModule = typeof import('./pages/DocsPage');
 type ShareModule = typeof import('./pages/SharePage');
+type AccountModule = typeof import('./pages/AccountPage');
 
 export interface InitialRouteModules {
   home?: HomeModule;
   login?: LoginModule;
   docs?: DocsModule;
   share?: ShareModule;
+  account?: AccountModule;
 }
 
 function RouteFallback() {
@@ -79,6 +87,17 @@ export function createRoutes(initial: InitialRouteModules = {}): RouteObject[] {
         }),
   };
 
+  const accountRoute: RouteObject = {
+    id: 'account',
+    path: 'account',
+    handle: { title: '账号设置 · 雨燕' },
+    ...(initial.account
+      ? { Component: initial.account.default }
+      : {
+          lazy: async () => ({ Component: (await loadAccountRoute()).default }),
+        }),
+  };
+
   return [
     {
       id: 'root',
@@ -91,7 +110,7 @@ export function createRoutes(initial: InitialRouteModules = {}): RouteObject[] {
         {
           id: 'app',
           element: <RootLayout />,
-          children: [docsRoute],
+          children: [docsRoute, accountRoute],
         },
         {
           id: 'not-found',
@@ -108,6 +127,7 @@ export async function loadInitialRouteModules(pathname: string): Promise<Initial
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { home: await loadHomeRoute() };
   if (path === '/login') return { login: await loadLoginRoute() };
+  if (path === '/account') return { account: await loadAccountRoute() };
   if (path.startsWith('/share/')) return { share: await loadShareRoute() };
   if (path === '/docs' || path.startsWith('/docs/')) return { docs: await loadDocsRoute() };
   return {};

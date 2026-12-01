@@ -25,9 +25,15 @@
       "!dist/static/js/async/document-editor.*.mjs",
       "!dist/static/js/async/document-editor-vendor.*.mjs",
       "!dist/static/js/async/document-history.*.mjs",
-      "!dist/static/js/async/document-export.*.mjs"
+      "!dist/static/js/async/document-export.*.mjs",
+      "!dist/static/js/async/account-page.*.mjs"
     ],
     "limit": "100 kB"
+  },
+  {
+    "name": "account page",
+    "path": "dist/static/js/async/account-page.*.mjs",
+    "limit": "6 kB"
   },
   {
     "name": "document editor",

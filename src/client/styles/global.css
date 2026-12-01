@@ -1336,13 +1336,27 @@ input {
   min-width: 0;
   align-items: center;
   gap: 9px;
-  padding: 12px 8px 0;
+  min-height: 48px;
+  padding: 7px 8px;
   border: 0;
-  border-top: 1px solid #e2e4e5;
-  background: transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.28);
   color: var(--swan-text);
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.swan-sidebar-user:hover,
+.swan-sidebar-user.is-open {
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 8px 22px rgba(31, 42, 53, 0.08),
+    inset 0 0 0 1px rgba(31, 42, 53, 0.05);
+  transform: translateY(-1px);
 }
 
 .swan-sidebar-user > svg:not([class*='swan-icon-tone-']) {
@@ -1374,6 +1388,210 @@ input {
   margin-top: 3px;
   color: var(--swan-text-muted);
   font-size: 10px;
+}
+
+.swan-sidebar-user-chevron {
+  transition: transform 0.18s ease;
+}
+
+.swan-sidebar-user.is-open .swan-sidebar-user-chevron {
+  transform: rotate(180deg);
+}
+
+.swan-sidebar-footer {
+  flex: none;
+  margin-top: 8px;
+  padding: 7px;
+  border: 1px solid rgba(31, 42, 53, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow:
+    0 12px 34px rgba(31, 42, 53, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(16px) saturate(125%);
+}
+
+.swan-sidebar-footer-tools {
+  display: grid;
+  gap: 2px;
+}
+
+.swan-sidebar-footer-tools a {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 9px;
+  border-radius: 9px;
+  color: #59636f;
+  font-size: 12px;
+  font-weight: 560;
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.swan-sidebar-footer-tools a:hover {
+  background: rgba(255, 255, 255, 0.74);
+  color: var(--swan-text);
+}
+
+.swan-sidebar-footer-tools a.is-selected {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--swan-text);
+  box-shadow: inset 0 0 0 1px rgba(31, 42, 53, 0.05);
+  font-weight: 650;
+}
+
+.swan-sidebar-footer-divider {
+  height: 1px;
+  margin: 6px 5px;
+  background: rgba(31, 42, 53, 0.07);
+}
+
+.swan-account-popover .ant-popover-inner {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(31, 42, 53, 0.08);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 24px 70px rgba(31, 42, 53, 0.16);
+  backdrop-filter: blur(20px) saturate(130%);
+}
+
+.swan-account-panel {
+  width: min(310px, calc(100vw - 28px));
+  padding: 12px;
+}
+
+.swan-account-panel-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 6px 12px;
+}
+
+.swan-account-panel-identity > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.swan-account-panel-identity strong,
+.swan-account-panel-identity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-account-panel-identity strong {
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.swan-account-panel-identity small {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-account-panel-status,
+.swan-account-panel-usage {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: #f7f9fb;
+}
+
+.swan-account-panel-status + .swan-account-panel-usage {
+  margin-top: 6px;
+}
+
+.swan-account-panel-status > span,
+.swan-account-panel-usage > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--swan-text-soft);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.swan-account-panel-status strong {
+  color: var(--swan-text-soft);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.swan-account-panel-usage small {
+  overflow: hidden;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-account-panel-actions {
+  display: grid;
+  margin-top: 9px;
+  gap: 2px;
+}
+
+.swan-account-panel-actions a,
+.swan-account-panel-actions button {
+  display: grid;
+  min-height: 40px;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  font-weight: 560;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.swan-account-panel-actions a:hover,
+.swan-account-panel-actions button:hover {
+  background: #f2f5f8;
+  color: var(--swan-text);
+}
+
+.swan-account-panel-actions > a > svg:last-child,
+.swan-account-panel-actions > button > svg:last-child {
+  color: #98a2b1;
+}
+
+.swan-account-panel-actions .swan-brand-menu-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.swan-account-panel-signout.ant-btn {
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  justify-content: flex-start;
+  padding: 0 9px;
+  border-radius: 9px;
+  color: #b85d64;
+  font-size: 12px;
+}
+
+.swan-account-panel-signout.ant-btn:hover {
+  background: #fff1f2;
+  color: #a84f57;
 }
 
 .swan-sidebar-scrim {
@@ -2719,6 +2937,499 @@ input {
   color: var(--swan-icon-blue);
 }
 
+/* ---------- 账号中心 ---------- */
+.swan-account-page {
+  min-height: 100vh;
+  color: var(--swan-text);
+  background:
+    radial-gradient(circle at 82% 8%, rgba(93, 151, 243, 0.13), transparent 27%),
+    radial-gradient(circle at 8% 42%, rgba(75, 181, 166, 0.08), transparent 22%), #f7f9fc;
+}
+
+.swan-account-header {
+  display: flex;
+  height: 78px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(22px, 4vw, 58px);
+  border-bottom: 1px solid rgba(31, 42, 53, 0.07);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+}
+
+.swan-account-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--swan-text);
+  text-decoration: none;
+}
+
+.swan-account-brand > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.swan-account-brand strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.swan-account-brand small {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.swan-account-back {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid rgba(31, 42, 53, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.swan-account-back:hover {
+  border-color: rgba(47, 111, 232, 0.24);
+  background: #fff;
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-account-main {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 54px 0 72px;
+}
+
+.swan-account-hero {
+  display: flex;
+  min-height: 120px;
+  align-items: center;
+  gap: 20px;
+  padding: 0 8px 34px;
+}
+
+.swan-account-avatar {
+  flex: none;
+  border: 4px solid rgba(255, 255, 255, 0.88);
+  background: #e8f0fe;
+  box-shadow: 0 16px 34px rgba(46, 81, 130, 0.13);
+  color: var(--swan-icon-blue-deep);
+  font-size: 28px;
+  font-weight: 680;
+}
+
+.swan-account-hero-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.swan-account-eyebrow {
+  color: var(--swan-icon-blue-deep);
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: 0.15em;
+}
+
+.swan-account-hero h1 {
+  max-width: 100%;
+  margin: 7px 0 5px;
+  font-family: var(--swan-serif);
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.swan-account-hero p {
+  display: flex;
+  max-width: 100%;
+  margin: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.swan-account-signout.ant-btn {
+  height: 42px;
+  border-color: rgba(31, 42, 53, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.64);
+  color: var(--swan-text-soft);
+}
+
+.swan-account-layout {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.swan-account-nav {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid rgba(31, 42, 53, 0.07);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(14px);
+}
+
+.swan-account-nav a {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.swan-account-nav a:hover {
+  background: #fff;
+  color: var(--swan-text);
+}
+
+.swan-account-content {
+  display: grid;
+  gap: 18px;
+}
+
+.swan-account-card {
+  scroll-margin-top: 22px;
+  padding: 28px;
+  border: 1px solid rgba(31, 42, 53, 0.075);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 18px 50px rgba(35, 57, 83, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.swan-account-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 24px;
+}
+
+.swan-account-card-head > div {
+  min-width: 0;
+}
+
+.swan-account-card-head h2 {
+  margin: 1px 0 6px;
+  font-size: 17px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+
+.swan-account-card-head p {
+  margin: 0;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.swan-account-card-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.swan-account-card-icon.is-profile {
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-account-card-icon.is-security {
+  background: var(--swan-icon-teal-bg);
+  color: var(--swan-icon-teal);
+}
+
+.swan-account-card-icon.is-usage {
+  background: var(--swan-icon-amber-bg);
+  color: var(--swan-icon-amber);
+}
+
+.swan-account-card-icon.is-recovery {
+  background: var(--swan-icon-violet-bg);
+  color: var(--swan-icon-violet);
+}
+
+.swan-account-card .ant-form {
+  max-width: 580px;
+}
+
+.swan-account-card .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.swan-account-card .ant-form-item-label > label {
+  color: var(--swan-text-soft);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.swan-account-card .ant-input-affix-wrapper {
+  border-color: rgba(31, 42, 53, 0.12);
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+
+.swan-account-card .ant-input-prefix {
+  margin-inline-end: 8px;
+  color: var(--swan-icon-blue);
+}
+
+.swan-account-profile-actions {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.swan-account-profile-actions > span {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.swan-account-fields {
+  display: grid;
+  margin: 24px 0 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.swan-account-fields > div {
+  min-width: 0;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: #f7f9fb;
+}
+
+.swan-account-fields dt {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  font-weight: 620;
+}
+
+.swan-account-fields dd {
+  overflow: hidden;
+  margin: 5px 0 0;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-account-method-list {
+  display: grid;
+  gap: 8px;
+}
+
+.swan-account-method {
+  display: grid;
+  min-height: 64px;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(31, 42, 53, 0.07);
+  border-radius: 13px;
+  background: #fbfcfe;
+}
+
+.swan-account-method > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.swan-account-method strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.swan-account-method small {
+  overflow: hidden;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-account-method-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.swan-account-method-icon.is-password {
+  background: var(--swan-icon-violet-bg);
+  color: var(--swan-icon-violet);
+}
+
+.swan-account-method-icon.is-google,
+.swan-account-method-icon.is-github {
+  border: 1px solid rgba(31, 42, 53, 0.07);
+  background: #fff;
+  color: var(--swan-icon-slate);
+}
+
+.swan-account-method .ant-btn {
+  border-radius: 9px;
+  color: var(--swan-text-soft);
+  font-size: 11px;
+}
+
+.swan-account-linked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--swan-icon-success);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.swan-account-alert {
+  margin-bottom: 16px;
+}
+
+.swan-account-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.swan-account-usage-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgba(31, 42, 53, 0.07);
+  border-radius: 14px;
+  background: #fbfcfe;
+}
+
+.swan-account-usage-card > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--swan-text-muted);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.swan-account-usage-card > strong {
+  display: block;
+  margin: 14px 0 8px;
+  font-size: 23px;
+  font-weight: 690;
+  letter-spacing: -0.035em;
+}
+
+.swan-account-usage-card > strong small {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+  font-weight: 520;
+  letter-spacing: 0;
+}
+
+.swan-account-usage-card .ant-progress {
+  margin: 0;
+  line-height: 1;
+}
+
+.swan-account-usage-card .ant-progress-inner {
+  background: #edf1f7;
+}
+
+.swan-account-usage-card p {
+  margin: 8px 0 0;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-account-recovery {
+  display: grid;
+  gap: 8px;
+}
+
+.swan-account-recovery p {
+  display: flex;
+  margin: 0;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.swan-account-recovery svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--swan-icon-violet);
+}
+
+.swan-account-loading-hero {
+  display: flex;
+  min-height: 120px;
+  align-items: center;
+  gap: 20px;
+  padding: 0 8px 34px;
+}
+
+.swan-skeleton-bar.is-account-avatar {
+  width: 76px;
+  height: 76px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.swan-skeleton-bar.is-account-title {
+  width: 180px;
+  height: 28px;
+}
+
+.swan-skeleton-bar.is-account-copy {
+  width: 120px;
+  height: 11px;
+  margin-top: 11px;
+}
+
+.swan-account-loading-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.swan-skeleton-bar.is-account-card {
+  height: 280px;
+  border-radius: 20px;
+}
+
 /* ---------- 通用 ---------- */
 .swan-mono {
   font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
@@ -2728,6 +3439,11 @@ input {
 .swan-sidebar-nav a:focus-visible,
 .swan-sidebar-add:focus-visible,
 .swan-sidebar-user:focus-visible,
+.swan-sidebar-footer-tools a:focus-visible,
+.swan-account-back:focus-visible,
+.swan-account-nav a:focus-visible,
+.swan-account-panel-actions a:focus-visible,
+.swan-account-panel-actions button:focus-visible,
 .swan-workspace-menu-button:focus-visible,
 .swan-workspace-more:focus-visible,
 .swan-document-favorite-button:focus-visible,
@@ -2984,9 +3700,146 @@ input {
     border-right: 0;
     border-bottom: 1px solid #e7e9e8;
   }
+
+  .swan-sidebar-footer-tools a {
+    min-height: 44px;
+  }
+
+  .swan-account-header {
+    height: 70px;
+    padding: 0 20px;
+  }
+
+  .swan-account-main {
+    width: min(100% - 32px, 760px);
+    padding: 38px 0 56px;
+  }
+
+  .swan-account-hero {
+    min-height: 100px;
+    padding-bottom: 26px;
+  }
+
+  .swan-account-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .swan-account-nav {
+    position: static;
+    display: flex;
+    overflow-x: auto;
+    padding: 6px;
+    scrollbar-width: none;
+  }
+
+  .swan-account-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .swan-account-nav a {
+    min-height: 42px;
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+
+  .swan-account-card {
+    padding: 23px;
+  }
 }
 
 @media (max-width: 560px) {
+  .swan-account-header {
+    padding: 0 14px;
+  }
+
+  .swan-account-brand small {
+    display: none;
+  }
+
+  .swan-account-back {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 10px;
+    font-size: 0;
+  }
+
+  .swan-account-back svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .swan-account-main {
+    width: calc(100% - 24px);
+    padding-top: 28px;
+  }
+
+  .swan-account-hero {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 14px;
+    padding: 0 4px 24px;
+  }
+
+  .swan-account-avatar.ant-avatar {
+    width: 62px;
+    height: 62px;
+    font-size: 23px;
+    line-height: 54px;
+  }
+
+  .swan-account-hero h1 {
+    font-size: 31px;
+  }
+
+  .swan-account-signout.ant-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 44px;
+  }
+
+  .swan-account-card {
+    padding: 19px 17px;
+    border-radius: 17px;
+  }
+
+  .swan-account-card-head {
+    margin-bottom: 20px;
+  }
+
+  .swan-account-profile-actions {
+    display: grid;
+    gap: 12px;
+  }
+
+  .swan-account-profile-actions .ant-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .swan-account-fields,
+  .swan-account-usage-grid,
+  .swan-account-loading-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swan-account-method {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .swan-account-method > .ant-btn,
+  .swan-account-method > .swan-account-linked {
+    min-height: 40px;
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .swan-account-panel-actions a,
+  .swan-account-panel-actions button {
+    min-height: 44px;
+  }
+
   .swan-workspace-topbar {
     gap: 6px;
     padding: 0 10px;

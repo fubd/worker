@@ -47,6 +47,51 @@
 - 未绑定可信身份且忘记密码时，无法自动证明账号所有权，因此不支持自动恢复。
 - 修改密码后会撤销该账号的其他会话。
 
+## 账号
+
+| 方法    | 路径           | 说明                   |
+| ------- | -------------- | ---------------------- |
+| `GET`   | `/api/account` | 当前账号资料与数据用量 |
+| `PATCH` | `/api/account` | 修改当前账号显示名称   |
+
+`GET /api/account` 返回当前会话用户、文档用量和附件用量：
+
+```json
+{
+  "user": {
+    "id": 1,
+    "username": "yuyan_writer",
+    "email": "writer@example.com",
+    "name": "雨燕作者",
+    "avatarUrl": "",
+    "hasPassword": true,
+    "linkedProviders": ["github"]
+  },
+  "usage": {
+    "documents": {
+      "active": 18,
+      "trash": 2,
+      "limit": 1000
+    },
+    "attachments": {
+      "count": 4,
+      "bytes": 3145728,
+      "limitBytes": 209715200
+    }
+  }
+}
+```
+
+修改显示名称：
+
+```json
+{
+  "displayName": "雨燕作者"
+}
+```
+
+显示名称会去除首尾空白，长度为 1–30 个字符，不能包含控制字符。账号名和已验证邮箱是登录身份键，当前版本不开放修改。
+
 ## 文档列表与分页
 
 `GET /api/documents`

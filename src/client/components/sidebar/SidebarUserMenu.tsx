@@ -1,8 +1,26 @@
-import { Avatar, Dropdown } from 'antd';
-import { ChevronDown, LockKeyhole, LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { Avatar, Button, Popover } from 'antd';
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Database,
+  KeyRound,
+  LogOut,
+  Settings2,
+  ShieldCheck,
+} from 'lucide-react';
+import { Link } from 'react-router';
 
-import type { AuthUser } from '@/shared/types';
+import type { AccountUsage, AuthUser } from '@/shared/types';
+import { api } from '../../api/client';
 import { GithubIcon, GoogleIcon } from '../BrandIcons';
+
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
 
 export function SidebarUserMenu({
   user,
@@ -17,73 +35,156 @@ export function SidebarUserMenu({
   onOpenPasswordSettings: () => void;
   onSignOut: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [usage, setUsage] = useState<AccountUsage | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState<string | null>(null);
+
+  const loadUsage = async () => {
+    if (usageLoading || usage) return;
+    setUsageLoading(true);
+    setUsageError(null);
+    try {
+      const summary = await api.getAccountSummary();
+      setUsage(summary.usage);
+    } catch (error) {
+      setUsageError(error instanceof Error ? error.message : '用量加载失败');
+    } finally {
+      setUsageLoading(false);
+    }
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) void loadUsage();
+  };
+
+  const closePanel = () => setOpen(false);
+  const documentUsed = usage ? usage.documents.active + usage.documents.trash : null;
+
+  const panel = (
+    <div className="swan-account-panel">
+      <div className="swan-account-panel-identity">
+        <Avatar size={42} src={user.avatarUrl || undefined}>
+          {user.name.slice(0, 1).toUpperCase()}
+        </Avatar>
+        <span>
+          <strong>{user.name}</strong>
+          <small>{user.email ?? (user.username ? `@${user.username}` : '尚未绑定邮箱')}</small>
+        </span>
+      </div>
+
+      <div className="swan-account-panel-status">
+        <span>
+          <ShieldCheck className="swan-icon-tone-teal" size={16} strokeWidth={1.8} />
+          登录与安全
+        </span>
+        <strong>{Number(user.hasPassword) + linkedProviders.length} 种方式</strong>
+      </div>
+
+      <div className="swan-account-panel-usage">
+        <span>
+          <Database className="swan-icon-tone-blue" size={16} strokeWidth={1.8} />
+          当前用量
+        </span>
+        {usageError ? (
+          <small>{usageError}</small>
+        ) : usageLoading ? (
+          <small>正在读取…</small>
+        ) : usage ? (
+          <small>
+            {documentUsed} 篇文档 · {formatBytes(usage.attachments.bytes)} 附件
+          </small>
+        ) : (
+          <small>打开后读取</small>
+        )}
+      </div>
+
+      <div className="swan-account-panel-actions">
+        <Link to="/account" onClick={closePanel}>
+          <Settings2 className="swan-icon-tone-slate" size={16} strokeWidth={1.8} />
+          <span>账号设置</span>
+          <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            closePanel();
+            onOpenPasswordSettings();
+          }}
+        >
+          <KeyRound className="swan-icon-tone-violet" size={16} strokeWidth={1.8} />
+          <span>{user.hasPassword ? '修改登录密码' : '设置登录密码'}</span>
+          <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+        </button>
+        {!linkedProviders.includes('google') && (
+          <button
+            type="button"
+            onClick={() => {
+              closePanel();
+              onBindProvider('google');
+            }}
+          >
+            <span className="swan-brand-menu-icon">
+              <GoogleIcon size={16} />
+            </span>
+            <span>绑定 Google</span>
+            <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+          </button>
+        )}
+        {!linkedProviders.includes('github') && (
+          <button
+            type="button"
+            onClick={() => {
+              closePanel();
+              onBindProvider('github');
+            }}
+          >
+            <span className="swan-brand-menu-icon">
+              <GithubIcon size={16} />
+            </span>
+            <span>绑定 GitHub</span>
+            <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+          </button>
+        )}
+        <Link to="/account#recovery" onClick={closePanel}>
+          <CircleHelp className="swan-icon-tone-amber" size={16} strokeWidth={1.8} />
+          <span>帮助与账号恢复</span>
+          <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+        </Link>
+      </div>
+
+      <Button
+        className="swan-account-panel-signout"
+        type="text"
+        icon={<LogOut className="swan-icon-tone-rose" size={16} strokeWidth={1.8} />}
+        onClick={() => {
+          closePanel();
+          onSignOut();
+        }}
+      >
+        退出登录
+      </Button>
+    </div>
+  );
+
   return (
-    <Dropdown
-      trigger={['click']}
-      menu={{
-        items: [
-          {
-            key: 'password',
-            icon: (
-              <LockKeyhole
-                className="swan-icon-tone-violet"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-              />
-            ),
-            label: user.hasPassword ? '修改登录密码' : '设置登录密码',
-          },
-          ...(!linkedProviders.includes('google')
-            ? [
-                {
-                  key: 'bind-google',
-                  icon: (
-                    <span className="swan-brand-menu-icon">
-                      <GoogleIcon size={16} />
-                    </span>
-                  ),
-                  label: '绑定 Google',
-                },
-              ]
-            : []),
-          ...(!linkedProviders.includes('github')
-            ? [
-                {
-                  key: 'bind-github',
-                  icon: (
-                    <span className="swan-brand-menu-icon">
-                      <GithubIcon size={16} />
-                    </span>
-                  ),
-                  label: '绑定 GitHub',
-                },
-              ]
-            : []),
-          { type: 'divider' as const },
-          {
-            key: 'logout',
-            icon: (
-              <LogOut
-                className="swan-icon-tone-rose"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-              />
-            ),
-            label: '退出登录',
-          },
-        ],
-        onClick: ({ key }) => {
-          if (key === 'password') onOpenPasswordSettings();
-          if (key === 'bind-google') onBindProvider('google');
-          if (key === 'bind-github') onBindProvider('github');
-          if (key === 'logout') onSignOut();
-        },
-      }}
+    <Popover
+      arrow={false}
+      content={panel}
+      open={open}
+      onOpenChange={handleOpenChange}
+      placement="topLeft"
+      trigger="click"
+      rootClassName="swan-account-popover"
+      styles={{ content: { padding: 0 } }}
     >
-      <button type="button" className="swan-sidebar-user">
-        <Avatar size={30} src={user.avatarUrl || undefined}>
+      <button
+        type="button"
+        className={open ? 'swan-sidebar-user is-open' : 'swan-sidebar-user'}
+        aria-expanded={open}
+      >
+        <Avatar size={32} src={user.avatarUrl || undefined}>
           {user.name.slice(0, 1).toUpperCase()}
         </Avatar>
         <span className="swan-sidebar-user-copy">
@@ -91,12 +192,12 @@ export function SidebarUserMenu({
           <small>{user.email ?? `@${user.username ?? '未绑定'}`}</small>
         </span>
         <ChevronDown
-          className="swan-icon-tone-slate"
+          className="swan-icon-tone-slate swan-sidebar-user-chevron"
           aria-hidden="true"
           size={14}
           strokeWidth={1.8}
         />
       </button>
-    </Dropdown>
+    </Popover>
   );
 }

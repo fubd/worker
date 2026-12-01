@@ -4,6 +4,9 @@ import type { AppType } from '../../worker/index';
 import { apiPath } from '@/shared/api-config';
 import type { PublicId } from '@/shared/ids';
 import type {
+  AccountProfileUpdateInput,
+  AccountProfileUpdateResponse,
+  AccountSummaryResponse,
   AuthSessionResponse,
   DocumentAttachment,
   DocumentAttachmentListResponse,
@@ -114,6 +117,12 @@ export const api = {
     unwrap<AuthSessionResponse>(rpc.api.auth.password.$put({ json: input } as never)),
 
   logout: () => unwrap<{ ok: boolean }>(rpc.api.auth.logout.$post()),
+
+  getAccountSummary: () =>
+    unwrap<AccountSummaryResponse>(rpc.api.account.$get({}, { init: { cache: 'no-store' } })),
+
+  updateAccountProfile: (input: AccountProfileUpdateInput) =>
+    unwrap<AccountProfileUpdateResponse>(rpc.api.account.$patch({ json: input })),
 
   listDocuments: (
     options: {

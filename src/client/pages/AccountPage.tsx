@@ -1,0 +1,420 @@
+import { useEffect, useState } from 'react';
+import { Alert, App, Avatar, Button, Form, Input, Progress } from 'antd';
+import {
+  ArrowLeft,
+  AtSign,
+  CheckCircle2,
+  Cloud,
+  Database,
+  HardDrive,
+  KeyRound,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  Save,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
+import { Link, useOutletContext } from 'react-router';
+
+import { BRAND } from '@/shared/brand';
+import type { AccountUsage, AuthUser } from '@/shared/types';
+import { api } from '../api/client';
+import { useAuth } from '../auth/AuthProvider';
+import { BrandMark } from '../components/BrandMark';
+import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
+import type { WorkspaceOutletContext } from '../layouts/workspace-context';
+
+interface ProfileValues {
+  displayName: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+}
+
+function accountLabel(user: AuthUser): string {
+  if (user.username) return `@${user.username}`;
+  return user.email ?? '未绑定邮箱';
+}
+
+function loginMethodCount(user: AuthUser): number {
+  return Number(user.hasPassword) + user.linkedProviders.length;
+}
+
+function AccountLoadingShell() {
+  return (
+    <div className="swan-account-page" aria-busy="true">
+      <header className="swan-account-header">
+        <Link className="swan-account-brand" to="/">
+          <BrandMark size={38} />
+          <span>
+            <strong>{BRAND.name}</strong>
+            <small>{BRAND.tagline}</small>
+          </span>
+        </Link>
+        <Link className="swan-account-back" to="/docs">
+          <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />
+          返回文档
+        </Link>
+      </header>
+      <main className="swan-account-main">
+        <div className="swan-account-loading-hero swan-loading-surface">
+          <div className="swan-skeleton-bar is-account-avatar" />
+          <div>
+            <div className="swan-skeleton-bar is-account-title" />
+            <div className="swan-skeleton-bar is-account-copy" />
+          </div>
+        </div>
+        <div className="swan-account-loading-grid swan-loading-surface">
+          <div className="swan-skeleton-bar is-account-card" />
+          <div className="swan-skeleton-bar is-account-card" />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <App>
+      <AccountPageContent />
+    </App>
+  );
+}
+
+function AccountPageContent() {
+  const { message } = App.useApp();
+  const { status, user, hydrateUser } = useAuth();
+  const { openPasswordSettings, bindProvider, signOut } =
+    useOutletContext<WorkspaceOutletContext>();
+  const [usage, setUsage] = useState<AccountUsage | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    setSummaryLoading(true);
+    setSummaryError(null);
+    void api
+      .getAccountSummary()
+      .then((summary) => {
+        if (cancelled) return;
+        setUsage(summary.usage);
+        hydrateUser(summary.user);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setSummaryError(error instanceof Error ? error.message : '用量加载失败');
+      })
+      .finally(() => {
+        if (!cancelled) setSummaryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateUser, user?.id]);
+
+  if (status === 'loading' || !user) return <AccountLoadingShell />;
+
+  const documentUsed = usage ? usage.documents.active + usage.documents.trash : 0;
+  const documentPercent = usage
+    ? Math.min(100, Math.round((documentUsed / usage.documents.limit) * 100))
+    : 0;
+  const attachmentPercent = usage
+    ? Math.min(100, Math.round((usage.attachments.bytes / usage.attachments.limitBytes) * 100))
+    : 0;
+  const methods = loginMethodCount(user);
+
+  const submitProfile = async (values: ProfileValues) => {
+    setSavingProfile(true);
+    try {
+      const response = await api.updateAccountProfile({ displayName: values.displayName });
+      hydrateUser(response.user);
+      message.success('显示名称已更新');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '显示名称保存失败');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  return (
+    <div className="swan-account-page">
+      <header className="swan-account-header">
+        <Link className="swan-account-brand" to="/">
+          <BrandMark size={38} />
+          <span>
+            <strong>{BRAND.name}</strong>
+            <small>{BRAND.tagline}</small>
+          </span>
+        </Link>
+        <Link className="swan-account-back" to="/docs">
+          <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />
+          返回文档
+        </Link>
+      </header>
+
+      <main className="swan-account-main">
+        <section className="swan-account-hero">
+          <Avatar size={76} src={user.avatarUrl || undefined} className="swan-account-avatar">
+            {user.name.slice(0, 1).toUpperCase()}
+          </Avatar>
+          <div className="swan-account-hero-copy">
+            <span className="swan-account-eyebrow">私人账号</span>
+            <h1>{user.name}</h1>
+            <p>
+              {accountLabel(user)}
+              <span aria-hidden="true">·</span>
+              {methods} 种登录方式
+            </p>
+          </div>
+          <Button
+            className="swan-account-signout"
+            icon={<LogOut className="swan-icon-tone-rose" size={15} strokeWidth={1.8} />}
+            onClick={() => void signOut()}
+          >
+            退出登录
+          </Button>
+        </section>
+
+        <div className="swan-account-layout">
+          <nav className="swan-account-nav" aria-label="账号设置">
+            <a href="#profile">个人资料</a>
+            <a href="#security">登录与安全</a>
+            <a href="#usage">数据与用量</a>
+            <a href="#recovery">账号恢复</a>
+          </nav>
+
+          <div className="swan-account-content">
+            <section id="profile" className="swan-account-card">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-profile">
+                  <UserRound aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>个人资料</h2>
+                  <p>显示名称会出现在工作区和后续的协作场景中。</p>
+                </div>
+              </div>
+
+              <Form<ProfileValues>
+                key={user.id}
+                layout="vertical"
+                requiredMark={false}
+                initialValues={{ displayName: user.name }}
+                onFinish={(values) => void submitProfile(values)}
+              >
+                <Form.Item
+                  name="displayName"
+                  label="显示名称"
+                  rules={[
+                    { required: true, whitespace: true, message: '请输入显示名称' },
+                    { max: 30, message: '显示名称不能超过 30 个字符' },
+                  ]}
+                >
+                  <Input maxLength={30} showCount prefix={<AtSign size={15} strokeWidth={1.8} />} />
+                </Form.Item>
+                <div className="swan-account-profile-actions">
+                  <span>账号名和邮箱是登录身份，当前版本暂不支持修改。</span>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    loading={savingProfile}
+                    icon={<Save aria-hidden="true" size={15} strokeWidth={1.8} />}
+                  >
+                    保存资料
+                  </Button>
+                </div>
+              </Form>
+
+              <dl className="swan-account-fields">
+                <div>
+                  <dt>账号名</dt>
+                  <dd>{user.username ? `@${user.username}` : '未设置'}</dd>
+                </div>
+                <div>
+                  <dt>已验证邮箱</dt>
+                  <dd>{user.email ?? '尚未绑定'}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section id="security" className="swan-account-card">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-security">
+                  <ShieldCheck aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>登录与安全</h2>
+                  <p>三种方式进入同一个雨燕账号，文档不会分裂到不同身份。</p>
+                </div>
+              </div>
+
+              <div className="swan-account-method-list">
+                <div className="swan-account-method">
+                  <span className="swan-account-method-icon is-password">
+                    <KeyRound aria-hidden="true" size={17} strokeWidth={1.8} />
+                  </span>
+                  <div>
+                    <strong>账号密码</strong>
+                    <small>{user.hasPassword ? '已设置登录密码' : '尚未设置登录密码'}</small>
+                  </div>
+                  <Button size="small" onClick={openPasswordSettings}>
+                    {user.hasPassword ? '修改密码' : '设置密码'}
+                  </Button>
+                </div>
+
+                <div className="swan-account-method">
+                  <span className="swan-account-method-icon is-google">
+                    <GoogleIcon size={18} />
+                  </span>
+                  <div>
+                    <strong>Google</strong>
+                    <small>
+                      {user.linkedProviders.includes('google')
+                        ? '已验证并绑定'
+                        : '可用于登录和找回账号'}
+                    </small>
+                  </div>
+                  {user.linkedProviders.includes('google') ? (
+                    <span className="swan-account-linked">
+                      <CheckCircle2 aria-hidden="true" size={14} strokeWidth={1.9} />
+                      已绑定
+                    </span>
+                  ) : (
+                    <Button size="small" onClick={() => bindProvider('google')}>
+                      绑定
+                    </Button>
+                  )}
+                </div>
+
+                <div className="swan-account-method">
+                  <span className="swan-account-method-icon is-github">
+                    <GithubIcon size={18} />
+                  </span>
+                  <div>
+                    <strong>GitHub</strong>
+                    <small>
+                      {user.linkedProviders.includes('github')
+                        ? '已验证并绑定'
+                        : '可用于登录和找回账号'}
+                    </small>
+                  </div>
+                  {user.linkedProviders.includes('github') ? (
+                    <span className="swan-account-linked">
+                      <CheckCircle2 aria-hidden="true" size={14} strokeWidth={1.9} />
+                      已绑定
+                    </span>
+                  ) : (
+                    <Button size="small" onClick={() => bindProvider('github')}>
+                      绑定
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section id="usage" className="swan-account-card">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-usage">
+                  <Database aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>数据与用量</h2>
+                  <p>回收站中的文档仍占用文档配额，永久删除后才会释放。</p>
+                </div>
+              </div>
+
+              {summaryError && (
+                <Alert type="error" showIcon title={summaryError} className="swan-account-alert" />
+              )}
+
+              <div className="swan-account-usage-grid" aria-busy={summaryLoading}>
+                <div className="swan-account-usage-card">
+                  <span>
+                    <Database className="swan-icon-tone-blue" size={17} strokeWidth={1.8} />
+                    文档
+                  </span>
+                  <strong>
+                    {usage ? documentUsed : '—'}
+                    <small> / {usage?.documents.limit ?? '—'}</small>
+                  </strong>
+                  <Progress
+                    percent={documentPercent}
+                    showInfo={false}
+                    strokeColor="#4f7fe8"
+                    trailColor="#edf1f7"
+                  />
+                  <p>
+                    {usage
+                      ? `${usage.documents.active} 篇使用中，${usage.documents.trash} 篇在回收站`
+                      : summaryLoading
+                        ? '正在读取用量'
+                        : '暂时无法读取'}
+                  </p>
+                </div>
+
+                <div className="swan-account-usage-card">
+                  <span>
+                    <HardDrive className="swan-icon-tone-teal" size={17} strokeWidth={1.8} />
+                    附件
+                  </span>
+                  <strong>
+                    {usage ? formatBytes(usage.attachments.bytes) : '—'}
+                    <small> / {usage ? formatBytes(usage.attachments.limitBytes) : '—'}</small>
+                  </strong>
+                  <Progress
+                    percent={attachmentPercent}
+                    showInfo={false}
+                    strokeColor="#2f9b94"
+                    trailColor="#edf1f7"
+                  />
+                  <p>
+                    {usage
+                      ? `${usage.attachments.count} 个文件，单个文件最大 10 MB`
+                      : summaryLoading
+                        ? '正在读取用量'
+                        : '暂时无法读取'}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section id="recovery" className="swan-account-card is-recovery">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-recovery">
+                  <LockKeyhole aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>账号恢复边界</h2>
+                  <p>雨燕不会为了免费注册引入可能产生账单的邮件发送服务。</p>
+                </div>
+              </div>
+              <div className="swan-account-recovery">
+                <p>
+                  <Mail aria-hidden="true" size={16} strokeWidth={1.8} />
+                  账号名和密码没有邮件验证码或邮件重置入口。
+                </p>
+                <p>
+                  <Cloud aria-hidden="true" size={16} strokeWidth={1.8} />
+                  绑定 Google 或 GitHub 后，可通过可信服务商重新登录。
+                </p>
+                <p>
+                  <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.8} />
+                  未绑定可信身份且忘记密码时，无法自动证明账号所有权。
+                </p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

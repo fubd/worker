@@ -98,6 +98,7 @@ writeFileSync(
 const pages = [
   { path: '/', output: 'index.html' },
   { path: '/login', output: 'login.html' },
+  { path: '/account', output: 'account.html' },
   { path: '/docs', output: 'docs.html' },
   { path: '/share/preview', output: 'share.html' },
 ] as const;

@@ -525,30 +525,35 @@ export function WorkspaceSidebar({
           />
           <span>收藏</span>
         </Link>
-        <Link
-          className={view === 'trash' ? 'is-selected' : undefined}
-          to="/docs?view=trash"
-          onClick={onNavigate}
-        >
-          <Trash2
-            className="swan-nav-icon is-trash"
-            aria-hidden="true"
-            size={16}
-            strokeWidth={1.8}
-          />
-          <span>回收站</span>
-        </Link>
       </nav>
 
       <SidebarDocumentSection ctx={sectionContext} />
 
-      <SidebarUserMenu
-        user={user}
-        linkedProviders={linkedProviders}
-        onBindProvider={onBindProvider}
-        onOpenPasswordSettings={onOpenPasswordSettings}
-        onSignOut={onSignOut}
-      />
+      <div className="swan-sidebar-footer">
+        <nav className="swan-sidebar-footer-tools" aria-label="数据工具">
+          <Link
+            className={view === 'trash' ? 'is-selected' : undefined}
+            to="/docs?view=trash"
+            onClick={onNavigate}
+          >
+            <Trash2
+              className="swan-nav-icon is-trash"
+              aria-hidden="true"
+              size={16}
+              strokeWidth={1.8}
+            />
+            <span>回收站</span>
+          </Link>
+        </nav>
+        <div className="swan-sidebar-footer-divider" />
+        <SidebarUserMenu
+          user={user}
+          linkedProviders={linkedProviders}
+          onBindProvider={onBindProvider}
+          onOpenPasswordSettings={onOpenPasswordSettings}
+          onSignOut={onSignOut}
+        />
+      </div>
     </aside>
   );
 }

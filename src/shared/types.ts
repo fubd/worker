@@ -126,3 +126,29 @@ export interface AuthUser {
 export interface AuthSessionResponse {
   user: AuthUser;
 }
+
+export interface AccountUsage {
+  documents: {
+    active: number;
+    trash: number;
+    limit: number;
+  };
+  attachments: {
+    count: number;
+    bytes: number;
+    limitBytes: number;
+  };
+}
+
+export interface AccountSummaryResponse {
+  user: AuthUser;
+  usage: AccountUsage;
+}
+
+export interface AccountProfileUpdateInput {
+  displayName: string;
+}
+
+export interface AccountProfileUpdateResponse {
+  user: AuthUser;
+}

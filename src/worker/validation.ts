@@ -1,13 +1,14 @@
 import { z } from 'zod';
 
 import { isPublicId } from '../shared/ids';
-import { DOCUMENT_TITLE_MAX_LENGTH } from '../shared/limits';
+import { DISPLAY_NAME_MAX_LENGTH, DOCUMENT_TITLE_MAX_LENGTH } from '../shared/limits';
 
 export const MAX_CONTENT_LENGTH = 1_000_000;
 export const MAX_BATCH_DOCUMENTS = 200;
 
 const titleMessage = `title 长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 之间`;
 const folderNameMessage = '分组名称需在 1~30 个字符之间';
+const displayNameMessage = `显示名称需在 1~${DISPLAY_NAME_MAX_LENGTH} 个字符之间`;
 
 const publicIdOf = (field: string) => z.string().refine(isPublicId, `${field} 非法`);
 const optionalPublicIdOf = (field: string) => publicIdOf(field).nullable().optional();
@@ -103,6 +104,15 @@ export const createFolderBody = folderNameBody.extend({
 
 export const moveFolderBody = z.object({
   parentId: publicIdOf('parentId').nullable(),
+});
+
+export const accountProfileBody = z.object({
+  displayName: z
+    .string({ required_error: displayNameMessage, invalid_type_error: displayNameMessage })
+    .trim()
+    .min(1, displayNameMessage)
+    .max(DISPLAY_NAME_MAX_LENGTH, displayNameMessage)
+    .refine((value) => !/[\u0000-\u001f\u007f]/u.test(value), '显示名称不能包含控制字符'),
 });
 
 export function firstIssue(result: z.SafeParseError<unknown>): string {

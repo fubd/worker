@@ -87,17 +87,15 @@ export async function upsertExternalUser(
     await db
       .prepare(
         `UPDATE users
-         SET display_name = ?,
-             avatar_url = ?,
+         SET avatar_url = ?,
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?`,
       )
-      .bind(identity.name, identity.avatarUrl, existingIdentity.id)
+      .bind(identity.avatarUrl, existingIdentity.id)
       .run();
 
     return {
       ...toAuthUser(existingIdentity),
-      name: identity.name,
       avatarUrl: identity.avatarUrl,
     };
   }
@@ -107,8 +105,10 @@ export async function upsertExternalUser(
       `INSERT INTO users (username, email, display_name, avatar_url)
        VALUES (NULL, ?, ?, ?)
        ON CONFLICT(email) DO UPDATE SET
-         display_name = excluded.display_name,
-         avatar_url = excluded.avatar_url,
+         avatar_url = CASE
+           WHEN users.avatar_url = '' THEN excluded.avatar_url
+           ELSE users.avatar_url
+         END,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        RETURNING id, username, email, display_name, avatar_url`,
     )
@@ -234,7 +234,10 @@ export async function bindExternalIdentity(
         .prepare(
           `UPDATE users
            SET email = ?,
-               display_name = ?,
+               display_name = CASE
+                 WHEN display_name = COALESCE(username, '') THEN ?
+                 ELSE display_name
+               END,
                avatar_url = CASE WHEN avatar_url = '' THEN ? ELSE avatar_url END,
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?`,
@@ -257,6 +260,24 @@ export async function bindExternalIdentity(
   const user = await findUserById(db, userId);
   if (!user) throw new Error('Failed to load bound user');
   return { status: 'bound', user };
+}
+
+export async function updateUserDisplayName(
+  db: D1Database,
+  userId: number,
+  displayName: string,
+): Promise<AuthUser | null> {
+  const result = await db
+    .prepare(
+      `UPDATE users
+       SET display_name = ?,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ?`,
+    )
+    .bind(displayName, userId)
+    .run();
+  if (!result.meta.changes) return null;
+  return findUserById(db, userId);
 }
 
 export async function getPasswordCredential(

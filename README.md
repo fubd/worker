@@ -16,7 +16,7 @@
 - 文档游标分页、账号配额和写接口限流
 - 未登录、会话过期和保存失败的明确状态
 
-`deephos.com` 是公开首页，`/login` 是独立登录页，`/docs` 是登录后的私人文档工作区。未登录访问 `/docs` 会跳转到 `/login`；旧 `/todos` 会跳转到 `/docs`，`/about` 会跳转到首页。
+`deephos.com` 是公开首页，`/login` 是独立登录页，`/docs` 是登录后的私人文档工作区，`/account` 是私人账号中心。未登录访问 `/docs` 或 `/account` 会跳转到 `/login`；旧 `/todos` 会跳转到 `/docs`，`/about` 会跳转到首页。
 
 ## 技术栈
 
@@ -44,6 +44,7 @@ bun run dev
 http://localhost:3000/
 http://localhost:3000/login
 http://localhost:3000/docs
+http://localhost:3000/account
 ```
 
 `.dev.vars` 需要：
@@ -105,6 +106,7 @@ Browser
   ├─ /                   → Vercel 公开首页
   ├─ /login              → Vercel 登录页
   ├─ /docs               → Vercel 私有工作区壳（登录后）
+  ├─ /account            → Vercel 私有账号中心壳（登录后）
   └─ /api/*             → Vercel rewrite → api.deephos.com
                               └─ Cloudflare Worker → D1
 ```
@@ -115,6 +117,7 @@ Browser
 src/client/auth/AuthProvider.tsx    前端登录状态
 src/client/pages/HomePage.tsx       公开首页
 src/client/pages/LoginPage.tsx      独立登录页
+src/client/pages/AccountPage.tsx    账号资料、登录方式、用量与恢复边界
 src/client/pages/DocsPage.tsx       工作区页面骨架与弹层组合
 src/client/workspace/store.ts       工作区状态（zustand，按域分 slice）
 src/client/docs-loader.ts           React Router Data Mode loader
@@ -183,7 +186,7 @@ docs/API.md                         API、分页、配额与恢复限制
 `bun run build` 会：
 
 1. 构建浏览器和 Node 静态渲染产物。
-2. 用 React Router 生成 `/`、`/login`、`/docs` 静态入口壳。
+2. 用 React Router 生成 `/`、`/login`、`/docs`、`/account` 静态入口壳。
 3. 组装 `dist/vercel/`，包含同源 API rewrite 和旧路径跳转。
 4. 校验本地静态引用和禁止使用外部静态源。
 
@@ -247,3 +250,19 @@ M5 是“稳定性与公开 Beta 准备”，当前进度如下：
 - P1 已完成：`DocsPage` 的编辑器展示组件已拆分，私有工作区数据由 React Router Data Mode loader 和 revalidation 统一加载。
 - P1 已完成：回收站永久删除会清理历史版本、附件元数据和 R2 对象。
 - P1 已完成：登录页明确说明账号恢复边界，完整接口与配额说明见 `docs/API.md`。
+
+M6 是“账号与身份”，首轮范围如下：
+
+- P0 已完成：`/account` 账号中心，支持修改显示名称，展示账号名、已验证邮箱和三种登录方式。
+- P0 已完成：账号中心展示文档、回收站和附件用量，并明确回收站仍占用文档配额。
+- P0 已完成：回收站从主导航移到侧栏底部工具区，用户卡片升级为账号面板入口。
+- P0 已完成：OAuth 后续登录不再覆盖用户主动修改的显示名称。
+- 暂不开放自定义头像、账号名或邮箱修改；这些能力需要图片存储、身份验证和冲突处理。
+- 暂不开放第三方登录解绑；避免用户在没有其他可信登录方式时把自己锁在账号外。
+
+M6 之后按以下顺序推进：
+
+- M7 知识组织与检索：标签、筛选、收藏夹、相关文档、反向链接和统一搜索。
+- M8 分享与协作：成员、角色权限、评论、通知、分享管理和操作审计。
+- M9 内容生命周期：模板、批量迁入、附件治理、回收站保留策略和完整备份恢复。
+- M10 公开 Beta：新手引导、反馈、产品事件、配额提示、管理后台和容量观测。
