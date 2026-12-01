@@ -4,22 +4,16 @@ import { encodeDocumentListCursor } from '../../../shared/pagination';
 import type { DocumentListCursor } from '../../../shared/pagination';
 import { LIST_COLUMNS, FULL_COLUMNS, toSummary, toDocument, DOCUMENT_JOINS } from './columns';
 
-export async function listDocuments(
-  db: D1Database,
-  ownerId: number,
-  options: {
-    limit?: number;
-    offset?: number;
-    folderId?: PublicId | null;
-    query?: string;
-    favoriteOnly?: boolean;
-    recentOnly?: boolean;
-    sort?: DocumentListSort;
-    cursor?: DocumentListCursor | null;
-  } = {},
-) {
-  const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
-  const offset = Math.max(options.offset ?? 0, 0);
+interface DocumentListOptions {
+  folderId?: PublicId | null;
+  query?: string;
+  favoriteOnly?: boolean;
+  recentOnly?: boolean;
+  sort?: DocumentListSort;
+  cursor?: DocumentListCursor | null;
+}
+
+function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
   const conditions = ['d.owner_id = ?', 'd.deleted_at IS NULL'];
   const params: unknown[] = [ownerId];
 
@@ -71,17 +65,31 @@ export async function listDocuments(
     params.push(query, query);
   }
 
+  return { conditions, params, editedOrder };
+}
+
+function documentListOrder(editedOrder: boolean): string {
+  return `d.is_pinned DESC,
+    d.is_favorite DESC,
+    ${editedOrder ? 'd.updated_at DESC' : 'COALESCE(d.last_viewed_at, d.updated_at) DESC'},
+    d.id DESC`;
+}
+
+export async function listDocuments(
+  db: D1Database,
+  ownerId: number,
+  options: DocumentListOptions & { limit?: number; offset?: number } = {},
+) {
+  const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
+  const offset = Math.max(options.offset ?? 0, 0);
+  const { conditions, params, editedOrder } = buildDocumentListQuery(ownerId, options);
   const result = await db
     .prepare(
       `SELECT ${LIST_COLUMNS}
        FROM documents d
        ${DOCUMENT_JOINS}
        WHERE ${conditions.join(' AND ')}
-       ORDER BY
-         d.is_pinned DESC,
-         d.is_favorite DESC,
-         ${editedOrder ? 'd.updated_at DESC' : 'COALESCE(d.last_viewed_at, d.updated_at) DESC'},
-         d.id DESC
+       ORDER BY ${documentListOrder(editedOrder)}
        LIMIT ? OFFSET ?`,
     )
     .bind(...params, limit + 1, offset)
@@ -105,6 +113,26 @@ export async function listDocuments(
           )
         : null,
   };
+}
+
+export async function getFirstDocument(
+  db: D1Database,
+  ownerId: number,
+  options: DocumentListOptions = {},
+): Promise<DocumentRecord | null> {
+  const { conditions, params, editedOrder } = buildDocumentListQuery(ownerId, options);
+  const row = await db
+    .prepare(
+      `SELECT ${FULL_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY ${documentListOrder(editedOrder)}
+       LIMIT 1`,
+    )
+    .bind(...params)
+    .first<DocumentRow>();
+  return row ? toDocument(row) : null;
 }
 
 export async function listDeletedDocuments(

@@ -47,28 +47,27 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   const favoriteOnly = c.req.query('favorite') === '1';
   const recentOnly = c.req.query('recent') === '1';
   const sort: DocumentListSort = c.req.query('sort') === 'activity' ? 'activity' : 'edited';
+  const listOptions = {
+    folderId,
+    query,
+    favoriteOnly,
+    recentOnly,
+    sort,
+  };
 
-  const [folderResult, documentResult, requestedDocument] = await Promise.all([
+  const [folderResult, documentResult, requestedDocument, firstDocument] = await Promise.all([
     folders.listFolders(c.env.DB, ownerId),
     trash
       ? documents.listDeletedDocuments(c.env.DB, ownerId)
       : documents.listDocuments(c.env.DB, ownerId, {
           limit: INITIAL_DOCUMENT_LIMIT,
-          folderId,
-          query,
-          favoriteOnly,
-          recentOnly,
-          sort,
+          ...listOptions,
         }),
     activeId && !trash ? documents.getDocument(c.env.DB, ownerId, activeId) : null,
+    !activeId && !trash ? documents.getFirstDocument(c.env.DB, ownerId, listOptions) : null,
   ]);
 
-  const firstDocument = documentResult.items[0];
-  const activeDocument =
-    requestedDocument ??
-    (!trash && firstDocument
-      ? await documents.getDocument(c.env.DB, ownerId, firstDocument.id)
-      : null);
+  const activeDocument = requestedDocument ?? firstDocument;
 
   if (activeDocument) {
     c.executionCtx.waitUntil(documents.markDocumentViewed(c.env.DB, ownerId, activeDocument.id));

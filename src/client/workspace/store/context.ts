@@ -28,17 +28,19 @@ export function initialData(
   urlActiveId: PublicId | null,
 ): WorkspaceData {
   const document = initial?.document;
+  const activeId = urlActiveId ?? document?.id ?? null;
+  const activeDocument = document?.id === activeId ? document : null;
   return {
-    activeId: urlActiveId,
-    activeDocument: null,
-    editorTitle: '',
+    activeId,
+    activeDocument,
+    editorTitle: activeDocument?.title ?? '',
     revision: 0,
     savedRevision: 0,
     saveQueued: false,
     saveState: 'idle',
     hydratedDocument: document ? { id: document.id, data: document } : null,
-    pendingContent: document
-      ? { docId: document.id, content: document.content as JSONContent }
+    pendingContent: activeDocument
+      ? { docId: activeDocument.id, content: activeDocument.content as JSONContent }
       : null,
     documentModes: {},
     createdDocumentId: null,

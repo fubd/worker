@@ -28,6 +28,7 @@ mock.module('../../src/client/api/client', () => ({ api: apiState, ApiError }));
 
 const apiModule = await import('../../src/client/api/client');
 const { createWorkspace } = await import('../../src/client/workspace/store');
+const { initialData } = await import('../../src/client/workspace/store/context');
 const StoreApiError = apiModule.ApiError;
 
 type Workspace = ReturnType<typeof createWorkspace>;
@@ -121,6 +122,36 @@ function openDocument(workspace: Workspace, document: DocumentRecord, editorText
 beforeEach(() => {
   for (const fn of Object.values(apiState)) fn.mockReset();
   for (const fn of Object.values(apiState)) fn.mockImplementation(unexpected);
+});
+
+describe('初始化', () => {
+  test('工作区返回首篇文档时直接初始化内容，不等待第二次加载', () => {
+    const document = record('a', '首篇文档');
+    const data = initialData(
+      {
+        activeId: null,
+        document,
+        documentChildren: {},
+        documents: [summary('a', '首篇文档')],
+        error: null,
+        folders: [],
+        nextCursor: null,
+        unauthorized: false,
+        user: null,
+        view: 'documents',
+      },
+      null,
+    );
+
+    expect(data.activeId).toBe(document.id);
+    expect(data.activeDocument).toBe(document);
+    expect(data.editorTitle).toBe('首篇文档');
+    expect(data.hydratedDocument).toEqual({ id: document.id, data: document });
+    expect(data.pendingContent).toEqual({
+      docId: document.id,
+      content: document.content,
+    });
+  });
 });
 
 describe('保存', () => {
