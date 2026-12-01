@@ -7,7 +7,7 @@ import { SaveStatus } from './docs/DocsEditor';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
 import type { DocumentView, FolderScope } from '../workspace-utils';
-import type { DocumentRecord, FolderSummary } from '@/shared/types';
+import type { DocumentSummary, FolderSummary } from '@/shared/types';
 
 export function WorkspaceTopbar({
   view,
@@ -26,12 +26,13 @@ export function WorkspaceTopbar({
   searchQuery: string;
   breadcrumbFolders: FolderSummary[];
   mobileLocationLabel: string;
-  activeDocument: DocumentRecord | null;
+  activeDocument: DocumentSummary | null;
   documentPending: boolean;
   reloadingActiveDocument: boolean;
   actionItems: MenuProps['items'];
   onRunAction: (key: string) => void;
 }) {
+  const actionsBusy = documentPending || reloadingActiveDocument;
   const saveState = useWorkspaceStore((state) => state.saveState);
   const documentMode = useWorkspaceStore(selectDocumentMode);
   const {
@@ -125,16 +126,26 @@ export function WorkspaceTopbar({
         </nav>
       </div>
 
-      {view !== 'trash' && activeDocument && !documentPending && !reloadingActiveDocument && (
-        <div className="swan-workspace-actions">
+      {view !== 'trash' && activeDocument && (
+        <div className="swan-workspace-actions" aria-busy={actionsBusy || undefined}>
           <SaveStatus state={saveState} updatedAt={activeDocument.updatedAt} />
           {saveState === 'error' && (
-            <Button size="small" type="link" onClick={() => void saveDocument()}>
+            <Button
+              size="small"
+              type="link"
+              disabled={actionsBusy}
+              onClick={() => void saveDocument()}
+            >
               重试
             </Button>
           )}
           {saveState === 'conflict' && (
-            <Button size="small" type="link" onClick={() => void reloadActiveDocument()}>
+            <Button
+              size="small"
+              type="link"
+              disabled={actionsBusy}
+              onClick={() => void reloadActiveDocument()}
+            >
               重新加载
             </Button>
           )}
@@ -145,6 +156,7 @@ export function WorkspaceTopbar({
                 : 'swan-document-pin-button'
             }
             type="text"
+            disabled={actionsBusy}
             icon={
               <Pin
                 aria-hidden="true"
@@ -164,6 +176,7 @@ export function WorkspaceTopbar({
                 : 'swan-document-favorite-button'
             }
             type="text"
+            disabled={actionsBusy}
             icon={
               <Star
                 aria-hidden="true"
@@ -183,11 +196,13 @@ export function WorkspaceTopbar({
                 : 'swan-document-mode-button'
             }
             type="text"
+            disabled={actionsBusy}
             onClick={() => (documentMode === 'edit' ? void finishEditing() : enterEditMode())}
           >
             {documentMode === 'edit' ? '完成' : '编辑'}
           </Button>
           <Dropdown
+            disabled={actionsBusy}
             trigger={['click']}
             placement="bottomRight"
             menu={{ items: actionItems, onClick: ({ key }) => onRunAction(key) }}
@@ -195,6 +210,7 @@ export function WorkspaceTopbar({
             <Button
               className="swan-workspace-more"
               type="text"
+              disabled={actionsBusy}
               icon={<MoreVertical aria-hidden="true" size={18} strokeWidth={1.8} />}
               aria-label="文档操作"
             />

@@ -200,6 +200,17 @@ function DocsPageContent() {
       : activeId === null
         ? activeDocument !== null || (!searchQuery && (listLoading || documents.length > 0))
         : activeDocument?.id !== activeId);
+  const topbarDocument = useMemo(() => {
+    if (!activeId) return null;
+    if (activeDocument?.id === activeId) return activeDocument;
+    const listed = documents.find((document) => document.id === activeId);
+    if (listed) return listed;
+    for (const items of Object.values(documentChildren)) {
+      const child = items.find((document) => document.id === activeId);
+      if (child) return child;
+    }
+    return null;
+  }, [activeDocument, activeId, documentChildren, documents]);
 
   useEffect(() => {
     if (!documentPending || activeDocument !== null) {
@@ -383,7 +394,7 @@ function DocsPageContent() {
           searchQuery={searchQuery}
           breadcrumbFolders={breadcrumbFolders}
           mobileLocationLabel={mobileLocationLabel}
-          activeDocument={activeDocument}
+          activeDocument={topbarDocument}
           documentPending={documentPending}
           reloadingActiveDocument={reloadingActiveDocument}
           actionItems={documentActionItems}

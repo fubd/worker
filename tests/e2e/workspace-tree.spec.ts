@@ -332,3 +332,43 @@ test('keeps list order stable while editing and loads one document on switch', a
   expect(switchDuration).toBeLessThan(1500);
   console.log(`DOCUMENT_SWITCH_MS=${Math.round(switchDuration)}`);
 });
+
+test('keeps document topbar actions mounted while switching', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const first = await page.context().request.post('/api/documents', {
+    data: { title: '顶栏稳定文档 A', folderId: null },
+  });
+  const second = await page.context().request.post('/api/documents', {
+    data: { title: '顶栏稳定文档 B', folderId: null },
+  });
+  expect(first.status()).toBe(201);
+  expect(second.status()).toBe(201);
+  const firstId = ((await first.json()) as { id: string }).id;
+  const secondId = ((await second.json()) as { id: string }).id;
+
+  await page.goto(`/docs/${firstId}`);
+  await expect(page.getByRole('heading', { name: '顶栏稳定文档 A' })).toBeVisible();
+  const actions = page.locator('.swan-workspace-actions');
+  await expect(actions).toBeVisible();
+
+  let documentIntercepted = false;
+  await page.route(`**/api/documents/${secondId}`, async (route) => {
+    documentIntercepted = true;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc')
+    .filter({ hasText: '顶栏稳定文档 B' })
+    .evaluate((element) => (element as HTMLButtonElement).click());
+
+  await expect.poll(() => documentIntercepted).toBe(true);
+  await expect(actions).toBeVisible();
+  await expect(actions.getByRole('button', { name: '编辑', exact: true })).toBeDisabled();
+
+  await expect(page.getByRole('heading', { name: '顶栏稳定文档 B' })).toBeVisible();
+  await expect(actions).toBeVisible();
+  await expect(actions.getByRole('button', { name: '编辑', exact: true })).toBeEnabled();
+});
