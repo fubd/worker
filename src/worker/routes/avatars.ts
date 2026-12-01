@@ -13,6 +13,7 @@ export const avatarRoutes = new Hono<AppEnv>().get('/:id', async (c) => {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set('cache-control', 'public, max-age=31536000, immutable');
+  headers.set('cdn-cache-control', 'public, max-age=31536000, immutable');
   headers.set('content-disposition', 'inline');
   headers.set('content-length', String(object.size));
   headers.set('etag', object.httpEtag);

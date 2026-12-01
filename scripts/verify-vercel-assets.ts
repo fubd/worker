@@ -140,6 +140,21 @@ for (const path of ['/login', '/docs', '/docs/:path*']) {
     throw new Error(`${path} may serve a cached page to a member`);
   }
 }
+const avatarHeaders = config.headers?.find(
+  (header) => header.source === '/api/avatars/:path*',
+)?.headers;
+if (
+  !avatarHeaders?.some(
+    (header) =>
+      header.key === 'Cache-Control' && header.value === 'public, max-age=31536000, immutable',
+  ) ||
+  !avatarHeaders?.some(
+    (header) =>
+      header.key === 'CDN-Cache-Control' && header.value === 'public, max-age=31536000, immutable',
+  )
+) {
+  throw new Error('/api/avatars/* must be immutable and cacheable');
+}
 if (!config.redirects?.some((item) => item.source === '/todos' && item.destination === '/docs')) {
   throw new Error('/todos is missing its /docs redirect');
 }

@@ -1,4 +1,4 @@
-export const MAX_AVATAR_FILE_SIZE = 1024 * 1024;
+export const MAX_AVATAR_FILE_SIZE = 512 * 1024;
 
 export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
 

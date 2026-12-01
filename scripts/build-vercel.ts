@@ -19,6 +19,7 @@ const APP_SHELL_EDGE_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
 const HOME_EDGE_CACHE = 'public, s-maxage=10, stale-while-revalidate=60';
 const VISITOR_HOME_CACHE = 'public, max-age=0, must-revalidate';
 const HOME_EDGE_CACHE_NO_STORE = 'no-store, max-age=0';
+const AVATAR_CACHE = 'public, max-age=31536000, immutable';
 
 const required = [
   'index.html',
@@ -192,6 +193,14 @@ const config = {
       headers: [
         { key: 'Cache-Control', value: 'no-store, max-age=0' },
         { key: 'CDN-Cache-Control', value: 'no-store' },
+      ],
+    },
+    {
+      // 头像使用不可变公开 ID，替换头像会生成新 URL，可安全长期缓存。
+      source: '/api/avatars/:path*',
+      headers: [
+        { key: 'Cache-Control', value: AVATAR_CACHE },
+        { key: 'CDN-Cache-Control', value: AVATAR_CACHE },
       ],
     },
     {

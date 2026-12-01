@@ -128,3 +128,42 @@ test('uploads, persists, and resets a custom avatar', async ({ page }) => {
   await expect(page.getByText('已恢复默认头像')).toBeVisible();
   await expect(page.locator('.swan-account-avatar img')).toHaveCount(0);
 });
+
+test('shows the avatar initial until the image finishes loading', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const avatarFile = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2h2kAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const uploaded = await page.context().request.post('/api/account/avatar', {
+    multipart: {
+      file: {
+        name: 'avatar.png',
+        mimeType: 'image/png',
+        buffer: avatarFile,
+      },
+    },
+  });
+  expect(uploaded.status()).toBe(200);
+  const avatarUrl = ((await uploaded.json()) as { user: { avatarUrl: string } }).user.avatarUrl;
+
+  let releaseAvatar = () => {};
+  const avatarGate = new Promise<void>((resolve) => {
+    releaseAvatar = resolve;
+  });
+  await page.route(`**${avatarUrl}`, async (route) => {
+    await avatarGate;
+    await route.continue();
+  });
+
+  await page.goto('/docs', { waitUntil: 'domcontentloaded' });
+  const avatar = page.locator('.swan-sidebar-user .ant-avatar').first();
+  await expect(avatar.locator('.swan-user-avatar-initial')).toBeVisible();
+  await expect(avatar.locator('img')).not.toHaveClass(/is-loaded/);
+
+  releaseAvatar();
+  await expect(avatar.locator('img')).toHaveClass(/is-loaded/);
+  await expect(avatar.locator('img')).toHaveCSS('opacity', '1');
+});

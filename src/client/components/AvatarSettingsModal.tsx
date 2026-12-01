@@ -6,8 +6,8 @@ import Cropper, { type Area } from 'react-easy-crop';
 import type { AuthUser } from '@/shared/types';
 import { api } from '../api/client';
 
-const OUTPUT_SIZE = 512;
-const MAX_OUTPUT_SIZE = 1024 * 1024;
+const OUTPUT_SIZE = 256;
+const MAX_OUTPUT_SIZE = 512 * 1024;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -43,13 +43,13 @@ async function createAvatarFile(imageSrc: string, crop: Area): Promise<File> {
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
 
-  let blob = await canvasToBlob(canvas, 'image/webp', 0.88);
+  let blob = await canvasToBlob(canvas, 'image/webp', 0.84);
   let extension = 'webp';
   if (blob.type !== 'image/webp') {
-    blob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
+    blob = await canvasToBlob(canvas, 'image/jpeg', 0.86);
     extension = 'jpg';
   }
-  if (blob.size > MAX_OUTPUT_SIZE) throw new Error('处理后的头像仍超过 1 MB');
+  if (blob.size > MAX_OUTPUT_SIZE) throw new Error('处理后的头像仍超过 512 KB');
   return new File([blob], `avatar.${extension}`, { type: blob.type });
 }
 

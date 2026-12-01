@@ -19,21 +19,41 @@ export function UserAvatar({
   className?: string;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const showImage = Boolean(user.avatarUrl) && failedUrl !== user.avatarUrl;
+  const imageLoaded = loadedUrl === user.avatarUrl;
+  const initial = user.name.trim().slice(0, 1).toUpperCase() || '?';
+  const image = showImage ? (
+    <span className="swan-user-avatar-image">
+      <span className="swan-user-avatar-initial" aria-hidden="true">
+        {initial}
+      </span>
+      <img
+        className={imageLoaded ? 'is-loaded' : undefined}
+        src={user.avatarUrl}
+        alt={user.name}
+        loading="eager"
+        decoding="async"
+        fetchPriority="high"
+        onLoad={() => setLoadedUrl(user.avatarUrl)}
+        onError={() => setFailedUrl(user.avatarUrl)}
+      />
+    </span>
+  ) : undefined;
 
   return (
     <Avatar
       size={size}
-      src={showImage ? user.avatarUrl : undefined}
+      src={image}
       alt={user.name}
       className={className}
-      style={showImage ? undefined : { backgroundColor: avatarColor(user.id), color: '#fff' }}
+      style={{ backgroundColor: avatarColor(user.id), color: '#fff' }}
       onError={() => {
         setFailedUrl(user.avatarUrl);
         return false;
       }}
     >
-      {user.name.slice(0, 1).toUpperCase()}
+      {initial}
     </Avatar>
   );
 }

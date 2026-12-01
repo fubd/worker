@@ -24,7 +24,7 @@ export const accountRoutes = new Hono<AppEnv>()
     if (!(file instanceof File)) return c.json({ error: '请选择头像图片' }, 400);
     if (file.size === 0) return c.json({ error: '头像图片不能为空' }, 400);
     if (file.size > MAX_AVATAR_FILE_SIZE) {
-      return c.json({ error: '头像图片不能超过 1 MB' }, 413);
+      return c.json({ error: '头像图片不能超过 512 KB' }, 413);
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
