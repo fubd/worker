@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Popover } from 'antd';
+import { Popover } from 'antd';
 import {
   ChevronDown,
   ChevronRight,
@@ -9,6 +9,7 @@ import {
   LogOut,
   Settings2,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { Link } from 'react-router';
 
@@ -29,12 +30,16 @@ export function SidebarUserMenu({
   onBindProvider,
   onOpenPasswordSettings,
   onSignOut,
+  isTrashActive,
+  onNavigate,
 }: {
   user: AuthUser;
   linkedProviders: string[];
   onBindProvider: (provider: 'google' | 'github') => void;
   onOpenPasswordSettings: () => void;
   onSignOut: () => void;
+  isTrashActive: boolean;
+  onNavigate: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [usage, setUsage] = useState<AccountUsage | null>(null);
@@ -116,6 +121,19 @@ export function SidebarUserMenu({
       </div>
 
       <div className="swan-account-panel-actions">
+        <Link
+          aria-current={isTrashActive ? 'page' : undefined}
+          className={isTrashActive ? 'is-selected' : undefined}
+          to="/docs?view=trash"
+          onClick={() => {
+            closePanel();
+            onNavigate();
+          }}
+        >
+          <Trash2 className="swan-icon-tone-rose" size={16} strokeWidth={1.8} />
+          <span>回收站</span>
+          <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+        </Link>
         <Link to="/account" onClick={closePanel}>
           <Settings2 className="swan-icon-tone-slate" size={16} strokeWidth={1.8} />
           <span>账号设置</span>
@@ -169,17 +187,19 @@ export function SidebarUserMenu({
         </Link>
       </div>
 
-      <Button
-        className="swan-account-panel-signout"
-        type="text"
-        icon={<LogOut className="swan-icon-tone-rose" size={16} strokeWidth={1.8} />}
-        onClick={() => {
-          closePanel();
-          onSignOut();
-        }}
-      >
-        退出登录
-      </Button>
+      <div className="swan-account-panel-session">
+        <button
+          className="swan-account-panel-signout"
+          type="button"
+          onClick={() => {
+            closePanel();
+            onSignOut();
+          }}
+        >
+          <LogOut className="swan-icon-tone-rose" size={16} strokeWidth={1.8} />
+          <span>退出登录</span>
+        </button>
+      </div>
     </div>
   );
 
@@ -198,6 +218,7 @@ export function SidebarUserMenu({
         type="button"
         className={open ? 'swan-sidebar-user is-open' : 'swan-sidebar-user'}
         aria-expanded={open}
+        aria-label="打开用户菜单"
       >
         <UserAvatar user={user} size={32} />
         <span className="swan-sidebar-user-copy">

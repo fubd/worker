@@ -533,29 +533,14 @@ export function WorkspaceSidebar({
       <SidebarDocumentSection ctx={sectionContext} />
 
       <div className="swan-sidebar-footer">
-        <nav className="swan-sidebar-footer-tools" aria-label="数据工具">
-          <Link
-            className={view === 'trash' ? 'is-selected' : undefined}
-            to="/docs?view=trash"
-            replace
-            onClick={onNavigate}
-          >
-            <Trash2
-              className="swan-nav-icon is-trash"
-              aria-hidden="true"
-              size={16}
-              strokeWidth={1.8}
-            />
-            <span>回收站</span>
-          </Link>
-        </nav>
-        <div className="swan-sidebar-footer-divider" />
         <SidebarUserMenu
           user={user}
           linkedProviders={linkedProviders}
           onBindProvider={onBindProvider}
           onOpenPasswordSettings={onOpenPasswordSettings}
           onSignOut={onSignOut}
+          isTrashActive={view === 'trash'}
+          onNavigate={onNavigate}
         />
       </div>
     </aside>

@@ -1257,27 +1257,30 @@ input {
   min-width: 0;
   align-items: center;
   gap: 9px;
-  min-height: 48px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.28);
+  min-height: 52px;
+  padding: 8px 9px;
+  border: 1px solid rgba(31, 42, 53, 0.07);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(249, 250, 251, 0.58));
   color: var(--swan-text);
   text-align: left;
   cursor: pointer;
+  box-shadow:
+    0 9px 24px rgba(31, 42, 53, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
     background-color 0.18s ease,
     box-shadow 0.18s ease,
-    transform 0.18s ease;
+    border-color 0.18s ease;
 }
 
 .swan-sidebar-user:hover,
 .swan-sidebar-user.is-open {
-  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(31, 42, 53, 0.11);
+  background: rgba(255, 255, 255, 0.94);
   box-shadow:
-    0 8px 22px rgba(31, 42, 53, 0.08),
-    inset 0 0 0 1px rgba(31, 42, 53, 0.05);
-  transform: translateY(-1px);
+    0 12px 28px rgba(31, 42, 53, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .swan-sidebar-user > svg:not([class*='swan-icon-tone-']) {
@@ -1324,9 +1327,11 @@ input {
 }
 
 .swan-sidebar-user.is-static:hover {
-  background: rgba(255, 255, 255, 0.28);
-  box-shadow: none;
-  transform: none;
+  border-color: rgba(31, 42, 53, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(249, 250, 251, 0.58));
+  box-shadow:
+    0 9px 24px rgba(31, 42, 53, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .swan-sidebar-user-avatar-placeholder {
@@ -1339,54 +1344,7 @@ input {
 
 .swan-sidebar-footer {
   flex: none;
-  margin-top: 8px;
-  padding: 7px;
-  border: 1px solid rgba(31, 42, 53, 0.08);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.58);
-  box-shadow:
-    0 12px 34px rgba(31, 42, 53, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(16px) saturate(125%);
-}
-
-.swan-sidebar-footer-tools {
-  display: grid;
-  gap: 2px;
-}
-
-.swan-sidebar-footer-tools a {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 9px;
-  border-radius: 9px;
-  color: #59636f;
-  font-size: 12px;
-  font-weight: 560;
-  text-decoration: none;
-  transition:
-    background-color 0.18s ease,
-    color 0.18s ease;
-}
-
-.swan-sidebar-footer-tools a:hover {
-  background: rgba(255, 255, 255, 0.74);
-  color: var(--swan-text);
-}
-
-.swan-sidebar-footer-tools a.is-selected {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--swan-text);
-  box-shadow: inset 0 0 0 1px rgba(31, 42, 53, 0.05);
-  font-weight: 650;
-}
-
-.swan-sidebar-footer-divider {
-  height: 1px;
-  margin: 6px 5px;
-  background: rgba(31, 42, 53, 0.07);
+  margin-top: 10px;
 }
 
 .swan-account-popover .ant-popover-inner {
@@ -1517,6 +1475,13 @@ input {
   color: var(--swan-text);
 }
 
+.swan-account-panel-actions a.is-selected {
+  background: #f6f8fb;
+  color: var(--swan-text);
+  box-shadow: inset 0 0 0 1px rgba(31, 42, 53, 0.045);
+  font-weight: 640;
+}
+
 .swan-account-panel-actions > a > svg:last-child,
 .swan-account-panel-actions > button > svg:last-child {
   color: #98a2b1;
@@ -1527,18 +1492,34 @@ input {
   height: 20px;
 }
 
-.swan-account-panel-signout.ant-btn {
-  width: 100%;
-  height: 40px;
+.swan-account-panel-session {
   margin-top: 8px;
-  justify-content: flex-start;
-  padding: 0 9px;
-  border-radius: 9px;
-  color: #b85d64;
-  font-size: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(31, 42, 53, 0.07);
 }
 
-.swan-account-panel-signout.ant-btn:hover {
+.swan-account-panel-signout {
+  display: grid;
+  width: 100%;
+  min-height: 40px;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #b85d64;
+  font-size: 12px;
+  font-weight: 560;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.swan-account-panel-signout:hover {
   background: #fff1f2;
   color: #a84f57;
 }
@@ -3446,11 +3427,11 @@ input {
 .swan-sidebar-nav a:focus-visible,
 .swan-sidebar-add:focus-visible,
 .swan-sidebar-user:focus-visible,
-.swan-sidebar-footer-tools a:focus-visible,
 .swan-account-back:focus-visible,
 .swan-account-nav a:focus-visible,
 .swan-account-panel-actions a:focus-visible,
 .swan-account-panel-actions button:focus-visible,
+.swan-account-panel-signout:focus-visible,
 .swan-workspace-menu-button:focus-visible,
 .swan-workspace-more:focus-visible,
 .swan-document-favorite-button:focus-visible,
@@ -3708,10 +3689,6 @@ input {
     border-bottom: 1px solid #e7e9e8;
   }
 
-  .swan-sidebar-footer-tools a {
-    min-height: 44px;
-  }
-
   .swan-account-header {
     height: 70px;
     padding: 0 20px;
@@ -3875,7 +3852,8 @@ input {
   }
 
   .swan-account-panel-actions a,
-  .swan-account-panel-actions button {
+  .swan-account-panel-actions button,
+  .swan-account-panel-signout {
     min-height: 44px;
   }
 

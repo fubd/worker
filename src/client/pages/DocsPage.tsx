@@ -193,18 +193,6 @@ export function HydrateFallback() {
           <span>正在读取文档列表</span>
         </div>
         <div className="swan-sidebar-footer">
-          <nav className="swan-sidebar-footer-tools" aria-label="数据工具">
-            <Link to="/docs?view=trash" replace>
-              <Trash2
-                className="swan-nav-icon is-trash"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-              />
-              <span>回收站</span>
-            </Link>
-          </nav>
-          <div className="swan-sidebar-footer-divider" />
           <div className="swan-sidebar-user is-static">
             <span className="swan-sidebar-user-avatar-placeholder" aria-hidden="true" />
             <span className="swan-sidebar-user-copy">

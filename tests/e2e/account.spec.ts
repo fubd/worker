@@ -10,14 +10,25 @@ test('opens the account center, updates the display name, and persists it', asyn
   await page.goto('/docs');
   await expect(page.locator('.swan-sidebar-user')).toBeVisible();
   await expect(page.locator('.swan-sidebar-nav').getByText('回收站')).toHaveCount(0);
-  await expect(page.locator('.swan-sidebar-footer-tools').getByText('回收站')).toBeVisible();
+  await expect(page.locator('.swan-sidebar-footer-tools')).toHaveCount(0);
 
   await page.locator('.swan-sidebar-user').click();
   await expect(page.getByRole('link', { name: '账号设置' })).toBeVisible();
   const accountPanel = page.locator('.swan-account-panel');
+  await expect(accountPanel.getByRole('link', { name: '回收站' })).toBeVisible();
   await expect(accountPanel.getByText('登录与安全')).toBeVisible();
   await expect(accountPanel.locator('.swan-account-panel-method')).toHaveCount(1);
   await expect(accountPanel.getByText('1 种方式')).toHaveCount(0);
+  const settingsText = await page
+    .getByRole('link', { name: '账号设置' })
+    .locator('span')
+    .first()
+    .boundingBox();
+  const signOutText = await page
+    .getByRole('button', { name: '退出登录' })
+    .locator('span')
+    .boundingBox();
+  expect(Math.abs((settingsText?.x ?? 0) - (signOutText?.x ?? 0))).toBeLessThanOrEqual(1);
   await page.getByRole('link', { name: '账号设置' }).click();
 
   await expect(page).toHaveURL(/\/account$/);
