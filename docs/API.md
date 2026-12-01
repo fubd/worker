@@ -49,10 +49,13 @@
 
 ## 账号
 
-| 方法    | 路径           | 说明                   |
-| ------- | -------------- | ---------------------- |
-| `GET`   | `/api/account` | 当前账号资料与数据用量 |
-| `PATCH` | `/api/account` | 修改当前账号显示名称   |
+| 方法     | 路径                  | 说明                    |
+| -------- | --------------------- | ----------------------- |
+| `GET`    | `/api/account`        | 当前账号资料与数据用量  |
+| `PATCH`  | `/api/account`        | 修改当前账号显示名称    |
+| `POST`   | `/api/account/avatar` | 上传或替换自定义头像    |
+| `DELETE` | `/api/account/avatar` | 恢复 OAuth 头像或首字母 |
+| `GET`    | `/api/avatars/:id`    | 读取公开的不可变头像    |
 
 `GET /api/account` 返回当前会话用户、文档用量和附件用量：
 
@@ -64,6 +67,7 @@
     "email": "writer@example.com",
     "name": "雨燕作者",
     "avatarUrl": "",
+    "avatarSource": "none",
     "hasPassword": true,
     "linkedProviders": ["github"]
   },
@@ -91,6 +95,8 @@
 ```
 
 显示名称会去除首尾空白，长度为 1–30 个字符，不能包含控制字符。账号名和已验证邮箱是登录身份键，当前版本不开放修改。
+
+头像上传使用 `multipart/form-data`，字段名为 `file`。前端会裁剪为 512×512 图片，服务端只接受 JPG、PNG、WebP 文件内容且限制为 1 MB。自定义头像存入 R2，不占用文档附件配额，也不会被后续 Google 或 GitHub 登录覆盖。头像 URL 带不可变缓存头，替换头像后 URL 会变化。
 
 ## 文档列表与分页
 

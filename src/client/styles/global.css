@@ -3026,6 +3026,32 @@ input {
   padding: 0 8px 34px;
 }
 
+.swan-account-avatar-input {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.swan-account-avatar-button {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.swan-account-avatar-button:focus-visible {
+  outline: 3px solid rgba(47, 111, 232, 0.24);
+  outline-offset: 5px;
+}
+
 .swan-account-avatar {
   flex: none;
   border: 4px solid rgba(255, 255, 255, 0.88);
@@ -3034,6 +3060,29 @@ input {
   color: var(--swan-icon-blue-deep);
   font-size: 28px;
   font-weight: 680;
+}
+
+.swan-account-avatar-edit {
+  position: absolute;
+  right: -1px;
+  bottom: 1px;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--swan-icon-blue-deep);
+  box-shadow: 0 5px 14px rgba(34, 74, 149, 0.22);
+  color: #fff;
+  transition:
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.swan-account-avatar-button:hover .swan-account-avatar-edit {
+  transform: translateY(-1px);
+  background: #285fc5;
 }
 
 .swan-account-hero-copy {
@@ -3069,6 +3118,29 @@ input {
   color: var(--swan-text-muted);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.swan-account-avatar-reset {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--swan-text-muted);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.swan-account-avatar-reset:hover {
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-account-avatar-reset:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .swan-account-signout.ant-btn {
@@ -3327,6 +3399,84 @@ input {
 
 .swan-account-alert {
   margin-bottom: 16px;
+}
+
+.swan-avatar-modal .ant-modal-content {
+  overflow: hidden;
+  border: 1px solid rgba(31, 42, 53, 0.08);
+  border-radius: 22px;
+  box-shadow: 0 30px 80px rgba(35, 58, 91, 0.2);
+}
+
+.swan-avatar-modal .ant-modal-header {
+  margin-bottom: 4px;
+}
+
+.swan-avatar-modal .ant-modal-title {
+  font-family: var(--swan-serif);
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+}
+
+.swan-avatar-modal-copy {
+  margin: 0 0 16px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+}
+
+.swan-avatar-crop {
+  position: relative;
+  width: 100%;
+  height: min(360px, 48vh);
+  overflow: hidden;
+  border-radius: 18px;
+  background: #edf1f7;
+}
+
+.swan-avatar-zoom {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--swan-text-muted);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.swan-avatar-zoom input {
+  width: 100%;
+  accent-color: var(--swan-icon-blue-deep);
+  cursor: pointer;
+}
+
+.swan-avatar-zoom output {
+  color: var(--swan-text-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.swan-avatar-error {
+  margin-top: 14px;
+}
+
+.swan-avatar-modal-footer {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.swan-avatar-modal-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.swan-avatar-modal-footer .ant-btn {
+  min-height: 38px;
+  border-radius: 10px;
 }
 
 .swan-account-usage-grid {
@@ -3799,6 +3949,11 @@ input {
     line-height: 54px;
   }
 
+  .swan-account-avatar-edit {
+    width: 24px;
+    height: 24px;
+  }
+
   .swan-account-hero h1 {
     font-size: 31px;
   }
@@ -3843,6 +3998,29 @@ input {
     min-height: 40px;
     grid-column: 1 / -1;
     justify-content: center;
+  }
+
+  .swan-avatar-modal .ant-modal {
+    max-width: calc(100vw - 20px);
+    margin: 10px auto;
+  }
+
+  .swan-avatar-crop {
+    height: min(330px, 44vh);
+  }
+
+  .swan-avatar-modal-footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .swan-avatar-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .swan-avatar-modal-footer .ant-btn {
+    min-height: 44px;
   }
 
   .swan-account-panel-actions a,

@@ -119,6 +119,7 @@ export interface AuthUser {
   email: string | null;
   name: string;
   avatarUrl: string;
+  avatarSource: 'none' | 'provider' | 'custom';
   hasPassword: boolean;
   linkedProviders: Array<'google' | 'github'>;
 }
@@ -150,5 +151,9 @@ export interface AccountProfileUpdateInput {
 }
 
 export interface AccountProfileUpdateResponse {
+  user: AuthUser;
+}
+
+export interface AccountAvatarUpdateResponse {
   user: AuthUser;
 }

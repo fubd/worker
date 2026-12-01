@@ -4,6 +4,7 @@ import type { AppType } from '../../worker/index';
 import { apiPath } from '@/shared/api-config';
 import type { PublicId } from '@/shared/ids';
 import type {
+  AccountAvatarUpdateResponse,
   AccountProfileUpdateInput,
   AccountProfileUpdateResponse,
   AccountSummaryResponse,
@@ -123,6 +124,14 @@ export const api = {
 
   updateAccountProfile: (input: AccountProfileUpdateInput) =>
     unwrap<AccountProfileUpdateResponse>(rpc.api.account.$patch({ json: input })),
+
+  uploadAccountAvatar: (file: File) => {
+    const body = new FormData();
+    body.set('file', file);
+    return requestMultipart<AccountAvatarUpdateResponse>('/account/avatar', body);
+  },
+
+  resetAccountAvatar: () => unwrap<AccountAvatarUpdateResponse>(rpc.api.account.avatar.$delete()),
 
   listDocuments: (
     options: {

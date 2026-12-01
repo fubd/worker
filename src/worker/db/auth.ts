@@ -6,6 +6,7 @@ interface UserRow {
   email: string | null;
   display_name: string;
   avatar_url: string;
+  avatar_source: 'none' | 'provider' | 'custom';
   has_password: number;
   has_google: number;
   has_github: number;
@@ -39,6 +40,7 @@ function toAuthUser(row: UserRow): AuthUser {
     email: row.email,
     name: row.display_name,
     avatarUrl: row.avatar_url,
+    avatarSource: row.avatar_source,
     hasPassword: row.has_password === 1,
     linkedProviders: [
       ...(row.has_google === 1 ? (['google'] as const) : []),
@@ -54,6 +56,7 @@ const USER_SELECT = `
     u.email,
     u.display_name,
     u.avatar_url,
+    u.avatar_source,
     EXISTS (
       SELECT 1 FROM password_credentials pc WHERE pc.user_id = u.id
     ) AS has_password,
@@ -87,32 +90,67 @@ export async function upsertExternalUser(
     await db
       .prepare(
         `UPDATE users
-         SET avatar_url = ?,
+         SET provider_avatar_url = ?,
+             avatar_url = CASE
+               WHEN avatar_source = 'custom' THEN avatar_url
+               WHEN ? = '' THEN ''
+               ELSE ?
+             END,
+             avatar_source = CASE
+               WHEN avatar_source = 'custom' THEN 'custom'
+               WHEN ? = '' THEN 'none'
+               ELSE 'provider'
+             END,
+             avatar_updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?`,
       )
-      .bind(identity.avatarUrl, existingIdentity.id)
+      .bind(
+        identity.avatarUrl,
+        identity.avatarUrl,
+        identity.avatarUrl,
+        identity.avatarUrl,
+        existingIdentity.id,
+      )
       .run();
 
-    return {
-      ...toAuthUser(existingIdentity),
-      avatarUrl: identity.avatarUrl,
-    };
+    const user = await findUserById(db, existingIdentity.id);
+    if (!user) throw new Error('Failed to refresh external user');
+    return user;
   }
 
   const user = await db
     .prepare(
-      `INSERT INTO users (username, email, display_name, avatar_url)
-       VALUES (NULL, ?, ?, ?)
+      `INSERT INTO users (
+         username, email, display_name, avatar_url,
+         provider_avatar_url, avatar_source, avatar_updated_at
+       )
+       VALUES (NULL, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
        ON CONFLICT(email) DO UPDATE SET
+         provider_avatar_url = excluded.provider_avatar_url,
          avatar_url = CASE
-           WHEN users.avatar_url = '' THEN excluded.avatar_url
-           ELSE users.avatar_url
+           WHEN users.avatar_source = 'custom' THEN users.avatar_url
+           WHEN excluded.avatar_url = '' THEN ''
+           ELSE excluded.avatar_url
          END,
+         avatar_source = CASE
+           WHEN users.avatar_source = 'custom' THEN 'custom'
+           WHEN excluded.avatar_url = '' THEN 'none'
+           ELSE 'provider'
+         END,
+         avatar_updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-       RETURNING id, username, email, display_name, avatar_url`,
+       RETURNING
+         id, username, email, display_name, avatar_url, avatar_source,
+         provider_avatar_url, avatar_object_key, avatar_updated_at`,
     )
-    .bind(identity.email, identity.name, identity.avatarUrl)
+    .bind(
+      identity.email,
+      identity.name,
+      identity.avatarUrl,
+      identity.avatarUrl,
+      identity.avatarUrl ? 'provider' : 'none',
+    )
     .first<UserRow>();
 
   if (!user) throw new Error('Failed to upsert user');
@@ -173,9 +211,11 @@ export async function createLocalUser(
   try {
     user = await db
       .prepare(
-        `INSERT INTO users (username, email, display_name, avatar_url)
-         VALUES (?, NULL, ?, '')
-         RETURNING id, username, email, display_name, avatar_url`,
+        `INSERT INTO users (username, email, display_name, avatar_url, avatar_source)
+         VALUES (?, NULL, ?, '', 'none')
+         RETURNING
+           id, username, email, display_name, avatar_url, avatar_source,
+           provider_avatar_url, avatar_object_key, avatar_updated_at`,
       )
       .bind(input.username, input.username)
       .first<UserRow>();
@@ -238,11 +278,28 @@ export async function bindExternalIdentity(
                  WHEN display_name = COALESCE(username, '') THEN ?
                  ELSE display_name
                END,
-               avatar_url = CASE WHEN avatar_url = '' THEN ? ELSE avatar_url END,
+               provider_avatar_url = ?,
+               avatar_url = CASE
+                 WHEN avatar_source = 'none' AND ? <> '' THEN ?
+                 ELSE avatar_url
+               END,
+               avatar_source = CASE
+                 WHEN avatar_source = 'none' AND ? <> '' THEN 'provider'
+                 ELSE avatar_source
+               END,
+               avatar_updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE id = ?`,
         )
-        .bind(identity.email, identity.name, identity.avatarUrl, userId),
+        .bind(
+          identity.email,
+          identity.name,
+          identity.avatarUrl,
+          identity.avatarUrl,
+          identity.avatarUrl,
+          identity.avatarUrl,
+          userId,
+        ),
       db
         .prepare(
           `INSERT INTO user_identities (provider, provider_sub, user_id)
@@ -278,6 +335,69 @@ export async function updateUserDisplayName(
     .run();
   if (!result.meta.changes) return null;
   return findUserById(db, userId);
+}
+
+export async function updateUserCustomAvatar(
+  db: D1Database,
+  userId: number,
+  avatarUrl: string,
+  objectKey: string,
+): Promise<{ user: AuthUser; previousObjectKey: string } | null> {
+  const previous = await db
+    .prepare('SELECT avatar_object_key FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ avatar_object_key: string }>();
+  if (!previous) return null;
+
+  const result = await db
+    .prepare(
+      `UPDATE users
+       SET avatar_url = ?,
+           avatar_object_key = ?,
+           avatar_source = 'custom',
+           avatar_updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ?`,
+    )
+    .bind(avatarUrl, objectKey, userId)
+    .run();
+  if (!result.meta.changes) return null;
+
+  const user = await findUserById(db, userId);
+  if (!user) return null;
+  return { user, previousObjectKey: previous.avatar_object_key };
+}
+
+export async function resetUserCustomAvatar(
+  db: D1Database,
+  userId: number,
+): Promise<{ user: AuthUser; previousObjectKey: string } | null> {
+  const previous = await db
+    .prepare('SELECT avatar_object_key FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ avatar_object_key: string }>();
+  if (!previous) return null;
+
+  const result = await db
+    .prepare(
+      `UPDATE users
+       SET avatar_url = provider_avatar_url,
+           avatar_object_key = '',
+           avatar_source = CASE
+             WHEN provider_avatar_url = '' THEN 'none'
+             ELSE 'provider'
+           END,
+           avatar_updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ?`,
+    )
+    .bind(userId)
+    .run();
+  if (!result.meta.changes) return null;
+
+  const user = await findUserById(db, userId);
+  if (!user) return null;
+  return { user, previousObjectKey: previous.avatar_object_key };
 }
 
 export async function getPasswordCredential(

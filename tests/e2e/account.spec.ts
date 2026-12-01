@@ -49,3 +49,36 @@ test('account center remains usable on mobile', async ({ page }) => {
   expect(saveButton?.height ?? 0).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('uploads, persists, and resets a custom avatar', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  await page.goto('/account');
+
+  const avatarFile = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2h2kAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await page.getByLabel('选择头像图片').setInputFiles({
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: avatarFile,
+  });
+
+  const avatarDialog = page.getByRole('dialog');
+  await expect(avatarDialog.getByText('设置头像', { exact: true })).toBeVisible();
+  const saveAvatar = avatarDialog.getByRole('button', { name: '保存头像' });
+  await expect(saveAvatar).toBeEnabled();
+  await saveAvatar.click();
+  await expect(page.getByText('头像已更新')).toBeVisible();
+
+  const avatarImage = page.locator('.swan-account-avatar img');
+  await expect(avatarImage).toHaveAttribute('src', /\/api\/avatars\/[A-Za-z0-9]{24}$/);
+  const avatarUrl = await avatarImage.getAttribute('src');
+  await page.reload();
+  await expect(page.locator('.swan-account-avatar img')).toHaveAttribute('src', avatarUrl ?? '');
+
+  await page.getByRole('button', { name: '恢复默认头像' }).click();
+  await expect(page.getByText('已恢复默认头像')).toBeVisible();
+  await expect(page.locator('.swan-account-avatar img')).toHaveCount(0);
+});

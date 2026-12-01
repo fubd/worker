@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Alert, App, Avatar, Button, Form, Input, Progress } from 'antd';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Alert, App, Button, Form, Input, Progress } from 'antd';
 import {
   ArrowLeft,
   AtSign,
+  Camera,
   CheckCircle2,
   Cloud,
   Database,
@@ -11,6 +12,7 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
+  RotateCcw,
   Save,
   ShieldCheck,
   UserRound,
@@ -23,7 +25,14 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
+import { UserAvatar } from '../components/UserAvatar';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
+
+const AvatarSettingsModal = lazy(
+  () => import(/* webpackChunkName: "avatar-settings" */ '../components/AvatarSettingsModal'),
+);
+const MAX_AVATAR_INPUT_SIZE = 8 * 1024 * 1024;
+const AVATAR_INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 interface ProfileValues {
   displayName: string;
@@ -96,6 +105,9 @@ function AccountPageContent() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [resettingAvatar, setResettingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -145,6 +157,33 @@ function AccountPageContent() {
     }
   };
 
+  const selectAvatar = (file: File | undefined) => {
+    if (!file) return;
+    if (!AVATAR_INPUT_TYPES.has(file.type)) {
+      message.error('请选择 JPG、PNG 或 WebP 图片');
+      return;
+    }
+    if (file.size > MAX_AVATAR_INPUT_SIZE) {
+      message.error('原始图片不能超过 8 MB');
+      return;
+    }
+    setAvatarFile(file);
+  };
+
+  const resetAvatar = async () => {
+    if (resettingAvatar) return;
+    setResettingAvatar(true);
+    try {
+      const response = await api.resetAccountAvatar();
+      hydrateUser(response.user);
+      message.success('已恢复默认头像');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '恢复默认头像失败');
+    } finally {
+      setResettingAvatar(false);
+    }
+  };
+
   return (
     <div className="swan-account-page">
       <header className="swan-account-header">
@@ -163,9 +202,30 @@ function AccountPageContent() {
 
       <main className="swan-account-main">
         <section className="swan-account-hero">
-          <Avatar size={76} src={user.avatarUrl || undefined} className="swan-account-avatar">
-            {user.name.slice(0, 1).toUpperCase()}
-          </Avatar>
+          <input
+            ref={avatarInputRef}
+            className="swan-account-avatar-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="选择头像图片"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              selectAvatar(file);
+            }}
+          />
+          <button
+            type="button"
+            className="swan-account-avatar-button"
+            aria-label="更换头像"
+            title="更换头像"
+            onClick={() => avatarInputRef.current?.click()}
+          >
+            <UserAvatar user={user} size={76} className="swan-account-avatar" />
+            <span className="swan-account-avatar-edit" aria-hidden="true">
+              <Camera size={15} strokeWidth={2} />
+            </span>
+          </button>
           <div className="swan-account-hero-copy">
             <span className="swan-account-eyebrow">私人账号</span>
             <h1>{user.name}</h1>
@@ -174,6 +234,17 @@ function AccountPageContent() {
               <span aria-hidden="true">·</span>
               {methods} 种登录方式
             </p>
+            {user.avatarSource === 'custom' && (
+              <button
+                type="button"
+                className="swan-account-avatar-reset"
+                disabled={resettingAvatar}
+                onClick={() => void resetAvatar()}
+              >
+                <RotateCcw aria-hidden="true" size={13} strokeWidth={1.8} />
+                {resettingAvatar ? '正在恢复…' : '恢复默认头像'}
+              </button>
+            )}
           </div>
           <Button
             className="swan-account-signout"
@@ -415,6 +486,19 @@ function AccountPageContent() {
           </div>
         </div>
       </main>
+      {avatarFile && (
+        <Suspense fallback={null}>
+          <AvatarSettingsModal
+            file={avatarFile}
+            user={user}
+            onClose={() => setAvatarFile(null)}
+            onUpdated={(nextUser) => {
+              hydrateUser(nextUser);
+              setAvatarFile(null);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

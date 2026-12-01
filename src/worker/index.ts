@@ -7,6 +7,7 @@ import { timing, wrapTime } from 'hono/timing';
 import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
+import { avatarRoutes } from './routes/avatars';
 import { documentRoutes } from './routes/documents';
 import { folderRoutes } from './routes/folders';
 import { shareRoutes } from './routes/shares';
@@ -33,6 +34,7 @@ const app = new Hono<AppEnv>()
   })
   .use('/api/*', async (c, next) => {
     await next();
+    if (c.req.path.startsWith('/api/avatars/')) return;
     c.header('Cache-Control', 'no-store, max-age=0');
     c.header('CDN-Cache-Control', 'no-store');
   })
@@ -54,6 +56,7 @@ const app = new Hono<AppEnv>()
   })
   .route('/api/account', accountRoutes)
   .route('/api/auth', authRoutes)
+  .route('/api/avatars', avatarRoutes)
   .route('/api/documents', attachmentRoutes)
   .route('/api/documents', documentRoutes)
   .route('/api/folders', folderRoutes)

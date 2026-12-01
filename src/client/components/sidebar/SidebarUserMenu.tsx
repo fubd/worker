@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Avatar, Button, Popover } from 'antd';
+import { Button, Popover } from 'antd';
 import {
   ChevronDown,
   ChevronRight,
@@ -15,6 +15,7 @@ import { Link } from 'react-router';
 import type { AccountUsage, AuthUser } from '@/shared/types';
 import { api } from '../../api/client';
 import { GithubIcon, GoogleIcon } from '../BrandIcons';
+import { UserAvatar } from '../UserAvatar';
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
@@ -65,9 +66,7 @@ export function SidebarUserMenu({
   const panel = (
     <div className="swan-account-panel">
       <div className="swan-account-panel-identity">
-        <Avatar size={42} src={user.avatarUrl || undefined}>
-          {user.name.slice(0, 1).toUpperCase()}
-        </Avatar>
+        <UserAvatar user={user} size={42} />
         <span>
           <strong>{user.name}</strong>
           <small>{user.email ?? (user.username ? `@${user.username}` : '尚未绑定邮箱')}</small>
@@ -200,9 +199,7 @@ export function SidebarUserMenu({
         className={open ? 'swan-sidebar-user is-open' : 'swan-sidebar-user'}
         aria-expanded={open}
       >
-        <Avatar size={32} src={user.avatarUrl || undefined}>
-          {user.name.slice(0, 1).toUpperCase()}
-        </Avatar>
+        <UserAvatar user={user} size={32} />
         <span className="swan-sidebar-user-copy">
           <strong>{user.name}</strong>
           <small>{user.email ?? `@${user.username ?? '未绑定'}`}</small>

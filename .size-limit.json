@@ -7,7 +7,7 @@
   {
     "name": "docs page",
     "path": "dist/static/js/async/docs-page.*.mjs",
-    "limit": "27 kB"
+    "limit": "28 kB"
   },
   {
     "name": "other async chunks",
@@ -17,6 +17,8 @@
       "!dist/static/js/async/share-dompurify.*.mjs",
       "!dist/static/js/async/command-palette.*.mjs",
       "!dist/static/js/async/command-palette-vendor.*.mjs",
+      "!dist/static/js/async/avatar-crop-vendor.*.mjs",
+      "!dist/static/js/async/avatar-settings.*.mjs",
       "!dist/static/js/async/document-import.*.mjs",
       "!dist/static/js/async/document-import-parser.*.mjs",
       "!dist/static/js/async/document-attachments.*.mjs",
@@ -28,12 +30,22 @@
       "!dist/static/js/async/document-export.*.mjs",
       "!dist/static/js/async/account-page.*.mjs"
     ],
-    "limit": "100 kB"
+    "limit": "102 kB"
   },
   {
     "name": "account page",
     "path": "dist/static/js/async/account-page.*.mjs",
     "limit": "6 kB"
+  },
+  {
+    "name": "avatar crop vendor",
+    "path": "dist/static/js/async/avatar-crop-vendor.*.mjs",
+    "limit": "20 kB"
+  },
+  {
+    "name": "avatar settings",
+    "path": "dist/static/js/async/avatar-settings.*.mjs",
+    "limit": "12 kB"
   },
   {
     "name": "document editor",

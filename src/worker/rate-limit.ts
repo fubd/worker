@@ -208,6 +208,16 @@ export const attachmentUploadRateLimit = createRateLimitMiddleware(
   'RATE_UPLOAD',
 );
 
+export const avatarUploadRateLimit = createRateLimitMiddleware(
+  {
+    name: 'avatars:upload',
+    limit: 5,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_UPLOAD',
+);
+
 export const publicShareRateLimit = createPublicRateLimitMiddleware(
   {
     name: 'shares:read',
