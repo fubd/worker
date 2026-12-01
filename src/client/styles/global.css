@@ -1630,6 +1630,17 @@ input {
   flex: 0 0 auto;
 }
 
+.swan-account-panel-usage-icon {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border: 1px solid rgba(31, 42, 53, 0.07);
+  border-radius: 6px;
+  background: #fff;
+}
+
 .swan-account-panel-usage-summary .swan-account-panel-usage-divider {
   color: rgba(79, 89, 101, 0.48);
 }

@@ -117,14 +117,18 @@ export function SidebarUserMenu({
           <small className="swan-account-panel-usage-summary">
             <span>
               <strong>{documentUsed}</strong> 篇文档
-              <FileText aria-hidden="true" className="swan-icon-tone-blue" size={12} />
+              <span className="swan-account-panel-usage-icon" aria-hidden="true">
+                <FileText className="swan-icon-tone-blue" size={12} />
+              </span>
             </span>
             <span className="swan-account-panel-usage-divider" aria-hidden="true">
               ·
             </span>
             <span>
               <strong>{formatBytes(usage.attachments.bytes)}</strong> 附件
-              <Paperclip aria-hidden="true" className="swan-icon-tone-teal" size={12} />
+              <span className="swan-account-panel-usage-icon" aria-hidden="true">
+                <Paperclip className="swan-icon-tone-teal" size={12} />
+              </span>
             </span>
           </small>
         ) : (
