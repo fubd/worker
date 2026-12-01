@@ -65,6 +65,76 @@ function injectEditorPrefetch(html: string): string {
   return html.replace('</head>', `${links}\n</head>`);
 }
 
+function injectPageBootstrap(html: string, path: string): string {
+  const shared = `
+    const start = (key, path) => {
+      const response = fetch(path, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        priority: 'high',
+      });
+      response.catch(() => undefined);
+      window.__swanPageBootstrap = window.__swanPageBootstrap || {};
+      window.__swanPageBootstrap[key] = { path, response };
+    };`;
+  let body = '';
+
+  if (path === '/docs') {
+    body = `
+      ${shared}
+      const pathname = location.pathname.replace(/\\/+$/, '') || '/';
+      const params = new URLSearchParams(location.search);
+      const rawView = params.get('view');
+      const view = rawView === 'trash' || rawView === 'favorites' || rawView === 'recent'
+        ? rawView
+        : 'documents';
+      const activeValue = view === 'trash'
+        ? null
+        : (pathname.match(/^\\/docs\\/([^/]+)\\/?$/) || [])[1];
+      const activeId = activeValue && /^[A-Za-z0-9]{24}$/.test(activeValue)
+        ? activeValue
+        : null;
+      const rawFolder = params.get('folder');
+      const query = new URLSearchParams();
+      if (activeId) query.set('activeId', activeId);
+      if (view === 'documents') {
+        if (rawFolder === 'unfiled') query.set('folder', 'unfiled');
+        else if (rawFolder && /^[A-Za-z0-9]{24}$/.test(rawFolder)) query.set('folder', rawFolder);
+      }
+      const search = (params.get('q') || '').trim();
+      if (search) query.set('q', search);
+      if (view === 'favorites') query.set('favorite', '1');
+      if (view === 'recent') query.set('recent', '1');
+      query.set('sort', view === 'recent' ? 'activity' : 'edited');
+      if (view === 'trash') query.set('trash', '1');
+      start('workspace', '/api/workspace?' + query.toString());`;
+  } else if (path === '/account') {
+    body = `
+      ${shared}
+      start('session', '/api/auth/me');
+      start('account', '/api/account');`;
+  } else if (path === '/login') {
+    body = `
+      ${shared}
+      start('session', '/api/auth/me');`;
+  } else if (path === '/share/preview') {
+    body = `
+      ${shared}
+      const shareId = (location.pathname.match(/^\\/share\\/([^/]+)\\/?$/) || [])[1];
+      if (shareId && /^[A-Za-z0-9]{24}$/.test(shareId)) {
+        start('share', '/api/shares/' + shareId);
+      }`;
+  }
+
+  if (!body) return html;
+  if (!html.includes('<head>')) {
+    throw new Error('browser template is missing <head>');
+  }
+  // Start the API request before the browser parses the inline design tokens and hydration data.
+  return html.replace('<head>', `<head>\n  <script>${body}\n  </script>`);
+}
+
 if (!existsSync(`${DIST}/index.html`)) {
   throw new Error('dist/index.html is missing; run rsbuild build first');
 }
@@ -114,7 +184,11 @@ for (const page of pages) {
     );
   } else {
     const html = injectRender(template, await server.renderStaticRoute({ path: page.path }));
-    writeFileSync(output, page.path === '/docs' ? injectEditorPrefetch(html) : html);
+    const bootstrapped = injectPageBootstrap(html, page.path);
+    writeFileSync(
+      output,
+      page.path === '/docs' ? injectEditorPrefetch(bootstrapped) : bootstrapped,
+    );
   }
   console.log(`[static] wrote dist/${page.output} (${statSync(output).size} bytes)`);
 }

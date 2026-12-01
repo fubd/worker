@@ -69,6 +69,9 @@ const docsHtml = readFileSync(`${OUT}/docs.html`, 'utf8');
 if (!docsHtml.includes('swan-workspace-is-loading')) {
   throw new Error('/docs is missing its authentication shell');
 }
+if (!docsHtml.includes('__swanPageBootstrap')) {
+  throw new Error('/docs is missing its early workspace bootstrap');
+}
 if (
   !/document-editor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
   !/document-editor-vendor\.[a-z0-9]+\.mjs/.test(docsHtml) ||

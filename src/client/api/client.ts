@@ -25,6 +25,8 @@ import type {
   SharedDocument,
   WorkspaceBootstrapResponse,
 } from '@/shared/types';
+import { takePageBootstrap } from '../page-bootstrap';
+import { workspaceRequestPath } from '../workspace-request';
 
 export class ApiError extends Error {
   status: number;
@@ -104,7 +106,10 @@ export const api = {
     ),
 
   getSession: () =>
-    unwrap<AuthSessionResponse>(rpc.api.auth.me.$get({}, { init: { cache: 'no-store' } })),
+    unwrap<AuthSessionResponse>(
+      takePageBootstrap('session', apiPath('/auth/me')) ??
+        rpc.api.auth.me.$get({}, { init: { cache: 'no-store' } }),
+    ),
 
   register: (input: { username: string; password: string }) =>
     unwrap<AuthSessionResponse>(rpc.api.auth.register.$post({ json: input } as never)),
@@ -120,7 +125,10 @@ export const api = {
   logout: () => unwrap<{ ok: boolean }>(rpc.api.auth.logout.$post()),
 
   getAccountSummary: () =>
-    unwrap<AccountSummaryResponse>(rpc.api.account.$get({}, { init: { cache: 'no-store' } })),
+    unwrap<AccountSummaryResponse>(
+      takePageBootstrap('account', apiPath('/account')) ??
+        rpc.api.account.$get({}, { init: { cache: 'no-store' } }),
+    ),
 
   updateAccountProfile: (input: AccountProfileUpdateInput) =>
     unwrap<AccountProfileUpdateResponse>(rpc.api.account.$patch({ json: input })),
@@ -284,10 +292,11 @@ export const api = {
 
   getSharedDocument: (shareId: PublicId, options: { signal?: AbortSignal } = {}) =>
     unwrap<SharedDocument>(
-      rpc.api.shares[':shareId'].$get(
-        { param: { shareId } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
+      takePageBootstrap('share', apiPath(`/shares/${shareId}`)) ??
+        rpc.api.shares[':shareId'].$get(
+          { param: { shareId } },
+          { init: { cache: 'no-store', signal: options.signal } },
+        ),
     ),
 
   listDocumentVersions: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
@@ -332,17 +341,15 @@ export const api = {
     trash?: boolean;
     signal?: AbortSignal;
   }) => {
-    const query: Record<string, string> = {};
-    if (options.activeId) query.activeId = options.activeId;
-    if (options.folderId === null) query.folder = 'unfiled';
-    if (options.folderId) query.folder = options.folderId;
-    if (options.query?.trim()) query.q = options.query.trim();
-    if (options.favoriteOnly) query.favorite = '1';
-    if (options.recentOnly) query.recent = '1';
-    if (options.sort) query.sort = options.sort;
-    if (options.trash) query.trash = '1';
+    const path = workspaceRequestPath(options);
     return unwrap<WorkspaceBootstrapResponse>(
-      rpc.api.workspace.$get({ query, init: { cache: 'no-store', signal: options.signal } }),
+      takePageBootstrap('workspace', path) ??
+        fetch(path, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+          signal: options.signal,
+        }),
     );
   },
 

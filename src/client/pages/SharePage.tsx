@@ -24,6 +24,16 @@ export default function SharePage() {
   const [document, setDocument] = useState<SharedDocument | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('分享链接不存在或已失效');
+  const [showLoading, setShowLoading] = useState(false);
+
+  useEffect(() => {
+    if (state !== 'loading') {
+      setShowLoading(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowLoading(true), 180);
+    return () => window.clearTimeout(timer);
+  }, [state]);
 
   useEffect(() => {
     if (!shareId || !isPublicId(shareId)) {
@@ -76,10 +86,14 @@ export default function SharePage() {
 
       <main className="swan-share-main">
         {state === 'loading' ? (
-          <div className="swan-share-loading" role="status" aria-label="正在加载分享文档">
-            <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
-            <span>正在打开分享文档</span>
-          </div>
+          showLoading ? (
+            <div className="swan-share-loading" role="status" aria-label="正在加载分享文档">
+              <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
+              <span>正在打开分享文档</span>
+            </div>
+          ) : (
+            <div className="swan-share-loading" aria-hidden="true" />
+          )
         ) : state === 'error' || !document ? (
           <section className="swan-share-unavailable">
             <span className="swan-share-unavailable-icon">

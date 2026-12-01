@@ -178,5 +178,12 @@ export function useWorkspaceRoute() {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
 
-  return { view, folderScope, searchQuery, searchParams, authUnavailable };
+  return {
+    view,
+    folderScope,
+    searchQuery,
+    searchParams,
+    authUnavailable,
+    routeUser: loaderData?.user ?? null,
+  };
 }

@@ -26,6 +26,10 @@ test('account entry keeps a stable shell while auth resolves', async ({ page }) 
 test('docs entry shows stable navigation while workspace data resolves', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
+  let workspaceRequests = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/workspace') workspaceRequests += 1;
+  });
   await page.route('**/api/workspace*', async (route) => {
     await delay(1_000);
     await route.continue();
@@ -36,6 +40,51 @@ test('docs entry shows stable navigation while workspace data resolves', async (
   await expect(page.getByRole('navigation', { name: '文档视图' })).toBeVisible();
   await expectNoSkeleton(page);
   await expect(page.locator('.swan-sidebar-user')).toBeVisible();
+  expect(workspaceRequests).toBe(1);
+});
+
+test('docs entry skips loading status when workspace resolves quickly', async ({ page }) => {
+  test.skip(
+    !process.env.PLAYWRIGHT_PRODUCTION_PROXY,
+    'Requires the production HTML prefetch path served by dev:preview',
+  );
+  await isolateClient(page);
+  await registerByApi(page);
+  const title = `快速加载 ${Date.now()}`;
+  const created = await page.context().request.post('/api/documents', {
+    data: { title, folderId: null },
+  });
+  expect(created.ok()).toBe(true);
+
+  await page.addInitScript(() => {
+    const state = { loadingTextSeen: false };
+    Object.assign(window, { __docsLoadingState: state });
+    const record = () => {
+      const text = document.documentElement?.textContent ?? '';
+      if (text.includes('正在打开工作区') || text.includes('正在打开文档')) {
+        state.loadingTextSeen = true;
+      }
+    };
+    const observe = () => {
+      record();
+      new MutationObserver(record).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    };
+    if (document.documentElement) observe();
+    else document.addEventListener('readystatechange', observe, { once: true });
+  });
+
+  await page.goto('/docs', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText(title).first()).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as { __docsLoadingState?: { loadingTextSeen: boolean } }).__docsLoadingState,
+    ),
+  ).toEqual({ loadingTextSeen: false });
+  await expectNoSkeleton(page);
 });
 
 test('share entry uses a quiet status instead of a document skeleton', async ({ page }) => {

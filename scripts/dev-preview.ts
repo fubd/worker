@@ -13,6 +13,7 @@ const worker = process.env.YUYAN_HOME_WORKER_ORIGIN ?? 'http://127.0.0.1:8787';
 
 function targetPath(pathname: string): string {
   if (pathname === '/login') return '/login.html';
+  if (pathname === '/account') return '/account.html';
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return '/docs.html';
   if (pathname.startsWith('/share/')) return '/share.html';
   return pathname;

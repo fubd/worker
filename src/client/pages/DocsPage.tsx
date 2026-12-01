@@ -1,18 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { App, Alert, Button } from 'antd';
-import {
-  CircleAlert,
-  Clock3,
-  FilePlus2,
-  FileText,
-  Plus,
-  RefreshCw,
-  Star,
-  Trash2,
-} from 'lucide-react';
-import { Link, Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
+import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star, Trash2 } from 'lucide-react';
+import { Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
 
-import { BrandMark } from '../components/BrandMark';
 import FolderDialog from '../components/FolderDialog';
 import { DocumentInfoModal } from '../components/DocumentInfoModal';
 import { DocumentLoading } from '../components/docs/DocsEditor';
@@ -59,6 +49,7 @@ const loadDocsEditorRuntime = () =>
   (docsEditorRuntimePromise ??= import(
     /* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime'
   ));
+const EditorRuntime = lazy(loadDocsEditorRuntime);
 
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 
@@ -116,16 +107,10 @@ export const loader: HydratingLoader = async ({ request }) => {
   const snapshot = workspaceSnapshot(request);
   if (snapshot) return snapshot;
 
-  const pathname = new URL(request.url).pathname;
-  if (!/^\/docs\/[^/]+\/?$/.test(pathname)) return loadDocsRouteData(request);
-
-  const [data] = await Promise.all([
-    loadDocsRouteData(request),
-    loadDocsEditorRuntime().catch((error: unknown) => {
-      console.error('[docs] editor runtime preload failed', error);
-    }),
-  ]);
-  return data;
+  void loadDocsEditorRuntime().catch((error: unknown) => {
+    console.error('[docs] editor runtime preload failed', error);
+  });
+  return loadDocsRouteData(request);
 };
 loader.hydrate = true;
 
@@ -148,59 +133,38 @@ export function shouldRevalidate({
 }
 
 export function HydrateFallback() {
+  const [showStatus, setShowStatus] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowStatus(true), 180);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <div className="swan-workspace swan-workspace-is-loading">
       <aside className="swan-sidebar">
         <div className="swan-sidebar-brand">
-          <span className="swan-sidebar-brand-mark">
-            <BrandMark size={34} />
-          </span>
           <span className="swan-sidebar-brand-copy">
             <strong>{BRAND.name}</strong>
             <small>{BRAND.tagline}</small>
           </span>
         </div>
         <nav className="swan-sidebar-nav" aria-label="文档视图">
-          <Link className="is-selected" to="/docs" replace>
-            <FileText
-              className="swan-nav-icon is-documents"
-              aria-hidden="true"
-              size={16}
-              strokeWidth={1.8}
-            />
+          <a className="is-selected" href="/docs">
             <span>全部文档</span>
-          </Link>
-          <Link to="/docs?view=favorites" replace>
-            <Star
-              className="swan-nav-icon is-favorites"
-              aria-hidden="true"
-              size={16}
-              strokeWidth={1.8}
-            />
+          </a>
+          <a href="/docs?view=favorites">
             <span>收藏</span>
-          </Link>
-          <Link to="/docs?view=recent" replace>
-            <Clock3
-              className="swan-nav-icon is-recent"
-              aria-hidden="true"
-              size={16}
-              strokeWidth={1.8}
-            />
+          </a>
+          <a href="/docs?view=recent">
             <span>最近浏览</span>
-          </Link>
+          </a>
         </nav>
-        <div className="swan-sidebar-loading-note is-page">
-          <span>正在读取文档列表</span>
-        </div>
-        <div className="swan-sidebar-footer">
-          <div className="swan-sidebar-user is-static">
-            <span className="swan-sidebar-user-avatar-placeholder" aria-hidden="true" />
-            <span className="swan-sidebar-user-copy">
-              <strong>正在读取账号</strong>
-              <small>登录状态确认中</small>
-            </span>
+        {showStatus && (
+          <div className="swan-sidebar-loading-note is-page">
+            <span>正在读取文档列表</span>
           </div>
-        </div>
+        )}
       </aside>
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">
@@ -208,7 +172,11 @@ export function HydrateFallback() {
             <strong>全部文档</strong>
           </div>
         </header>
-        <DocumentLoading label="正在打开工作区" />
+        {showStatus ? (
+          <DocumentLoading label="正在打开工作区" />
+        ) : (
+          <div className="swan-editor-canvas" aria-hidden="true" />
+        )}
       </main>
     </div>
   );
@@ -223,9 +191,15 @@ export default function DocsPage() {
 }
 
 function DocsPageContent() {
-  const { view, folderScope, searchQuery, searchParams, authUnavailable } = useWorkspaceRoute();
-  const { user, bindProvider, openPasswordSettings, signOut } =
-    useOutletContext<WorkspaceOutletContext>();
+  const { view, folderScope, searchQuery, searchParams, authUnavailable, routeUser } =
+    useWorkspaceRoute();
+  const {
+    user: authUser,
+    bindProvider,
+    openPasswordSettings,
+    signOut,
+  } = useOutletContext<WorkspaceOutletContext>();
+  const user = authUser ?? routeUser;
   const navigate = useNavigate();
   const ws = useWorkspaceStore();
   const {
@@ -259,8 +233,6 @@ function DocsPageContent() {
     sidebarOpen,
   } = ws;
   const [showDocumentLoading, setShowDocumentLoading] = useState(false);
-  const [EditorRuntime, setEditorRuntime] = useState<DocsEditorRuntimeComponent | null>(null);
-  const initialShellRef = useRef(true);
 
   // 选中的文档可能已被移出当前列表，展示与批量操作都用过滤后的集合
   const selectedDocumentIds = useMemo(() => {
@@ -291,32 +263,18 @@ function DocsPageContent() {
     return null;
   }, [activeDocument, activeId, documentChildren, documents]);
 
+  const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
+  const documentWaiting = !loadError && (documentPending || reloadingActiveDocument);
+
   useEffect(() => {
-    if (!documentPending || activeDocument !== null) {
+    if (!documentWaiting) {
       setShowDocumentLoading(false);
       return;
     }
 
     const timer = window.setTimeout(() => setShowDocumentLoading(true), 80);
     return () => window.clearTimeout(timer);
-  }, [activeDocument, documentPending]);
-
-  useEffect(() => {
-    if (!activeId || EditorRuntime) return;
-    let cancelled = false;
-    void loadDocsEditorRuntime()
-      .then((module) => {
-        if (!cancelled) setEditorRuntime(() => module.default);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        console.error('[docs] editor runtime failed to load', error);
-        useWorkspaceStore.getState().patch({ loadError: '编辑器加载失败，请刷新页面后重试' });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [EditorRuntime, activeId]);
+  }, [documentWaiting]);
 
   const {
     requestDeleteDocument,
@@ -326,18 +284,10 @@ function DocsPageContent() {
     runDocumentAction,
   } = useDocumentActions();
 
-  const initialWorkspaceLoading =
-    initialShellRef.current &&
-    (listLoading || (activeId !== null && !loadError && (!activeDocument || !EditorRuntime)));
-
-  useEffect(() => {
-    if (!initialWorkspaceLoading) initialShellRef.current = false;
-  }, [initialShellRef, initialWorkspaceLoading]);
-
   if (isStaticRender) return <HydrateFallback />;
 
   if (authUnavailable) return <Navigate to="/login" replace />;
-  if (!user || initialWorkspaceLoading) return <HydrateFallback />;
+  if (!user) return <HydrateFallback />;
 
   const selectedFolder =
     folderScope === 'all' || folderScope === 'unfiled'
@@ -360,12 +310,7 @@ function DocsPageContent() {
             : view === 'recent'
               ? '最近浏览'
               : '全部文档'));
-  const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
-  const editorRuntimeLoading = activeId !== null && !EditorRuntime && !editor;
-  const documentLoadingVisible =
-    reloadingActiveDocument ||
-    editorRuntimeLoading ||
-    (documentPending && (!activeDocument || showDocumentLoading));
+  const documentLoadingVisible = documentWaiting && showDocumentLoading;
 
   const closeSidebar = () => ws.patch({ sidebarOpen: false });
 
@@ -530,6 +475,16 @@ function DocsPageContent() {
           </div>
         ) : documentLoadingVisible ? (
           <DocumentLoading />
+        ) : loadError ? (
+          <div className="swan-workspace-empty">
+            <div className="swan-empty-state">
+              <span className="swan-empty-state-icon is-trash">
+                <CircleAlert aria-hidden="true" size={22} strokeWidth={1.7} />
+              </span>
+              <strong>编辑器暂时无法打开</strong>
+              <span>{loadError}</span>
+            </div>
+          </div>
         ) : !activeDocument ? (
           <div className="swan-workspace-empty">
             <div className="swan-empty-state">
@@ -567,33 +522,23 @@ function DocsPageContent() {
               )}
             </div>
           </div>
-        ) : EditorRuntime ? (
-          <EditorRuntime
-            key={activeDocument.id}
-            activeDocument={activeDocument}
-            activeFolderName={activeFolderName}
-            autoFocusTitle={ws.createdDocumentId === activeDocument.id}
-            content={pendingContent?.content ?? null}
-            documentMode={documentMode}
-            documentPending={documentPending}
-            editorTitle={editorTitle}
-            reloadingActiveDocument={reloadingActiveDocument}
-            onEditorReady={ws.setEditor}
-            onTitleChange={ws.changeTitle}
-            onUpdate={ws.markDirty}
-          />
-        ) : loadError ? (
-          <div className="swan-workspace-empty">
-            <div className="swan-empty-state">
-              <span className="swan-empty-state-icon is-trash">
-                <CircleAlert aria-hidden="true" size={22} strokeWidth={1.7} />
-              </span>
-              <strong>编辑器暂时无法打开</strong>
-              <span>{loadError}</span>
-            </div>
-          </div>
         ) : (
-          <DocumentLoading />
+          <Suspense fallback={<div className="swan-editor-canvas" aria-hidden="true" />}>
+            <EditorRuntime
+              key={activeDocument.id}
+              activeDocument={activeDocument}
+              activeFolderName={activeFolderName}
+              autoFocusTitle={ws.createdDocumentId === activeDocument.id}
+              content={pendingContent?.content ?? null}
+              documentMode={documentMode}
+              documentPending={documentPending}
+              editorTitle={editorTitle}
+              reloadingActiveDocument={reloadingActiveDocument}
+              onEditorReady={ws.setEditor}
+              onTitleChange={ws.changeTitle}
+              onUpdate={ws.markDirty}
+            />
+          </Suspense>
         )}
       </main>
 

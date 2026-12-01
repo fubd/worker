@@ -93,6 +93,13 @@ function AccountSectionNav() {
 }
 
 function AccountLoadingShell() {
+  const [showStatus, setShowStatus] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowStatus(true), 180);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <div className="swan-account-page">
       <AccountHeader />
@@ -104,7 +111,7 @@ function AccountLoadingShell() {
           <div className="swan-account-hero-copy">
             <span className="swan-account-eyebrow">私人账号</span>
             <h1>账号设置</h1>
-            <p>正在读取你的账号信息</p>
+            {showStatus && <p>正在读取你的账号信息</p>}
           </div>
         </section>
         <div className="swan-account-layout">
@@ -120,7 +127,9 @@ function AccountLoadingShell() {
                   <p>显示名称会出现在工作区和后续的协作场景中。</p>
                 </div>
               </div>
-              <p className="swan-account-static-status">正在确认登录状态并读取账号资料…</p>
+              {showStatus && (
+                <p className="swan-account-static-status">正在确认登录状态并读取账号资料…</p>
+              )}
             </section>
           </div>
         </div>
