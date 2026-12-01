@@ -489,6 +489,7 @@ export function WorkspaceSidebar({
         <Link
           className={view === 'documents' && folderScope === 'all' ? 'is-selected' : undefined}
           to="/docs"
+          replace
           onClick={onNavigate}
         >
           <FileText
@@ -502,6 +503,7 @@ export function WorkspaceSidebar({
         <Link
           className={view === 'recent' ? 'is-selected' : undefined}
           to="/docs?view=recent"
+          replace
           onClick={onNavigate}
         >
           <Clock3
@@ -515,6 +517,7 @@ export function WorkspaceSidebar({
         <Link
           className={view === 'favorites' ? 'is-selected' : undefined}
           to="/docs?view=favorites"
+          replace
           onClick={onNavigate}
         >
           <Star
@@ -534,6 +537,7 @@ export function WorkspaceSidebar({
           <Link
             className={view === 'trash' ? 'is-selected' : undefined}
             to="/docs?view=trash"
+            replace
             onClick={onNavigate}
           >
             <Trash2

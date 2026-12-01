@@ -176,7 +176,7 @@ export function createStoreHelpers(
       pendingContent: { docId: document.id, content: document.content as JSONContent },
       createdDocumentId: autoFocusTitle ? document.id : get().createdDocumentId,
     });
-    runtime.route.navigate(docsRoute(document.id, search));
+    runtime.route.navigate(docsRoute(document.id, search), { replace: true });
   };
 
   const loadDocumentChildren = async (documentId: PublicId): Promise<DocumentSummary[]> => {

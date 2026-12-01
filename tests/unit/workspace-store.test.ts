@@ -229,7 +229,10 @@ describe('切换文档', () => {
     expect(state().editorTitle).toBe('乙');
     expect(state().pendingContent?.docId).toBe(id('b'));
     expect(state().selectingDocument).toBe(false);
-    expect(navigate).toHaveBeenCalledWith({ pathname: `/docs/${id('b')}`, search: '' });
+    expect(navigate).toHaveBeenCalledWith(
+      { pathname: `/docs/${id('b')}`, search: '' },
+      { replace: true },
+    );
   });
 
   test('上一篇文档的迟到响应被忽略', async () => {
@@ -292,7 +295,10 @@ describe('导入与副本', () => {
     expect(state.pendingContent).toEqual({ docId: id('b'), content: imported.content });
     expect(state.documents[0].id).toBe(id('b'));
     expect(state.documentModes[id('b')]).toBe('edit');
-    expect(navigate).toHaveBeenCalledWith({ pathname: `/docs/${id('b')}`, search: '' });
+    expect(navigate).toHaveBeenCalledWith(
+      { pathname: `/docs/${id('b')}`, search: '' },
+      { replace: true },
+    );
     expect(feedback.message.success).toHaveBeenCalledWith('文档已导入');
   });
 
@@ -309,10 +315,13 @@ describe('导入与副本', () => {
     const state = workspace.useStore.getState();
     expect(state.activeDocument).toBe(duplicate);
     expect(state.createdDocumentId).toBe(id('b'));
-    expect(navigate).toHaveBeenCalledWith({
-      pathname: `/docs/${id('b')}`,
-      search: `?folder=${id('f')}`,
-    });
+    expect(navigate).toHaveBeenCalledWith(
+      {
+        pathname: `/docs/${id('b')}`,
+        search: `?folder=${id('f')}`,
+      },
+      { replace: true },
+    );
   });
 });
 

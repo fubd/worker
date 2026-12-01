@@ -26,6 +26,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
 import { UserAvatar } from '../components/UserAvatar';
+import { restoreLocationHash } from '../hash-navigation';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 
 const AvatarSettingsModal = lazy(
@@ -33,6 +34,12 @@ const AvatarSettingsModal = lazy(
 );
 const MAX_AVATAR_INPUT_SIZE = 8 * 1024 * 1024;
 const AVATAR_INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ACCOUNT_SECTIONS = [
+  { id: 'profile', label: '个人资料' },
+  { id: 'security', label: '登录与安全' },
+  { id: 'usage', label: '数据与用量' },
+  { id: 'recovery', label: '账号恢复' },
+] as const;
 
 interface ProfileValues {
   displayName: string;
@@ -73,6 +80,18 @@ function AccountHeader() {
   );
 }
 
+function AccountSectionNav() {
+  return (
+    <nav className="swan-account-nav" aria-label="账号设置">
+      {ACCOUNT_SECTIONS.map((section) => (
+        <a key={section.id} href={`#${section.id}`}>
+          {section.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function AccountLoadingShell() {
   return (
     <div className="swan-account-page">
@@ -89,12 +108,7 @@ function AccountLoadingShell() {
           </div>
         </section>
         <div className="swan-account-layout">
-          <nav className="swan-account-nav" aria-label="账号设置">
-            <a href="#profile">个人资料</a>
-            <a href="#security">登录与安全</a>
-            <a href="#usage">数据与用量</a>
-            <a href="#recovery">账号恢复</a>
-          </nav>
+          <AccountSectionNav />
           <div className="swan-account-content">
             <section className="swan-account-card">
               <div className="swan-account-card-head">
@@ -159,6 +173,10 @@ function AccountPageContent() {
       cancelled = true;
     };
   }, [hydrateUser, user?.id]);
+
+  useEffect(() => {
+    if (status === 'authenticated' && user) restoreLocationHash();
+  }, [status, user?.id]);
 
   if (status === 'loading' || !user) return <AccountLoadingShell />;
 
@@ -271,12 +289,7 @@ function AccountPageContent() {
         </section>
 
         <div className="swan-account-layout">
-          <nav className="swan-account-nav" aria-label="账号设置">
-            <a href="#profile">个人资料</a>
-            <a href="#security">登录与安全</a>
-            <a href="#usage">数据与用量</a>
-            <a href="#recovery">账号恢复</a>
-          </nav>
+          <AccountSectionNav />
 
           <div className="swan-account-content">
             <section id="profile" className="swan-account-card">

@@ -54,13 +54,13 @@ export function createFoldersSlice(
       set({ sidebarOpen: false, creatingFolder: false });
       get().changeSearch('');
       // 不带文档 ID：由列表自动打开该分组的第一篇
-      route.navigate(docsRoute(null, next));
+      route.navigate(docsRoute(null, next), { replace: true });
     },
 
     navigateFromCommandPalette: async (path) => {
       if (!(await savePendingForCommandPalette())) return;
       set({ commandPaletteOpen: false });
-      runtime.route.navigate(path);
+      runtime.route.navigate(path, { replace: true });
     },
 
     createFromCommandPalette: async () => {
@@ -171,7 +171,7 @@ export function createFoldersSlice(
           next.delete('folder');
           next.delete('id');
           next.delete('q');
-          runtime.route.navigate(docsRoute(null, next));
+          runtime.route.navigate(docsRoute(null, next), { replace: true });
         }
         feedback().message.success(
           result.movedDocumentCount > 0

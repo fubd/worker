@@ -7,6 +7,7 @@ import './styles/global.css';
 import './styles/public.css';
 
 import { AppProviders } from './app-providers';
+import { installHashNavigation } from './hash-navigation';
 import { createAppRouter } from './router';
 
 const container = document.getElementById('root');
@@ -15,6 +16,7 @@ if (!container) {
   throw new Error('找不到 #root 挂载节点');
 }
 const rootElement = container;
+installHashNavigation();
 const router = await createAppRouter();
 
 const app = (

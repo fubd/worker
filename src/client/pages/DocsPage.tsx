@@ -108,7 +108,7 @@ export function HydrateFallback() {
           </span>
         </div>
         <nav className="swan-sidebar-nav" aria-label="文档视图">
-          <Link className="is-selected" to="/docs">
+          <Link className="is-selected" to="/docs" replace>
             <FileText
               className="swan-nav-icon is-documents"
               aria-hidden="true"
@@ -117,7 +117,7 @@ export function HydrateFallback() {
             />
             <span>全部文档</span>
           </Link>
-          <Link to="/docs?view=favorites">
+          <Link to="/docs?view=favorites" replace>
             <Star
               className="swan-nav-icon is-favorites"
               aria-hidden="true"
@@ -126,7 +126,7 @@ export function HydrateFallback() {
             />
             <span>收藏</span>
           </Link>
-          <Link to="/docs?view=recent">
+          <Link to="/docs?view=recent" replace>
             <Clock3
               className="swan-nav-icon is-recent"
               aria-hidden="true"
@@ -141,7 +141,7 @@ export function HydrateFallback() {
         </div>
         <div className="swan-sidebar-footer">
           <nav className="swan-sidebar-footer-tools" aria-label="数据工具">
-            <Link to="/docs?view=trash">
+            <Link to="/docs?view=trash" replace>
               <Trash2
                 className="swan-nav-icon is-trash"
                 aria-hidden="true"
@@ -399,7 +399,7 @@ function DocsPageContent() {
             const next = new URLSearchParams(searchParams);
             next.delete('view');
             next.delete('id');
-            navigate(docsRoute(null, next));
+            navigate(docsRoute(null, next), { replace: true });
           }
         }}
         onSelect={(id) => {
