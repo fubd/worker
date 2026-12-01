@@ -17,6 +17,7 @@ function replaceHash(id: string): void {
 
 export function installHashNavigation(): void {
   if (document.documentElement.dataset.hashNavigation === 'ready') return;
+  window.addEventListener('hashchange', restoreLocationHash);
   document.addEventListener(
     'click',
     (event) => {
