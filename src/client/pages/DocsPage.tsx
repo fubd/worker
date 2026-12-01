@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Alert, Button } from 'antd';
 import { Plus, RefreshCw } from 'lucide-react';
 import { Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
@@ -41,14 +41,27 @@ const CommandPalette = lazy(() =>
     }),
   ),
 );
-const DocsEditorRuntime = lazy(
-  () => import(/* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime'),
-);
+const loadDocsEditorRuntime = () =>
+  import(/* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime');
+type DocsEditorRuntimeComponent =
+  (typeof import('../components/docs/DocsEditorRuntime'))['default'];
 
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 
-export const loader: HydratingLoader = async ({ request }) =>
-  typeof window === 'undefined' ? emptyDocsRouteData(request) : loadDocsRouteData(request);
+export const loader: HydratingLoader = async ({ request }) => {
+  if (typeof window === 'undefined') return emptyDocsRouteData(request);
+
+  const pathname = new URL(request.url).pathname;
+  if (!/^\/docs\/[^/]+\/?$/.test(pathname)) return loadDocsRouteData(request);
+
+  const [data] = await Promise.all([
+    loadDocsRouteData(request),
+    loadDocsEditorRuntime().catch((error: unknown) => {
+      console.error('[docs] editor runtime preload failed', error);
+    }),
+  ]);
+  return data;
+};
 loader.hydrate = true;
 
 export function shouldRevalidate({
@@ -164,6 +177,8 @@ function DocsPageContent() {
     sidebarOpen,
   } = ws;
   const [showDocumentLoading, setShowDocumentLoading] = useState(false);
+  const [EditorRuntime, setEditorRuntime] = useState<DocsEditorRuntimeComponent | null>(null);
+  const initialShellRef = useRef(true);
 
   // 选中的文档可能已被移出当前列表，展示与批量操作都用过滤后的集合
   const selectedDocumentIds = useMemo(() => {
@@ -193,6 +208,23 @@ function DocsPageContent() {
     return () => window.clearTimeout(timer);
   }, [activeDocument, documentPending]);
 
+  useEffect(() => {
+    if (!activeId || EditorRuntime) return;
+    let cancelled = false;
+    void loadDocsEditorRuntime()
+      .then((module) => {
+        if (!cancelled) setEditorRuntime(() => module.default);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        console.error('[docs] editor runtime failed to load', error);
+        useWorkspaceStore.getState().patch({ loadError: '编辑器加载失败，请刷新页面后重试' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [EditorRuntime, activeId]);
+
   const {
     requestDeleteDocument,
     requestBatchDelete,
@@ -201,10 +233,18 @@ function DocsPageContent() {
     runDocumentAction,
   } = useDocumentActions();
 
+  const initialWorkspaceLoading =
+    initialShellRef.current &&
+    (listLoading || (activeId !== null && !loadError && (!activeDocument || !EditorRuntime)));
+
+  useEffect(() => {
+    if (!initialWorkspaceLoading) initialShellRef.current = false;
+  }, [initialShellRef, initialWorkspaceLoading]);
+
   if (isStaticRender) return <HydrateFallback />;
 
   if (authUnavailable) return <Navigate to="/login" replace />;
-  if (!user) return <HydrateFallback />;
+  if (!user || initialWorkspaceLoading) return <HydrateFallback />;
 
   const selectedFolder =
     folderScope === 'all' || folderScope === 'unfiled'
@@ -228,8 +268,11 @@ function DocsPageContent() {
               ? '最近浏览'
               : '全部文档'));
   const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
+  const editorRuntimeLoading = activeId !== null && !EditorRuntime && !editor;
   const documentLoadingVisible =
-    reloadingActiveDocument || (documentPending && (!activeDocument || showDocumentLoading));
+    reloadingActiveDocument ||
+    editorRuntimeLoading ||
+    (documentPending && (!activeDocument || showDocumentLoading));
 
   const closeSidebar = () => ws.patch({ sidebarOpen: false });
 
@@ -412,23 +455,30 @@ function DocsPageContent() {
               )}
             </div>
           </div>
+        ) : EditorRuntime ? (
+          <EditorRuntime
+            key={activeDocument.id}
+            activeDocument={activeDocument}
+            activeFolderName={activeFolderName}
+            autoFocusTitle={ws.createdDocumentId === activeDocument.id}
+            content={pendingContent?.content ?? null}
+            documentMode={documentMode}
+            documentPending={documentPending}
+            editorTitle={editorTitle}
+            reloadingActiveDocument={reloadingActiveDocument}
+            onEditorReady={ws.setEditor}
+            onTitleChange={ws.changeTitle}
+            onUpdate={ws.markDirty}
+          />
+        ) : loadError ? (
+          <div className="swan-workspace-empty">
+            <div className="swan-empty-state">
+              <strong>编辑器暂时无法打开</strong>
+              <span>{loadError}</span>
+            </div>
+          </div>
         ) : (
-          <Suspense fallback={<DocumentSkeleton />}>
-            <DocsEditorRuntime
-              key={activeDocument.id}
-              activeDocument={activeDocument}
-              activeFolderName={activeFolderName}
-              autoFocusTitle={ws.createdDocumentId === activeDocument.id}
-              content={pendingContent?.content ?? null}
-              documentMode={documentMode}
-              documentPending={documentPending}
-              editorTitle={editorTitle}
-              reloadingActiveDocument={reloadingActiveDocument}
-              onEditorReady={ws.setEditor}
-              onTitleChange={ws.changeTitle}
-              onUpdate={ws.markDirty}
-            />
-          </Suspense>
+          <DocumentSkeleton />
         )}
       </main>
 

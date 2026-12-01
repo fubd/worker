@@ -81,7 +81,7 @@ export default function DocsEditorRuntime({
       }),
     ],
     content: content ?? EMPTY_CONTENT,
-    immediatelyRender: false,
+    immediatelyRender: true,
     onCreate: ({ editor: currentEditor }) =>
       onEditorReadyRef.current(currentEditor, runtimeIdRef.current),
     onDestroy: () => onEditorReadyRef.current(null, runtimeIdRef.current),
