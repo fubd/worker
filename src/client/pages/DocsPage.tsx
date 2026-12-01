@@ -20,7 +20,7 @@ import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import { BRAND } from '@/shared/brand';
 
 const isStaticRender = typeof window === 'undefined';
-const LOADING_STATUS_DELAY_MS = 1_000;
+const LOADING_STATUS_DELAY_MS = 500;
 
 const ImportDocumentModal = lazy(
   () => import(/* webpackChunkName: "document-import" */ '../components/ImportDocumentModal'),
