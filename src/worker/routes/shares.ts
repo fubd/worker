@@ -12,7 +12,7 @@ export const shareRoutes = new Hono<AppEnv>()
     const shareId = c.req.param('shareId');
     if (!isPublicId(shareId)) return c.json({ error: '分享链接非法' }, 400);
 
-    const document = await wrapTime(c, 'db', getSharedDocument(c.env.DB, shareId));
+    const document = await wrapTime(c, 'db', getSharedDocument(c.get('db'), shareId));
     if (!document) return c.json({ error: '分享链接不存在或已失效' }, 404);
     return c.json(document);
   });

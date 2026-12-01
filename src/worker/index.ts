@@ -13,6 +13,7 @@ import { folderRoutes } from './routes/folders';
 import { shareRoutes } from './routes/shares';
 import { workspaceRoutes } from './routes/workspace';
 import { resolveHome } from './home';
+import { d1Session, D1_BOOKMARK_HEADER } from './db/session';
 import type { AppEnv } from './types';
 
 /**
@@ -27,7 +28,14 @@ const jsonBodyLimit = bodyLimit({
 const app = new Hono<AppEnv>()
   .use('*', timing({ totalDescription: 'worker', crossOrigin: '*' }))
   .use('/api/*', secureHeaders())
-  .use('/api/*', cors({ exposeHeaders: ['Server-Timing'] }))
+  .use(
+    '/api/*',
+    cors({
+      allowHeaders: ['Content-Type', D1_BOOKMARK_HEADER],
+      exposeHeaders: ['Server-Timing', D1_BOOKMARK_HEADER],
+    }),
+  )
+  .use('/api/*', d1Session)
   .use('/api/*', async (c, next) => {
     if ((c.req.header('content-type') ?? '').includes('multipart/form-data')) return next();
     return jsonBodyLimit(c, next);
@@ -50,7 +58,7 @@ const app = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>(),
+      c.get('db').prepare('SELECT 1 AS ok').first<{ ok: number }>(),
     );
     return c.json({ ok: result?.ok === 1 });
   })

@@ -56,26 +56,26 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   };
 
   const [folderResult, documentResult, requestedDocument, firstDocument] = await Promise.all([
-    folders.listFolders(c.env.DB, ownerId),
+    folders.listFolders(c.get('db'), ownerId),
     trash
-      ? documents.listDeletedDocuments(c.env.DB, ownerId)
-      : documents.listDocuments(c.env.DB, ownerId, {
+      ? documents.listDeletedDocuments(c.get('db'), ownerId)
+      : documents.listDocuments(c.get('db'), ownerId, {
           limit: INITIAL_DOCUMENT_LIMIT,
           ...listOptions,
         }),
-    activeId && !trash ? documents.getDocument(c.env.DB, ownerId, activeId) : null,
-    !activeId && !trash ? documents.getFirstDocument(c.env.DB, ownerId, listOptions) : null,
+    activeId && !trash ? documents.getDocument(c.get('db'), ownerId, activeId) : null,
+    !activeId && !trash ? documents.getFirstDocument(c.get('db'), ownerId, listOptions) : null,
   ]);
 
   const activeDocument = requestedDocument ?? firstDocument;
 
   if (activeDocument) {
-    c.executionCtx.waitUntil(documents.markDocumentViewed(c.env.DB, ownerId, activeDocument.id));
+    c.executionCtx.waitUntil(documents.markDocumentViewed(c.get('db'), ownerId, activeDocument.id));
   }
 
   let documentChildren = buildDocumentChildren(documentResult.items);
   if (!trash && activeDocument && activeDocument.childCount > 0) {
-    const tree = await documents.listDescendantDocuments(c.env.DB, ownerId, activeDocument.id);
+    const tree = await documents.listDescendantDocuments(c.get('db'), ownerId, activeDocument.id);
     if (tree) {
       documentChildren = {
         ...documentChildren,

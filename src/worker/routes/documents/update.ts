@@ -28,7 +28,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.updateDocument(c.env.DB, c.get('user').id, id, version, input),
+      repo.updateDocument(c.get('db'), c.get('user').id, id, version, input),
     );
     if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
     if (result.kind === 'conflict') {
@@ -54,14 +54,14 @@ export const updateRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { folderId } = parsed.data;
     const parentId = parsed.data.parentId ?? null;
-    if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
+    if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
       return c.json({ error: '分组不存在' }, 404);
     }
     if (parentId !== null) {
       const parent = await wrapTime(
         c,
         'db',
-        repo.getDocument(c.env.DB, c.get('user').id, parentId),
+        repo.getDocument(c.get('db'), c.get('user').id, parentId),
       );
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
       if (parent.folderId !== folderId) {
@@ -72,7 +72,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.moveDocument(c.env.DB, c.get('user').id, id, folderId, parentId),
+      repo.moveDocument(c.get('db'), c.get('user').id, id, folderId, parentId),
     );
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
     return c.json(document);
@@ -89,7 +89,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.setDocumentFavorite(c.env.DB, c.get('user').id, id, body.favorite),
+      repo.setDocumentFavorite(c.get('db'), c.get('user').id, id, body.favorite),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document);
@@ -106,7 +106,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.setDocumentPinned(c.env.DB, c.get('user').id, id, body.pinned),
+      repo.setDocumentPinned(c.get('db'), c.get('user').id, id, body.pinned),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document);

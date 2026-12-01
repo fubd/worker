@@ -216,10 +216,10 @@ export async function completeLogin(
   c: Context<AppEnv>,
   identity: ExternalIdentity,
 ): Promise<Response> {
-  const user = await upsertExternalUser(c.env.DB, identity);
+  const user = await upsertExternalUser(c.get('db'), identity);
   const legacyOwnerEmail = normalizeEmail(c.env.OWNER_EMAIL ?? '');
   if (legacyOwnerEmail && normalizeEmail(identity.email) === legacyOwnerEmail) {
-    await claimOwnerlessDocuments(c.env.DB, user.id);
+    await claimOwnerlessDocuments(c.get('db'), user.id);
   }
 
   await issueSession(c, user.id);
@@ -236,14 +236,14 @@ export async function completeIdentityBinding(
     return redirectToLogin(c, 'bind_required');
   }
 
-  const result = await bindExternalIdentity(c.env.DB, currentUser.id, identity);
+  const result = await bindExternalIdentity(c.get('db'), currentUser.id, identity);
   if (result.status !== 'bound') return redirectToLogin(c, 'identity_in_use');
   return redirectToDocs(c);
 }
 
 export async function issueSession(c: Context<AppEnv>, userId: number): Promise<void> {
   const token = createSessionToken();
-  await createSession(c.env.DB, await hashSessionToken(token), userId, sessionExpiresAt());
+  await createSession(c.get('db'), await hashSessionToken(token), userId, sessionExpiresAt());
   setSessionCookie(c, token);
 }
 

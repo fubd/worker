@@ -1,11 +1,11 @@
-import type { DocumentRecord, SharedDocument } from '../../types';
+import type { D1Queryable, DocumentRecord, SharedDocument } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { createPublicId } from '../public-ids';
 import { toIso } from './columns';
 import { getDocument } from './queries';
 
 export async function setDocumentSharing(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   shared: boolean,
@@ -32,7 +32,7 @@ export async function setDocumentSharing(
 }
 
 export async function setDocumentPinned(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   pinned: boolean,
@@ -51,7 +51,7 @@ export async function setDocumentPinned(
 }
 
 export async function getSharedDocument(
-  db: D1Database,
+  db: D1Queryable,
   shareId: PublicId,
 ): Promise<SharedDocument | null> {
   const row = await db

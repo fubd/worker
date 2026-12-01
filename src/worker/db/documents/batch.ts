@@ -1,10 +1,10 @@
-import type { DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
+import type { D1Queryable, DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { LIST_COLUMNS, toSummary, DOCUMENT_JOINS } from './columns';
 import { getDocument } from './queries';
 
 export async function batchUpdateDocuments(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   ids: PublicId[],
   action:
@@ -90,7 +90,7 @@ export async function batchUpdateDocuments(
 }
 
 export async function moveDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   folderId: PublicId | null,
@@ -143,7 +143,7 @@ export async function moveDocument(
 }
 
 export async function moveDocumentsToFolder(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   ids: PublicId[],
   folderId: PublicId | null,
@@ -197,7 +197,7 @@ export async function moveDocumentsToFolder(
 }
 
 export async function setDocumentFavorite(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   favorite: boolean,

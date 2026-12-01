@@ -1,9 +1,9 @@
-import type { DocumentRecord } from '../../types';
+import type { D1Queryable, DocumentRecord } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { getDocument } from './queries';
 
 export async function deleteDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<boolean> {
@@ -22,7 +22,7 @@ export async function deleteDocument(
 }
 
 export async function restoreDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<DocumentRecord | null> {
@@ -47,7 +47,7 @@ export interface PermanentDeleteResult {
 }
 
 export async function permanentlyDeleteDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<PermanentDeleteResult | null> {

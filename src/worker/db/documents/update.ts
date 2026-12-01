@@ -1,4 +1,4 @@
-import type { DocumentRecord } from '../../types';
+import type { D1Queryable, DocumentRecord } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { captureVersion, captureVersionIfDue, getDocumentVersion } from '../document-versions';
 import { getVersionSource } from './columns';
@@ -6,7 +6,7 @@ import { getDocument } from './queries';
 import type { UpdateDocumentInput, UpdateDocumentResult } from './sharing';
 
 export async function updateDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   expectedVersion: number,
@@ -75,7 +75,7 @@ export async function updateDocument(
 }
 
 export async function createDocumentCheckpoint(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<number | null> {
@@ -92,7 +92,7 @@ export type RestoreDocumentVersionResult =
   | { kind: 'conflict'; currentVersion: number };
 
 export async function restoreDocumentVersion(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   version: number,

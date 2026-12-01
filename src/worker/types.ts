@@ -1,10 +1,14 @@
 /** 绑定类型由 `wrangler types --include-runtime=false` 生成，避免与 wrangler.jsonc 漂移 */
 export type Env = Cloudflare.Env;
 
+/** D1 数据库与会话共同支持的最小查询接口。 */
+export type D1Queryable = Pick<D1Database, 'prepare' | 'batch'>;
+
 export type AppEnv = {
   Bindings: Env;
   Variables: {
     user: import('../shared/types').AuthUser;
+    db: D1DatabaseSession;
   };
 };
 

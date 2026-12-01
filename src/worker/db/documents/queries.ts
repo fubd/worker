@@ -1,4 +1,10 @@
-import type { DocumentListSort, DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
+import type {
+  D1Queryable,
+  DocumentListSort,
+  DocumentRecord,
+  DocumentRow,
+  DocumentSummary,
+} from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { encodeDocumentListCursor } from '../../../shared/pagination';
 import type { DocumentListCursor } from '../../../shared/pagination';
@@ -76,7 +82,7 @@ function documentListOrder(editedOrder: boolean): string {
 }
 
 export async function listDocuments(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   options: DocumentListOptions & { limit?: number; offset?: number } = {},
 ) {
@@ -116,7 +122,7 @@ export async function listDocuments(
 }
 
 export async function getFirstDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   options: DocumentListOptions = {},
 ): Promise<DocumentRecord | null> {
@@ -136,7 +142,7 @@ export async function getFirstDocument(
 }
 
 export async function listDeletedDocuments(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   options: { limit?: number; offset?: number; cursor?: DocumentListCursor | null } = {},
 ) {
@@ -179,7 +185,7 @@ export async function listDeletedDocuments(
   };
 }
 
-function documentSelect(db: D1Database, ownerId: number, id: PublicId): D1PreparedStatement {
+function documentSelect(db: D1Queryable, ownerId: number, id: PublicId): D1PreparedStatement {
   return db
     .prepare(
       `SELECT ${FULL_COLUMNS}
@@ -191,7 +197,7 @@ function documentSelect(db: D1Database, ownerId: number, id: PublicId): D1Prepar
 }
 
 export async function getDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<DocumentRecord | null> {
@@ -200,7 +206,7 @@ export async function getDocument(
 }
 
 export function markDocumentViewed(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<D1Result> {
@@ -215,7 +221,7 @@ export function markDocumentViewed(
 }
 
 export async function listDocumentChildren(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   parentId: PublicId,
 ): Promise<{ items: DocumentSummary[] } | null> {
@@ -243,7 +249,7 @@ export async function listDocumentChildren(
 }
 
 export async function listDescendantDocuments(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   rootId: PublicId,
 ): Promise<{ items: DocumentSummary[] } | null> {

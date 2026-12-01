@@ -18,7 +18,7 @@ export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const document = await wrapTime(
     c,
     'db',
-    repo.setDocumentSharing(c.env.DB, c.get('user').id, id, body.shared),
+    repo.setDocumentSharing(c.get('db'), c.get('user').id, id, body.shared),
   );
   if (!document) return c.json({ error: '文档不存在' }, 404);
   return c.json(document);

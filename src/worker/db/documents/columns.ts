@@ -1,5 +1,5 @@
 import type { PublicId } from '../../../shared/ids';
-import type { DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
+import type { D1Queryable, DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
 
 export const LIST_COLUMNS = `
   d.id, d.public_id, d.owner_id, d.title, substr(d.content_text, 1, 140) AS content_text,
@@ -98,7 +98,7 @@ export const DOCUMENT_JOINS = `
 `;
 
 export async function getVersionSource(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<VersionSourceRow | null> {

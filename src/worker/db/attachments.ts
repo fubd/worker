@@ -1,5 +1,5 @@
 import type { PublicId } from '../../shared/ids';
-import type { AttachmentRow, DocumentAttachment } from '../types';
+import type { AttachmentRow, D1Queryable, DocumentAttachment } from '../types';
 
 function toIso(value: string): string {
   return /Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value.replace(' ', 'T')}Z`;
@@ -26,7 +26,7 @@ const RETURNING_ATTACHMENT_COLUMNS = `
 `;
 
 export async function listAttachments(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
 ): Promise<DocumentAttachment[]> {
@@ -45,7 +45,7 @@ export async function listAttachments(
 }
 
 export async function createAttachment(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
   input: {
@@ -81,7 +81,7 @@ export async function createAttachment(
 }
 
 export async function getAttachment(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
   attachmentId: PublicId,
@@ -99,7 +99,7 @@ export async function getAttachment(
 }
 
 export async function deleteAttachment(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
   attachmentId: PublicId,

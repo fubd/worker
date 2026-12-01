@@ -15,7 +15,7 @@ export const folderRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
   .use('*', apiWriteRateLimit)
   .get('/', async (c) => {
-    const result = await wrapTime(c, 'db', repo.listFolders(c.env.DB, c.get('user').id));
+    const result = await wrapTime(c, 'db', repo.listFolders(c.get('db'), c.get('user').id));
     return c.json(result);
   })
   .post('/', async (c) => {
@@ -28,7 +28,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.createFolder(c.env.DB, c.get('user').id, name, parentId),
+      repo.createFolder(c.get('db'), c.get('user').id, name, parentId),
     );
     if (result.kind === 'parent_not_found') return c.json({ error: '父分组不存在' }, 404);
     if (result.kind === 'too_deep') {
@@ -46,7 +46,11 @@ export const folderRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { name } = parsed.data;
 
-    const result = await wrapTime(c, 'db', repo.renameFolder(c.env.DB, c.get('user').id, id, name));
+    const result = await wrapTime(
+      c,
+      'db',
+      repo.renameFolder(c.get('db'), c.get('user').id, id, name),
+    );
     if (result.kind === 'not_found') return c.json({ error: '分组不存在' }, 404);
     if (result.kind === 'conflict') return c.json({ error: '同一目录下已有同名分组' }, 409);
     return c.json(result.folder);
@@ -66,7 +70,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.moveFolder(c.env.DB, c.get('user').id, id, parentId),
+      repo.moveFolder(c.get('db'), c.get('user').id, id, parentId),
     );
     if (result.kind === 'not_found') return c.json({ error: '分组不存在' }, 404);
     if (result.kind === 'parent_not_found') return c.json({ error: '目标分组不存在' }, 404);
@@ -81,7 +85,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const id = parseId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
-    const result = await wrapTime(c, 'db', repo.deleteFolder(c.env.DB, c.get('user').id, id));
+    const result = await wrapTime(c, 'db', repo.deleteFolder(c.get('db'), c.get('user').id, id));
     if (!result.deleted) return c.json({ error: '分组不存在' }, 404);
     return c.json({ ok: true, id, ...result });
   });

@@ -41,11 +41,27 @@ export class ApiError extends Error {
 }
 
 const baseUrl = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
-const rpc = hc<AppType>(baseUrl, { init: { credentials: 'same-origin' } });
+const D1_BOOKMARK_HEADER = 'X-D1-Bookmark';
+let d1Bookmark = '';
+
+function bookmarkHeaders(): Record<string, string> {
+  return d1Bookmark ? { [D1_BOOKMARK_HEADER]: d1Bookmark } : {};
+}
+
+function rememberBookmark(response: { headers: Pick<Headers, 'get'> }): void {
+  const bookmark = response.headers.get(D1_BOOKMARK_HEADER);
+  if (bookmark) d1Bookmark = bookmark;
+}
+
+const rpc = hc<AppType>(baseUrl, {
+  init: { credentials: 'same-origin' },
+  headers: bookmarkHeaders,
+});
 
 interface ApiResponseLike {
   ok: boolean;
   status: number;
+  headers: Pick<Headers, 'get'>;
   text(): Promise<string>;
 }
 
@@ -61,6 +77,8 @@ async function unwrap<T>(
       0,
     );
   }
+
+  rememberBookmark(response);
 
   let text: string;
   try {
@@ -96,7 +114,14 @@ async function unwrap<T>(
 }
 
 async function requestMultipart<T>(path: string, body: FormData): Promise<T> {
-  return unwrap<T>(fetch(apiPath(path), { method: 'POST', body, credentials: 'same-origin' }));
+  return unwrap<T>(
+    fetch(apiPath(path), {
+      method: 'POST',
+      body,
+      credentials: 'same-origin',
+      headers: bookmarkHeaders(),
+    }),
+  );
 }
 
 export const api = {
@@ -347,7 +372,7 @@ export const api = {
         fetch(path, {
           cache: 'no-store',
           credentials: 'same-origin',
-          headers: { Accept: 'application/json' },
+          headers: { Accept: 'application/json', ...bookmarkHeaders() },
           signal: options.signal,
         }),
     );

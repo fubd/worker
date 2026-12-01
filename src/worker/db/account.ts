@@ -1,5 +1,6 @@
 import { USER_ATTACHMENT_BYTES_LIMIT, USER_DOCUMENT_LIMIT } from '../../shared/limits';
 import type { AccountUsage } from '../../shared/types';
+import type { D1Queryable } from '../types';
 
 interface DocumentUsageRow {
   active: number;
@@ -11,7 +12,7 @@ interface AttachmentUsageRow {
   bytes: number;
 }
 
-export async function getAccountUsage(db: D1Database, ownerId: number): Promise<AccountUsage> {
+export async function getAccountUsage(db: D1Queryable, ownerId: number): Promise<AccountUsage> {
   const [documentRow, attachmentRow] = await Promise.all([
     db
       .prepare(

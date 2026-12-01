@@ -1,5 +1,6 @@
 import type { PublicId } from '../../shared/ids';
 import type { DocumentVersionRecord, DocumentVersionSummary } from '../../shared/types';
+import type { D1Queryable } from '../types';
 
 const MAX_VERSIONS_PER_DOCUMENT = 30;
 const CHECKPOINT_INTERVAL_MS = 5 * 60 * 1000;
@@ -50,7 +51,7 @@ function toSummary(row: VersionRow): DocumentVersionSummary {
   };
 }
 
-async function pruneVersions(db: D1Database, documentId: number): Promise<void> {
+async function pruneVersions(db: D1Queryable, documentId: number): Promise<void> {
   await db
     .prepare(
       `DELETE FROM document_versions
@@ -67,7 +68,7 @@ async function pruneVersions(db: D1Database, documentId: number): Promise<void> 
     .run();
 }
 
-export async function captureVersion(db: D1Database, document: VersionSourceRow): Promise<void> {
+export async function captureVersion(db: D1Queryable, document: VersionSourceRow): Promise<void> {
   const inserted = await db
     .prepare(
       `INSERT OR IGNORE INTO document_versions (
@@ -94,7 +95,7 @@ export async function captureVersion(db: D1Database, document: VersionSourceRow)
 }
 
 export async function captureVersionIfDue(
-  db: D1Database,
+  db: D1Queryable,
   document: VersionSourceRow,
 ): Promise<void> {
   const latest = await db
@@ -122,7 +123,7 @@ export async function captureVersionIfDue(
 }
 
 export async function listDocumentVersions(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
 ): Promise<DocumentVersionSummary[]> {
@@ -152,7 +153,7 @@ export async function listDocumentVersions(
 }
 
 export async function getDocumentVersion(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
   version: number,

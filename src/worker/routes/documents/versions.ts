@@ -13,10 +13,10 @@ export const versionsRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
     const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', repo.getDocument(c.env.DB, ownerId, id));
+    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
-    const items = await wrapTime(c, 'db', versions.listDocumentVersions(c.env.DB, ownerId, id));
+    const items = await wrapTime(c, 'db', versions.listDocumentVersions(c.get('db'), ownerId, id));
     return c.json({ items });
   })
   .get('/:id/versions/:version', async (c) => {
@@ -28,7 +28,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const snapshot = await wrapTime(
       c,
       'db',
-      versions.getDocumentVersion(c.env.DB, c.get('user').id, id, version),
+      versions.getDocumentVersion(c.get('db'), c.get('user').id, id, version),
     );
     if (!snapshot) return c.json({ error: '版本不存在' }, 404);
     return c.json(snapshot);
@@ -40,7 +40,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const version = await wrapTime(
       c,
       'db',
-      repo.createDocumentCheckpoint(c.env.DB, c.get('user').id, id),
+      repo.createDocumentCheckpoint(c.get('db'), c.get('user').id, id),
     );
     if (version === null) return c.json({ error: '文档不存在' }, 404);
     return c.json({ version }, 201);
@@ -62,7 +62,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.restoreDocumentVersion(c.env.DB, c.get('user').id, id, version, expectedVersion),
+      repo.restoreDocumentVersion(c.get('db'), c.get('user').id, id, version, expectedVersion),
     );
     if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
     if (result.kind === 'version_not_found') return c.json({ error: '版本不存在' }, 404);

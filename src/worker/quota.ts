@@ -4,6 +4,7 @@ import {
   USER_ATTACHMENT_BYTES_LIMIT,
   USER_DOCUMENT_LIMIT,
 } from '../shared/limits';
+import type { D1Queryable } from './types';
 
 export interface QuotaResult {
   allowed: boolean;
@@ -11,7 +12,7 @@ export interface QuotaResult {
   limit: number;
 }
 
-export async function checkDocumentQuota(db: D1Database, ownerId: number): Promise<QuotaResult> {
+export async function checkDocumentQuota(db: D1Queryable, ownerId: number): Promise<QuotaResult> {
   const row = await db
     .prepare('SELECT COUNT(*) AS count FROM documents WHERE owner_id = ?')
     .bind(ownerId)
@@ -21,7 +22,7 @@ export async function checkDocumentQuota(db: D1Database, ownerId: number): Promi
 }
 
 export async function checkAttachmentQuota(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   documentId: PublicId,
   nextSize: number,

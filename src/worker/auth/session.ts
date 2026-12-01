@@ -43,7 +43,7 @@ export function readSessionToken(
 export async function readSessionUser(c: Context<AppEnv>) {
   const token = readSessionToken(c);
   if (!token) return null;
-  return getUserBySession(c.env.DB, await hashSessionToken(token));
+  return getUserBySession(c.get('db'), await hashSessionToken(token));
 }
 
 export function setSessionCookie(c: Context<AppEnv>, token: string): void {
@@ -69,14 +69,14 @@ export function clearSessionCookie(c: Context<AppEnv>): void {
 
 export async function invalidateCurrentSession(c: Context<AppEnv>): Promise<void> {
   const token = readSessionToken(c);
-  if (token) await deleteSession(c.env.DB, await hashSessionToken(token));
+  if (token) await deleteSession(c.get('db'), await hashSessionToken(token));
   clearSessionCookie(c);
 }
 
 export async function invalidateOtherSessions(c: Context<AppEnv>, userId: number): Promise<void> {
   const token = readSessionToken(c);
   if (token) {
-    await deleteOtherSessions(c.env.DB, userId, await hashSessionToken(token));
+    await deleteOtherSessions(c.get('db'), userId, await hashSessionToken(token));
   }
 }
 

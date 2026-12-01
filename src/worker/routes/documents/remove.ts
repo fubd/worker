@@ -11,7 +11,7 @@ export const removeRoutes = new Hono<AppEnv>()
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
-    const ok = await wrapTime(c, 'db', repo.deleteDocument(c.env.DB, c.get('user').id, id));
+    const ok = await wrapTime(c, 'db', repo.deleteDocument(c.get('db'), c.get('user').id, id));
     if (!ok) return c.json({ error: '文档不存在' }, 404);
     return c.json({ ok: true, id });
   })
@@ -22,7 +22,7 @@ export const removeRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.permanentlyDeleteDocument(c.env.DB, c.get('user').id, id),
+      repo.permanentlyDeleteDocument(c.get('db'), c.get('user').id, id),
     );
     if (!result) return c.json({ error: '回收站中没有这篇文档' }, 404);
 
@@ -42,7 +42,11 @@ export const removeRoutes = new Hono<AppEnv>()
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
-    const document = await wrapTime(c, 'db', repo.restoreDocument(c.env.DB, c.get('user').id, id));
+    const document = await wrapTime(
+      c,
+      'db',
+      repo.restoreDocument(c.get('db'), c.get('user').id, id),
+    );
     if (!document) return c.json({ error: '回收站中没有这篇文档' }, 404);
     return c.json(document);
   });

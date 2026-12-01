@@ -36,13 +36,13 @@ export const attachmentRoutes = new Hono<AppEnv>()
     if (!documentId) return c.json({ error: 'id 非法' }, 400);
 
     const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', getDocument(c.env.DB, ownerId, documentId));
+    const document = await wrapTime(c, 'db', getDocument(c.get('db'), ownerId, documentId));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
     const items = await wrapTime(
       c,
       'db',
-      attachments.listAttachments(c.env.DB, ownerId, documentId),
+      attachments.listAttachments(c.get('db'), ownerId, documentId),
     );
     return c.json({ items });
   })
@@ -52,7 +52,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     if (!documentId) return c.json({ error: 'id 非法' }, 400);
 
     const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', getDocument(c.env.DB, ownerId, documentId));
+    const document = await wrapTime(c, 'db', getDocument(c.get('db'), ownerId, documentId));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
     const form = await c.req.raw.formData().catch(() => null);
@@ -64,7 +64,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const quota = await wrapTime(
       c,
       'db',
-      checkAttachmentQuota(c.env.DB, ownerId, documentId, file.size),
+      checkAttachmentQuota(c.get('db'), ownerId, documentId, file.size),
     );
     if (!quota.allowed) {
       return c.json(
@@ -97,7 +97,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
       attachment = await wrapTime(
         c,
         'db',
-        attachments.createAttachment(c.env.DB, ownerId, documentId, {
+        attachments.createAttachment(c.get('db'), ownerId, documentId, {
           publicId: attachmentId,
           objectKey,
           fileName: safeFileName(file.name),
@@ -125,7 +125,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const row = await wrapTime(
       c,
       'db',
-      attachments.getAttachment(c.env.DB, c.get('user').id, documentId, attachmentId),
+      attachments.getAttachment(c.get('db'), c.get('user').id, documentId, attachmentId),
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 
@@ -150,7 +150,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const row = await wrapTime(
       c,
       'db',
-      attachments.deleteAttachment(c.env.DB, c.get('user').id, documentId, attachmentId),
+      attachments.deleteAttachment(c.get('db'), c.get('user').id, documentId, attachmentId),
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 

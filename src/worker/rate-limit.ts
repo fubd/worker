@@ -8,7 +8,7 @@ import {
 } from '../shared/limits';
 import { hashRateLimitKey } from './auth/password';
 import { clientIpFromHeaders } from './client-ip';
-import type { AppEnv } from './types';
+import type { AppEnv, D1Queryable } from './types';
 
 export interface RateLimitPolicy {
   key: string;
@@ -33,7 +33,7 @@ export function rateLimitRetryAfterSeconds(blockedUntil: number, now = Date.now(
 }
 
 async function consumeRateLimit(
-  db: D1Database,
+  db: D1Queryable,
   subject: string,
   policy: RateLimitPolicy,
   now = Date.now(),
@@ -118,7 +118,7 @@ function createRateLimitMiddleware(
       return c.json({ error: '请求过于频繁，请稍后再试', retryAfter: 60 }, 429);
     }
     if (edgeAllowed === true) return next();
-    const result = await consumeRateLimit(c.env.DB, `user:${c.get('user').id}`, {
+    const result = await consumeRateLimit(c.get('db'), `user:${c.get('user').id}`, {
       key: policy.name,
       limit: policy.limit,
       windowMs: policy.windowMs,
@@ -152,7 +152,7 @@ function createPublicRateLimitMiddleware(
       return c.json({ error: '请求过于频繁，请稍后再试', retryAfter: 60 }, 429);
     }
     if (edgeAllowed === true) return next();
-    const result = await consumeRateLimit(c.env.DB, `ip:${clientIp}`, {
+    const result = await consumeRateLimit(c.get('db'), `ip:${clientIp}`, {
       key: policy.name,
       limit: policy.limit,
       windowMs: policy.windowMs,

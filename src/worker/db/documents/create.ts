@@ -1,11 +1,11 @@
-import type { DocumentImportInput, DocumentRecord } from '../../types';
+import type { D1Queryable, DocumentImportInput, DocumentRecord } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { createPublicId } from '../public-ids';
 import { EMPTY_CONTENT_JSON } from './columns';
 import { getDocument } from './queries';
 
 export async function createDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   title: string,
   folderId: PublicId | null = null,
@@ -39,7 +39,7 @@ export async function createDocument(
 }
 
 export async function createImportedDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   input: DocumentImportInput,
 ): Promise<DocumentRecord> {
@@ -75,7 +75,7 @@ export async function createImportedDocument(
 }
 
 export async function duplicateDocument(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<DocumentRecord | null> {

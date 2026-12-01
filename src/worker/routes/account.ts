@@ -15,7 +15,7 @@ export const accountRoutes = new Hono<AppEnv>()
   .use('*', apiWriteRateLimit)
   .get('/', async (c) => {
     const user = c.get('user');
-    const usage = await wrapTime(c, 'db', getAccountUsage(c.env.DB, user.id));
+    const usage = await wrapTime(c, 'db', getAccountUsage(c.get('db'), user.id));
     return c.json({ user, usage });
   })
   .post('/avatar', avatarUploadRateLimit, async (c) => {
@@ -46,7 +46,12 @@ export const accountRoutes = new Hono<AppEnv>()
       result = await wrapTime(
         c,
         'db',
-        updateUserCustomAvatar(c.env.DB, c.get('user').id, `/api/avatars/${avatarId}`, objectKey),
+        updateUserCustomAvatar(
+          c.get('db'),
+          c.get('user').id,
+          `/api/avatars/${avatarId}`,
+          objectKey,
+        ),
       );
     } catch (error) {
       await c.env.ATTACHMENTS.delete(objectKey).catch(() => undefined);
@@ -69,7 +74,7 @@ export const accountRoutes = new Hono<AppEnv>()
     return c.json({ user: result.user });
   })
   .delete('/avatar', async (c) => {
-    const result = await wrapTime(c, 'db', resetUserCustomAvatar(c.env.DB, c.get('user').id));
+    const result = await wrapTime(c, 'db', resetUserCustomAvatar(c.get('db'), c.get('user').id));
     if (!result) return c.json({ error: '账号不存在' }, 404);
 
     if (result.previousObjectKey) {
@@ -91,7 +96,7 @@ export const accountRoutes = new Hono<AppEnv>()
     const user = await wrapTime(
       c,
       'db',
-      updateUserDisplayName(c.env.DB, c.get('user').id, parsed.data.displayName),
+      updateUserDisplayName(c.get('db'), c.get('user').id, parsed.data.displayName),
     );
     if (!user) return c.json({ error: '账号不存在' }, 404);
     return c.json({ user });

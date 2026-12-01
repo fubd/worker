@@ -1,4 +1,4 @@
-import type { FolderRow, FolderSummary } from '../types';
+import type { D1Queryable, FolderRow, FolderSummary } from '../types';
 import type { PublicId } from '../../shared/ids';
 import { createPublicId } from './public-ids';
 
@@ -27,7 +27,7 @@ interface FolderReference {
 }
 
 async function getFolderReference(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   publicId: PublicId,
 ): Promise<FolderReference | null> {
@@ -41,7 +41,7 @@ async function getFolderReference(
     .first<FolderReference>();
 }
 
-async function getFolderDepth(db: D1Database, ownerId: number, folderId: number): Promise<number> {
+async function getFolderDepth(db: D1Queryable, ownerId: number, folderId: number): Promise<number> {
   const row = await db
     .prepare(
       `WITH RECURSIVE ancestors(id, parent_id, depth) AS (
@@ -62,7 +62,7 @@ async function getFolderDepth(db: D1Database, ownerId: number, folderId: number)
 }
 
 async function getSubtreeHeight(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   folderId: number,
 ): Promise<number> {
@@ -86,7 +86,7 @@ async function getSubtreeHeight(
 }
 
 async function isDescendant(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   folderId: number,
   possibleAncestorId: number,
@@ -114,7 +114,7 @@ async function isDescendant(
 }
 
 async function getFolderSummary(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   publicId: PublicId,
 ): Promise<FolderSummary | null> {
@@ -146,7 +146,7 @@ async function getFolderSummary(
   return row ? toFolder(row) : null;
 }
 
-export async function listFolders(db: D1Database, ownerId: number) {
+export async function listFolders(db: D1Queryable, ownerId: number) {
   const result = await db
     .prepare(
       `SELECT
@@ -177,7 +177,7 @@ export async function listFolders(db: D1Database, ownerId: number) {
 }
 
 export async function folderExists(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   folderId: PublicId,
 ): Promise<boolean> {
@@ -191,7 +191,7 @@ export type CreateFolderResult =
   | { kind: 'too_deep' };
 
 export async function createFolder(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   name: string,
   parentId: PublicId | null,
@@ -232,7 +232,7 @@ export type RenameFolderResult =
   { kind: 'renamed'; folder: FolderSummary } | { kind: 'not_found' } | { kind: 'conflict' };
 
 export async function renameFolder(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   name: string,
@@ -265,7 +265,7 @@ export type MoveFolderResult =
   | { kind: 'conflict' };
 
 export async function moveFolder(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
   parentId: PublicId | null,
@@ -316,7 +316,7 @@ export interface DeleteFolderResult {
 }
 
 export async function deleteFolder(
-  db: D1Database,
+  db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<DeleteFolderResult> {

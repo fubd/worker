@@ -1,4 +1,5 @@
 import type { AuthUser } from '../../shared/types';
+import type { D1Queryable } from '../types';
 
 interface UserRow {
   id: number;
@@ -72,7 +73,7 @@ const USER_SELECT = `
 `;
 
 export async function upsertExternalUser(
-  db: D1Database,
+  db: D1Queryable,
   identity: ExternalIdentity,
 ): Promise<AuthUser> {
   const existingIdentity = await db
@@ -171,7 +172,7 @@ export async function upsertExternalUser(
   return hydratedUser;
 }
 
-export async function findUserByEmail(db: D1Database, email: string): Promise<AuthUser | null> {
+export async function findUserByEmail(db: D1Queryable, email: string): Promise<AuthUser | null> {
   const row = await db
     .prepare(`${USER_SELECT} WHERE u.email = ? COLLATE NOCASE`)
     .bind(email)
@@ -180,7 +181,7 @@ export async function findUserByEmail(db: D1Database, email: string): Promise<Au
 }
 
 export async function findUserByUsername(
-  db: D1Database,
+  db: D1Queryable,
   username: string,
 ): Promise<AuthUser | null> {
   const row = await db
@@ -190,13 +191,13 @@ export async function findUserByUsername(
   return row ? toAuthUser(row) : null;
 }
 
-export async function findUserById(db: D1Database, userId: number): Promise<AuthUser | null> {
+export async function findUserById(db: D1Queryable, userId: number): Promise<AuthUser | null> {
   const row = await db.prepare(`${USER_SELECT} WHERE u.id = ?`).bind(userId).first<UserRow>();
   return row ? toAuthUser(row) : null;
 }
 
 export async function createLocalUser(
-  db: D1Database,
+  db: D1Queryable,
   input: {
     username: string;
     credential: {
@@ -241,7 +242,7 @@ export type BindIdentityResult =
   | { status: 'identity_conflict' | 'email_conflict' | 'user_conflict' };
 
 export async function bindExternalIdentity(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
   identity: ExternalIdentity,
 ): Promise<BindIdentityResult> {
@@ -320,7 +321,7 @@ export async function bindExternalIdentity(
 }
 
 export async function updateUserDisplayName(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
   displayName: string,
 ): Promise<AuthUser | null> {
@@ -338,7 +339,7 @@ export async function updateUserDisplayName(
 }
 
 export async function updateUserCustomAvatar(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
   avatarUrl: string,
   objectKey: string,
@@ -369,7 +370,7 @@ export async function updateUserCustomAvatar(
 }
 
 export async function resetUserCustomAvatar(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
 ): Promise<{ user: AuthUser; previousObjectKey: string } | null> {
   const previous = await db
@@ -401,7 +402,7 @@ export async function resetUserCustomAvatar(
 }
 
 export async function getPasswordCredential(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
 ): Promise<{
   algorithm: string;
@@ -429,7 +430,7 @@ export async function getPasswordCredential(
 }
 
 export async function setPasswordCredential(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
   credential: {
     algorithm: string;
@@ -462,7 +463,7 @@ export async function setPasswordCredential(
 }
 
 export async function getPasswordRateLimit(
-  db: D1Database,
+  db: D1Queryable,
   key: string,
 ): Promise<PasswordRateLimit | null> {
   const row = await db
@@ -488,7 +489,7 @@ export async function getPasswordRateLimit(
 }
 
 export async function recordPasswordFailure(
-  db: D1Database,
+  db: D1Queryable,
   key: string,
   now: number,
   policy: {
@@ -519,7 +520,7 @@ export async function recordPasswordFailure(
 }
 
 export async function recordRegistrationAttempt(
-  db: D1Database,
+  db: D1Queryable,
   key: string,
   now: number,
   policy: {
@@ -549,11 +550,11 @@ export async function recordRegistrationAttempt(
   return { attempts, windowStartedAt, blockedUntil };
 }
 
-export async function clearPasswordRateLimit(db: D1Database, key: string): Promise<void> {
+export async function clearPasswordRateLimit(db: D1Queryable, key: string): Promise<void> {
   await db.prepare('DELETE FROM auth_rate_limits WHERE key = ?').bind(key).run();
 }
 
-export async function claimOwnerlessDocuments(db: D1Database, ownerId: number): Promise<number> {
+export async function claimOwnerlessDocuments(db: D1Queryable, ownerId: number): Promise<number> {
   const result = await db
     .prepare('UPDATE documents SET owner_id = ? WHERE owner_id IS NULL')
     .bind(ownerId)
@@ -563,7 +564,7 @@ export async function claimOwnerlessDocuments(db: D1Database, ownerId: number): 
 }
 
 export async function createSession(
-  db: D1Database,
+  db: D1Queryable,
   tokenHash: string,
   userId: number,
   expiresAt: string,
@@ -577,7 +578,7 @@ export async function createSession(
 }
 
 export async function getUserBySession(
-  db: D1Database,
+  db: D1Queryable,
   tokenHash: string,
 ): Promise<AuthUser | null> {
   const row = await db
@@ -592,12 +593,12 @@ export async function getUserBySession(
   return row ? toAuthUser(row) : null;
 }
 
-export async function deleteSession(db: D1Database, tokenHash: string): Promise<void> {
+export async function deleteSession(db: D1Queryable, tokenHash: string): Promise<void> {
   await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
 }
 
 export async function deleteOtherSessions(
-  db: D1Database,
+  db: D1Queryable,
   userId: number,
   currentTokenHash: string,
 ): Promise<void> {

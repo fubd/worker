@@ -48,7 +48,7 @@ export const passwordRoutes = new Hono<AppEnv>()
     const now = Date.now();
     const registerRateLimitKey = await hashRateLimitKey(`register:ip:${clientIp(c)}`);
     const registerLimit = await recordRegistrationAttempt(
-      c.env.DB,
+      c.get('db'),
       registerRateLimitKey,
       now,
       REGISTER_RATE_LIMIT,
@@ -59,12 +59,12 @@ export const passwordRoutes = new Hono<AppEnv>()
       return c.json({ error: '注册尝试次数过多，请稍后再试' }, 429);
     }
 
-    if (await findUserByUsername(c.env.DB, username)) {
+    if (await findUserByUsername(c.get('db'), username)) {
       return c.json({ error: '这个账号名已经被使用' }, 409);
     }
 
     const credential = await createPasswordCredential(password);
-    const user = await createLocalUser(c.env.DB, {
+    const user = await createLocalUser(c.get('db'), {
       username,
       credential,
     });
@@ -95,8 +95,8 @@ export const passwordRoutes = new Hono<AppEnv>()
     ]);
     const now = Date.now();
     const [ipLimit, accountLimit] = await Promise.all([
-      getPasswordRateLimit(c.env.DB, ipRateLimitKey),
-      getPasswordRateLimit(c.env.DB, accountRateLimitKey),
+      getPasswordRateLimit(c.get('db'), ipRateLimitKey),
+      getPasswordRateLimit(c.get('db'), accountRateLimitKey),
     ]);
     const activeBlock = Math.max(ipLimit?.blockedUntil ?? 0, accountLimit?.blockedUntil ?? 0);
     if (activeBlock > now) {
@@ -106,16 +106,18 @@ export const passwordRoutes = new Hono<AppEnv>()
     }
 
     const user = isEmail
-      ? await findUserByEmail(c.env.DB, identifier)
-      : await findUserByUsername(c.env.DB, identifier);
-    const credential = user ? await getPasswordCredential(c.env.DB, user.id) : null;
+      ? await findUserByEmail(c.get('db'), identifier)
+      : await findUserByUsername(c.get('db'), identifier);
+    const credential = user ? await getPasswordCredential(c.get('db'), user.id) : null;
     const passwordMatches = await verifyPassword(password, credential ?? DUMMY_PASSWORD_CREDENTIAL);
 
     if (!user || !credential || !passwordMatches) {
-      const failures = [recordPasswordFailure(c.env.DB, ipRateLimitKey, now, PASSWORD_RATE_LIMIT)];
+      const failures = [
+        recordPasswordFailure(c.get('db'), ipRateLimitKey, now, PASSWORD_RATE_LIMIT),
+      ];
       if (user) {
         failures.push(
-          recordPasswordFailure(c.env.DB, accountRateLimitKey, now, PASSWORD_ACCOUNT_RATE_LIMIT),
+          recordPasswordFailure(c.get('db'), accountRateLimitKey, now, PASSWORD_ACCOUNT_RATE_LIMIT),
         );
       }
       const nextLimits = await Promise.all(failures);
@@ -129,8 +131,8 @@ export const passwordRoutes = new Hono<AppEnv>()
     }
 
     await Promise.all([
-      clearPasswordRateLimit(c.env.DB, ipRateLimitKey),
-      clearPasswordRateLimit(c.env.DB, accountRateLimitKey),
+      clearPasswordRateLimit(c.get('db'), ipRateLimitKey),
+      clearPasswordRateLimit(c.get('db'), accountRateLimitKey),
     ]);
     await issueSession(c, user.id);
     return c.json({ user: { ...user, hasPassword: true } });
@@ -143,11 +145,11 @@ export const passwordRoutes = new Hono<AppEnv>()
     const validationError = validateNewPassword(password);
     if (validationError) return c.json({ error: validationError }, 400);
 
-    const existingCredential = await getPasswordCredential(c.env.DB, user.id);
+    const existingCredential = await getPasswordCredential(c.get('db'), user.id);
     if (existingCredential) {
       const rateLimitKey = await hashRateLimitKey(`password-change:user:${user.id}`);
       const now = Date.now();
-      const currentLimit = await getPasswordRateLimit(c.env.DB, rateLimitKey);
+      const currentLimit = await getPasswordRateLimit(c.get('db'), rateLimitKey);
       if (currentLimit && currentLimit.blockedUntil > now) {
         const retryAfter = Math.max(1, Math.ceil((currentLimit.blockedUntil - now) / 1000));
         c.header('Retry-After', String(retryAfter));
@@ -156,7 +158,7 @@ export const passwordRoutes = new Hono<AppEnv>()
 
       if (!currentPassword || !(await verifyPassword(currentPassword, existingCredential))) {
         const nextLimit = await recordPasswordFailure(
-          c.env.DB,
+          c.get('db'),
           rateLimitKey,
           now,
           PASSWORD_CHANGE_RATE_LIMIT,
@@ -169,11 +171,11 @@ export const passwordRoutes = new Hono<AppEnv>()
         return c.json({ error: '当前密码不正确' }, 400);
       }
 
-      await clearPasswordRateLimit(c.env.DB, rateLimitKey);
+      await clearPasswordRateLimit(c.get('db'), rateLimitKey);
     }
 
     const credential = await createPasswordCredential(password);
-    await setPasswordCredential(c.env.DB, user.id, credential);
+    await setPasswordCredential(c.get('db'), user.id, credential);
     await invalidateOtherSessions(c, user.id);
     return c.json({
       user: {

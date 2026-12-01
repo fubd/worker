@@ -26,11 +26,11 @@ export const createRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { title, content, contentHtml, contentText } = parsed.data;
     const folderId = parsed.data.folderId ?? null;
-    if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
+    if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
       return c.json({ error: '分组不存在' }, 404);
     }
 
-    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.env.DB, c.get('user').id));
+    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), c.get('user').id));
     if (!quota.allowed) {
       return c.json(
         {
@@ -45,7 +45,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.createImportedDocument(c.env.DB, c.get('user').id, {
+      repo.createImportedDocument(c.get('db'), c.get('user').id, {
         title,
         content,
         contentHtml,
@@ -78,7 +78,7 @@ export const createRoutes = new Hono<AppEnv>()
         return c.json({ error: '请求体必须包含 folderId' }, 400);
       }
       const folderId = body.folderId ?? null;
-      if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
+      if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
         return c.json({ error: '分组不存在' }, 404);
       }
       action = { kind: 'move', folderId };
@@ -97,7 +97,12 @@ export const createRoutes = new Hono<AppEnv>()
       const movedIds = await wrapTime(
         c,
         'db',
-        repo.moveDocumentsToFolder(c.env.DB, c.get('user').id, ids as PublicId[], action.folderId),
+        repo.moveDocumentsToFolder(
+          c.get('db'),
+          c.get('user').id,
+          ids as PublicId[],
+          action.folderId,
+        ),
       );
       return c.json({
         requestedCount: ids.length,
@@ -108,7 +113,7 @@ export const createRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.batchUpdateDocuments(c.env.DB, c.get('user').id, ids as PublicId[], action),
+      repo.batchUpdateDocuments(c.get('db'), c.get('user').id, ids as PublicId[], action),
     );
     return c.json(result);
   })
@@ -116,7 +121,7 @@ export const createRoutes = new Hono<AppEnv>()
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
-    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.env.DB, c.get('user').id));
+    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), c.get('user').id));
     if (!quota.allowed) {
       return c.json(
         {
@@ -131,7 +136,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.duplicateDocument(c.env.DB, c.get('user').id, id),
+      repo.duplicateDocument(c.get('db'), c.get('user').id, id),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document, 201);
@@ -143,14 +148,14 @@ export const createRoutes = new Hono<AppEnv>()
     const title = parsed.data.title ?? '无标题文档';
     const folderId = parsed.data.folderId ?? null;
     const parentId = parsed.data.parentId ?? null;
-    if (folderId !== null && !(await folderExists(c.env.DB, c.get('user').id, folderId))) {
+    if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
       return c.json({ error: '分组不存在' }, 404);
     }
     if (parentId !== null) {
       const parent = await wrapTime(
         c,
         'db',
-        repo.getDocument(c.env.DB, c.get('user').id, parentId),
+        repo.getDocument(c.get('db'), c.get('user').id, parentId),
       );
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
       if (parent.folderId !== folderId) {
@@ -158,7 +163,7 @@ export const createRoutes = new Hono<AppEnv>()
       }
     }
 
-    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.env.DB, c.get('user').id));
+    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), c.get('user').id));
     if (!quota.allowed) {
       return c.json(
         {
@@ -173,7 +178,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.createDocument(c.env.DB, c.get('user').id, title, folderId, parentId),
+      repo.createDocument(c.get('db'), c.get('user').id, title, folderId, parentId),
     );
     return c.json(document, 201);
   });

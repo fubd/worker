@@ -28,7 +28,7 @@ export const listRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.listDocuments(c.env.DB, ownerId, {
+      repo.listDocuments(c.get('db'), ownerId, {
         limit,
         offset,
         folderId,
@@ -51,7 +51,7 @@ export const listRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.listDeletedDocuments(c.env.DB, ownerId, { limit, offset, cursor }),
+      repo.listDeletedDocuments(c.get('db'), ownerId, { limit, offset, cursor }),
     );
     return c.json(result);
   })
@@ -59,7 +59,7 @@ export const listRoutes = new Hono<AppEnv>()
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
     const ownerId = c.get('user').id;
-    const children = await wrapTime(c, 'db', repo.listDocumentChildren(c.env.DB, ownerId, id));
+    const children = await wrapTime(c, 'db', repo.listDocumentChildren(c.get('db'), ownerId, id));
     if (!children) return c.json({ error: '文档不存在' }, 404);
     const items = children.items;
     return c.json({ items });
@@ -69,9 +69,9 @@ export const listRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
     const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', repo.getDocument(c.env.DB, ownerId, id));
+    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
-    c.executionCtx.waitUntil(repo.markDocumentViewed(c.env.DB, ownerId, id));
+    c.executionCtx.waitUntil(repo.markDocumentViewed(c.get('db'), ownerId, id));
     return c.json(document);
   })
   .get('/:id/tree', async (c) => {
@@ -80,7 +80,7 @@ export const listRoutes = new Hono<AppEnv>()
     const children = await wrapTime(
       c,
       'db',
-      repo.listDescendantDocuments(c.env.DB, c.get('user').id, id),
+      repo.listDescendantDocuments(c.get('db'), c.get('user').id, id),
     );
     if (!children) return c.json({ error: '文档不存在' }, 404);
     return c.json({ items: children.items });
