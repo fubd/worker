@@ -5,8 +5,10 @@ import {
   ChevronRight,
   CircleHelp,
   Database,
+  FileText,
   KeyRound,
   LogOut,
+  Paperclip,
   Settings2,
   ShieldCheck,
   Trash2,
@@ -112,8 +114,18 @@ export function SidebarUserMenu({
         ) : usageLoading ? (
           <small>正在读取…</small>
         ) : usage ? (
-          <small>
-            {documentUsed} 篇文档 · {formatBytes(usage.attachments.bytes)} 附件
+          <small className="swan-account-panel-usage-summary">
+            <span>
+              <strong>{documentUsed}</strong> 篇文档
+              <FileText aria-hidden="true" className="swan-icon-tone-blue" size={12} />
+            </span>
+            <span className="swan-account-panel-usage-divider" aria-hidden="true">
+              ·
+            </span>
+            <span>
+              <strong>{formatBytes(usage.attachments.bytes)}</strong> 附件
+              <Paperclip aria-hidden="true" className="swan-icon-tone-teal" size={12} />
+            </span>
           </small>
         ) : (
           <small>打开后读取</small>

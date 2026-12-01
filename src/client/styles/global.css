@@ -1605,6 +1605,35 @@ input {
   white-space: nowrap;
 }
 
+.swan-account-panel-usage-summary {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.swan-account-panel-usage-summary > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.swan-account-panel-usage-summary strong {
+  color: var(--swan-text-soft);
+  font-size: 10.5px;
+  font-weight: 680;
+}
+
+.swan-account-panel-usage-summary svg {
+  flex: 0 0 auto;
+}
+
+.swan-account-panel-usage-summary .swan-account-panel-usage-divider {
+  color: rgba(79, 89, 101, 0.48);
+}
+
 .swan-account-panel-actions {
   display: grid;
   margin-top: 9px;
