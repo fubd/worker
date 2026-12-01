@@ -33,6 +33,7 @@ export interface WorkspaceRoute {
 
 export interface WorkspaceRuntime {
   route: WorkspaceRoute;
+  userId: number | null;
   feedback: Feedback | null;
   markUnauthenticated: () => void;
   editorRuntimeId: symbol | null;

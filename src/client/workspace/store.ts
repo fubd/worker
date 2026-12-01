@@ -46,6 +46,7 @@ export function createWorkspace() {
       loaderData: undefined,
       navigate: () => {},
     },
+    userId: null,
     feedback: null,
     markUnauthenticated: () => {},
     editorRuntimeId: null,

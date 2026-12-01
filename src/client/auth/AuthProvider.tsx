@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { api, ApiError } from '../api/client';
 import { syncHomeSession } from '../public-shell';
 import type { AuthSessionResponse, AuthUser } from '@/shared/types';
+import { setWorkspaceSessionUserId } from './workspace-session';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 type LoginProvider = 'google' | 'github';
@@ -45,10 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await syncHomeSession(() => response);
       const result = await response;
+      setWorkspaceSessionUserId(result.user.id);
       setUser(result.user);
       setStatus('authenticated');
     } catch (error) {
       session.current = null;
+      setWorkspaceSessionUserId(null);
       setUser(null);
       setStatus('unauthenticated');
       if (!(error instanceof ApiError) || error.status !== 401) {
@@ -71,18 +74,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (input: { username: string; password: string }) => {
     const session = await api.register(input);
+    setWorkspaceSessionUserId(session.user.id);
     setUser(session.user);
     setStatus('authenticated');
   }, []);
 
   const signInWithPassword = useCallback(async (identifier: string, password: string) => {
     const session = await api.loginWithPassword(identifier, password);
+    setWorkspaceSessionUserId(session.user.id);
     setUser(session.user);
     setStatus('authenticated');
   }, []);
 
   const setPassword = useCallback(async (input: { currentPassword?: string; password: string }) => {
     const session = await api.setPassword(input);
+    setWorkspaceSessionUserId(session.user.id);
     setUser(session.user);
     setStatus('authenticated');
   }, []);
@@ -91,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } finally {
+      setWorkspaceSessionUserId(null);
       setUser(null);
       setStatus('unauthenticated');
     }
@@ -98,12 +105,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const markUnauthenticated = useCallback(() => {
     session.current = null;
+    setWorkspaceSessionUserId(null);
     setUser(null);
     setStatus('unauthenticated');
   }, []);
 
   const hydrateUser = useCallback((nextUser: AuthUser) => {
     session.current = null;
+    setWorkspaceSessionUserId(nextUser.id);
     setUser(nextUser);
     setStatus('authenticated');
   }, []);

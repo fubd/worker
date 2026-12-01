@@ -50,6 +50,37 @@ test('account center remains usable on mobile', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test('returning from account reuses the workspace snapshot without refetching', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const workspaceRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/workspace') workspaceRequests.push(url.href);
+  });
+
+  const response = await page.context().request.post('/api/documents', {
+    data: { title: '账号返回缓存验证', folderId: null },
+  });
+  expect(response.status()).toBe(201);
+
+  await page.goto('/docs');
+  await expect(page.getByRole('heading', { name: '账号返回缓存验证' })).toBeVisible();
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  const requestsBeforeAccount = workspaceRequests.length;
+
+  await page.locator('.swan-sidebar-user').click();
+  await page.getByRole('link', { name: '账号设置' }).click();
+  await expect(page.getByRole('heading', { name: '个人资料' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '账号返回缓存验证' })).toBeVisible();
+  expect(workspaceRequests).toHaveLength(requestsBeforeAccount);
+});
+
 test('uploads, persists, and resets a custom avatar', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

@@ -18,11 +18,13 @@ import { DocumentInfoModal } from '../components/DocumentInfoModal';
 import { DocumentLoading } from '../components/docs/DocsEditor';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { WorkspaceTopbar } from '../components/WorkspaceTopbar';
-import { emptyDocsRouteData, loadDocsRouteData } from '../docs-loader';
+import { getWorkspaceSessionUserId } from '../auth/workspace-session';
+import { emptyDocsRouteData, loadDocsRouteData, type DocsRouteData } from '../docs-loader';
 import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
-import { docsRoute } from '../workspace/document-utils';
-import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
+import { docsRoute, parseFolderScope, parsePublicId } from '../workspace/document-utils';
+import { selectDocumentMode, useWorkspaceStore, workspaceRuntime } from '../workspace/store';
+import { parseDocumentView } from '../workspace-utils';
 import { useDocumentActions } from '../workspace/useDocumentActions';
 import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import { BRAND } from '@/shared/brand';
@@ -60,8 +62,59 @@ const loadDocsEditorRuntime = () =>
 
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 
+function workspaceSnapshot(request: Request): DocsRouteData | null {
+  if (typeof window === 'undefined') return null;
+
+  const url = new URL(request.url);
+  const view = parseDocumentView(url.searchParams.get('view'));
+  const folderScope = parseFolderScope(url.searchParams.get('folder'));
+  const searchQuery = url.searchParams.get('q')?.trim() ?? '';
+  const activeId =
+    view === 'trash' ? null : parsePublicId(url.pathname.match(/^\/docs\/([^/]+)\/?$/)?.[1]);
+  const state = useWorkspaceStore.getState();
+  const route = workspaceRuntime.route;
+  const currentUserId = getWorkspaceSessionUserId();
+
+  if (
+    currentUserId === null ||
+    workspaceRuntime.userId !== currentUserId ||
+    state.listLoading ||
+    state.loadError ||
+    route.view !== view ||
+    route.folderScope !== folderScope ||
+    route.searchQuery !== searchQuery ||
+    activeId !== state.activeId
+  ) {
+    return null;
+  }
+
+  const document =
+    activeId === state.activeDocument?.id
+      ? state.activeDocument
+      : activeId === state.hydratedDocument?.id
+        ? state.hydratedDocument.data
+        : null;
+
+  return {
+    activeId,
+    document,
+    documentChildren: state.documentChildren,
+    documents: state.documents,
+    error: null,
+    folders: state.folders,
+    nextCursor: state.nextCursor,
+    reuseStore: true,
+    unauthorized: false,
+    user: null,
+    view,
+  };
+}
+
 export const loader: HydratingLoader = async ({ request }) => {
   if (typeof window === 'undefined') return emptyDocsRouteData(request);
+
+  const snapshot = workspaceSnapshot(request);
+  if (snapshot) return snapshot;
 
   const pathname = new URL(request.url).pathname;
   if (!/^\/docs\/[^/]+\/?$/.test(pathname)) return loadDocsRouteData(request);

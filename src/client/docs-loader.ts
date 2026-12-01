@@ -12,6 +12,7 @@ export interface DocsRouteData {
   folders: FolderSummary[];
   initialPlaceholder?: boolean;
   nextCursor: string | null;
+  reuseStore?: boolean;
   unauthorized: boolean;
   user: AuthUser | null;
   view: DocumentView;
