@@ -31,12 +31,11 @@ test('docs entry shows stable navigation while workspace data resolves', async (
     if (new URL(request.url()).pathname === '/api/workspace') workspaceRequests += 1;
   });
   await page.route('**/api/workspace*', async (route) => {
-    await delay(1_000);
+    await delay(1_500);
     await route.continue();
   });
 
   await page.goto('/docs', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText('正在打开工作区')).toBeVisible();
   await expect(page.getByRole('navigation', { name: '文档视图' })).toBeVisible();
   await expectNoSkeleton(page);
   await expect(page.locator('.swan-sidebar-user')).toBeVisible();

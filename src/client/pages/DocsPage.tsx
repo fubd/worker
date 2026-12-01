@@ -20,6 +20,7 @@ import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import { BRAND } from '@/shared/brand';
 
 const isStaticRender = typeof window === 'undefined';
+const LOADING_STATUS_DELAY_MS = 1_000;
 
 const ImportDocumentModal = lazy(
   () => import(/* webpackChunkName: "document-import" */ '../components/ImportDocumentModal'),
@@ -136,7 +137,7 @@ export function HydrateFallback() {
   const [showStatus, setShowStatus] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowStatus(true), 180);
+    const timer = window.setTimeout(() => setShowStatus(true), LOADING_STATUS_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -272,7 +273,7 @@ function DocsPageContent() {
       return;
     }
 
-    const timer = window.setTimeout(() => setShowDocumentLoading(true), 80);
+    const timer = window.setTimeout(() => setShowDocumentLoading(true), LOADING_STATUS_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [documentWaiting]);
 
