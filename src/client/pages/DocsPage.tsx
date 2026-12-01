@@ -5,7 +5,7 @@ import { Navigate, useNavigate, useOutletContext, type LoaderFunction } from 're
 
 import FolderDialog from '../components/FolderDialog';
 import { DocumentInfoModal } from '../components/DocumentInfoModal';
-import { DocumentLoading } from '../components/docs/DocsEditor';
+import { DocumentLoading, SidebarListSkeleton } from '../components/LoadingSkeletons';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { WorkspaceTopbar } from '../components/WorkspaceTopbar';
 import { getWorkspaceSessionUserId } from '../auth/workspace-session';
@@ -161,11 +161,7 @@ export function HydrateFallback() {
             <span>最近浏览</span>
           </a>
         </nav>
-        {showStatus && (
-          <div className="swan-sidebar-loading-note is-page">
-            <span>正在读取文档列表</span>
-          </div>
-        )}
+        {showStatus && <SidebarListSkeleton label="正在读取文档列表" />}
       </aside>
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">

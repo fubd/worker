@@ -5,26 +5,6 @@ import { CircleAlert, Clock3, CloudCheck, LoaderCircle, TriangleAlert } from 'lu
 import { DOCUMENT_TITLE_MAX_LENGTH } from '@/shared/limits';
 import { formatLastEditedAt, type DocumentMode, type SaveState } from '../../workspace-utils';
 
-export function DocumentLoading({ label = '正在打开文档' }: { label?: string }) {
-  return (
-    <div className="swan-editor-canvas swan-document-loading" role="status" aria-label={label}>
-      <div className="swan-editor-stage">
-        <aside className="swan-editor-margin" aria-hidden="true">
-          <span>DOCUMENT</span>
-        </aside>
-        <article className="swan-editor-page">
-          <span className="swan-editor-kicker">私人笔记 · 写作</span>
-          <div className="swan-document-loading-state">
-            <LoaderCircle className="swan-save-icon is-spinning" aria-hidden="true" size={18} />
-            <span>{label}</span>
-          </div>
-        </article>
-        <aside className="swan-editor-margin is-right" aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
-
 export function SaveStatus({ state, updatedAt }: { state: SaveState; updatedAt: string }) {
   const [now, setNow] = useState(Date.now());
 

@@ -30,15 +30,23 @@ test('docs entry shows stable navigation while workspace data resolves', async (
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/workspace') workspaceRequests += 1;
   });
+  let releaseWorkspace = () => {};
+  const workspaceGate = new Promise<void>((resolve) => {
+    releaseWorkspace = resolve;
+  });
   await page.route('**/api/workspace*', async (route) => {
-    await delay(1_500);
+    await workspaceGate;
     await route.continue();
   });
 
   await page.goto('/docs', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('navigation', { name: '文档视图' })).toBeVisible();
-  await expectNoSkeleton(page);
+  if (!process.env.PLAYWRIGHT_PRODUCTION_PROXY) {
+    await expect(page.locator('.swan-skeleton-bar').first()).toBeVisible();
+  }
+  releaseWorkspace();
   await expect(page.locator('.swan-sidebar-user')).toBeVisible();
+  await expectNoSkeleton(page);
   expect(workspaceRequests).toBe(1);
 });
 
