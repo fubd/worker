@@ -2,6 +2,7 @@ import { hc } from 'hono/client';
 
 import type { AppType } from '../../worker/index';
 import { apiPath } from '@/shared/api-config';
+import { D1_BOOKMARK_HEADER, newerD1Bookmark } from '@/shared/d1-bookmark';
 import type { PublicId } from '@/shared/ids';
 import type {
   AccountAvatarUpdateResponse,
@@ -41,7 +42,6 @@ export class ApiError extends Error {
 }
 
 const baseUrl = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
-const D1_BOOKMARK_HEADER = 'X-D1-Bookmark';
 let d1Bookmark = '';
 
 function bookmarkHeaders(): Record<string, string> {
@@ -49,8 +49,7 @@ function bookmarkHeaders(): Record<string, string> {
 }
 
 function rememberBookmark(response: { headers: Pick<Headers, 'get'> }): void {
-  const bookmark = response.headers.get(D1_BOOKMARK_HEADER);
-  if (bookmark) d1Bookmark = bookmark;
+  d1Bookmark = newerD1Bookmark(d1Bookmark, response.headers.get(D1_BOOKMARK_HEADER));
 }
 
 const rpc = hc<AppType>(baseUrl, {

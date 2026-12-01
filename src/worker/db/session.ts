@@ -1,8 +1,8 @@
 import type { MiddlewareHandler } from 'hono';
 
+import { D1_BOOKMARK_HEADER } from '../../shared/d1-bookmark';
 import type { AppEnv } from '../types';
 
-export const D1_BOOKMARK_HEADER = 'X-D1-Bookmark';
 const MAX_BOOKMARK_LENGTH = 1024;
 
 function readBookmark(value: string | undefined): string | null {

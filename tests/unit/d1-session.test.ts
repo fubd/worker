@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { Hono } from 'hono';
 
-import { d1Session, D1_BOOKMARK_HEADER } from '../../src/worker/db/session';
+import { D1_BOOKMARK_HEADER } from '../../src/shared/d1-bookmark';
+import { d1Session } from '../../src/worker/db/session';
 import type { AppEnv } from '../../src/worker/types';
 
 function testApp() {

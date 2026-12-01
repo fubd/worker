@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { timing, wrapTime } from 'hono/timing';
+import { D1_BOOKMARK_HEADER } from '../shared/d1-bookmark';
 import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
@@ -13,7 +14,7 @@ import { folderRoutes } from './routes/folders';
 import { shareRoutes } from './routes/shares';
 import { workspaceRoutes } from './routes/workspace';
 import { resolveHome } from './home';
-import { d1Session, D1_BOOKMARK_HEADER } from './db/session';
+import { d1Session } from './db/session';
 import type { AppEnv } from './types';
 
 /**
