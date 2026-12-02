@@ -20,10 +20,24 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
-    // Use the browser already installed on the host. Set
-    // PLAYWRIGHT_USE_SYSTEM_CHROME=0 to fall back to Playwright's bundled Chromium.
-    ...(useSystemChrome ? { channel: 'chrome' as const } : {}),
   },
+  projects: [
+    {
+      name: 'chromium',
+      // Project-level ignore replaces the top-level pattern, so keep both exclusions here.
+      testIgnore: /(?:\.webkit|\.verify)\.spec\.ts$/,
+      use: {
+        // Use the browser already installed on the host. Set
+        // PLAYWRIGHT_USE_SYSTEM_CHROME=0 to fall back to Playwright's bundled Chromium.
+        ...(useSystemChrome ? { channel: 'chrome' as const } : {}),
+      },
+    },
+    {
+      name: 'webkit',
+      testMatch: /.*\.webkit\.spec\.ts/,
+      use: { browserName: 'webkit' },
+    },
+  ],
   webServer: process.env.PLAYWRIGHT_REUSE_SERVER
     ? undefined
     : [

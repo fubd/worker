@@ -34,6 +34,11 @@ jobs:
           # [skip-e2e] 校验需要用 github.event.before 做 diff，浅克隆拿不到该提交
           fetch-depth: 0
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
       # 显式逃生口仍保留；其余推送按变更风险选择 Smoke 或完整 E2E。
       # 高风险代码直接推 main 时先跑完整回归，再部署。
       - name: Classify E2E scope
@@ -83,11 +88,6 @@ jobs:
             echo "scope=smoke" >> "$GITHUB_OUTPUT"
             echo "::notice::本次变更使用 Smoke E2E"
           fi
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

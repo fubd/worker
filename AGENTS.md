@@ -56,8 +56,11 @@ bun run fmt:check
 bun run check                       # 类型检查
 bun run test                        # 单元测试
 bun run test:e2e                    # Playwright 核心 E2E，默认用系统 Chrome、四个 worker
-bun run test:e2e:full               # Playwright 完整 E2E
+bun run test:e2e:full               # Playwright Chromium 完整 E2E
+bun run test:e2e:webkit             # Playwright WebKit 关键路径
+bun run test:e2e:regression         # Chromium 完整回归 + WebKit 关键路径
 bun run test:e2e:failed             # 只重跑上次失败的 E2E
+bun run test:coverage               # 单测覆盖率基线
 bun run build                       # 构建 Vercel 产物
 bun run perf:budget                 # JS 体积预算
 ```
