@@ -25,6 +25,7 @@ import { OverflowText } from '../OverflowText';
 import { FolderCreateForm, FolderTreeItem } from '../SidebarFolderTree';
 
 export interface SidebarSectionContext {
+  activeDocument: DocumentSummary | null;
   allSelected: boolean;
   allSelectedFavorite: boolean;
   batchBusy: boolean;
@@ -64,6 +65,7 @@ export interface SidebarSectionContext {
   onCancelFolderCreate: () => void;
   onClearSelection: () => void;
   onCreate: () => void;
+  onCreateChildDocument: (parent: DocumentSummary) => void;
   onCreateFolder: (parentId: PublicId | null) => void;
   onDragEnd: () => void;
   onDragLeaveTarget: (targetId: string) => void;
@@ -84,6 +86,7 @@ export interface SidebarSectionContext {
 
 export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) {
   const {
+    activeDocument,
     allSelected,
     allSelectedFavorite,
     batchBusy,
@@ -123,6 +126,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onCancelFolderCreate,
     onClearSelection,
     onCreate,
+    onCreateChildDocument,
     onCreateFolder,
     onDragEnd,
     onDragLeaveTarget,
@@ -140,6 +144,77 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onToggleSelectionMode,
     onAddExpandedFolder,
   } = ctx;
+  const createMenuItems: MenuProps['items'] = [
+    {
+      key: 'document',
+      label: '新建文档',
+      icon: (
+        <FileText
+          className="swan-menu-icon is-document swan-icon-tone-blue"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+      disabled: creating || saveState === 'conflict',
+    },
+    ...(activeDocument
+      ? [
+          {
+            key: 'child-document',
+            label: '新建子文档',
+            icon: (
+              <FileText
+                className="swan-menu-icon is-child-document swan-icon-tone-violet"
+                aria-hidden="true"
+                size={17}
+                strokeWidth={1.8}
+              />
+            ),
+            disabled: creating || saveState === 'conflict',
+          },
+        ]
+      : []),
+    {
+      key: 'folder',
+      label: '新建分组',
+      icon: (
+        <FolderPlus
+          className="swan-menu-icon is-folder swan-icon-tone-amber"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+    },
+    {
+      key: 'import',
+      label: '导入文档',
+      icon: (
+        <FileUp
+          className="swan-menu-icon is-import swan-icon-tone-teal"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+      disabled: creating || saveState === 'conflict',
+    },
+    { type: 'divider' },
+    {
+      key: 'select',
+      label: '批量选择',
+      icon: (
+        <CheckSquare
+          className="swan-icon-tone-violet"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+      disabled: listLoading || documents.length === 0,
+    },
+  ];
   const emptyState =
     view === 'trash'
       ? {
@@ -247,67 +322,14 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                   trigger={['click']}
                   placement="bottomRight"
                   destroyOnHidden
+                  overlayClassName="swan-create-menu"
                   menu={{
-                    items: [
-                      {
-                        key: 'document',
-                        label: '新建文档',
-                        icon: (
-                          <FileText
-                            className="swan-menu-icon is-document"
-                            aria-hidden="true"
-                            size={16}
-                            strokeWidth={1.8}
-                          />
-                        ),
-                        disabled: creating || saveState === 'conflict',
-                      },
-                      {
-                        key: 'folder',
-                        label: '新建分组',
-                        icon: (
-                          <FolderPlus
-                            className="swan-menu-icon is-folder"
-                            aria-hidden="true"
-                            size={16}
-                            strokeWidth={1.8}
-                          />
-                        ),
-                      },
-                      {
-                        key: 'import',
-                        label: '导入文档',
-                        icon: (
-                          <FileUp
-                            className="swan-menu-icon is-import"
-                            aria-hidden="true"
-                            size={16}
-                            strokeWidth={1.8}
-                          />
-                        ),
-                        disabled: creating || saveState === 'conflict',
-                      },
-                      ...(documents.length > 0
-                        ? [
-                            { type: 'divider' as const },
-                            {
-                              key: 'select',
-                              label: '批量选择',
-                              icon: (
-                                <CheckSquare
-                                  className="swan-icon-tone-violet"
-                                  aria-hidden="true"
-                                  size={16}
-                                  strokeWidth={1.8}
-                                />
-                              ),
-                              disabled: listLoading,
-                            },
-                          ]
-                        : []),
-                    ],
+                    items: createMenuItems,
                     onClick: ({ key }) => {
                       if (key === 'document') onCreate();
+                      if (key === 'child-document' && activeDocument) {
+                        onCreateChildDocument(activeDocument);
+                      }
                       if (key === 'folder') onCreateFolder(null);
                       if (key === 'import') onImport();
                       if (key === 'select') onToggleSelectionMode();
@@ -316,11 +338,18 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                 >
                   <button
                     type="button"
-                    className="swan-sidebar-add"
-                    aria-label="新建或导入"
+                    className="swan-sidebar-create"
+                    aria-label="新建"
                     aria-haspopup="menu"
                   >
-                    <Plus aria-hidden="true" size={16} strokeWidth={1.9} />
+                    <Plus aria-hidden="true" size={15} strokeWidth={2} />
+                    <span>新建</span>
+                    <ChevronDown
+                      className="swan-sidebar-create-chevron"
+                      aria-hidden="true"
+                      size={12}
+                      strokeWidth={2}
+                    />
                   </button>
                 </Dropdown>
               )}

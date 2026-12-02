@@ -14,14 +14,20 @@ test('groups document creation and batch actions into compact menus', async ({ p
   }
 
   await page.goto('/docs');
-  await expect(page.getByRole('button', { name: '新建或导入' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '新建文档' })).toHaveCount(0);
   await expect(page.getByLabel('导入文档')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '批量选择' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: '新建或导入' }).click();
+  const createTrigger = page.getByRole('button', { name: '新建', exact: true });
+  const triggerBox = await createTrigger.boundingBox();
+  expect(triggerBox?.width ?? 0).toBeGreaterThanOrEqual(64);
+  expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(30);
+
+  await createTrigger.click();
   const createMenu = page.getByRole('menu');
   await expect(createMenu.getByRole('menuitem', { name: '新建文档' })).toBeVisible();
+  await expect(createMenu.getByRole('menuitem', { name: '新建子文档' })).toBeVisible();
   await expect(createMenu.getByRole('menuitem', { name: '新建分组' })).toBeVisible();
   await expect(createMenu.getByRole('menuitem', { name: '导入文档' })).toBeVisible();
   await createMenu.getByRole('menuitem', { name: '批量选择' }).click();
@@ -34,7 +40,7 @@ test('groups document creation and batch actions into compact menus', async ({ p
   }
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '退出批量选择' }).click();
-  await expect(page.getByRole('button', { name: '新建或导入' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
 });
 
 test('moves documents between folders and document parents', async ({ page }) => {

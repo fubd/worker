@@ -391,6 +391,7 @@ export function WorkspaceSidebar({
   );
 
   const sectionContext: SidebarSectionContext = {
+    activeDocument: documents.find((document) => document.id === activeId) ?? null,
     allSelected,
     allSelectedFavorite,
     batchBusy,
@@ -430,6 +431,7 @@ export function WorkspaceSidebar({
     onCancelFolderCreate,
     onClearSelection,
     onCreate,
+    onCreateChildDocument,
     onCreateFolder,
     onDragEnd: resetDrag,
     onDragLeaveTarget: handleDragLeaveTarget,

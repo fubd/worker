@@ -195,7 +195,7 @@ export function FolderTreeItem({
                   label: '新建文档',
                   icon: (
                     <FileText
-                      className="swan-menu-icon is-document"
+                      className="swan-menu-icon is-document swan-icon-tone-blue"
                       aria-hidden="true"
                       size={15}
                       strokeWidth={1.8}
@@ -207,7 +207,7 @@ export function FolderTreeItem({
                   label: '新建分组',
                   icon: (
                     <Folder
-                      className="swan-menu-icon is-folder"
+                      className="swan-menu-icon is-folder swan-icon-tone-amber"
                       aria-hidden="true"
                       size={15}
                       strokeWidth={1.8}
