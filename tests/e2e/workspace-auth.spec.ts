@@ -29,7 +29,12 @@ test('registers, edits, saves, and reloads @smoke', async ({ page }) => {
   await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}/);
 
   await expect(page.getByRole('button', { name: '完成', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: '无标题文档' }).fill('M5 自动化验收');
+  const titleInput = page.getByRole('textbox', { name: '无标题文档' });
+  await expect(titleInput).toBeFocused();
+  await expect
+    .poll(() => titleInput.evaluate((element) => getComputedStyle(element).outlineStyle))
+    .toBe('none');
+  await titleInput.fill('M5 自动化验收');
   await page.getByRole('textbox', { name: '文档正文' }).fill('自动保存与刷新恢复正常。');
   await expect(page.getByText('已保存')).toBeVisible();
 

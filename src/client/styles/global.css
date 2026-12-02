@@ -2841,6 +2841,12 @@ html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-l
   letter-spacing: -0.045em;
 }
 
+.swan-doc-title-input.ant-input:focus,
+.swan-doc-title-input.ant-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .swan-doc-title-display {
   margin: 20px 0 0;
   color: #20252a;
