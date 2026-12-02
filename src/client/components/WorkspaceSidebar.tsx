@@ -22,6 +22,7 @@ import { SidebarUserMenu } from './sidebar/SidebarUserMenu';
 import { documentMenuItems, folderMenuItems } from './sidebar/sidebar-menus';
 import { useSidebarFolders } from './sidebar/useSidebarFolders';
 import { beginSidebarDrag, readSidebarDrag, type SidebarDragPayload } from '../sidebar-drag';
+import { docsRoute } from '../workspace/document-utils';
 import { type DocumentView, type FolderScope, type SaveState } from '../workspace-utils';
 
 interface WorkspaceSidebarProps {
@@ -156,10 +157,22 @@ export function WorkspaceSidebar({
   };
   const isViewActive = (target: DocumentView) =>
     view === target && folderScope === 'all' && !hasSearch;
-  const prefetchView = (target: DocumentView, to: string) => {
+  const viewTo = (target: DocumentView) => {
+    const search = new URLSearchParams();
+    if (target !== 'documents') search.set('view', target);
+
+    const activeDocument = documents.find((document) => document.id === activeId);
+    const preserveDocument =
+      activeId !== null &&
+      (target === 'documents' || target === 'recent' || activeDocument?.favorite === true);
+    return docsRoute(preserveDocument ? activeId : null, search);
+  };
+  const prefetchView = (target: DocumentView) => {
     if (isViewActive(target)) return;
-    if (window.location.pathname + window.location.search === to) return;
-    viewPrefetcher.load(to);
+    const to = viewTo(target);
+    const href = `${to.pathname}${to.search}`;
+    if (window.location.pathname + window.location.search === href) return;
+    viewPrefetcher.load(href);
   };
   const handleViewClick = (event: ReactMouseEvent<HTMLAnchorElement>, target: DocumentView) => {
     onNavigate();
@@ -395,12 +408,12 @@ export function WorkspaceSidebar({
       <nav className="swan-sidebar-nav" aria-label="站点导航">
         <Link
           className={view === 'documents' && folderScope === 'all' ? 'is-selected' : undefined}
-          to="/docs"
+          to={viewTo('documents')}
           replace
           onClick={(event) => handleViewClick(event, 'documents')}
-          onMouseEnter={() => prefetchView('documents', '/docs')}
-          onTouchStart={() => prefetchView('documents', '/docs')}
-          onFocus={() => prefetchView('documents', '/docs')}
+          onMouseEnter={() => prefetchView('documents')}
+          onTouchStart={() => prefetchView('documents')}
+          onFocus={() => prefetchView('documents')}
         >
           <FileText
             className="swan-nav-icon is-documents"
@@ -412,12 +425,12 @@ export function WorkspaceSidebar({
         </Link>
         <Link
           className={view === 'recent' ? 'is-selected' : undefined}
-          to="/docs?view=recent"
+          to={viewTo('recent')}
           replace
           onClick={(event) => handleViewClick(event, 'recent')}
-          onMouseEnter={() => prefetchView('recent', '/docs?view=recent')}
-          onTouchStart={() => prefetchView('recent', '/docs?view=recent')}
-          onFocus={() => prefetchView('recent', '/docs?view=recent')}
+          onMouseEnter={() => prefetchView('recent')}
+          onTouchStart={() => prefetchView('recent')}
+          onFocus={() => prefetchView('recent')}
         >
           <Clock3
             className="swan-nav-icon is-recent"
@@ -429,12 +442,12 @@ export function WorkspaceSidebar({
         </Link>
         <Link
           className={view === 'favorites' ? 'is-selected' : undefined}
-          to="/docs?view=favorites"
+          to={viewTo('favorites')}
           replace
           onClick={(event) => handleViewClick(event, 'favorites')}
-          onMouseEnter={() => prefetchView('favorites', '/docs?view=favorites')}
-          onTouchStart={() => prefetchView('favorites', '/docs?view=favorites')}
-          onFocus={() => prefetchView('favorites', '/docs?view=favorites')}
+          onMouseEnter={() => prefetchView('favorites')}
+          onTouchStart={() => prefetchView('favorites')}
+          onFocus={() => prefetchView('favorites')}
         >
           <Star
             className="swan-nav-icon is-favorites"

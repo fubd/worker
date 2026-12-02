@@ -216,6 +216,51 @@ test('keeps recent and favorite views selected when opening a document from thei
   await expect(favoriteRows.filter({ hasText: documents[0].title })).toHaveClass(/is-selected/);
 });
 
+test('keeps the active document when switching between document views', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const documents: Array<{ id: string; title: string }> = [];
+  for (const title of ['最近顺序一', '最近顺序二', '最近顺序三']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    documents.push((await response.json()) as { id: string; title: string });
+  }
+
+  for (const document of documents) {
+    await page.goto(`/docs/${document.id}`);
+    await expect(page.getByRole('heading', { name: document.title })).toBeVisible();
+  }
+
+  const recentLink = page.getByRole('link', { name: '最近浏览' });
+  const allDocumentsLink = page.getByRole('link', { name: '全部文档' });
+  const recentRows = page.locator('.swan-sidebar-doc-list .swan-sidebar-doc');
+
+  await page.goto('/docs?view=recent');
+  await expect(recentLink).toHaveClass(/is-selected/);
+  await expect(recentRows).toHaveCount(3);
+  const orderBefore = await recentRows.allTextContents();
+  const selectedDocument = documents[1];
+  await recentRows.filter({ hasText: selectedDocument.title }).click();
+  await expect(page).toHaveURL(new RegExp(`/docs/${selectedDocument.id}\\?view=recent$`));
+  await expect(recentRows.filter({ hasText: selectedDocument.title })).toHaveClass(/is-selected/);
+
+  await allDocumentsLink.click();
+  await expect(allDocumentsLink).toHaveClass(/is-selected/);
+  await expect(page).toHaveURL(new RegExp(`/docs/${selectedDocument.id}$`));
+  await expect(page.getByRole('heading', { name: selectedDocument.title })).toBeVisible();
+
+  await recentLink.click();
+
+  await expect(page).toHaveURL(new RegExp(`/docs/${selectedDocument.id}\\?view=recent$`));
+  await expect(recentLink).toHaveClass(/is-selected/);
+  await expect(page.getByRole('heading', { name: selectedDocument.title })).toBeVisible();
+  await expect(recentRows.filter({ hasText: selectedDocument.title })).toHaveClass(/is-selected/);
+  await expect.poll(() => recentRows.allTextContents()).toEqual(orderBefore);
+});
+
 test('moves documents between folders and document parents', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
