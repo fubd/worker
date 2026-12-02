@@ -3,25 +3,14 @@ import {
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
-import { type MenuProps } from 'antd';
-import {
-  Clock3,
-  FileDown,
-  FileText,
-  Folder,
-  FolderInput,
-  Search,
-  Star,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Clock3, FileText, Search, Star, X } from 'lucide-react';
 import { Link, useFetcher } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentSummary, FolderSummary } from '@/shared/types';
 import { BrandMark } from './BrandMark';
-import { buildFolderTree, getFolderPathLabel, isFolderInSubtree } from '../folder-utils';
+import { buildFolderTree, isFolderInSubtree } from '../folder-utils';
 
 import { SidebarDocumentRows, type SidebarRowContext } from './sidebar/SidebarDocumentRows';
 import { SidebarCreateControl } from './sidebar/SidebarCreateControl';
@@ -37,7 +26,6 @@ import { type DocumentView, type FolderScope, type SaveState } from '../workspac
 
 interface WorkspaceSidebarProps {
   activeId: PublicId | null;
-  batchBusy: boolean;
   creating: boolean;
   creatingFolder: boolean;
   creatingFolderParentId: PublicId | null;
@@ -57,17 +45,10 @@ interface WorkspaceSidebarProps {
   restoringId: PublicId | null;
   saveState: SaveState;
   searchValue: string;
-  selectionMode: boolean;
-  selectedDocumentIds: ReadonlySet<PublicId>;
   user: AuthUser;
   view: DocumentView;
   onBindProvider: (provider: 'google' | 'github') => void;
-  onBatchDelete: (ids: PublicId[]) => void;
-  onBatchExport: (ids: PublicId[]) => void;
-  onBatchFavorite: (ids: PublicId[], favorite: boolean) => void;
-  onBatchMove: (ids: PublicId[], folderId: PublicId | null) => void;
   onCancelFolderCreate: () => void;
-  onClearSelection: () => void;
   onCreate: () => void;
   onCreateFolder: (parentId: PublicId | null) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
@@ -96,14 +77,10 @@ interface WorkspaceSidebarProps {
   onToggleFavorite: (document: DocumentSummary) => void;
   onToggleDocumentExpanded: (documentId: PublicId) => void;
   onTogglePinned: (document: DocumentSummary) => void;
-  onToggleDocumentSelection: (id: PublicId) => void;
-  onToggleSelectAll: (selected: boolean) => void;
-  onToggleSelectionMode: () => void;
 }
 
 export function WorkspaceSidebar({
   activeId,
-  batchBusy,
   creating,
   creatingFolder,
   creatingFolderParentId,
@@ -123,17 +100,10 @@ export function WorkspaceSidebar({
   restoringId,
   saveState,
   searchValue,
-  selectionMode,
-  selectedDocumentIds,
   user,
   view,
   onBindProvider,
-  onBatchDelete,
-  onBatchExport,
-  onBatchFavorite,
-  onBatchMove,
   onCancelFolderCreate,
-  onClearSelection,
   onCreate,
   onCreateFolder,
   onDeleteDocument,
@@ -158,9 +128,6 @@ export function WorkspaceSidebar({
   onToggleFavorite,
   onToggleDocumentExpanded,
   onTogglePinned,
-  onToggleDocumentSelection,
-  onToggleSelectAll,
-  onToggleSelectionMode,
 }: WorkspaceSidebarProps) {
   'use no memo';
 
@@ -279,73 +246,7 @@ export function WorkspaceSidebar({
   }
   const folderTree = buildFolderTree(folders);
   const showDocumentTree = view === 'documents' && !hasSearch;
-  const selectedDocuments = documents.filter((document) => selectedDocumentIds.has(document.id));
-  const selectedIds = selectedDocuments.map((document) => document.id);
-  const selectedCount = selectedDocuments.length;
-  const allSelected = documents.length > 0 && selectedCount === documents.length;
-  const allSelectedFavorite =
-    selectedCount > 0 && selectedDocuments.every((document) => document.favorite);
-  const someSelectedFavorite = selectedDocuments.some((document) => document.favorite);
-
   const getFolderMenuItems = (folder: FolderSummary) => folderMenuItems(folders, folder);
-
-  const batchMoveItems: MenuProps['items'] = [
-    { key: 'move:none', label: '根目录' },
-    ...folders.map((folder) => ({
-      key: `move:${folder.id}`,
-      label: getFolderPathLabel(folders, folder.id),
-    })),
-  ].map(({ key, label }) => ({
-    key,
-    label,
-    icon: (
-      <Folder className="swan-icon-tone-amber" aria-hidden="true" size={15} strokeWidth={1.8} />
-    ),
-  }));
-
-  const batchMenuItems: MenuProps['items'] = [
-    {
-      key: 'move',
-      label: '移动到',
-      icon: (
-        <FolderInput
-          className="swan-icon-tone-blue"
-          aria-hidden="true"
-          size={15}
-          strokeWidth={1.8}
-        />
-      ),
-      children: batchMoveItems,
-    },
-    {
-      key: 'favorite',
-      label: allSelectedFavorite ? '取消收藏' : '收藏',
-      icon: (
-        <Star
-          className="swan-icon-tone-amber"
-          aria-hidden="true"
-          size={15}
-          strokeWidth={1.8}
-          fill={allSelectedFavorite ? 'currentColor' : 'none'}
-        />
-      ),
-      disabled: !allSelectedFavorite && !someSelectedFavorite,
-    },
-    {
-      key: 'export',
-      label: '导出',
-      icon: (
-        <FileDown className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
-      ),
-    },
-    { type: 'divider' },
-    {
-      key: 'delete',
-      label: '移入回收站',
-      danger: true,
-      icon: <Trash2 aria-hidden="true" size={15} strokeWidth={1.8} />,
-    },
-  ];
 
   const handleFolderMenuAction = (folder: FolderSummary, key: string) => {
     if (key === 'create-child') {
@@ -374,10 +275,7 @@ export function WorkspaceSidebar({
   const rowContext: SidebarRowContext = {
     view,
     activeId,
-    selectionMode,
-    selectedDocumentIds,
     expandedDocumentIds,
-    batchBusy,
     saveState,
     deletingDocumentId,
     restoringId,
@@ -398,7 +296,6 @@ export function WorkspaceSidebar({
     onRestore,
     onSelect,
     onToggleDocumentExpanded,
-    onToggleDocumentSelection,
     onToggleFavorite,
     onTogglePinned,
   };
@@ -408,10 +305,6 @@ export function WorkspaceSidebar({
   );
 
   const sectionContext: SidebarSectionContext = {
-    allSelected,
-    allSelectedFavorite,
-    batchBusy,
-    batchMenuItems,
     creatingFolder,
     creatingFolderParentId,
     documents,
@@ -431,19 +324,12 @@ export function WorkspaceSidebar({
     rootDocuments,
     sectionSummary,
     sectionTitle,
-    selectedCount,
-    selectedIds,
-    selectionMode,
     showDocumentTree,
     view,
     getFolderMenuItems,
     renderDocumentRows,
     onBeginDrag: beginDrag,
-    onBatchDelete,
-    onBatchExport,
-    onBatchFavorite,
     onCancelFolderCreate,
-    onClearSelection,
     onCreateFolder,
     onDragEnd: resetDrag,
     onDragLeaveTarget: handleDragLeaveTarget,
@@ -458,7 +344,6 @@ export function WorkspaceSidebar({
     onAddExpandedFolder: (folderId) =>
       setExpandedFolderIds((current) => new Set(current).add(folderId)),
     onSubmitFolderCreate,
-    onToggleSelectAll,
   };
 
   return (
@@ -497,15 +382,13 @@ export function WorkspaceSidebar({
         )}
       </div>
 
-      {view !== 'trash' && !selectionMode && (
+      {view !== 'trash' && (
         <SidebarCreateControl
-          canSelect={!listLoading && documents.length > 0}
           creating={creating}
           saveState={saveState}
           onCreate={onCreate}
           onCreateFolder={() => onCreateFolder(null)}
           onImport={onImport}
-          onToggleSelectionMode={onToggleSelectionMode}
         />
       )}
 

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { isolateClient, registerByApi } from './workspace-helpers';
 
-test('separates document creation from secondary create actions', async ({ page }) => {
+test('keeps document creation focused on create actions', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -33,16 +33,8 @@ test('separates document creation from secondary create actions', async ({ page 
   await expect(createMenu.getByRole('menuitem', { name: '新建文档' })).toBeVisible();
   await expect(createMenu.getByRole('menuitem', { name: '新建分组' })).toBeVisible();
   await expect(createMenu.getByRole('menuitem', { name: '导入文档' })).toBeVisible();
-  await createMenu.getByRole('menuitem', { name: '批量选择' }).click();
-
-  await page.getByRole('checkbox', { name: '选择文档 批量文档一' }).check();
-  await page.getByRole('button', { name: '所选文档操作' }).click();
-  const batchMenu = page.getByRole('menu').last();
-  for (const name of ['移动到', '收藏', '导出', '移入回收站']) {
-    await expect(batchMenu.getByRole('menuitem', { name })).toBeVisible();
-  }
+  await expect(createMenu.getByRole('menuitem', { name: '批量选择' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '退出批量选择' }).click();
   await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
 });
 

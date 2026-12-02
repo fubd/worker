@@ -1,4 +1,4 @@
-import { App, Button, type MenuProps } from 'antd';
+import { App, type MenuProps } from 'antd';
 import { useShallow } from 'zustand/react/shallow';
 import {
   ClipboardCopy,
@@ -26,27 +26,23 @@ import {
   downloadMarkdown,
 } from './document-utils';
 import { useWorkspaceStore } from './store';
-import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
 
 export function useDocumentActions() {
-  const { message, modal, notification } = App.useApp();
+  const { message, modal } = App.useApp();
   const ws = useWorkspaceStore(
     useShallow((state) => ({
       activeDocument: state.activeDocument,
       editor: state.editor,
       editorTitle: state.editorTitle,
-      batchBusy: state.batchBusy,
       deletingDocumentId: state.deletingDocumentId,
       purgingId: state.purgingId,
-      batchDeleteDocuments: state.batchDeleteDocuments,
       copyShareLink: state.copyShareLink,
       createShareLink: state.createShareLink,
       deleteDocument: state.deleteDocument,
       duplicateDocument: state.duplicateDocument,
       patch: state.patch,
       permanentlyDeleteDocument: state.permanentlyDeleteDocument,
-      restoreBatchDocuments: state.restoreBatchDocuments,
       revokeShareLink: state.revokeShareLink,
       toggleFavorite: state.toggleFavorite,
       togglePinned: state.togglePinned,
@@ -63,44 +59,6 @@ export function useDocumentActions() {
       cancelText: '取消',
       okButtonProps: { danger: true },
       onOk: () => ws.deleteDocument(document),
-    });
-  };
-
-  const requestBatchDelete = (ids: PublicId[]) => {
-    if (ws.batchBusy || ids.length === 0) return;
-    modal.confirm({
-      title: `将 ${ids.length} 篇文档移入回收站？`,
-      content: '删除后仍可在通知中撤销，或稍后从回收站恢复。',
-      okText: '移入回收站',
-      cancelText: '取消',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        const count = await ws.batchDeleteDocuments(ids);
-        if (count === null) return;
-        if (count === 0) {
-          message.info('所选文档已不在当前列表中');
-          return;
-        }
-
-        const notificationKey = `batch-delete-${Date.now()}`;
-        notification.info({
-          key: notificationKey,
-          message: `已将 ${count} 篇文档移入回收站`,
-          description: '可以在通知消失前撤销。',
-          duration: 8,
-          btn: (
-            <Button
-              size="small"
-              onClick={() => {
-                notification.destroy(notificationKey);
-                void ws.restoreBatchDocuments(ids);
-              }}
-            >
-              撤销
-            </Button>
-          ),
-        });
-      },
     });
   };
 
@@ -380,7 +338,6 @@ export function useDocumentActions() {
 
   return {
     requestDeleteDocument,
-    requestBatchDelete,
     requestPermanentDelete,
     documentActionItems,
     runDocumentAction,

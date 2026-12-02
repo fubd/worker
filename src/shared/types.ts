@@ -45,14 +45,6 @@ export interface DocumentChildrenResponse {
   items: DocumentSummary[];
 }
 
-export type DocumentBatchAction = 'move' | 'favorite' | 'delete' | 'restore';
-
-export interface DocumentBatchResponse {
-  requestedCount: number;
-  updatedCount: number;
-  items: DocumentSummary[];
-}
-
 export interface DocumentAttachment {
   id: PublicId;
   fileName: string;

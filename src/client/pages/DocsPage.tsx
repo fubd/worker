@@ -196,7 +196,6 @@ function DocsPageContent() {
   const {
     activeDocument,
     activeId,
-    batchBusy,
     creating,
     creatingFolder,
     creatingFolderParentId,
@@ -220,17 +219,8 @@ function DocsPageContent() {
     restoringId,
     saveState,
     searchDraft,
-    selectionMode,
     sidebarOpen,
   } = ws;
-  // 选中的文档可能已被移出当前列表，展示与批量操作都用过滤后的集合
-  const selectedDocumentIds = useMemo(() => {
-    const availableIds = new Set(documents.map((document) => document.id));
-    const retained = [...ws.selectedDocumentIds].filter((id) => availableIds.has(id));
-    return retained.length === ws.selectedDocumentIds.size
-      ? ws.selectedDocumentIds
-      : new Set(retained);
-  }, [documents, ws.selectedDocumentIds]);
 
   const documentMode = selectDocumentMode(ws);
   const documentPending =
@@ -256,13 +246,8 @@ function DocsPageContent() {
   const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
   const documentWaiting = !loadError && (documentPending || reloadingActiveDocument);
 
-  const {
-    requestDeleteDocument,
-    requestBatchDelete,
-    requestPermanentDelete,
-    documentActionItems,
-    runDocumentAction,
-  } = useDocumentActions();
+  const { requestDeleteDocument, requestPermanentDelete, documentActionItems, runDocumentAction } =
+    useDocumentActions();
 
   if (isStaticRender) return <HydrateFallback />;
 
@@ -295,7 +280,6 @@ function DocsPageContent() {
     <div className={sidebarOpen ? 'swan-workspace is-sidebar-open' : 'swan-workspace'}>
       <WorkspaceSidebar
         activeId={activeId}
-        batchBusy={batchBusy}
         creating={creating}
         creatingFolder={creatingFolder}
         creatingFolderParentId={creatingFolderParentId}
@@ -315,17 +299,10 @@ function DocsPageContent() {
         restoringId={restoringId}
         saveState={saveState}
         searchValue={searchDraft}
-        selectionMode={selectionMode}
-        selectedDocumentIds={selectedDocumentIds}
         user={user}
         view={view}
         onBindProvider={bindProvider}
-        onBatchDelete={requestBatchDelete}
-        onBatchExport={(ids) => void ws.batchExportDocuments(ids)}
-        onBatchFavorite={(ids, favorite) => void ws.batchFavoriteDocuments(ids, favorite)}
-        onBatchMove={(ids, folderId) => void ws.batchMoveDocuments(ids, folderId)}
         onCancelFolderCreate={ws.cancelCreateFolder}
-        onClearSelection={ws.clearDocumentSelection}
         onCreate={() => {
           closeSidebar();
           void ws.createDocument();
@@ -368,9 +345,6 @@ function DocsPageContent() {
         onToggleFavorite={(document) => void ws.toggleFavorite(document)}
         onToggleDocumentExpanded={(id) => void ws.toggleDocumentExpanded(id)}
         onTogglePinned={(document) => void ws.togglePinned(document)}
-        onToggleDocumentSelection={ws.toggleDocumentSelection}
-        onToggleSelectAll={ws.toggleSelectAllDocuments}
-        onToggleSelectionMode={ws.toggleSelectionMode}
       />
 
       {sidebarOpen && (

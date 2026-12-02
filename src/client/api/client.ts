@@ -12,8 +12,6 @@ import type {
   AuthSessionResponse,
   DocumentAttachment,
   DocumentAttachmentListResponse,
-  DocumentBatchAction,
-  DocumentBatchResponse,
   DocumentChildrenResponse,
   DocumentImportInput,
   DocumentListSort,
@@ -296,13 +294,6 @@ export const api = {
     unwrap<DocumentRecord>(
       rpc.api.documents[':id'].favorite.$patch({ param: { id }, json: { favorite } } as never),
     ),
-
-  batchDocuments: (input: {
-    ids: PublicId[];
-    action: DocumentBatchAction;
-    folderId?: PublicId | null;
-    favorite?: boolean;
-  }) => unwrap<DocumentBatchResponse>(rpc.api.documents.batch.$post({ json: input } as never)),
 
   setDocumentSharing: (id: PublicId, shared: boolean) =>
     unwrap<DocumentRecord>(

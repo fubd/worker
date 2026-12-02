@@ -1,15 +1,6 @@
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
-import { Button, Dropdown, Tooltip, type MenuProps } from 'antd';
-import {
-  ChevronDown,
-  Clock3,
-  FileText,
-  MoreVertical,
-  SearchX,
-  Star,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Button, type MenuProps } from 'antd';
+import { ChevronDown, Clock3, FileText, SearchX, Star, Trash2 } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -21,10 +12,6 @@ import { OverflowText } from '../OverflowText';
 import { FolderCreateForm, FolderTreeItem } from '../SidebarFolderTree';
 
 export interface SidebarSectionContext {
-  allSelected: boolean;
-  allSelectedFavorite: boolean;
-  batchBusy: boolean;
-  batchMenuItems: MenuProps['items'];
   creatingFolder: boolean;
   creatingFolderParentId: PublicId | null;
   documents: DocumentSummary[];
@@ -44,19 +31,12 @@ export interface SidebarSectionContext {
   rootDocuments: DocumentSummary[];
   sectionSummary: string | null;
   sectionTitle: string;
-  selectedCount: number;
-  selectedIds: PublicId[];
-  selectionMode: boolean;
   showDocumentTree: boolean;
   view: DocumentView;
   getFolderMenuItems: (folder: FolderSummary) => MenuProps['items'];
   renderDocumentRows: (items: DocumentSummary[], depth?: number) => ReactNode;
   onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
-  onBatchDelete: (ids: PublicId[]) => void;
-  onBatchExport: (ids: PublicId[]) => void;
-  onBatchFavorite: (ids: PublicId[], favorite: boolean) => void;
   onCancelFolderCreate: () => void;
-  onClearSelection: () => void;
   onCreateFolder: (parentId: PublicId | null) => void;
   onDragEnd: () => void;
   onDragLeaveTarget: (targetId: string) => void;
@@ -70,15 +50,10 @@ export interface SidebarSectionContext {
   onSetExpanded: (folderId: PublicId, expanded: boolean) => void;
   onAddExpandedFolder: (folderId: PublicId) => void;
   onSubmitFolderCreate: () => void;
-  onToggleSelectAll: (selected: boolean) => void;
 }
 
 export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) {
   const {
-    allSelected,
-    allSelectedFavorite,
-    batchBusy,
-    batchMenuItems,
     creatingFolder,
     creatingFolderParentId,
     documents,
@@ -98,19 +73,12 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     rootDocuments,
     sectionSummary,
     sectionTitle,
-    selectedCount,
-    selectedIds,
-    selectionMode,
     showDocumentTree,
     view,
     getFolderMenuItems,
     renderDocumentRows,
     onBeginDrag,
-    onBatchDelete,
-    onBatchExport,
-    onBatchFavorite,
     onCancelFolderCreate,
-    onClearSelection,
     onCreateFolder,
     onDragEnd,
     onDragLeaveTarget,
@@ -123,7 +91,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onLoadMore,
     onSetExpanded,
     onSubmitFolderCreate,
-    onToggleSelectAll,
     onAddExpandedFolder,
   } = ctx;
   const emptyState =
@@ -182,92 +149,16 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
           onDropTarget(event, null);
         }}
       >
-        {selectionMode ? (
-          <span className="swan-sidebar-section-copy swan-sidebar-selection-copy">
-            <button
-              type="button"
-              className="swan-sidebar-select-all"
-              aria-pressed={allSelected}
-              disabled={batchBusy || documents.length === 0}
-              onClick={() => onToggleSelectAll(!allSelected)}
-            >
-              {allSelected ? '取消全选' : '全选'}
-            </button>
-            <small>
-              已选 {selectedCount} 篇，共 {documents.length} 篇
-            </small>
-          </span>
-        ) : (
-          <span className="swan-sidebar-section-copy">
-            <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
-            {sectionSummary && <small>{sectionSummary}</small>}
-          </span>
-        )}
+        <span className="swan-sidebar-section-copy">
+          <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
+          {sectionSummary && <small>{sectionSummary}</small>}
+        </span>
         <span className="swan-sidebar-section-actions">
-          {selectionMode ? (
-            <Tooltip title="退出批量选择">
-              <button
-                type="button"
-                className="swan-sidebar-add"
-                aria-label="退出批量选择"
-                disabled={batchBusy}
-                onClick={onClearSelection}
-              >
-                <X
-                  className="swan-icon-tone-slate"
-                  aria-hidden="true"
-                  size={15}
-                  strokeWidth={1.8}
-                />
-              </button>
-            </Tooltip>
-          ) : (
-            <>
-              {!sectionSummary && !showDocumentTree && (
-                <span className="swan-sidebar-count">
-                  {String(documents.length).padStart(2, '0')}
-                </span>
-              )}
-            </>
+          {!sectionSummary && !showDocumentTree && (
+            <span className="swan-sidebar-count">{String(documents.length).padStart(2, '0')}</span>
           )}
         </span>
       </div>
-
-      {selectionMode && (
-        <div
-          className="swan-sidebar-batch-actions"
-          aria-label="批量文档操作"
-          aria-busy={batchBusy || undefined}
-        >
-          <Dropdown
-            trigger={['click']}
-            placement="bottomLeft"
-            destroyOnHidden
-            disabled={batchBusy || selectedCount === 0}
-            menu={{
-              items: batchMenuItems,
-              onClick: ({ key }) => {
-                if (key === 'favorite') {
-                  onBatchFavorite(selectedIds, !allSelectedFavorite);
-                }
-                if (key === 'export') onBatchExport(selectedIds);
-                if (key === 'delete') onBatchDelete(selectedIds);
-              },
-            }}
-          >
-            <Button
-              className="swan-sidebar-batch-more"
-              type="text"
-              icon={<MoreVertical aria-hidden="true" size={16} strokeWidth={1.8} />}
-              aria-label="所选文档操作"
-              disabled={batchBusy || selectedCount === 0}
-            />
-          </Dropdown>
-          <span className="swan-sidebar-batch-status" aria-live="polite">
-            {batchBusy ? '处理中…' : `已选 ${selectedCount} 项`}
-          </span>
-        </div>
-      )}
 
       <div className={showDocumentTree ? 'swan-sidebar-doc-list is-tree' : 'swan-sidebar-doc-list'}>
         {listLoading && documents.length === 0 ? (

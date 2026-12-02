@@ -22,7 +22,6 @@
       "!dist/static/js/async/document-import.*.mjs",
       "!dist/static/js/async/document-import-parser.*.mjs",
       "!dist/static/js/async/document-attachments.*.mjs",
-      "!dist/static/js/async/batch-export.*.mjs",
       "!dist/static/js/async/docs-page.*.mjs",
       "!dist/static/js/async/document-editor.*.mjs",
       "!dist/static/js/async/document-editor-vendor.*.mjs",
@@ -87,11 +86,6 @@
     "name": "document attachments",
     "path": "dist/static/js/async/document-attachments.*.mjs",
     "limit": "8 kB"
-  },
-  {
-    "name": "batch export",
-    "path": "dist/static/js/async/batch-export.*.mjs",
-    "limit": "2 kB"
   },
   {
     "name": "share route",

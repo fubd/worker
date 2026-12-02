@@ -73,9 +73,6 @@ export interface WorkspaceData {
   listRevision: number;
   loadError: string | null;
 
-  selectionMode: boolean;
-  selectedDocumentIds: Set<PublicId>;
-
   expandedDocumentIds: Set<PublicId>;
   sidebarOpen: boolean;
   searchDraft: string;
@@ -90,7 +87,6 @@ export interface WorkspaceData {
   creatingFolderParentId: PublicId | null;
 
   creating: boolean;
-  batchBusy: boolean;
   moving: boolean;
   deletingDocumentId: PublicId | null;
   purgingId: PublicId | null;
@@ -123,15 +119,6 @@ export interface WorkspaceState extends WorkspaceData {
   loadMoreDocuments: () => Promise<void>;
   loadDocumentChildren: (documentId: PublicId) => Promise<DocumentSummary[]>;
   toggleDocumentExpanded: (documentId: PublicId) => Promise<void>;
-  toggleDocumentSelection: (id: PublicId) => void;
-  toggleSelectAllDocuments: (selected: boolean) => void;
-  toggleSelectionMode: () => void;
-  clearDocumentSelection: () => void;
-  batchMoveDocuments: (ids: PublicId[], folderId: PublicId | null) => Promise<void>;
-  batchFavoriteDocuments: (ids: PublicId[], favorite: boolean) => Promise<void>;
-  batchExportDocuments: (ids: PublicId[]) => Promise<void>;
-  restoreBatchDocuments: (ids: PublicId[]) => Promise<void>;
-  batchDeleteDocuments: (ids: PublicId[]) => Promise<number | null>;
   createCheckpoint: () => Promise<void>;
   restoreVersion: (version: number) => Promise<void>;
   createShareLink: () => Promise<void>;
@@ -183,8 +170,6 @@ export interface StoreHelpers {
     search?: URLSearchParams,
   ) => void;
   loadDocumentChildren: (documentId: PublicId) => Promise<DocumentSummary[]>;
-  prepareBatchOperation: (ids: PublicId[]) => Promise<boolean>;
-  applyBatchDocumentResult: (items: DocumentSummary[], removedIds?: ReadonlySet<PublicId>) => void;
   savePendingForCommandPalette: () => Promise<boolean>;
   updateActiveDocument: (updated: DocumentRecord) => void;
 }

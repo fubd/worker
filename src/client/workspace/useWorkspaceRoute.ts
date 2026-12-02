@@ -62,7 +62,6 @@ export function useWorkspaceRoute() {
   const storeActiveId = useWorkspaceStore((state) => state.activeId);
   const editor = useWorkspaceStore((state) => state.editor);
   const pendingContent = useWorkspaceStore((state) => state.pendingContent);
-  const listRevision = useWorkspaceStore((state) => state.listRevision);
   const documents = useWorkspaceStore((state) => state.documents);
 
   // 地址栏是当前文档的最终事实：前进 / 后退、外部链接进入时以它为准
@@ -151,13 +150,6 @@ export function useWorkspaceRoute() {
     }
     workspaceRuntime.childrenActivity.set(pendingContent.docId, Date.now());
   }, [editor, pendingContent]);
-
-  useEffect(() => {
-    const state = useWorkspaceStore.getState();
-    if (state.selectionMode || state.selectedDocumentIds.size > 0) {
-      state.clearDocumentSelection();
-    }
-  }, [folderScope, searchQuery, view, listRevision]);
 
   useEffect(() => {
     if (workspaceRuntime.searchTimer !== null) return;

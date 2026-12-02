@@ -4,23 +4,19 @@ import { FileDown, FileText, FolderPlus, Plus } from 'lucide-react';
 import type { SaveState } from '../../workspace-utils';
 
 interface SidebarCreateControlProps {
-  canSelect: boolean;
   creating: boolean;
   saveState: SaveState;
   onCreate: () => void;
   onCreateFolder: () => void;
   onImport: () => void;
-  onToggleSelectionMode: () => void;
 }
 
 export function SidebarCreateControl({
-  canSelect,
   creating,
   saveState,
   onCreate,
   onCreateFolder,
   onImport,
-  onToggleSelectionMode,
 }: SidebarCreateControlProps) {
   const busy = creating || saveState === 'conflict';
   const createMenuItems: MenuProps['items'] = [
@@ -62,12 +58,6 @@ export function SidebarCreateControl({
       ),
       disabled: busy,
     },
-    { type: 'divider' },
-    {
-      key: 'select',
-      label: '批量选择',
-      disabled: !canSelect,
-    },
   ];
 
   return (
@@ -82,7 +72,6 @@ export function SidebarCreateControl({
             if (key === 'document') onCreate();
             if (key === 'folder') onCreateFolder();
             if (key === 'import') onImport();
-            if (key === 'select') onToggleSelectionMode();
           },
         }}
       >

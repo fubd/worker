@@ -2,8 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache, loadDocsRouteData, type DocsRouteData } from '../../docs-loader';
-import { sortDocumentSummaries } from '../../document-order';
-import { isPublicId, type PublicId } from '@/shared/ids';
+import { type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
 import { docsRoute, toSummary } from '../document-utils';
 import type {
@@ -59,9 +58,6 @@ export function initialData(
     listRevision: 0,
     loadError: null,
 
-    selectionMode: false,
-    selectedDocumentIds: new Set(),
-
     expandedDocumentIds: new Set(),
     sidebarOpen: false,
     searchDraft: '',
@@ -76,7 +72,6 @@ export function initialData(
     creatingFolderParentId: null,
 
     creating: false,
-    batchBusy: false,
     moving: false,
     deletingDocumentId: null,
     purgingId: null,
@@ -209,59 +204,6 @@ export function createStoreHelpers(
     return items;
   };
 
-  const prepareBatchOperation = async (ids: PublicId[]): Promise<boolean> => {
-    const currentId = get().activeId;
-    if (!currentId || !ids.includes(currentId)) return true;
-    if (get().saveState === 'conflict') {
-      feedback().message.error('请先处理当前文档的保存冲突');
-      return false;
-    }
-    const saved = await get().savePendingChanges();
-    if (!saved) feedback().message.error('当前文档保存失败，请重试后再批量操作');
-    return saved;
-  };
-
-  const applyBatchDocumentResult = (
-    items: DocumentSummary[],
-    removedIds: ReadonlySet<PublicId> = new Set(),
-  ) => {
-    const state = get();
-    const matchesCurrentDocumentList = (document: DocumentSummary) => {
-      if (runtime.route.view === 'favorites') return document.favorite;
-      if (runtime.route.view !== 'documents') return true;
-      const { folderScope } = runtime.route;
-      if (folderScope === 'unfiled') return document.folderId === null;
-      if (isPublicId(folderScope)) return document.folderId === folderScope;
-      return true;
-    };
-    const updates = new Map(items.map((item) => [item.id, item]));
-    const nextDocuments = sortDocumentSummaries(
-      state.documents
-        .filter((document) => !removedIds.has(document.id))
-        .map((document) => updates.get(document.id) ?? document)
-        .filter(matchesCurrentDocumentList),
-      runtime.route.view === 'recent' ? 'activity' : 'edited',
-    );
-    set({ documents: nextDocuments });
-
-    const current = state.activeDocument;
-    if (!current) return;
-    const currentSummary = updates.get(current.id);
-    const currentRemains = nextDocuments.some((document) => document.id === current.id);
-
-    if (currentSummary && currentRemains) {
-      set({ activeDocument: { ...current, ...currentSummary } });
-      return;
-    }
-    if (currentRemains) return;
-
-    const nextActiveId = runtime.route.searchQuery ? null : (nextDocuments[0]?.id ?? null);
-    set({ activeId: nextActiveId, activeDocument: null });
-    const next = new URLSearchParams(runtime.route.searchParams);
-    next.delete('id');
-    runtime.route.navigate(docsRoute(nextActiveId, next), { replace: true });
-  };
-
   const savePendingForCommandPalette = async (): Promise<boolean> => {
     if (get().saveState === 'conflict') {
       feedback().message.error('请先处理当前文档的保存冲突');
@@ -294,8 +236,6 @@ export function createStoreHelpers(
     refreshWorkspace,
     presentCreatedDocument,
     loadDocumentChildren,
-    prepareBatchOperation,
-    applyBatchDocumentResult,
     savePendingForCommandPalette,
     updateActiveDocument,
   };
