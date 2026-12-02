@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, App, Dropdown } from 'antd';
-import {
-  ArrowLeft,
-  Clock3,
-  FileText,
-  Folder,
-  Info,
-  MoreHorizontal,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react';
+import { Alert, App } from 'antd';
+import { ArrowLeft, Clock3, FileText, Folder, Info, RotateCcw, Trash2 } from 'lucide-react';
 import { Link, Navigate, useLoaderData, type LoaderFunction } from 'react-router';
 
 import type { AccountUsage, DocumentSummary } from '@/shared/types';
@@ -318,29 +309,16 @@ function TrashPageContent() {
             <RotateCcw aria-hidden="true" size={14} strokeWidth={1.8} />
             {restoringId === document.id ? '恢复中' : '恢复'}
           </button>
-          <Dropdown
-            placement="bottomRight"
-            trigger={['click']}
-            menu={{
-              items: [
-                {
-                  key: 'delete',
-                  danger: true,
-                  label: '永久删除',
-                  onClick: () => requestPermanentDelete(document),
-                },
-              ],
-            }}
+          <button
+            type="button"
+            className="swan-trash-permanent-delete"
+            aria-label={`永久删除 ${document.title}`}
+            disabled={restoringId !== null || purgingId !== null}
+            onClick={() => requestPermanentDelete(document)}
           >
-            <button
-              type="button"
-              className="swan-trash-more"
-              aria-label={`更多操作 ${document.title}`}
-              disabled={restoringId !== null || purgingId !== null}
-            >
-              <MoreHorizontal aria-hidden="true" size={17} strokeWidth={1.8} />
-            </button>
-          </Dropdown>
+            <Trash2 aria-hidden="true" size={14} strokeWidth={1.8} />
+            {purgingId === document.id ? '删除中' : '永久删除'}
+          </button>
         </div>
       </article>
     ));

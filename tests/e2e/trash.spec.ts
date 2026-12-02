@@ -55,6 +55,8 @@ test('opens the standalone trash page and restores a document', async ({ page })
     hasText: '独立回收站恢复验收',
   });
   await expect(row).toBeVisible();
+  await expect(page.getByRole('button', { name: /更多操作/ })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: '永久删除 独立回收站恢复验收' })).toBeVisible();
   await row.getByRole('button', { name: '恢复', exact: true }).click();
   await expect(page.getByText('文档已恢复')).toBeVisible();
   await expect(row).toHaveCount(0);
@@ -77,10 +79,12 @@ test('filters trash documents and keeps the mobile layout usable', async ({ page
   ).toBeVisible();
 
   const restore = await page.getByRole('button', { name: '恢复', exact: true }).boundingBox();
-  const more = await page.getByRole('button', { name: '更多操作 移动端回收站验收' }).boundingBox();
+  const permanentDelete = await page
+    .getByRole('button', { name: '永久删除 移动端回收站验收' })
+    .boundingBox();
   const back = await page.getByRole('link', { name: '返回文档' }).boundingBox();
   expect(restore?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(more?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(permanentDelete?.height ?? 0).toBeGreaterThanOrEqual(44);
   expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
   expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
