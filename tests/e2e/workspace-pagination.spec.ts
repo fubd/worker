@@ -70,24 +70,22 @@ test('enforces document creation limits for a single account', async ({ browser 
   await isolateClient(page);
   await registerByApi(page);
 
-  for (let index = 0; index < 60; index += 1) {
-    const response = await context.request.post('/api/documents', {
-      data: { title: `限流文档 ${index + 1}`, folderId: null },
-    });
-    expect(response.status()).toBe(201);
+  for (let start = 0; start < 60; start += 10) {
+    await Promise.all(
+      Array.from({ length: 10 }, async (_, offset) => {
+        const response = await context.request.post('/api/documents', {
+          data: { title: `限流文档 ${start + offset + 1}`, folderId: null },
+        });
+        expect(response.status()).toBe(201);
+      }),
+    );
   }
 
-  // Cloudflare 边缘限流计数在多个节点间是最终一致的，达到阈值后可能短暂
-  // 放行少量请求。这里验证限流会在合理窗口内生效，而不是要求第 61 次必中。
-  let rateLimitedStatus = 0;
-  for (let index = 0; index < 10; index += 1) {
-    const response = await context.request.post('/api/documents', {
-      data: { title: `超过创建频率 ${index + 1}`, folderId: null },
-    });
-    rateLimitedStatus = response.status();
-    if (rateLimitedStatus === 429) break;
-    expect(rateLimitedStatus).toBe(201);
-  }
-  expect(rateLimitedStatus).toBe(429);
+  // 本地与 CI 明确走 D1 限流，因此第 61 次请求必须确定性返回 429。
+  const rateLimited = await context.request.post('/api/documents', {
+    data: { title: '超过创建频率', folderId: null },
+  });
+  expect(rateLimited.status()).toBe(429);
+  expect(Number(rateLimited.headers()['retry-after'])).toBeGreaterThan(0);
   await context.close();
 });

@@ -110,7 +110,9 @@ function createRateLimitMiddleware(
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const edgeAllowed = await limitAtEdge(
-      bindingName ? (c.env[bindingName] as RateLimiterBinding | undefined) : undefined,
+      bindingName && c.env.ENVIRONMENT === 'production'
+        ? (c.env[bindingName] as RateLimiterBinding | undefined)
+        : undefined,
       `user:${c.get('user').id}`,
     );
     if (edgeAllowed === false) {
@@ -144,7 +146,9 @@ function createPublicRateLimitMiddleware(
   return async (c, next) => {
     const clientIp = clientIpFromHeaders(c.req.raw.headers);
     const edgeAllowed = await limitAtEdge(
-      bindingName ? (c.env[bindingName] as RateLimiterBinding | undefined) : undefined,
+      bindingName && c.env.ENVIRONMENT === 'production'
+        ? (c.env[bindingName] as RateLimiterBinding | undefined)
+        : undefined,
       `ip:${clientIp}`,
     );
     if (edgeAllowed === false) {

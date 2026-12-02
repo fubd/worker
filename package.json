@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --parallel dev:api dev:web",
-    "dev:api": "wrangler dev",
+    "dev:api": "wrangler dev --var ENVIRONMENT:development",
     "dev:web": "rsbuild dev --environment web",
     "dev:home": "bun scripts/dev-home.ts",
     "dev:preview": "bun scripts/dev-preview.ts",
@@ -18,7 +18,7 @@
     "perf:budget": "size-limit",
     "perf:lighthouse": "bun node_modules/@lhci/cli/src/cli.js autorun",
     "perf:check": "bun run perf:budget && bun run perf:lighthouse",
-    "preview": "bun run build && wrangler dev",
+    "preview": "bun run build && wrangler dev --var ENVIRONMENT:development",
     "deploy": "bun run build && wrangler deploy",
     "check": "bun check",
     "test": "bun test tests/unit",
