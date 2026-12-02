@@ -116,6 +116,114 @@ test('switches between document views without waiting for workspace requests', a
   expect(workspaceRequests).toBe(0);
 });
 
+test('does not reload the active document when its view is clicked repeatedly', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const documents: Array<{ id: string; title: string }> = [];
+  for (const title of ['视图点击一', '视图点击二']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    const document = (await response.json()) as { id: string; title: string };
+    documents.push(document);
+    const favoriteResponse = await page
+      .context()
+      .request.patch(`/api/documents/${document.id}/favorite`, { data: { favorite: true } });
+    expect(favoriteResponse.status()).toBe(200);
+  }
+
+  let workspaceRequests = 0;
+  let documentRequests = 0;
+  await page.route('**/api/workspace?*', async (route) => {
+    workspaceRequests += 1;
+    await route.continue();
+  });
+  await page.route(/\/api\/documents\/[A-Za-z0-9]+(?:\?.*)?$/, async (route) => {
+    documentRequests += 1;
+    await route.continue();
+  });
+
+  const assertActiveViewStaysPut = async (linkName: string, path: string) => {
+    await page.goto(path);
+    const activeLink = page.getByRole('link', { name: linkName });
+    await expect(activeLink).toHaveClass(/is-selected/);
+    const selectedTitle = await page
+      .locator('.swan-sidebar-doc.is-selected .swan-sidebar-doc-title')
+      .textContent();
+    expect(selectedTitle).toBeTruthy();
+    await expect(page.getByRole('heading', { name: selectedTitle! })).toBeVisible();
+    const urlBeforeClicks = page.url();
+    const workspaceBeforeClicks = workspaceRequests;
+    const documentsBeforeClicks = documentRequests;
+
+    for (let index = 0; index < 3; index += 1) {
+      await activeLink.click();
+    }
+    await page.waitForTimeout(200);
+
+    await expect(page).toHaveURL(urlBeforeClicks);
+    await expect(page.getByRole('heading', { name: selectedTitle! })).toBeVisible();
+    await expect(activeLink).toHaveClass(/is-selected/);
+    await expect(page.locator('.swan-workspace-is-loading')).toHaveCount(0);
+    expect(workspaceRequests).toBe(workspaceBeforeClicks);
+    expect(documentRequests).toBe(documentsBeforeClicks);
+  };
+
+  await assertActiveViewStaysPut('全部文档', `/docs/${documents[1].id}`);
+  await assertActiveViewStaysPut('最近浏览', '/docs?view=recent');
+  await assertActiveViewStaysPut('收藏', '/docs?view=favorites');
+});
+
+test('keeps recent and favorite views selected when opening a document from their lists', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const documents: Array<{ id: string; title: string }> = [];
+  for (const title of ['保留视图一', '保留视图二']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    const document = (await response.json()) as { id: string; title: string };
+    documents.push(document);
+    const favoriteResponse = await page
+      .context()
+      .request.patch(`/api/documents/${document.id}/favorite`, { data: { favorite: true } });
+    expect(favoriteResponse.status()).toBe(200);
+  }
+
+  for (const document of documents) {
+    await page.goto(`/docs/${document.id}`);
+    await expect(page.getByRole('heading', { name: document.title })).toBeVisible();
+  }
+
+  const recentLink = page.getByRole('link', { name: '最近浏览' });
+  await page.goto('/docs?view=recent');
+  await expect(recentLink).toHaveClass(/is-selected/);
+  const recentRows = page.locator('.swan-sidebar-doc-list .swan-sidebar-doc');
+  await expect(recentRows).toHaveCount(2);
+  await recentRows.filter({ hasText: documents[0].title }).click();
+  await expect(page).toHaveURL(new RegExp(`/docs/${documents[0].id}\\?view=recent$`));
+  await expect(recentLink).toHaveClass(/is-selected/);
+  await expect(recentRows.filter({ hasText: documents[0].title })).toHaveClass(/is-selected/);
+
+  const favoritesLink = page.getByRole('link', { name: '收藏' });
+  await page.goto('/docs?view=favorites');
+  await expect(favoritesLink).toHaveClass(/is-selected/);
+  const favoriteRows = page.locator('.swan-sidebar-doc-list .swan-sidebar-doc');
+  await expect(favoriteRows).toHaveCount(2);
+  await favoriteRows.filter({ hasText: documents[0].title }).click();
+  await expect(page).toHaveURL(new RegExp(`/docs/${documents[0].id}\\?view=favorites$`));
+  await expect(favoritesLink).toHaveClass(/is-selected/);
+  await expect(favoriteRows.filter({ hasText: documents[0].title })).toHaveClass(/is-selected/);
+});
+
 test('moves documents between folders and document parents', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

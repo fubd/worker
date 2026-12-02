@@ -176,7 +176,9 @@ export function createDocumentsSlice(
         loadingDocumentId: id,
         selectingDocument: true,
       });
-      runtime.route.navigate(docsRoute(id, searchParamsWithoutList()), { replace: true });
+      const next = searchParamsWithoutList();
+      if (runtime.route.view !== 'documents') next.set('view', runtime.route.view);
+      runtime.route.navigate(docsRoute(id, next), { replace: true });
 
       try {
         await get().loadActiveDocument(id);

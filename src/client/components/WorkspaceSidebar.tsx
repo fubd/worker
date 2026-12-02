@@ -1,4 +1,8 @@
-import { useState, type DragEvent as ReactDragEvent } from 'react';
+import {
+  useState,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { type MenuProps } from 'antd';
 import {
   Clock3,
@@ -183,9 +187,16 @@ export function WorkspaceSidebar({
     setDraggingItem(null);
     setDropTargetId(null);
   };
-  const prefetchView = (to: string) => {
+  const isViewActive = (target: DocumentView) =>
+    view === target && folderScope === 'all' && !hasSearch;
+  const prefetchView = (target: DocumentView, to: string) => {
+    if (isViewActive(target)) return;
     if (window.location.pathname + window.location.search === to) return;
     viewPrefetcher.load(to);
+  };
+  const handleViewClick = (event: ReactMouseEvent<HTMLAnchorElement>, target: DocumentView) => {
+    onNavigate();
+    if (isViewActive(target)) event.preventDefault();
   };
 
   const finishDrop = (event: ReactDragEvent<HTMLElement>, parentId: PublicId | null) => {
@@ -503,10 +514,10 @@ export function WorkspaceSidebar({
           className={view === 'documents' && folderScope === 'all' ? 'is-selected' : undefined}
           to="/docs"
           replace
-          onClick={onNavigate}
-          onMouseEnter={() => prefetchView('/docs')}
-          onTouchStart={() => prefetchView('/docs')}
-          onFocus={() => prefetchView('/docs')}
+          onClick={(event) => handleViewClick(event, 'documents')}
+          onMouseEnter={() => prefetchView('documents', '/docs')}
+          onTouchStart={() => prefetchView('documents', '/docs')}
+          onFocus={() => prefetchView('documents', '/docs')}
         >
           <FileText
             className="swan-nav-icon is-documents"
@@ -520,10 +531,10 @@ export function WorkspaceSidebar({
           className={view === 'recent' ? 'is-selected' : undefined}
           to="/docs?view=recent"
           replace
-          onClick={onNavigate}
-          onMouseEnter={() => prefetchView('/docs?view=recent')}
-          onTouchStart={() => prefetchView('/docs?view=recent')}
-          onFocus={() => prefetchView('/docs?view=recent')}
+          onClick={(event) => handleViewClick(event, 'recent')}
+          onMouseEnter={() => prefetchView('recent', '/docs?view=recent')}
+          onTouchStart={() => prefetchView('recent', '/docs?view=recent')}
+          onFocus={() => prefetchView('recent', '/docs?view=recent')}
         >
           <Clock3
             className="swan-nav-icon is-recent"
@@ -537,10 +548,10 @@ export function WorkspaceSidebar({
           className={view === 'favorites' ? 'is-selected' : undefined}
           to="/docs?view=favorites"
           replace
-          onClick={onNavigate}
-          onMouseEnter={() => prefetchView('/docs?view=favorites')}
-          onTouchStart={() => prefetchView('/docs?view=favorites')}
-          onFocus={() => prefetchView('/docs?view=favorites')}
+          onClick={(event) => handleViewClick(event, 'favorites')}
+          onMouseEnter={() => prefetchView('favorites', '/docs?view=favorites')}
+          onTouchStart={() => prefetchView('favorites', '/docs?view=favorites')}
+          onFocus={() => prefetchView('favorites', '/docs?view=favorites')}
         >
           <Star
             className="swan-nav-icon is-favorites"
