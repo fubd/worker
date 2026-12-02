@@ -34,35 +34,55 @@ jobs:
           # [skip-e2e] 校验需要用 github.event.before 做 diff，浅克隆拿不到该提交
           fetch-depth: 0
 
-      # 显式逃生口：提交信息包含 [skip-e2e] 时跳过 E2E，但仅当本次推送的变更
-      # 全部是文档/测试/CI 配置；否则直接失败，避免误跳过集成门禁。
-      - name: Evaluate E2E skip
-        id: e2e-skip
+      # 显式逃生口仍保留；其余推送按变更风险选择 Smoke 或完整 E2E。
+      # 高风险代码直接推 main 时先跑完整回归，再部署。
+      - name: Classify E2E scope
+        id: e2e-scope
         shell: bash
         run: |
           set -euo pipefail
           message="$(git log -1 --pretty=%B)"
           # 必须单独成行，避免提交说明里提到这个词就误触发
           if ! printf '%s\n' "$message" | grep -qxF '[skip-e2e]'; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            :
+          else
+            base="${{ github.event.before }}"
+            if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "::warning::[skip-e2e] 无法确定基线提交，仍执行完整 E2E"
+            else
+              files="$(git diff --name-only "$base" HEAD)"
+              disallowed="$(printf '%s\n' "$files" | grep -Ev '^(docs/|tests/|\.github/|.*\.md$)' || true)"
+              if [[ -n "$disallowed" ]]; then
+                echo "::error::[skip-e2e] 未生效：本次推送包含非文档/测试/CI 文件："
+                printf '%s\n' "$disallowed"
+                exit 1
+              fi
+              echo "scope=skip" >> "$GITHUB_OUTPUT"
+              echo "::notice::[skip-e2e] 生效：本次推送仅含文档/测试/CI 变更"
+              exit 0
+            fi
           fi
+
           base="${{ github.event.before }}"
           if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::[skip-e2e] 无法确定基线提交，仍执行 E2E"
+            echo "scope=full" >> "$GITHUB_OUTPUT"
+            echo "::warning::无法确定变更基线，使用完整 E2E"
             exit 0
           fi
-          files="$(git diff --name-only "$base" HEAD)"
-          disallowed="$(printf '%s\n' "$files" | grep -Ev '^(docs/|tests/|\.github/|.*\.md$)' || true)"
-          if [[ -n "$disallowed" ]]; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "::error::[skip-e2e] 未生效：本次推送包含非文档/测试/CI 文件："
-            printf '%s\n' "$disallowed"
-            exit 1
+
+          files=()
+          while IFS= read -r -d '' file; do
+            files+=("$file")
+          done < <(git diff --name-only -z "$base" HEAD)
+
+          classification="$(bun scripts/classify-test-scope.ts "${files[@]}")"
+          if [[ "$classification" == "full_e2e=true" ]]; then
+            echo "scope=full" >> "$GITHUB_OUTPUT"
+            echo "::notice::本次变更需要完整 E2E"
+          else
+            echo "scope=smoke" >> "$GITHUB_OUTPUT"
+            echo "::notice::本次变更使用 Smoke E2E"
           fi
-          echo "skip=true" >> "$GITHUB_OUTPUT"
-          echo "::notice::[skip-e2e] 生效：本次推送仅含文档/测试/CI 变更"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -88,8 +108,14 @@ jobs:
         run: bun run build
 
       - name: Smoke E2E
-        if: ${{ steps.e2e-skip.outputs.skip != 'true' }}
+        if: ${{ steps.e2e-scope.outputs.scope == 'smoke' }}
         run: bun run test:e2e
+        env:
+          RUN_FULL_STATIC_BUILD: '1'
+
+      - name: Full E2E
+        if: ${{ steps.e2e-scope.outputs.scope == 'full' }}
+        run: bun run test:e2e:full
         env:
           RUN_FULL_STATIC_BUILD: '1'
 

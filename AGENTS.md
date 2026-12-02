@@ -87,7 +87,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 ## 提交与部署
 
 - 提交说明用简体中文，格式 `type: 一句话`（`fix:`、`feat:`、`refactor:`、`test:`、`chore:`、`perf:`）。修复类提交要写清原因和复现方式。
-- 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → E2E → 体积预算 → D1 迁移 → Worker 部署 → Vercel 部署 → 可用性探测。任何一步失败都不会部署。
+- 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → 按变更风险选择 Smoke/完整 E2E → 体积预算 → D1 迁移 → Worker 部署 → Vercel 部署 → 可用性探测。任何一步失败都不会部署。
 - 纯文档提交（`**/*.md`、`docs/**`）不触发 Deploy；确需在 CI 跳过 E2E 时，在提交信息里单独一行写 `[skip-e2e]`（整行匹配，正文提到该词不会触发），CI 会校验本次推送只含文档/测试/CI 文件，否则直接失败。
 - 本机若全局配置了 `hooksPath`，仓库自带的提交检查不会触发，提交前手动跑 `fmt:check`、`check`、`test`。
 - 不要提交 `.dev.vars`、密钥或一次性分析文档。新增迁移文件按编号追加，不改已有迁移。
