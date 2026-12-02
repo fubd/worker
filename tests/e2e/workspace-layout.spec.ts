@@ -23,6 +23,13 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
   expect(collapsedMainX).toBeLessThan(72);
+  const avatar = page.locator('.swan-sidebar-user-avatar');
+  await expect
+    .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
+    .toBe('0px');
+  await expect
+    .poll(() => avatar.evaluate((element) => getComputedStyle(element).boxShadow))
+    .toBe('none');
 
   await sidebar.hover();
   const expandButton = page.getByRole('button', { name: '固定展开侧栏' });
@@ -33,6 +40,9 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expandButton.click();
   await expect(workspace).not.toHaveClass(/is-sidebar-collapsed/);
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeGreaterThan(248);
+  await expect
+    .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
+    .toBe('2px');
 
   const resizer = page.getByRole('separator', { name: '调整侧栏宽度' });
   await resizer.focus();

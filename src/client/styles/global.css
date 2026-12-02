@@ -94,6 +94,9 @@ input {
   align-items: center;
   gap: 11px;
   padding: 0 8px;
+  transition:
+    gap 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swan-sidebar-brand-mark {
@@ -109,8 +112,18 @@ input {
 .swan-sidebar-brand-copy {
   display: flex;
   min-width: 0;
+  max-width: 220px;
   flex-direction: column;
+  overflow: hidden;
   line-height: 1.15;
+  opacity: 1;
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease 70ms,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear;
 }
 
 .swan-sidebar-brand-copy strong {
@@ -142,7 +155,11 @@ input {
   transition:
     border-color 0.18s ease,
     background-color 0.18s ease,
-    box-shadow 0.18s ease;
+    box-shadow 0.18s ease,
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swan-sidebar-search > svg {
@@ -205,6 +222,9 @@ input {
   display: grid;
   margin-top: 18px;
   gap: 3px;
+  transition:
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swan-sidebar-nav a {
@@ -220,7 +240,26 @@ input {
   text-decoration: none;
   transition:
     background-color 0.18s ease,
-    color 0.18s ease;
+    color 0.18s ease,
+    gap 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.swan-sidebar-nav a span {
+  display: block;
+  max-width: 120px;
+  overflow: hidden;
+  opacity: 1;
+  text-overflow: clip;
+  transform: translateX(0);
+  visibility: visible;
+  white-space: nowrap;
+  transition:
+    max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease 60ms,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear;
 }
 
 .swan-sidebar-nav a:hover {
@@ -386,9 +425,14 @@ input {
   padding: 0 2px 8px;
   flex: 1;
   overflow-y: auto;
+  opacity: 1;
+  visibility: visible;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(92, 102, 112, 0.18) transparent;
+  transition:
+    opacity 140ms ease 50ms,
+    visibility 0s linear;
 }
 
 .swan-sidebar-scroll > .swan-sidebar-section-head {
@@ -466,7 +510,9 @@ input {
   margin: 8px 0 0;
   transition:
     background-color 0.16s ease,
-    color 0.16s ease;
+    color 0.16s ease,
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swan-sidebar-create-control + .swan-sidebar-nav {
@@ -495,7 +541,24 @@ input {
   transition:
     background-color 0.18s ease,
     color 0.18s ease,
-    box-shadow 0.18s ease;
+    box-shadow 0.18s ease,
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    min-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    gap 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.swan-sidebar-create-label {
+  display: inline-block;
+  max-width: 80px;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0);
+  white-space: nowrap;
+  transition:
+    max-width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease 50ms,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swan-sidebar-create-main:hover {
@@ -1252,7 +1315,9 @@ input {
     transform 180ms ease,
     box-shadow 180ms ease,
     border-color 180ms ease,
-    background 180ms ease;
+    background 180ms ease,
+    gap 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .swan-sidebar-user::before,
@@ -1355,14 +1420,27 @@ input {
     0 0 0 1px rgba(96, 104, 116, 0.08),
     0 6px 16px rgba(24, 32, 42, 0.16),
     inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .swan-sidebar-user-copy {
   display: flex;
   min-width: 0;
+  max-width: 200px;
   flex: 1;
   flex-direction: column;
+  overflow: hidden;
   line-height: 1.15;
+  opacity: 1;
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease 60ms,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear;
 }
 
 .swan-sidebar-user-copy strong,
@@ -1396,7 +1474,10 @@ input {
   box-shadow: inset 0 0 0 1px transparent;
   transition:
     background-color 160ms ease,
-    box-shadow 160ms ease;
+    box-shadow 160ms ease,
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease,
+    visibility 0s linear;
 }
 
 .swan-sidebar-user-action:hover,
@@ -4593,15 +4674,27 @@ input {
 }
 
 @media (min-width: 861px) {
+  .swan-workspace {
+    transition: grid-template-columns 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .swan-workspace:not(.is-sidebar-collapsed) {
+    transition-duration: 300ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .swan-workspace:has(.swan-sidebar-resizer:active) {
+    transition: none;
+  }
+
   .swan-workspace.is-sidebar-collapsed {
     grid-template-columns: 68px minmax(0, 1fr);
   }
 
   .swan-sidebar {
     transition:
-      width 0.2s ease,
-      padding 0.2s ease,
-      box-shadow 0.2s ease;
+      padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .swan-sidebar-layout-toggle {
@@ -4682,18 +4775,26 @@ input {
   }
 
   .swan-sidebar.is-collapsed {
-    width: 68px;
     padding: 18px 8px 14px;
     box-shadow: 5px 0 18px rgba(31, 42, 53, 0.05);
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-brand {
     justify-content: center;
+    gap: 0;
     padding: 0;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-brand-copy {
-    display: none;
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-6px);
+    visibility: hidden;
+    transition:
+      max-width 200ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 100ms ease,
+      transform 200ms cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0s linear 200ms;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-search {
@@ -4702,6 +4803,7 @@ input {
     margin: 18px auto 0;
     grid-template-columns: 1fr;
     place-items: center;
+    padding: 0;
     border: 1px solid rgba(31, 42, 53, 0.08);
     background: rgba(255, 255, 255, 0.56);
   }
@@ -4722,7 +4824,12 @@ input {
     min-height: 42px;
     gap: 0;
     padding: 0;
-    font-size: 0;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-create-label {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-5px);
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-nav {
@@ -4733,14 +4840,29 @@ input {
   .swan-sidebar.is-collapsed .swan-sidebar-nav a {
     height: 42px;
     justify-content: center;
+    gap: 0;
     padding: 0;
   }
 
-  .swan-sidebar.is-collapsed .swan-sidebar-nav a span,
-  .swan-sidebar.is-collapsed .swan-sidebar-scroll,
-  .swan-sidebar.is-collapsed .swan-sidebar-user-copy,
-  .swan-sidebar.is-collapsed .swan-sidebar-user-action {
-    display: none;
+  .swan-sidebar.is-collapsed .swan-sidebar-nav a span {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-5px);
+    visibility: hidden;
+    transition:
+      max-width 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 90ms ease,
+      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0s linear 180ms;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-scroll {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 90ms ease,
+      visibility 0s linear 90ms;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-footer {
@@ -4753,7 +4875,54 @@ input {
     width: 44px;
     min-height: 44px;
     justify-content: center;
+    gap: 0;
     padding: 5px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-user::before,
+  .swan-sidebar.is-collapsed .swan-sidebar-user::after {
+    opacity: 0;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-user-avatar.ant-avatar {
+    border: 0;
+    box-shadow: none;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-user-copy {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-5px);
+    visibility: hidden;
+    transition:
+      max-width 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 90ms ease,
+      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0s linear 180ms;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-user-action {
+    width: 0;
+    flex-basis: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      width 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 90ms ease,
+      visibility 0s linear 180ms;
+  }
+
+  .swan-sidebar.is-collapsed .swan-sidebar-user:hover,
+  .swan-sidebar.is-collapsed .swan-sidebar-user:focus-visible,
+  .swan-sidebar.is-collapsed .swan-sidebar-user.is-open {
+    background: rgba(255, 255, 255, 0.58);
+    box-shadow: 0 4px 12px rgba(24, 32, 42, 0.08);
   }
 }
 
