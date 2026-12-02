@@ -5,7 +5,7 @@ import { isolateClient, registerByApi } from './workspace-helpers';
 test('WebKit covers the public entry, editor save and reload @webkit @smoke', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /让文字/ })).toBeVisible();
-  await expect(page.locator('.swan-home-actions').getByRole('link')).toBeVisible();
+  await expect(page.locator('[data-swan-public-home="primary"]')).toBeVisible();
 
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: '回到你的文字' })).toBeVisible();
