@@ -4,6 +4,7 @@ import type { StoreContext } from './types';
 import { EMPTY_CONTENT, EDITOR_MODE_STORAGE_KEY } from './context';
 import { docsRoute, isUnauthorized, errorMessage } from '../document-utils';
 import { api } from '../../api/client';
+import { invalidateDocsRouteCache } from '../../docs-loader';
 import { isPublicId } from '@/shared/ids';
 
 import type { DocumentRecord } from '@/shared/types';
@@ -135,6 +136,7 @@ export function createDocumentsSlice(
             return null;
           }
           get().applyDocument(document, requestId);
+          if (runtime.route.view !== 'recent') invalidateDocsRouteCache('recent');
           return document;
         })
         .catch((error: unknown) => {

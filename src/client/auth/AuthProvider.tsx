@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { api, ApiError } from '../api/client';
+import { invalidateDocsRouteCache } from '../docs-loader';
 import { syncHomeSession } from '../public-shell';
 import type { AuthSessionResponse, AuthUser } from '@/shared/types';
 import { setWorkspaceSessionUserId } from './workspace-session';
@@ -98,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       setWorkspaceSessionUserId(null);
+      invalidateDocsRouteCache();
       setUser(null);
       setStatus('unauthenticated');
     }
@@ -106,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const markUnauthenticated = useCallback(() => {
     session.current = null;
     setWorkspaceSessionUserId(null);
+    invalidateDocsRouteCache();
     setUser(null);
     setStatus('unauthenticated');
   }, []);

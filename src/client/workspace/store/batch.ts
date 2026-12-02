@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import type { StoreContext } from './types';
 
 import { api } from '../../api/client';
+import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../document-utils';
 import type { WorkspaceState } from './types';
 
@@ -96,6 +97,7 @@ export function createBatchSlice(
       try {
         if (!(await prepareBatchOperation(ids))) return;
         const result = await api.batchDocuments({ ids, action: 'favorite', favorite });
+        invalidateDocsRouteCache();
         applyBatchDocumentResult(result.items);
         get().clearDocumentSelection();
         feedback().message.success(
@@ -203,6 +205,7 @@ export function createBatchSlice(
       const latest = get().activeDocument;
       if (!latest) throw new Error('没有打开的文档');
       const restored = await api.restoreDocumentVersion(latest.id, version, latest.version);
+      invalidateDocsRouteCache();
       if (get().activeId === restored.id) {
         set({
           activeDocument: restored,

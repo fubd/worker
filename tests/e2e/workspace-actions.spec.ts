@@ -65,6 +65,59 @@ test('keeps the create entry available in recent and favorites views', async ({ 
   }
 });
 
+test('switches between document views without waiting for workspace requests', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  for (const title of ['快速切换一', '快速切换二', '快速切换三']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  await page.goto('/docs');
+  await expect(page.locator('.swan-sidebar-root-documents .swan-sidebar-doc')).toHaveCount(3);
+
+  const recentLink = page.getByRole('link', { name: '最近浏览' });
+  const favoritesLink = page.getByRole('link', { name: '收藏' });
+  const recentPrefetch = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/workspace' &&
+      new URL(response.url()).searchParams.get('recent') === '1',
+  );
+  await recentLink.hover();
+  await recentPrefetch;
+  const favoritesPrefetch = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/workspace' &&
+      new URL(response.url()).searchParams.get('favorite') === '1',
+  );
+  await favoritesLink.hover();
+  await favoritesPrefetch;
+
+  let workspaceRequests = 0;
+  await page.route('**/api/workspace?*', async (route) => {
+    workspaceRequests += 1;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+
+  const allDocumentsLink = page.getByRole('link', { name: '全部文档' });
+  const startedAt = Date.now();
+  for (let round = 0; round < 3; round += 1) {
+    await allDocumentsLink.click({ noWaitAfter: true });
+    await recentLink.click({ noWaitAfter: true });
+    await favoritesLink.click({ noWaitAfter: true });
+  }
+
+  await expect(page).toHaveURL(/view=favorites/);
+  await expect(favoritesLink).toHaveClass(/is-selected/);
+  await expect(page.locator('.swan-workspace-is-loading')).toHaveCount(0);
+  expect(Date.now() - startedAt).toBeLessThan(1500);
+  expect(workspaceRequests).toBe(0);
+});
+
 test('moves documents between folders and document parents', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useFetcher } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
 import { isPublicId, type PublicId } from '@/shared/ids';
@@ -162,6 +162,7 @@ export function WorkspaceSidebar({
 
   const linkedProviders = user.linkedProviders;
   const hasSearch = searchValue.trim().length > 0;
+  const viewPrefetcher = useFetcher();
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const { expandedFolderIds, setExpandedFolderIds, setFolderExpanded } = useSidebarFolders({
@@ -181,6 +182,10 @@ export function WorkspaceSidebar({
   const resetDrag = () => {
     setDraggingItem(null);
     setDropTargetId(null);
+  };
+  const prefetchView = (to: string) => {
+    if (window.location.pathname + window.location.search === to) return;
+    viewPrefetcher.load(to);
   };
 
   const finishDrop = (event: ReactDragEvent<HTMLElement>, parentId: PublicId | null) => {
@@ -499,6 +504,9 @@ export function WorkspaceSidebar({
           to="/docs"
           replace
           onClick={onNavigate}
+          onMouseEnter={() => prefetchView('/docs')}
+          onTouchStart={() => prefetchView('/docs')}
+          onFocus={() => prefetchView('/docs')}
         >
           <FileText
             className="swan-nav-icon is-documents"
@@ -513,6 +521,9 @@ export function WorkspaceSidebar({
           to="/docs?view=recent"
           replace
           onClick={onNavigate}
+          onMouseEnter={() => prefetchView('/docs?view=recent')}
+          onTouchStart={() => prefetchView('/docs?view=recent')}
+          onFocus={() => prefetchView('/docs?view=recent')}
         >
           <Clock3
             className="swan-nav-icon is-recent"
@@ -527,6 +538,9 @@ export function WorkspaceSidebar({
           to="/docs?view=favorites"
           replace
           onClick={onNavigate}
+          onMouseEnter={() => prefetchView('/docs?view=favorites')}
+          onTouchStart={() => prefetchView('/docs?view=favorites')}
+          onFocus={() => prefetchView('/docs?view=favorites')}
         >
           <Star
             className="swan-nav-icon is-favorites"

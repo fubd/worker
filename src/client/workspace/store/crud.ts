@@ -2,6 +2,7 @@ import type { StoreContext } from './types';
 
 import { docsRoute, isUnauthorized, errorMessage, toSummary } from '../document-utils';
 import { api } from '../../api/client';
+import { invalidateDocsRouteCache } from '../../docs-loader';
 import type { WorkspaceState } from './types';
 
 export function createCrudSlice(
@@ -264,6 +265,7 @@ export function createCrudSlice(
     toggleFavorite: async (document) => {
       try {
         const updated = await api.setDocumentFavorite(document.id, !document.favorite);
+        invalidateDocsRouteCache();
         if (get().activeDocument?.id === updated.id) set({ activeDocument: updated });
         if (runtime.route.view === 'favorites' && !updated.favorite) {
           set((state) => ({
@@ -287,6 +289,7 @@ export function createCrudSlice(
     togglePinned: async (document) => {
       try {
         const updated = await api.setDocumentPinned(document.id, !document.pinned);
+        invalidateDocsRouteCache();
         updateActiveDocument(updated);
         feedback().message.success(updated.pinned ? '文档已置顶' : '已取消置顶');
       } catch (error) {

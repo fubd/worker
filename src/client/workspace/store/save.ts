@@ -4,6 +4,7 @@ import type { StoreContext } from './types';
 import { api } from '../../api/client';
 import { errorMessage, isUnauthorized } from '../document-utils';
 import { ApiError } from '../../api/client';
+import { invalidateDocsRouteCache } from '../../docs-loader';
 import type { WorkspaceState } from './types';
 
 export function createSaveSlice(
@@ -70,6 +71,7 @@ export function createSaveSlice(
             contentText: savedContentText,
           });
 
+          invalidateDocsRouteCache();
           patchDocumentSummaries(updated);
 
           if (get().activeId === document.id) {
@@ -155,6 +157,7 @@ export function createSaveSlice(
     },
 
     changeTitle: (value) => {
+      invalidateDocsRouteCache();
       const current = get().activeDocument;
       const title = value.trim() || '无标题文档';
       set((state) => ({

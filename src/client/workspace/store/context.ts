@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 
 import { api } from '../../api/client';
-import { loadDocsRouteData, type DocsRouteData } from '../../docs-loader';
+import { invalidateDocsRouteCache, loadDocsRouteData, type DocsRouteData } from '../../docs-loader';
 import { sortDocumentSummaries } from '../../document-order';
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
@@ -143,6 +143,7 @@ export function createStoreHelpers(
   };
 
   const refreshWorkspace = async () => {
+    invalidateDocsRouteCache();
     const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
     const data = await loadDocsRouteData(
       new Request(new URL(`/docs/${get().activeId ?? ''}`, origin)),
@@ -167,6 +168,7 @@ export function createStoreHelpers(
     autoFocusTitle: boolean,
     search: URLSearchParams = searchParamsWithoutList(),
   ) => {
+    invalidateDocsRouteCache();
     set({
       hydratedDocument: { id: document.id, data: document },
       activeDocument: document,

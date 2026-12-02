@@ -9,7 +9,12 @@ import { DocumentLoading, SidebarListSkeleton } from '../components/LoadingSkele
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { WorkspaceTopbar } from '../components/WorkspaceTopbar';
 import { getWorkspaceSessionUserId } from '../auth/workspace-session';
-import { emptyDocsRouteData, loadDocsRouteData, type DocsRouteData } from '../docs-loader';
+import {
+  emptyDocsRouteData,
+  loadDocsRouteData,
+  primeDocsRouteCache,
+  type DocsRouteData,
+} from '../docs-loader';
 import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 import { parseFolderScope, parsePublicId } from '../workspace/document-utils';
@@ -105,12 +110,15 @@ export const loader: HydratingLoader = async ({ request }) => {
   if (typeof window === 'undefined') return emptyDocsRouteData(request);
 
   const snapshot = workspaceSnapshot(request);
-  if (snapshot) return snapshot;
+  if (snapshot) {
+    primeDocsRouteCache(request, snapshot);
+    return snapshot;
+  }
 
   void loadDocsEditorRuntime().catch((error: unknown) => {
     console.error('[docs] editor runtime preload failed', error);
   });
-  return loadDocsRouteData(request);
+  return loadDocsRouteData(request, { cache: true });
 };
 loader.hydrate = true;
 
