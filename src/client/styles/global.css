@@ -3777,8 +3777,7 @@ input {
 .swan-trash-header-main,
 .swan-trash-header-actions,
 .swan-trash-brand,
-.swan-trash-breadcrumb,
-.swan-trash-back {
+.swan-trash-breadcrumb {
   display: flex;
   align-items: center;
 }
@@ -3831,29 +3830,6 @@ input {
   gap: 10px;
 }
 
-.swan-trash-back {
-  min-height: 38px;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid rgba(31, 42, 53, 0.1);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.78);
-  color: var(--swan-text-soft);
-  font-size: 11px;
-  font-weight: 620;
-  text-decoration: none;
-  transition:
-    border-color 0.18s ease,
-    background-color 0.18s ease,
-    color 0.18s ease;
-}
-
-.swan-trash-back:hover {
-  border-color: rgba(47, 111, 232, 0.24);
-  background: #fff;
-  color: var(--swan-brand);
-}
-
 .swan-trash-avatar {
   flex: none;
 }
@@ -3868,21 +3844,41 @@ input {
 }
 
 .swan-trash-title-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 28px;
+  display: block;
 }
 
-.swan-trash-eyebrow {
-  color: #c05f68;
-  font-size: 9px;
-  font-weight: 760;
-  letter-spacing: 0.13em;
+.swan-trash-heading {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+}
+
+.swan-trash-title-back {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--swan-text-soft);
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.swan-trash-title-back:hover {
+  background: rgba(31, 42, 53, 0.06);
+  color: var(--swan-text);
 }
 
 .swan-trash-title-row h1 {
-  margin: 8px 0 6px;
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
   font-family: var(--swan-serif);
   font-size: 35px;
   font-weight: 500;
@@ -3891,68 +3887,11 @@ input {
 }
 
 .swan-trash-title-row p {
-  margin: 0;
+  grid-column: 2;
+  grid-row: 2;
+  margin: 5px 0 0;
   color: var(--swan-text-muted);
   font-size: 12px;
-}
-
-.swan-trash-search {
-  display: grid;
-  width: 210px;
-  height: 36px;
-  flex: none;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--swan-border);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--swan-text-muted);
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
-}
-
-.swan-trash-search:focus-within {
-  border-color: rgba(47, 111, 232, 0.55);
-  box-shadow: 0 0 0 3px rgba(47, 111, 232, 0.09);
-}
-
-.swan-trash-search input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--swan-text);
-  font-size: 11px;
-}
-
-.swan-trash-search input::placeholder {
-  color: #8d959d;
-}
-
-.swan-trash-search input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.swan-trash-search button {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--swan-text-muted);
-  cursor: pointer;
-}
-
-.swan-trash-search button:hover {
-  background: #eef0f1;
-  color: var(--swan-text);
 }
 
 .swan-trash-alert {
@@ -4510,9 +4449,8 @@ input {
 }
 
 .swan-trash-brand:focus-visible,
-.swan-trash-back:focus-visible,
+.swan-trash-title-back:focus-visible,
 .swan-trash-breadcrumb a:focus-visible,
-.swan-trash-search:focus-within,
 .swan-trash-filters button:focus-visible,
 .swan-trash-restore:focus-visible,
 .swan-trash-more:focus-visible,
@@ -4546,20 +4484,12 @@ input {
   .swan-trash-brand span,
   .swan-trash-header-divider,
   .swan-trash-breadcrumb a,
-  .swan-trash-breadcrumb > span,
-  .swan-trash-back span {
+  .swan-trash-breadcrumb > span {
     display: none;
   }
 
   .swan-trash-breadcrumb {
     font-size: 12px;
-  }
-
-  .swan-trash-back {
-    width: 40px;
-    min-height: 40px;
-    justify-content: center;
-    padding: 0;
   }
 
   .swan-trash-avatar {
@@ -4571,19 +4501,18 @@ input {
     padding: 26px 16px 44px;
   }
 
-  .swan-trash-title-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 18px;
+  .swan-trash-heading {
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .swan-trash-title-back {
+    width: 44px;
+    height: 44px;
   }
 
   .swan-trash-title-row h1 {
     font-size: 31px;
-  }
-
-  .swan-trash-search {
-    width: 100%;
-    height: 44px;
   }
 
   .swan-trash-stats {

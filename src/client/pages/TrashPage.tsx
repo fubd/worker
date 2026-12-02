@@ -8,9 +8,7 @@ import {
   Info,
   MoreHorizontal,
   RotateCcw,
-  Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import { Link, Navigate, useLoaderData, type LoaderFunction } from 'react-router';
 
@@ -76,10 +74,6 @@ function TrashHeader({ user }: { user: TrashRouteData['user'] }) {
         </nav>
       </div>
       <div className="swan-trash-header-actions">
-        <Link className="swan-trash-back" to="/docs">
-          <ArrowLeft aria-hidden="true" size={15} strokeWidth={1.8} />
-          <span>返回文档</span>
-        </Link>
         {user && <UserAvatar user={user} size={32} className="swan-trash-avatar" />}
       </div>
     </header>
@@ -93,8 +87,10 @@ function TrashLoadingShell() {
       <main className="swan-trash-main" aria-busy="true">
         <div className="swan-trash-shell">
           <header className="swan-trash-title-row">
-            <div>
-              <span className="swan-trash-eyebrow">工作区 · 已删除文档</span>
+            <div className="swan-trash-heading">
+              <span className="swan-trash-title-back" aria-hidden="true">
+                <ArrowLeft size={20} strokeWidth={1.8} />
+              </span>
               <h1>回收站</h1>
               <p>恢复误删的文档，或永久清理不再需要的内容。</p>
             </div>
@@ -136,7 +132,6 @@ function TrashPageContent() {
   const { message, modal } = App.useApp();
   const { status, user: authUser, hydrateUser, markUnauthenticated } = useAuth();
   const [filter, setFilter] = useState<TrashFilter>('all');
-  const [query, setQuery] = useState('');
   const [extraItems, setExtraItems] = useState<DocumentSummary[]>([]);
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
   const [usageOverride, setUsageOverride] = useState<AccountUsage | null>(null);
@@ -176,15 +171,11 @@ function TrashPageContent() {
   const todayCount = todayItems.length;
   const totalCount = usage?.documents.trash ?? items.length;
   const earlierCount = Math.max(0, totalCount - todayCount);
-  const normalizedQuery = query.trim().toLocaleLowerCase('zh-CN');
   const visibleItems = items.filter((document) => {
     const isToday = isSameLocalDay(document.deletedAt ?? document.updatedAt);
     if (filter === 'today' && !isToday) return false;
     if (filter === 'earlier' && isToday) return false;
-    if (!normalizedQuery) return true;
-    return `${document.title} ${document.excerpt}`
-      .toLocaleLowerCase('zh-CN')
-      .includes(normalizedQuery);
+    return true;
   });
   const visibleToday = visibleItems.filter((document) =>
     isSameLocalDay(document.deletedAt ?? document.updatedAt),
@@ -291,7 +282,6 @@ function TrashPageContent() {
 
   const clearFilters = () => {
     setFilter('all');
-    setQuery('');
   };
 
   const originalLocation = (document: DocumentSummary) => {
@@ -366,26 +356,13 @@ function TrashPageContent() {
       <main className="swan-trash-main">
         <div className="swan-trash-shell">
           <header className="swan-trash-title-row">
-            <div>
-              <span className="swan-trash-eyebrow">工作区 · 已删除文档</span>
+            <div className="swan-trash-heading">
+              <Link className="swan-trash-title-back" to="/docs" aria-label="返回文档">
+                <ArrowLeft aria-hidden="true" size={20} strokeWidth={1.8} />
+              </Link>
               <h1>回收站</h1>
               <p>恢复误删的文档，或永久清理不再需要的内容。</p>
             </div>
-            <label className="swan-trash-search">
-              <Search aria-hidden="true" size={15} strokeWidth={1.8} />
-              <span className="swan-sr-only">搜索回收站</span>
-              <input
-                type="search"
-                value={query}
-                placeholder="搜索回收站"
-                onChange={(event) => setQuery(event.currentTarget.value)}
-              />
-              {query && (
-                <button type="button" aria-label="清空搜索" onClick={() => setQuery('')}>
-                  <X aria-hidden="true" size={14} strokeWidth={1.8} />
-                </button>
-              )}
-            </label>
           </header>
 
           {loaderData.error && (
@@ -463,14 +440,14 @@ function TrashPageContent() {
                   <strong>
                     {items.length === 0
                       ? '回收站是空的'
-                      : normalizedQuery || filter !== 'all'
+                      : filter !== 'all'
                         ? '没有符合条件的文档'
                         : '没有可显示的文档'}
                   </strong>
                   <p>
                     {items.length === 0
                       ? '删除的文档会出现在这里，恢复后会回到原来的位置。'
-                      : '调整筛选条件或清空搜索后重试。'}
+                      : '调整筛选条件后重试。'}
                   </p>
                   {items.length === 0 ? (
                     <Link to="/docs">返回全部文档</Link>

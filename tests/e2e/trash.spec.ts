@@ -26,6 +26,30 @@ test('opens the standalone trash page and restores a document', async ({ page })
   await expect(page.getByRole('heading', { name: '回收站', exact: true })).toBeVisible();
   await expect(page.locator('.swan-sidebar')).toHaveCount(0);
   await expect(page.getByText('1 篇文档', { exact: true })).toBeVisible();
+  await expect(page.locator('.swan-trash-eyebrow')).toHaveCount(0);
+  await expect(page.locator('.swan-trash-search')).toHaveCount(0);
+  await expect(
+    page.locator('.swan-trash-header').getByRole('link', { name: '返回文档' }),
+  ).toHaveCount(0);
+
+  const back = page.locator('.swan-trash-title-back');
+  const heading = page.getByRole('heading', { name: '回收站', exact: true });
+  const description = page.locator('.swan-trash-title-row p');
+  const backBox = await back.boundingBox();
+  const headingBox = await heading.boundingBox();
+  const descriptionBox = await description.boundingBox();
+  expect(backBox).not.toBeNull();
+  expect(headingBox).not.toBeNull();
+  expect(descriptionBox).not.toBeNull();
+  expect((backBox?.x ?? 0) + (backBox?.width ?? 0)).toBeLessThan(headingBox?.x ?? 0);
+  expect(
+    Math.abs(
+      (backBox?.y ?? 0) +
+        (backBox?.height ?? 0) / 2 -
+        ((headingBox?.y ?? 0) + (headingBox?.height ?? 0) / 2),
+    ),
+  ).toBeLessThanOrEqual(2);
+  expect(Math.abs((descriptionBox?.x ?? 0) - (headingBox?.x ?? 0))).toBeLessThanOrEqual(1);
 
   const row = page.locator('.swan-trash-document').filter({
     hasText: '独立回收站恢复验收',
@@ -54,7 +78,10 @@ test('filters trash documents and keeps the mobile layout usable', async ({ page
 
   const restore = await page.getByRole('button', { name: '恢复', exact: true }).boundingBox();
   const more = await page.getByRole('button', { name: '更多操作 移动端回收站验收' }).boundingBox();
+  const back = await page.getByRole('link', { name: '返回文档' }).boundingBox();
   expect(restore?.height ?? 0).toBeGreaterThanOrEqual(44);
   expect(more?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
