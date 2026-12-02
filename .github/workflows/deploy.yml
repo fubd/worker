@@ -15,17 +15,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Build & Deploy
+  prepare:
+    name: Prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    # VERCEL_ORG_ID / VERCEL_PROJECT_ID 只是项目标识，不是凭据；
-    # 站点静态资源全部由 Vercel 托管，因此缺少 token 时必须让部署失败。
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: team_YGqOJG3kJ2aprfzzfz5gtMcr
-      VERCEL_PROJECT_ID: prj_BM3XiaqbCR5s3KyoYBNOf4kc84am
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.e2e-skip.outputs.skip }}
 
     steps:
       - name: Checkout
@@ -33,11 +28,6 @@ jobs:
         with:
           # [skip-e2e] 校验需要用 github.event.before 做 diff，浅克隆拿不到该提交
           fetch-depth: 0
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
 
       # 显式逃生口：提交信息包含 [skip-e2e] 时跳过 E2E，但仅当本次推送的变更
       # 全部是文档/测试/CI 配置；否则直接失败，避免误跳过集成门禁。
@@ -69,6 +59,21 @@ jobs:
           echo "skip=true" >> "$GITHUB_OUTPUT"
           echo "::notice::[skip-e2e] 生效：本次推送仅含文档/测试/CI 变更"
 
+  verify:
+    name: Verify & build
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -81,6 +86,35 @@ jobs:
       - name: Unit tests
         run: bun run test
 
+      - name: Build
+        run: bun run build
+
+      - name: Bundle budgets
+        run: bun run perf:budget
+
+  e2e:
+    name: E2E ${{ matrix.shard }}/2
+    needs: prepare
+    if: ${{ needs.prepare.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
       # ubuntu-latest includes Chrome and its system dependencies. Reusing that
       # browser avoids downloading Playwright Chromium on every deployment.
       - name: Verify system Chrome
@@ -91,14 +125,39 @@ jobs:
       - name: Build
         run: bun run build
 
-      - name: E2E tests
-        if: steps.e2e-skip.outputs.skip != 'true'
-        run: bun run test:e2e
+      - name: E2E shard ${{ matrix.shard }}
+        run: bunx playwright test --shard=${{ matrix.shard }}/2
         env:
           RUN_FULL_STATIC_BUILD: '1'
 
-      - name: Bundle budgets
-        run: bun run perf:budget
+  deploy:
+    name: Deploy
+    needs: [prepare, verify, e2e]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.verify.result == 'success' && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # VERCEL_ORG_ID / VERCEL_PROJECT_ID 只是项目标识，不是凭据；
+    # 站点静态资源全部由 Vercel 托管，因此缺少 token 时必须让部署失败。
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_YGqOJG3kJ2aprfzzfz5gtMcr
+      VERCEL_PROJECT_ID: prj_BM3XiaqbCR5s3KyoYBNOf4kc84am
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run build
 
       # 页面可能依赖新的文档与文件夹 API。先完成迁移并发布 Worker，
       # 再切换页面，避免新页面调用旧 API 或旧页面调用新 API 的窗口。

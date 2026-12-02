@@ -86,7 +86,10 @@ bun run fmt                  # 格式化
 bun run fmt:check            # 格式检查
 bun run check                # 类型检查
 bun run test                 # 单元测试
-bun run test:e2e             # Playwright 关键流程测试
+bun run test:e2e             # 本地快速核心 E2E
+bun run test:e2e:full        # 完整 E2E，推送前或 CI 使用
+bun run test:e2e:failed      # 只重跑上次失败的 E2E
+bun run test:e2e:ui          # Playwright 交互式调试
 bun run perf:budget          # JS 体积预算
 bun run perf:lighthouse      # Lighthouse
 bun run perf:api             # 线上 API 探针
@@ -97,7 +100,13 @@ bun run deploy               # 构建并部署 Worker
 
 Playwright 默认复用系统 Chrome。需要改用 Playwright 自带的 Chromium 时，先运行
 `bun run test:e2e:install`，再以 `PLAYWRIGHT_USE_SYSTEM_CHROME=0` 执行测试。
-E2E 默认使用三个 worker；四个 worker 下共享本地 D1 出现过不稳定的加载竞态。
+E2E 默认使用四个 worker。日常开发先运行相关测试文件；`bun run test:e2e`
+只覆盖注册、文档树和编辑主链路，完整回归使用 `bun run test:e2e:full`。
+本地 E2E 读取 `dist/vercel`，修改前端源码后先运行 `bun run build`。已有本地服务时
+设置 `PLAYWRIGHT_REUSE_SERVER=1`，可以跳过每次启动 API 和页面服务。
+
+CI 把完整 E2E 拆成两个并行 shard，全部通过后才部署。每次推送只运行 JS
+体积预算；Lighthouse 在每周定时任务和手动触发时运行。
 
 ## 架构
 
