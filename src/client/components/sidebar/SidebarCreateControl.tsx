@@ -88,7 +88,7 @@ export function SidebarCreateControl({
       >
         <button type="button" className="swan-sidebar-create-main" disabled={busy}>
           <Plus className="swan-sidebar-create-icon" aria-hidden="true" size={17} strokeWidth={2} />
-          <span>新建</span>
+          新建
           <ChevronDown
             className="swan-sidebar-create-chevron"
             aria-hidden="true"
