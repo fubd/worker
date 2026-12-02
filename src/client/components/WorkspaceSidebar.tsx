@@ -151,7 +151,6 @@ export function WorkspaceSidebar({
   const viewPrefetcher = useFetcher();
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
-  const [sidebarPeeking, setSidebarPeeking] = useState(false);
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const maxSidebarWidth = clampSidebarWidth(
     MAX_SIDEBAR_WIDTH,
@@ -219,7 +218,6 @@ export function WorkspaceSidebar({
   };
   const toggleSidebar = (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.currentTarget.blur();
-    setSidebarPeeking(false);
     onToggleSidebar();
   };
   const isViewActive = (target: DocumentView) =>
@@ -429,18 +427,9 @@ export function WorkspaceSidebar({
   return (
     <aside
       id="swan-workspace-sidebar"
-      className={[
-        'swan-sidebar',
-        isOpen && 'is-open',
-        sidebarCollapsed && 'is-collapsed',
-        sidebarPeeking && 'is-peeking',
-      ]
+      className={['swan-sidebar', isOpen && 'is-open', sidebarCollapsed && 'is-collapsed']
         .filter(Boolean)
         .join(' ')}
-      onMouseEnter={() => {
-        if (sidebarCollapsed) setSidebarPeeking(true);
-      }}
-      onMouseLeave={() => setSidebarPeeking(false)}
     >
       <button
         type="button"

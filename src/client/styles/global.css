@@ -4687,23 +4687,16 @@ input {
     box-shadow: 5px 0 18px rgba(31, 42, 53, 0.05);
   }
 
-  .swan-sidebar.is-collapsed.is-peeking,
-  .swan-sidebar.is-collapsed:focus-within {
-    width: var(--swan-sidebar-width, 300px);
-    padding: 22px 14px 16px;
-    box-shadow: 18px 0 44px rgba(31, 42, 53, 0.14);
-  }
-
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-brand {
+  .swan-sidebar.is-collapsed .swan-sidebar-brand {
     justify-content: center;
     padding: 0;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-brand-copy {
+  .swan-sidebar.is-collapsed .swan-sidebar-brand-copy {
     display: none;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-search {
+  .swan-sidebar.is-collapsed .swan-sidebar-search {
     width: 42px;
     height: 42px;
     margin: 18px auto 0;
@@ -4713,18 +4706,18 @@ input {
     background: rgba(255, 255, 255, 0.56);
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-search input,
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-search kbd,
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-search button {
+  .swan-sidebar.is-collapsed .swan-sidebar-search input,
+  .swan-sidebar.is-collapsed .swan-sidebar-search kbd,
+  .swan-sidebar.is-collapsed .swan-sidebar-search button {
     display: none;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-create-control {
+  .swan-sidebar.is-collapsed .swan-sidebar-create-control {
     width: 42px;
     margin: 10px auto 0;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-create-main {
+  .swan-sidebar.is-collapsed .swan-sidebar-create-main {
     width: 42px;
     min-height: 42px;
     gap: 0;
@@ -4732,31 +4725,31 @@ input {
     font-size: 0;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-nav {
+  .swan-sidebar.is-collapsed .swan-sidebar-nav {
     width: 44px;
     margin: 16px auto 0;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-nav a {
+  .swan-sidebar.is-collapsed .swan-sidebar-nav a {
     height: 42px;
     justify-content: center;
     padding: 0;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-nav a span,
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-scroll,
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-user-copy,
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-user-action {
+  .swan-sidebar.is-collapsed .swan-sidebar-nav a span,
+  .swan-sidebar.is-collapsed .swan-sidebar-scroll,
+  .swan-sidebar.is-collapsed .swan-sidebar-user-copy,
+  .swan-sidebar.is-collapsed .swan-sidebar-user-action {
     display: none;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-footer {
+  .swan-sidebar.is-collapsed .swan-sidebar-footer {
     display: grid;
     place-items: center;
     padding-inline: 0;
   }
 
-  .swan-sidebar.is-collapsed:not(.is-peeking):not(:focus-within) .swan-sidebar-user {
+  .swan-sidebar.is-collapsed .swan-sidebar-user {
     width: 44px;
     min-height: 44px;
     justify-content: center;

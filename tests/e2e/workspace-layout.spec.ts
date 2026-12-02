@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { createDocumentFromSidebar, isolateClient, registerByApi } from './workspace-helpers';
 
-test('desktop sidebar resizes, collapses, and peeks without moving the editor', async ({
+test('desktop sidebar collapses without moving the editor and expands on demand', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -25,14 +25,12 @@ test('desktop sidebar resizes, collapses, and peeks without moving the editor', 
   expect(collapsedMainX).toBeLessThan(72);
 
   await sidebar.hover();
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(248);
+  const expandButton = page.getByRole('button', { name: '固定展开侧栏' });
+  await expect(expandButton).toBeVisible();
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
   expect(Math.abs(((await main.boundingBox())?.x ?? 0) - collapsedMainX)).toBeLessThanOrEqual(1);
 
-  await main.hover();
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
-
-  await sidebar.hover();
-  await page.getByRole('button', { name: '固定展开侧栏' }).click();
+  await expandButton.click();
   await expect(workspace).not.toHaveClass(/is-sidebar-collapsed/);
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeGreaterThan(248);
 
