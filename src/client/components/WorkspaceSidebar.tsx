@@ -481,7 +481,7 @@ export function WorkspaceSidebar({
         )}
       </div>
 
-      {view === 'documents' && !selectionMode && (
+      {view !== 'trash' && !selectionMode && (
         <SidebarCreateControl
           canSelect={!listLoading && documents.length > 0}
           creating={creating}

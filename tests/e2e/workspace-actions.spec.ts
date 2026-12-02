@@ -46,6 +46,25 @@ test('separates document creation from secondary create actions', async ({ page 
   await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
 });
 
+test('keeps the create entry available in recent and favorites views', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const response = await page.context().request.post('/api/documents', {
+    data: { title: '跨视图新建入口', folderId: null },
+  });
+  expect(response.status()).toBe(201);
+
+  for (const view of ['recent', 'favorites']) {
+    await page.goto(`/docs?view=${view}`);
+    const createButton = page.getByRole('button', { name: '新建', exact: true });
+    await expect(createButton).toBeVisible();
+    await createButton.click();
+    await expect(page.getByRole('menuitem', { name: '新建文档' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('moves documents between folders and document parents', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
