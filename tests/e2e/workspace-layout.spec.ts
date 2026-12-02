@@ -2,6 +2,44 @@ import { expect, test } from '@playwright/test';
 
 import { createDocumentFromSidebar, isolateClient, registerByApi } from './workspace-helpers';
 
+test('docs first paint uses the persisted collapsed sidebar before hydration', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'swan:sidebar-layout',
+      JSON.stringify({ collapsed: true, width: 340 }),
+    );
+  });
+
+  let releaseMainScript = () => {};
+  const mainScriptGate = new Promise<void>((resolve) => {
+    releaseMainScript = resolve;
+  });
+  let interceptedMainScript = false;
+  await page.route(/\/static\/js\/index\.[a-z0-9]+\.mjs$/, async (route) => {
+    interceptedMainScript = true;
+    await mainScriptGate;
+    await route.continue();
+  });
+
+  await page.goto('/docs', { waitUntil: 'commit' });
+  try {
+    const sidebar = page.locator('.swan-sidebar-bootstrap');
+    await expect(sidebar).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.dataset.swanSidebarCollapsed))
+      .toBe('true');
+    await expect
+      .poll(async () => (await sidebar.boundingBox())?.width ?? Infinity)
+      .toBeLessThan(72);
+    await expect(sidebar.locator('.swan-sidebar-nav')).toBeHidden();
+    expect(interceptedMainScript).toBe(true);
+  } finally {
+    releaseMainScript();
+  }
+  await page.waitForLoadState('load');
+});
+
 test('desktop sidebar collapses without moving the editor and expands on demand', async ({
   page,
 }) => {

@@ -1,13 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App, Alert, Button } from 'antd';
 import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star } from 'lucide-react';
 import { Navigate, useOutletContext, type LoaderFunction } from 'react-router';
@@ -33,7 +24,6 @@ import { useDocumentActions } from '../workspace/useDocumentActions';
 import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import {
   clampSidebarWidth,
-  DEFAULT_SIDEBAR_WIDTH,
   DESKTOP_SIDEBAR_MIN_VIEWPORT,
   readSidebarLayout,
   writeSidebarLayout,
@@ -160,7 +150,7 @@ export function shouldRevalidate({
 export function HydrateFallback() {
   return (
     <div className="swan-workspace swan-workspace-is-loading">
-      <aside className="swan-sidebar">
+      <aside className="swan-sidebar swan-sidebar-bootstrap">
         <div className="swan-sidebar-brand">
           <span className="swan-sidebar-brand-copy">
             <strong>{BRAND.name}</strong>
@@ -210,17 +200,8 @@ function DocsPageContent() {
   } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
   const ws = useWorkspaceStore();
-  const [sidebarLayout, setSidebarLayout] = useState<SidebarLayout>({
-    collapsed: false,
-    width: DEFAULT_SIDEBAR_WIDTH,
-  });
+  const [sidebarLayout, setSidebarLayout] = useState<SidebarLayout>(() => readSidebarLayout());
   const sidebarLayoutRef = useRef(sidebarLayout);
-
-  useLayoutEffect(() => {
-    const stored = readSidebarLayout();
-    sidebarLayoutRef.current = stored;
-    setSidebarLayout(stored);
-  }, []);
 
   useEffect(() => {
     const handleResize = () => {

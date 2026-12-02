@@ -7,6 +7,16 @@ import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
+import {
+  COLLAPSED_SIDEBAR_WIDTH,
+  DEFAULT_SIDEBAR_WIDTH,
+  DESKTOP_SIDEBAR_MIN_VIEWPORT,
+  MAX_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  SIDEBAR_LAYOUT_STORAGE_KEY,
+  WORKSPACE_MIN_CONTENT_WIDTH,
+} from '../src/client/sidebar-layout';
+
 type StaticRender = {
   html: string;
   styles: string;
@@ -66,6 +76,32 @@ function injectEditorPrefetch(html: string): string {
 }
 
 function injectPageBootstrap(html: string, path: string): string {
+  const sidebarLayoutBootstrap = `
+    try {
+      const stored = JSON.parse(localStorage.getItem(${JSON.stringify(SIDEBAR_LAYOUT_STORAGE_KEY)}) || 'null');
+      const layoutViewport = innerWidth >= ${DESKTOP_SIDEBAR_MIN_VIEWPORT}
+        ? innerWidth
+        : ${MAX_SIDEBAR_WIDTH + WORKSPACE_MIN_CONTENT_WIDTH};
+      const availableMax = Math.max(
+        ${MIN_SIDEBAR_WIDTH},
+        layoutViewport - ${WORKSPACE_MIN_CONTENT_WIDTH}
+      );
+      const maxWidth = Math.min(${MAX_SIDEBAR_WIDTH}, availableMax);
+      const width = Math.round(
+        Math.min(maxWidth, Math.max(${MIN_SIDEBAR_WIDTH}, Number(stored?.width) || ${DEFAULT_SIDEBAR_WIDTH}))
+      );
+      const collapsed = stored?.collapsed === true;
+      document.documentElement.dataset.swanSidebarCollapsed = String(collapsed);
+      document.documentElement.style.setProperty(
+        '--swan-sidebar-width',
+        collapsed ? '${COLLAPSED_SIDEBAR_WIDTH}px' : width + 'px'
+      );
+    } catch {
+      document.documentElement.style.setProperty(
+        '--swan-sidebar-width',
+        '${DEFAULT_SIDEBAR_WIDTH}px'
+      );
+    }`;
   const shared = `
     const start = (key, path) => {
       const response = fetch(path, {
@@ -82,6 +118,7 @@ function injectPageBootstrap(html: string, path: string): string {
 
   if (path === '/docs') {
     body = `
+      ${sidebarLayoutBootstrap}
       ${shared}
       const pathname = location.pathname.replace(/\\/+$/, '') || '/';
       const params = new URLSearchParams(location.search);

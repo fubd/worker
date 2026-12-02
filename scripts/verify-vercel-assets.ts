@@ -81,6 +81,13 @@ if (!docsHtml.includes('__swanPageBootstrap')) {
   throw new Error('/docs is missing its early workspace bootstrap');
 }
 if (
+  !docsHtml.includes('swan-sidebar-bootstrap') ||
+  !docsHtml.includes('swanSidebarCollapsed') ||
+  !docsHtml.includes('--swan-sidebar-width')
+) {
+  throw new Error('/docs is missing its pre-hydration sidebar layout bootstrap');
+}
+if (
   !/document-editor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
   !/document-editor-vendor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
   !docsHtml.includes('rel="prefetch"')

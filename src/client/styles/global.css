@@ -2464,6 +2464,23 @@ input {
   padding: 16px 8px 0;
 }
 
+html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap {
+  padding: 18px 8px 14px;
+}
+
+html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-brand {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-brand-copy,
+html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-search,
+html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-nav,
+html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-loading-list {
+  display: none;
+}
+
 .swan-sidebar-loading-row {
   display: grid;
   min-height: 36px;
