@@ -14,6 +14,26 @@
   --swan-brand: #2f6fe8;
   --swan-brand-deep: #245fce;
   --swan-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
+  --swan-motion-spring: linear(
+    0,
+    0.012 2%,
+    0.048 4%,
+    0.111 7%,
+    0.204 11%,
+    0.326 16%,
+    0.474 22%,
+    0.635 29%,
+    0.786 37%,
+    0.902 46%,
+    0.974 56%,
+    1.012 66%,
+    1.018 72%,
+    1.012 82%,
+    1.003 92%,
+    1
+  );
+  --swan-motion-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --swan-motion-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 * {
@@ -95,8 +115,8 @@ input {
   gap: 11px;
   padding: 0 8px;
   transition:
-    gap 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    gap 280ms var(--swan-motion-spring),
+    padding 280ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-brand-mark {
@@ -120,9 +140,9 @@ input {
   transform: translateX(0);
   visibility: visible;
   transition:
-    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 140ms ease 70ms,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 280ms var(--swan-motion-spring),
+    opacity 160ms ease 80ms,
+    transform 280ms var(--swan-motion-spring),
     visibility 0s linear;
 }
 
@@ -156,10 +176,10 @@ input {
     border-color 0.18s ease,
     background-color 0.18s ease,
     box-shadow 0.18s ease,
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 300ms var(--swan-motion-spring),
+    height 300ms var(--swan-motion-spring),
+    margin 300ms var(--swan-motion-spring),
+    padding 300ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-search > svg {
@@ -223,8 +243,8 @@ input {
   margin-top: 18px;
   gap: 3px;
   transition:
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 280ms var(--swan-motion-spring),
+    margin 280ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-nav a {
@@ -241,9 +261,9 @@ input {
   transition:
     background-color 0.18s ease,
     color 0.18s ease,
-    gap 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    gap 280ms var(--swan-motion-spring),
+    height 280ms var(--swan-motion-spring),
+    padding 280ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-nav a span {
@@ -256,9 +276,9 @@ input {
   visibility: visible;
   white-space: nowrap;
   transition:
-    max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 120ms ease 60ms,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 260ms var(--swan-motion-spring),
+    opacity 140ms ease 70ms,
+    transform 260ms var(--swan-motion-spring),
     visibility 0s linear;
 }
 
@@ -511,8 +531,8 @@ input {
   transition:
     background-color 0.16s ease,
     color 0.16s ease,
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 280ms var(--swan-motion-spring),
+    margin 280ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-create-control + .swan-sidebar-nav {
@@ -542,10 +562,10 @@ input {
     background-color 0.18s ease,
     color 0.18s ease,
     box-shadow 0.18s ease,
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    min-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    gap 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 280ms var(--swan-motion-spring),
+    min-height 280ms var(--swan-motion-spring),
+    gap 260ms var(--swan-motion-spring),
+    padding 260ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-create-label {
@@ -556,9 +576,9 @@ input {
   transform: translateX(0);
   white-space: nowrap;
   transition:
-    max-width 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 120ms ease 50ms,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    max-width 240ms var(--swan-motion-spring),
+    opacity 140ms ease 60ms,
+    transform 240ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-create-main:hover {
@@ -1316,8 +1336,8 @@ input {
     box-shadow 180ms ease,
     border-color 180ms ease,
     background 180ms ease,
-    gap 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    gap 260ms var(--swan-motion-spring),
+    padding 260ms var(--swan-motion-spring);
 }
 
 .swan-sidebar-user::before,
@@ -1421,6 +1441,7 @@ input {
     0 6px 16px rgba(24, 32, 42, 0.16),
     inset 0 0 0 1px rgba(255, 255, 255, 0.28);
   transition:
+    border-width 200ms ease,
     border-color 180ms ease,
     box-shadow 180ms ease;
 }
@@ -1437,9 +1458,9 @@ input {
   transform: translateX(0);
   visibility: visible;
   transition:
-    max-width 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 120ms ease 60ms,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 260ms var(--swan-motion-spring),
+    opacity 140ms ease 70ms,
+    transform 260ms var(--swan-motion-spring),
     visibility 0s linear;
 }
 
@@ -1475,8 +1496,8 @@ input {
   transition:
     background-color 160ms ease,
     box-shadow 160ms ease,
-    width 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 120ms ease,
+    width 220ms var(--swan-motion-spring),
+    opacity 140ms ease,
     visibility 0s linear;
 }
 
@@ -4675,12 +4696,12 @@ input {
 
 @media (min-width: 861px) {
   .swan-workspace {
-    transition: grid-template-columns 240ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: grid-template-columns 300ms var(--swan-motion-in-out);
   }
 
   .swan-workspace:not(.is-sidebar-collapsed) {
-    transition-duration: 300ms;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-duration: 360ms;
+    transition-timing-function: var(--swan-motion-spring);
   }
 
   .swan-workspace:has(.swan-sidebar-resizer:active) {
@@ -4692,9 +4713,10 @@ input {
   }
 
   .swan-sidebar {
+    contain: layout paint;
     transition:
-      padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      padding 300ms var(--swan-motion-spring),
+      box-shadow 300ms var(--swan-motion-spring);
   }
 
   .swan-sidebar-layout-toggle {
@@ -4791,10 +4813,10 @@ input {
     transform: translateX(-6px);
     visibility: hidden;
     transition:
-      max-width 200ms cubic-bezier(0.4, 0, 0.2, 1),
+      max-width 220ms var(--swan-motion-in-out),
       opacity 100ms ease,
-      transform 200ms cubic-bezier(0.4, 0, 0.2, 1),
-      visibility 0s linear 200ms;
+      transform 220ms var(--swan-motion-in-out),
+      visibility 0s linear 220ms;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-search {
@@ -4850,10 +4872,10 @@ input {
     transform: translateX(-5px);
     visibility: hidden;
     transition:
-      max-width 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      max-width 200ms var(--swan-motion-in-out),
       opacity 90ms ease,
-      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
-      visibility 0s linear 180ms;
+      transform 200ms var(--swan-motion-in-out),
+      visibility 0s linear 200ms;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-scroll {
@@ -4891,7 +4913,9 @@ input {
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-user-avatar.ant-avatar {
-    border: 0;
+    border-width: 0;
+    border-style: solid;
+    border-color: transparent;
     box-shadow: none;
   }
 
@@ -4901,10 +4925,10 @@ input {
     transform: translateX(-5px);
     visibility: hidden;
     transition:
-      max-width 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      max-width 200ms var(--swan-motion-in-out),
       opacity 90ms ease,
-      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
-      visibility 0s linear 180ms;
+      transform 200ms var(--swan-motion-in-out),
+      visibility 0s linear 200ms;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-user-action {
@@ -4913,9 +4937,9 @@ input {
     opacity: 0;
     visibility: hidden;
     transition:
-      width 180ms cubic-bezier(0.4, 0, 0.2, 1),
+      width 200ms var(--swan-motion-in-out),
       opacity 90ms ease,
-      visibility 0s linear 180ms;
+      visibility 0s linear 200ms;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-user:hover,

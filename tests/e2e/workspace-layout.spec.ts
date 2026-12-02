@@ -21,8 +21,8 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await collapseButton.click();
   await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(68, 0);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
-  expect(collapsedMainX).toBeLessThan(72);
   const avatar = page.locator('.swan-sidebar-user-avatar');
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
@@ -39,7 +39,7 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
 
   await expandButton.click();
   await expect(workspace).not.toHaveClass(/is-sidebar-collapsed/);
-  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeGreaterThan(248);
+  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(300, 0);
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
     .toBe('2px');
