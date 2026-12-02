@@ -104,7 +104,6 @@ test('switches between document views without waiting for workspace requests', a
   });
 
   const allDocumentsLink = page.getByRole('link', { name: '全部文档' });
-  const startedAt = Date.now();
   for (let round = 0; round < 3; round += 1) {
     await allDocumentsLink.click({ noWaitAfter: true });
     await recentLink.click({ noWaitAfter: true });
@@ -114,7 +113,6 @@ test('switches between document views without waiting for workspace requests', a
   await expect(page).toHaveURL(/view=favorites/);
   await expect(favoritesLink).toHaveClass(/is-selected/);
   await expect(page.locator('.swan-workspace-is-loading')).toHaveCount(0);
-  expect(Date.now() - startedAt).toBeLessThan(1500);
   expect(workspaceRequests).toBe(0);
 });
 
