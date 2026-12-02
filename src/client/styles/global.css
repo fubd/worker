@@ -505,10 +505,8 @@ input {
 }
 
 .swan-sidebar-create-control {
-  display: grid;
   min-height: 44px;
-  margin: 14px 8px 0;
-  grid-template-columns: minmax(0, 1fr) 34px;
+  margin: 12px 8px 0;
   overflow: hidden;
   border-radius: 8px;
   background: #eaf1fe;
@@ -517,24 +515,26 @@ input {
     color 0.16s ease;
 }
 
+.swan-sidebar-create-control + .swan-sidebar-nav {
+  margin-top: 12px;
+}
+
 .swan-sidebar-create-control:hover {
   background: #e2ebfd;
 }
 
-.swan-sidebar-create-main,
-.swan-sidebar-create-more {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
 .swan-sidebar-create-main {
   display: flex;
+  width: 100%;
+  min-height: 44px;
   min-width: 0;
   align-items: center;
   gap: 9px;
   padding: 0 10px;
+  border: 0;
+  background: transparent;
   color: var(--swan-brand-deep);
+  cursor: pointer;
   font-size: 12.5px;
   font-weight: 680;
   letter-spacing: -0.01em;
@@ -555,20 +555,7 @@ input {
   color: var(--swan-brand);
 }
 
-.swan-sidebar-create-more {
-  display: grid;
-  place-items: center;
-  border-left: 1px solid rgba(47, 111, 232, 0.14);
-  color: var(--swan-brand-deep);
-}
-
-.swan-sidebar-create-more:hover {
-  background: rgba(47, 111, 232, 0.1);
-  color: var(--swan-icon-blue-deep);
-}
-
-.swan-sidebar-create-main:focus-visible,
-.swan-sidebar-create-more:focus-visible {
+.swan-sidebar-create-main:focus-visible {
   outline: 2px solid rgba(47, 111, 232, 0.45);
   outline-offset: -2px;
 }
@@ -4873,17 +4860,11 @@ input {
 
   .swan-sidebar-create-control {
     min-height: 48px;
-    grid-template-columns: minmax(0, 1fr) 44px;
   }
 
   .swan-sidebar-create-main {
     min-height: 48px;
     padding-inline: 10px;
-  }
-
-  .swan-sidebar-create-more {
-    min-width: 44px;
-    min-height: 48px;
   }
 
   .swan-sidebar-select-all {

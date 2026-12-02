@@ -481,6 +481,18 @@ export function WorkspaceSidebar({
         )}
       </div>
 
+      {view === 'documents' && !selectionMode && (
+        <SidebarCreateControl
+          canSelect={!listLoading && documents.length > 0}
+          creating={creating}
+          saveState={saveState}
+          onCreate={onCreate}
+          onCreateFolder={() => onCreateFolder(null)}
+          onImport={onImport}
+          onToggleSelectionMode={onToggleSelectionMode}
+        />
+      )}
+
       <nav className="swan-sidebar-nav" aria-label="站点导航">
         <Link
           className={view === 'documents' && folderScope === 'all' ? 'is-selected' : undefined}
@@ -525,18 +537,6 @@ export function WorkspaceSidebar({
           <span>收藏</span>
         </Link>
       </nav>
-
-      {view === 'documents' && !selectionMode && (
-        <SidebarCreateControl
-          canSelect={!listLoading && documents.length > 0}
-          creating={creating}
-          saveState={saveState}
-          onCreate={onCreate}
-          onCreateFolder={() => onCreateFolder(null)}
-          onImport={onImport}
-          onToggleSelectionMode={onToggleSelectionMode}
-        />
-      )}
 
       <SidebarDocumentSection ctx={sectionContext} />
 

@@ -46,7 +46,7 @@ test('creating a group preserves the current workspace tree', async ({ page }) =
 
   await page.goto('/docs');
   await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
-  await page.getByRole('button', { name: '更多新建方式' }).click();
+  await page.getByRole('button', { name: '新建', exact: true }).click();
   await page.getByRole('menuitem', { name: '新建分组' }).click();
   await page.getByLabel('新分组名称').fill('项目资料');
   const createdProjectFolder = page.waitForResponse(

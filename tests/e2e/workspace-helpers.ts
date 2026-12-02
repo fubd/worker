@@ -29,10 +29,8 @@ export async function clearSession(page: Page): Promise<void> {
 }
 
 export async function createDocumentFromSidebar(page: Page): Promise<void> {
-  await page
-    .locator('.swan-sidebar')
-    .getByRole('button', { name: '新建文档', exact: true })
-    .click();
+  await page.locator('.swan-sidebar').getByRole('button', { name: '新建', exact: true }).click();
+  await page.getByRole('menuitem', { name: '新建文档' }).click();
 }
 
 export async function expectVisibleTouchTargets(page: Page, selectors: string[]): Promise<void> {

@@ -72,7 +72,7 @@ test('home and direct document links keep the active login', async ({ page }) =>
   await expect(page.locator('.swan-public-login')).toHaveText('进入文档');
   await page.locator('.swan-home-actions').getByRole('link', { name: '进入文档' }).click();
   await expect(page).toHaveURL(DOCS_URL);
-  await expect(page.getByRole('button', { name: '新建文档', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
 
   await page.goto(documentUrl);
@@ -101,7 +101,7 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
 
   await page.goto('/docs');
   await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
-  await expect(page.getByRole('button', { name: '新建文档', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
   expect(workspaceRequests).toBe(1);
   expect(sessionRequests).toBe(0);
@@ -111,7 +111,7 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
   sessionRequests = 0;
   activeDocumentRequests = 0;
   await page.reload();
-  await expect(page.getByRole('button', { name: '新建文档', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
   expect(workspaceRequests).toBe(1);
   expect(sessionRequests).toBe(0);

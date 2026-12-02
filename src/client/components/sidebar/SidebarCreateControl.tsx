@@ -1,5 +1,5 @@
 import { Dropdown, type MenuProps } from 'antd';
-import { ChevronDown, FileDown, FolderPlus, Plus } from 'lucide-react';
+import { FileDown, FileText, FolderPlus, Plus } from 'lucide-react';
 
 import type { SaveState } from '../../workspace-utils';
 
@@ -22,8 +22,21 @@ export function SidebarCreateControl({
   onImport,
   onToggleSelectionMode,
 }: SidebarCreateControlProps) {
-  const createDisabled = creating || saveState === 'conflict';
+  const busy = creating || saveState === 'conflict';
   const createMenuItems: MenuProps['items'] = [
+    {
+      key: 'document',
+      label: '新建文档',
+      icon: (
+        <FileText
+          className="swan-menu-icon is-document swan-icon-tone-blue"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+      disabled: busy,
+    },
     {
       key: 'folder',
       label: '新建分组',
@@ -47,7 +60,7 @@ export function SidebarCreateControl({
           strokeWidth={1.8}
         />
       ),
-      disabled: createDisabled,
+      disabled: busy,
     },
     { type: 'divider' },
     {
@@ -59,29 +72,23 @@ export function SidebarCreateControl({
 
   return (
     <div className="swan-sidebar-create-control">
-      <button
-        type="button"
-        className="swan-sidebar-create-main"
-        disabled={createDisabled}
-        onClick={onCreate}
-      >
-        <Plus className="swan-sidebar-create-icon" aria-hidden="true" size={17} strokeWidth={2} />
-        新建文档
-      </button>
       <Dropdown
         trigger={['click']}
+        placement="bottomLeft"
         overlayClassName="swan-create-menu"
         menu={{
           items: createMenuItems,
           onClick: ({ key }) => {
+            if (key === 'document') onCreate();
             if (key === 'folder') onCreateFolder();
             if (key === 'import') onImport();
             if (key === 'select') onToggleSelectionMode();
           },
         }}
       >
-        <button type="button" className="swan-sidebar-create-more" aria-label="更多新建方式">
-          <ChevronDown aria-hidden="true" size={15} strokeWidth={2} />
+        <button type="button" className="swan-sidebar-create-main" disabled={busy}>
+          <Plus className="swan-sidebar-create-icon" aria-hidden="true" size={17} strokeWidth={2} />
+          新建
         </button>
       </Dropdown>
     </div>

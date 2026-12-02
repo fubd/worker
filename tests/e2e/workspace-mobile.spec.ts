@@ -41,7 +41,7 @@ test('mobile workspace keeps the topbar readable and primary targets at least 44
   await page.getByRole('button', { name: '打开菜单' }).click();
   const addButton = page
     .locator('.swan-sidebar')
-    .getByRole('button', { name: '新建文档', exact: true });
+    .getByRole('button', { name: '新建', exact: true });
   await expect(addButton).toHaveCount(1);
   const addButtonBox = await addButton.boundingBox();
   expect(addButtonBox).not.toBeNull();

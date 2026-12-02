@@ -19,18 +19,18 @@ test('separates document creation from secondary create actions', async ({ page 
 
   await page.goto(`/docs/${firstDocumentId}`);
   await expect(page.getByRole('heading', { name: '批量文档一' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '新建文档', exact: true })).toHaveCount(1);
-  await expect(page.getByRole('button', { name: '更多新建方式' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toHaveCount(1);
   await expect(page.getByLabel('导入文档')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '批量选择' })).toHaveCount(0);
 
-  const createMain = page.getByRole('button', { name: '新建文档', exact: true });
+  const createMain = page.getByRole('button', { name: '新建', exact: true });
   const mainBox = await createMain.boundingBox();
   expect(mainBox?.width ?? 0).toBeGreaterThanOrEqual(150);
   expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-  await page.getByRole('button', { name: '更多新建方式' }).click();
+  await page.getByRole('button', { name: '新建', exact: true }).click();
   const createMenu = page.getByRole('menu');
+  await expect(createMenu.getByRole('menuitem', { name: '新建文档' })).toBeVisible();
   await expect(createMenu.getByRole('menuitem', { name: '新建分组' })).toBeVisible();
   await expect(createMenu.getByRole('menuitem', { name: '导入文档' })).toBeVisible();
   await createMenu.getByRole('menuitem', { name: '批量选择' }).click();
@@ -43,7 +43,7 @@ test('separates document creation from secondary create actions', async ({ page 
   }
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '退出批量选择' }).click();
-  await expect(page.getByRole('button', { name: '新建文档', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
 });
 
 test('moves documents between folders and document parents', async ({ page }) => {
