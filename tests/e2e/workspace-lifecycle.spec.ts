@@ -29,7 +29,8 @@ test('permanently deletes a trashed document and its attachment metadata', async
   const row = page.locator('.swan-trash-document').filter({ hasText: '永久删除验收' });
   await expect(row).toBeVisible();
   await expect(page.locator('.swan-sidebar')).toHaveCount(0);
-  await row.getByRole('button', { name: '永久删除 永久删除验收' }).click();
+  await row.getByRole('button', { name: '更多操作 永久删除验收' }).click();
+  await page.getByRole('menuitem', { name: '永久删除' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '永久删除', exact: true }).click();
   await expect(row).toHaveCount(0);
 
