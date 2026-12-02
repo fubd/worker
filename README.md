@@ -94,6 +94,7 @@ bun run test:e2e:ui          # Playwright 交互式调试
 bun run perf:budget          # JS 体积预算
 bun run perf:lighthouse      # Lighthouse
 bun run perf:api             # 线上 API 探针
+bun run prod:smoke           # 部署后只读生产 Smoke
 bun run db:migrate:local     # 本地迁移
 bun run db:migrate:remote    # 线上迁移
 bun run deploy               # 构建并部署 Worker
@@ -106,7 +107,8 @@ E2E 默认使用四个 worker。日常开发先运行相关测试文件；`bun r
 本地 E2E 读取 `dist/vercel`，修改前端源码后先运行 `bun run build`。已有本地服务时
 设置 `PLAYWRIGHT_REUSE_SERVER=1`，可以跳过每次启动 API 和页面服务。
 
-PR 和主分支部署运行快速门禁与 Smoke；完整 Chromium + WebKit 在每日定时任务、
+PR 和主分支部署运行快速门禁与 Smoke；Vercel 发布后再执行首页、登录页、API
+健康和未登录 401 的只读生产 Smoke。完整 Chromium + WebKit 在每日定时任务、
 里程碑验收和手动触发时运行。Lighthouse 在每周定时任务和手动触发时运行。
 
 ## 架构

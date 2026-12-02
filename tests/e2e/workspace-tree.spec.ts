@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { isolateClient, registerByApi } from './workspace-helpers';
 
-test('creating a group preserves the tree @smoke', async ({ page }) => {
+test('creating a group preserves the tree', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -208,7 +208,7 @@ test('creates and nests documents under existing documents', async ({ page }) =>
   await expect(page.getByPlaceholder('无标题文档')).toBeVisible();
 });
 
-test('keeps document order while browsing @smoke', async ({ page }) => {
+test('keeps document order while browsing', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 

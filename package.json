@@ -15,6 +15,7 @@
     "verify:vercel": "bun scripts/verify-vercel-assets.ts",
     "types": "wrangler types --include-runtime=false",
     "perf:api": "bun scripts/perf-probe.ts",
+    "prod:smoke": "bun scripts/production-smoke.ts",
     "perf:budget": "size-limit",
     "perf:lighthouse": "bun node_modules/@lhci/cli/src/cli.js autorun",
     "perf:check": "bun run perf:budget && bun run perf:lighthouse",

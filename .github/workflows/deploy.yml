@@ -114,6 +114,11 @@ jobs:
       - name: Deploy full site to Vercel
         run: bunx vercel@66.6.0 deploy dist/vercel --prod --yes
 
+      - name: Production smoke
+        run: bun run prod:smoke
+        env:
+          PRODUCTION_BASE_URL: https://deephos.com
+
       - name: API and D1 availability probe
         run: bun run perf:api --runs 5
         env:
