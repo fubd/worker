@@ -20,6 +20,8 @@ test('mobile workspace keeps the topbar readable and primary targets at least 44
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: /打开位置菜单/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '收起侧栏' })).toBeHidden();
+  await expect(page.getByRole('separator', { name: '调整侧栏宽度' })).toBeHidden();
 
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,

@@ -1,4 +1,13 @@
-import { lazy, Suspense, useMemo } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { App, Alert, Button } from 'antd';
 import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star } from 'lucide-react';
 import { Navigate, useOutletContext, type LoaderFunction } from 'react-router';
@@ -22,6 +31,14 @@ import { selectDocumentMode, useWorkspaceStore, workspaceRuntime } from '../work
 import { parseDocumentView } from '../workspace-utils';
 import { useDocumentActions } from '../workspace/useDocumentActions';
 import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
+import {
+  clampSidebarWidth,
+  DEFAULT_SIDEBAR_WIDTH,
+  DESKTOP_SIDEBAR_MIN_VIEWPORT,
+  readSidebarLayout,
+  writeSidebarLayout,
+  type SidebarLayout,
+} from '../sidebar-layout';
 import { BRAND } from '@/shared/brand';
 
 const isStaticRender = typeof window === 'undefined';
@@ -193,6 +210,35 @@ function DocsPageContent() {
   } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
   const ws = useWorkspaceStore();
+  const [sidebarLayout, setSidebarLayout] = useState<SidebarLayout>({
+    collapsed: false,
+    width: DEFAULT_SIDEBAR_WIDTH,
+  });
+  const sidebarLayoutRef = useRef(sidebarLayout);
+
+  useLayoutEffect(() => {
+    const stored = readSidebarLayout();
+    sidebarLayoutRef.current = stored;
+    setSidebarLayout(stored);
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < DESKTOP_SIDEBAR_MIN_VIEWPORT) return;
+      const current = sidebarLayoutRef.current;
+      const width = clampSidebarWidth(current.width, window.innerWidth);
+      if (width === current.width) return;
+
+      const next = { ...current, width };
+      sidebarLayoutRef.current = next;
+      setSidebarLayout(next);
+      writeSidebarLayout(next);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const {
     activeDocument,
     activeId,
@@ -275,9 +321,37 @@ function DocsPageContent() {
             ? '最近浏览'
             : '全部文档'));
   const closeSidebar = () => ws.patch({ sidebarOpen: false });
+  const updateSidebarLayout = (next: SidebarLayout) => {
+    sidebarLayoutRef.current = next;
+    setSidebarLayout(next);
+  };
+  const toggleSidebarLayout = () => {
+    const current = sidebarLayoutRef.current;
+    const next = { ...current, collapsed: !current.collapsed };
+    updateSidebarLayout(next);
+    writeSidebarLayout(next);
+  };
+  const changeSidebarWidth = (width: number) => {
+    const current = sidebarLayoutRef.current;
+    updateSidebarLayout({
+      ...current,
+      width: clampSidebarWidth(width, window.innerWidth),
+    });
+  };
+  const commitSidebarWidth = () => writeSidebarLayout(sidebarLayoutRef.current);
+  const workspaceStyle = {
+    '--swan-sidebar-width': `${sidebarLayout.width}px`,
+  } as CSSProperties;
+  const workspaceClassName = [
+    'swan-workspace',
+    sidebarOpen && 'is-sidebar-open',
+    sidebarLayout.collapsed && 'is-sidebar-collapsed',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className={sidebarOpen ? 'swan-workspace is-sidebar-open' : 'swan-workspace'}>
+    <div className={workspaceClassName} style={workspaceStyle}>
       <WorkspaceSidebar
         activeId={activeId}
         creating={creating}
@@ -299,6 +373,8 @@ function DocsPageContent() {
         restoringId={restoringId}
         saveState={saveState}
         searchValue={searchDraft}
+        sidebarCollapsed={sidebarLayout.collapsed}
+        sidebarWidth={sidebarLayout.width}
         user={user}
         view={view}
         onBindProvider={bindProvider}
@@ -342,9 +418,12 @@ function DocsPageContent() {
         }}
         onSignOut={() => void signOut()}
         onSubmitFolderCreate={() => void ws.createFolder()}
+        onSidebarWidthChange={changeSidebarWidth}
+        onSidebarWidthCommit={commitSidebarWidth}
         onToggleFavorite={(document) => void ws.toggleFavorite(document)}
         onToggleDocumentExpanded={(id) => void ws.toggleDocumentExpanded(id)}
         onTogglePinned={(document) => void ws.togglePinned(document)}
+        onToggleSidebar={toggleSidebarLayout}
       />
 
       {sidebarOpen && (

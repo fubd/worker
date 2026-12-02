@@ -1,9 +1,12 @@
 import {
+  useRef,
   useState,
   type DragEvent as ReactDragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Clock3, FileText, Search, Star, X } from 'lucide-react';
+import { Clock3, FileText, PanelLeftClose, PanelLeftOpen, Search, Star, X } from 'lucide-react';
 import { Link, useFetcher } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -22,6 +25,7 @@ import { SidebarUserMenu } from './sidebar/SidebarUserMenu';
 import { documentMenuItems, folderMenuItems } from './sidebar/sidebar-menus';
 import { useSidebarFolders } from './sidebar/useSidebarFolders';
 import { beginSidebarDrag, readSidebarDrag, type SidebarDragPayload } from '../sidebar-drag';
+import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, clampSidebarWidth } from '../sidebar-layout';
 import { docsRoute } from '../workspace/document-utils';
 import { type DocumentView, type FolderScope, type SaveState } from '../workspace-utils';
 
@@ -46,6 +50,8 @@ interface WorkspaceSidebarProps {
   restoringId: PublicId | null;
   saveState: SaveState;
   searchValue: string;
+  sidebarCollapsed: boolean;
+  sidebarWidth: number;
   user: AuthUser;
   view: DocumentView;
   onBindProvider: (provider: 'google' | 'github') => void;
@@ -74,10 +80,13 @@ interface WorkspaceSidebarProps {
   onSelect: (id: PublicId) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
   onSignOut: () => void;
+  onSidebarWidthChange: (width: number) => void;
+  onSidebarWidthCommit: () => void;
   onSubmitFolderCreate: () => void;
   onToggleFavorite: (document: DocumentSummary) => void;
   onToggleDocumentExpanded: (documentId: PublicId) => void;
   onTogglePinned: (document: DocumentSummary) => void;
+  onToggleSidebar: () => void;
 }
 
 export function WorkspaceSidebar({
@@ -101,6 +110,8 @@ export function WorkspaceSidebar({
   restoringId,
   saveState,
   searchValue,
+  sidebarCollapsed,
+  sidebarWidth,
   user,
   view,
   onBindProvider,
@@ -125,10 +136,13 @@ export function WorkspaceSidebar({
   onSelect,
   onCreateChildDocument,
   onSignOut,
+  onSidebarWidthChange,
+  onSidebarWidthCommit,
   onSubmitFolderCreate,
   onToggleFavorite,
   onToggleDocumentExpanded,
   onTogglePinned,
+  onToggleSidebar,
 }: WorkspaceSidebarProps) {
   'use no memo';
 
@@ -137,6 +151,12 @@ export function WorkspaceSidebar({
   const viewPrefetcher = useFetcher();
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [sidebarPeeking, setSidebarPeeking] = useState(false);
+  const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const maxSidebarWidth = clampSidebarWidth(
+    MAX_SIDEBAR_WIDTH,
+    typeof window === 'undefined' ? MAX_SIDEBAR_WIDTH + 560 : window.innerWidth,
+  );
   const { expandedFolderIds, setExpandedFolderIds, setFolderExpanded } = useSidebarFolders({
     activeId,
     documents,
@@ -154,6 +174,53 @@ export function WorkspaceSidebar({
   const resetDrag = () => {
     setDraggingItem(null);
     setDropTargetId(null);
+  };
+  const resizeSidebar = (width: number) => {
+    onSidebarWidthChange(clampSidebarWidth(width, window.innerWidth));
+  };
+  const handleResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (sidebarCollapsed || event.button !== 0) return;
+    sidebarResizeRef.current = {
+      startX: event.clientX,
+      startWidth: sidebarWidth,
+    };
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const handleResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = sidebarResizeRef.current;
+    if (!start) return;
+    resizeSidebar(start.startWidth + event.clientX - start.startX);
+  };
+  const finishSidebarResize = () => {
+    if (!sidebarResizeRef.current) return;
+    sidebarResizeRef.current = null;
+    onSidebarWidthCommit();
+  };
+  const handleResizeEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!sidebarResizeRef.current) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    finishSidebarResize();
+  };
+  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 32 : 16;
+    if (event.key === 'ArrowLeft') resizeSidebar(sidebarWidth - step);
+    else if (event.key === 'ArrowRight') resizeSidebar(sidebarWidth + step);
+    else if (event.key === 'Home') resizeSidebar(MIN_SIDEBAR_WIDTH);
+    else if (event.key === 'End') {
+      resizeSidebar(clampSidebarWidth(MAX_SIDEBAR_WIDTH, window.innerWidth));
+    } else {
+      return;
+    }
+    event.preventDefault();
+    onSidebarWidthCommit();
+  };
+  const toggleSidebar = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.blur();
+    setSidebarPeeking(false);
+    onToggleSidebar();
   };
   const isViewActive = (target: DocumentView) =>
     view === target && folderScope === 'all' && !hasSearch;
@@ -360,7 +427,36 @@ export function WorkspaceSidebar({
   };
 
   return (
-    <aside className={isOpen ? 'swan-sidebar is-open' : 'swan-sidebar'}>
+    <aside
+      id="swan-workspace-sidebar"
+      className={[
+        'swan-sidebar',
+        isOpen && 'is-open',
+        sidebarCollapsed && 'is-collapsed',
+        sidebarPeeking && 'is-peeking',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onMouseEnter={() => {
+        if (sidebarCollapsed) setSidebarPeeking(true);
+      }}
+      onMouseLeave={() => setSidebarPeeking(false)}
+    >
+      <button
+        type="button"
+        className="swan-sidebar-layout-toggle"
+        aria-controls="swan-workspace-sidebar"
+        aria-expanded={!sidebarCollapsed}
+        aria-label={sidebarCollapsed ? '固定展开侧栏' : '收起侧栏'}
+        title={sidebarCollapsed ? '固定展开侧栏' : '收起侧栏'}
+        onClick={toggleSidebar}
+      >
+        {sidebarCollapsed ? (
+          <PanelLeftOpen aria-hidden="true" size={16} strokeWidth={1.8} />
+        ) : (
+          <PanelLeftClose aria-hidden="true" size={16} strokeWidth={1.8} />
+        )}
+      </button>
       <div className="swan-sidebar-brand">
         <span className="swan-sidebar-brand-mark">
           <BrandMark size={34} />
@@ -472,6 +568,26 @@ export function WorkspaceSidebar({
           onNavigate={onNavigate}
         />
       </div>
+      <div
+        className="swan-sidebar-resizer"
+        role="separator"
+        aria-label="调整侧栏宽度"
+        aria-orientation="vertical"
+        aria-valuemin={MIN_SIDEBAR_WIDTH}
+        aria-valuemax={maxSidebarWidth}
+        aria-valuenow={sidebarWidth}
+        tabIndex={sidebarCollapsed ? -1 : 0}
+        onDoubleClick={() => {
+          resizeSidebar(300);
+          onSidebarWidthCommit();
+        }}
+        onKeyDown={handleResizeKeyDown}
+        onPointerDown={handleResizeStart}
+        onPointerMove={handleResizeMove}
+        onPointerUp={handleResizeEnd}
+        onPointerCancel={handleResizeEnd}
+        onLostPointerCapture={finishSidebarResize}
+      />
     </aside>
   );
 }

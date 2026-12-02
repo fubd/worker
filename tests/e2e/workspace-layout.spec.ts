@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+
+import { createDocumentFromSidebar, isolateClient, registerByApi } from './workspace-helpers';
+
+test('desktop sidebar resizes, collapses, and peeks without moving the editor', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await isolateClient(page);
+  await registerByApi(page);
+  await page.goto('/docs');
+  await createDocumentFromSidebar(page);
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toBeVisible();
+
+  const workspace = page.locator('.swan-workspace');
+  const sidebar = page.locator('.swan-sidebar');
+  const main = page.locator('.swan-workspace-main');
+  const collapseButton = page.getByRole('button', { name: '收起侧栏' });
+
+  await sidebar.hover();
+  await collapseButton.click();
+  await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+  const collapsedMainX = (await main.boundingBox())?.x ?? 0;
+  expect(collapsedMainX).toBeLessThan(72);
+
+  await sidebar.hover();
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(248);
+  expect(Math.abs(((await main.boundingBox())?.x ?? 0) - collapsedMainX)).toBeLessThanOrEqual(1);
+
+  await main.hover();
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+
+  await sidebar.hover();
+  await page.getByRole('button', { name: '固定展开侧栏' }).click();
+  await expect(workspace).not.toHaveClass(/is-sidebar-collapsed/);
+  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeGreaterThan(248);
+
+  const resizer = page.getByRole('separator', { name: '调整侧栏宽度' });
+  await resizer.focus();
+  const initialWidth = Number(await resizer.getAttribute('aria-valuenow'));
+  await resizer.press('ArrowRight');
+  await expect(resizer).toHaveAttribute('aria-valuenow', String(initialWidth + 16));
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const value = JSON.parse(window.localStorage.getItem('swan:sidebar-layout') ?? '{}') as {
+          width?: number;
+        };
+        return value.width;
+      }),
+    )
+    .toBe(initialWidth + 16);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(resizer).toHaveAttribute('aria-valuenow', String(initialWidth + 16));
+
+  await page.reload();
+  await expect(page.getByRole('separator', { name: '调整侧栏宽度' })).toHaveAttribute(
+    'aria-valuenow',
+    String(initialWidth + 16),
+  );
+});
+
+test('document outline releases unused space when empty or collapsed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await isolateClient(page);
+  await registerByApi(page);
+  await page.goto('/docs');
+  await createDocumentFromSidebar(page);
+
+  const editor = page.getByRole('textbox', { name: '文档正文' });
+  const editorPage = page.locator('.swan-editor-page');
+  await expect(editor).toBeVisible();
+  const emptyOutlineWidth = (await editorPage.boundingBox())?.width ?? 0;
+  await expect(page.locator('.swan-document-outline')).toHaveCount(0);
+
+  await editor.fill('一级标题');
+  await page.getByRole('button', { name: 'H1', exact: true }).click();
+  const outline = page.locator('.swan-document-outline');
+  await expect(outline).toBeVisible();
+  await expect(outline.getByRole('button', { name: '一级标题' })).toBeVisible();
+  const expandedOutlineWidth = (await editorPage.boundingBox())?.width ?? 0;
+  expect(emptyOutlineWidth).toBeGreaterThan(expandedOutlineWidth);
+
+  await page.getByRole('button', { name: '收起文档大纲' }).click();
+  await expect
+    .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(expandedOutlineWidth);
+  await expect(outline.getByRole('button', { name: '展开文档大纲' })).toBeVisible();
+});
