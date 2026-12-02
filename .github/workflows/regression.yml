@@ -7,12 +7,54 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: regression-${{ github.ref }}
+  group: regression-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  e2e:
-    name: Full E2E
+  pr-smoke:
+    name: PR fast gate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Format check
+        run: bun run fmt:check
+
+      - name: Type check
+        run: bun run check
+
+      - name: Unit tests
+        run: bun run test
+
+      - name: Verify system Chrome
+        run: google-chrome --version
+
+      - name: Build
+        run: bun run build
+
+      - name: Smoke E2E
+        run: bun run test:e2e
+        env:
+          RUN_FULL_STATIC_BUILD: '1'
+
+      - name: Bundle budgets
+        run: bun run perf:budget
+
+  full-regression:
+    name: Scheduled and manual full E2E
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

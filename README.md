@@ -87,7 +87,8 @@ bun run fmt:check            # 格式检查
 bun run check                # 类型检查
 bun run test                 # 单元测试
 bun run test:e2e             # 本地快速核心 E2E
-bun run test:e2e:full        # 完整 E2E，推送前或 CI 使用
+bun run test:e2e:full        # 完整 Chromium E2E，里程碑或发布前使用
+bun run test:e2e:regression  # Chromium 完整回归 + WebKit 关键路径
 bun run test:e2e:failed      # 只重跑上次失败的 E2E
 bun run test:e2e:ui          # Playwright 交互式调试
 bun run perf:budget          # JS 体积预算
@@ -105,8 +106,8 @@ E2E 默认使用四个 worker。日常开发先运行相关测试文件；`bun r
 本地 E2E 读取 `dist/vercel`，修改前端源码后先运行 `bun run build`。已有本地服务时
 设置 `PLAYWRIGHT_REUSE_SERVER=1`，可以跳过每次启动 API 和页面服务。
 
-主分支部署只运行核心 E2E 和 JS 体积预算；完整 E2E 在 PR、每日定时任务和
-手动触发时运行。Lighthouse 在每周定时任务和手动触发时运行。
+PR 和主分支部署运行快速门禁与 Smoke；完整 Chromium + WebKit 在每日定时任务、
+里程碑验收和手动触发时运行。Lighthouse 在每周定时任务和手动触发时运行。
 
 ## 架构
 

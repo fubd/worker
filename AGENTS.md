@@ -41,7 +41,7 @@ migrations/            D1 迁移
 scripts/               构建（build-static、build-vercel）、本地首页与预览服务
 tests/unit/            Bun 单元测试
 tests/e2e/             Playwright 关键流程测试
-.github/workflows/     Deploy 与 Performance
+.github/workflows/     Deploy、Regression 与 Performance
 ```
 
 ## 常用命令
@@ -90,7 +90,8 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 ## 提交与部署
 
 - 提交说明用简体中文，格式 `type: 一句话`（`fix:`、`feat:`、`refactor:`、`test:`、`chore:`、`perf:`）。修复类提交要写清原因和复现方式。
-- 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → 按变更风险选择 Smoke/完整 E2E → 体积预算 → D1 迁移 → Worker 部署 → Vercel 部署 → 可用性探测。任何一步失败都不会部署。
+- 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → Smoke E2E → 体积预算 → D1 迁移 → Worker 部署 → Vercel 部署 → 可用性探测。任何一步失败都不会部署。
+- PR 运行快速门禁与 Smoke；完整 Chromium + WebKit 只在每日定时任务、里程碑验收和手动触发时运行。
 - 纯文档提交（`**/*.md`、`docs/**`）不触发 Deploy；确需在 CI 跳过 E2E 时，在提交信息里单独一行写 `[skip-e2e]`（整行匹配，正文提到该词不会触发），CI 会校验本次推送只含文档/测试/CI 文件，否则直接失败。
 - 本机若全局配置了 `hooksPath`，仓库自带的提交检查不会触发，提交前手动跑 `fmt:check`、`check`、`test`。
 - 不要提交 `.dev.vars`、密钥或一次性分析文档。新增迁移文件按编号追加，不改已有迁移。
@@ -106,7 +107,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 
 ## 测试与验证策略（何时必须本地跑 E2E）
 
-本地 E2E 只用于「浏览器里才会暴露」的风险；其余场景用静态检查与接口冒烟，推送后依赖 CI 的完整 E2E 兜底。
+本地 E2E 只用于「浏览器里才会暴露」的风险；其余场景用静态检查与接口冒烟。PR 和部署依赖 Smoke 兜底，完整回归由夜间任务、里程碑验收和手动触发兜底。
 
 **必须先在本地跑 E2E：**
 
@@ -116,7 +117,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 修复只有真实交互才能复现的问题：竞态、拖拽、移动端触控、布局与样式。
 - 改动无法被单测或接口冒烟覆盖，且横跨多个公共模块。
 
-**可以不跑本地 E2E（CI 会跑完整用例）：**
+**可以不跑本地 E2E（PR 会跑 Smoke，完整用例由夜间任务或手动触发）：**
 
 - 纯文档、注释、README / AGENTS、CI 配置、体积预算数值。
 - 测试文件自身的重构，不改变产品代码。
@@ -129,7 +130,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 改了 Worker 路由或中间件时，额外做一次接口冒烟：启动 `wrangler dev`，覆盖注册、登录态、列表、保存、未登录 401 等关键路径。
 - 体积预算至少为当前 CI brotli 基线保留约 10% 余量；低于余量时优先拆包或懒加载，确认属于合理功能增长后再调整对应预算。
 
-拿不准时按「要跑」处理。交付里写明是否本地跑过 E2E；未跑则明确写「依赖 CI 的 E2E 兜底」。
+拿不准时按「要跑」处理。交付里写明是否本地跑过 E2E；未跑则明确写「依赖 PR Smoke 或夜间完整回归」。
 
 ## React useEffect 使用规范（react-useeffect）
 
