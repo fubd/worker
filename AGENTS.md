@@ -55,10 +55,34 @@ bun run fmt                         # 格式化（提交前跑）
 bun run fmt:check
 bun run check                       # 类型检查
 bun run test                        # 单元测试
-bun run test:e2e                    # Playwright，默认用系统 Chrome、三个 worker
+bun run test:e2e                    # Playwright 核心 E2E，默认用系统 Chrome、四个 worker
+bun run test:e2e:full               # Playwright 完整 E2E
+bun run test:e2e:failed             # 只重跑上次失败的 E2E
 bun run build                       # 构建 Vercel 产物
 bun run perf:budget                 # JS 体积预算
 ```
+
+## 本地 E2E 加速
+
+Playwright 读取 `dist/vercel`，不会自动编译前端源码。修改前端后先执行 `bun run build`，再运行 E2E。
+
+连续修改同一个页面时，只启动一次测试服务。终端 A：
+
+```bash
+bun run db:migrate:local
+bun run db:reset:e2e
+bun run --parallel dev:api dev:home
+```
+
+终端 B 按需运行相关用例：
+
+```bash
+PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.ts --workers=1
+```
+
+`PLAYWRIGHT_REUSE_SERVER=1` 只跳过 API 和页面服务启动；源码变化后仍要重新执行 `bun run build`。一次性验证或推送前验证可直接运行 `bun run test:e2e` / `bun run test:e2e:full`，由 Playwright 自动启动和关闭服务。
+
+`dev:api` 默认设置 `X_LOCAL_OBSERVABILITY=false`，避免本地 `.wrangler` 观测数据库随测试次数持续膨胀；不要删除这个设置。
 
 ## 提交与部署
 
