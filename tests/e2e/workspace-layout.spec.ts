@@ -15,7 +15,10 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const workspace = page.locator('.swan-workspace');
   const sidebar = page.locator('.swan-sidebar');
   const main = page.locator('.swan-workspace-main');
+  const brandCopy = sidebar.locator('.swan-sidebar-brand-copy');
+  const createButton = sidebar.locator('.swan-sidebar-create-main');
   const collapseButton = page.getByRole('button', { name: '收起侧栏' });
+  const expandedCreateTop = (await createButton.boundingBox())?.y ?? 0;
 
   await sidebar.hover();
   await collapseButton.click();
@@ -23,6 +26,11 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(68, 0);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
+  await expect
+    .poll(async () => (await brandCopy.boundingBox())?.height ?? Number.POSITIVE_INFINITY)
+    .toBeLessThan(40);
+  const collapsedCreateTop = (await createButton.boundingBox())?.y ?? 0;
+  expect(collapsedCreateTop).toBeLessThan(expandedCreateTop);
   const avatar = page.locator('.swan-sidebar-user-avatar');
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))

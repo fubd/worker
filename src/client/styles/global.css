@@ -139,6 +139,7 @@ input {
   opacity: 1;
   transform: translateX(0);
   visibility: visible;
+  white-space: nowrap;
   transition:
     max-width 280ms var(--swan-motion-spring),
     opacity 160ms ease 80ms,
