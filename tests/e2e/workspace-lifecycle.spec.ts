@@ -83,7 +83,7 @@ test('typing right after importing a document edits the imported one and keeps t
   await page.goto('/docs');
   await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
   const beforeImportUrl = page.url();
-  await page.getByRole('button', { name: '新建', exact: true }).click();
+  await page.getByRole('button', { name: '更多新建方式' }).click();
   await page.getByRole('menuitem', { name: '导入文档' }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: '导入笔记.md',

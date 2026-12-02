@@ -20,6 +20,7 @@ import { BrandMark } from './BrandMark';
 import { buildFolderTree, getFolderPathLabel, isFolderInSubtree } from '../folder-utils';
 
 import { SidebarDocumentRows, type SidebarRowContext } from './sidebar/SidebarDocumentRows';
+import { SidebarCreateControl } from './sidebar/SidebarCreateControl';
 import {
   SidebarDocumentSection,
   type SidebarSectionContext,
@@ -391,12 +392,10 @@ export function WorkspaceSidebar({
   );
 
   const sectionContext: SidebarSectionContext = {
-    activeDocument: documents.find((document) => document.id === activeId) ?? null,
     allSelected,
     allSelectedFavorite,
     batchBusy,
     batchMenuItems,
-    creating,
     creatingFolder,
     creatingFolderParentId,
     documents,
@@ -414,7 +413,6 @@ export function WorkspaceSidebar({
     listLoading,
     loadingMore,
     rootDocuments,
-    saveState,
     sectionSummary,
     sectionTitle,
     selectedCount,
@@ -430,8 +428,6 @@ export function WorkspaceSidebar({
     onBatchFavorite,
     onCancelFolderCreate,
     onClearSelection,
-    onCreate,
-    onCreateChildDocument,
     onCreateFolder,
     onDragEnd: resetDrag,
     onDragLeaveTarget: handleDragLeaveTarget,
@@ -441,14 +437,12 @@ export function WorkspaceSidebar({
     onFolderCreateDocument,
     onFolderDraftChange,
     onFolderMenuAction: handleFolderMenuAction,
-    onImport,
     onLoadMore,
     onSetExpanded: setFolderExpanded,
     onAddExpandedFolder: (folderId) =>
       setExpandedFolderIds((current) => new Set(current).add(folderId)),
     onSubmitFolderCreate,
     onToggleSelectAll,
-    onToggleSelectionMode,
   };
 
   return (
@@ -531,6 +525,18 @@ export function WorkspaceSidebar({
           <span>收藏</span>
         </Link>
       </nav>
+
+      {view === 'documents' && !selectionMode && (
+        <SidebarCreateControl
+          canSelect={!listLoading && documents.length > 0}
+          creating={creating}
+          saveState={saveState}
+          onCreate={onCreate}
+          onCreateFolder={() => onCreateFolder(null)}
+          onImport={onImport}
+          onToggleSelectionMode={onToggleSelectionMode}
+        />
+      )}
 
       <SidebarDocumentSection ctx={sectionContext} />
 

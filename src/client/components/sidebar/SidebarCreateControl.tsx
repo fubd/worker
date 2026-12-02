@@ -1,0 +1,89 @@
+import { Dropdown, type MenuProps } from 'antd';
+import { ChevronDown, FileDown, FolderPlus, Plus } from 'lucide-react';
+
+import type { SaveState } from '../../workspace-utils';
+
+interface SidebarCreateControlProps {
+  canSelect: boolean;
+  creating: boolean;
+  saveState: SaveState;
+  onCreate: () => void;
+  onCreateFolder: () => void;
+  onImport: () => void;
+  onToggleSelectionMode: () => void;
+}
+
+export function SidebarCreateControl({
+  canSelect,
+  creating,
+  saveState,
+  onCreate,
+  onCreateFolder,
+  onImport,
+  onToggleSelectionMode,
+}: SidebarCreateControlProps) {
+  const createDisabled = creating || saveState === 'conflict';
+  const createMenuItems: MenuProps['items'] = [
+    {
+      key: 'folder',
+      label: '新建分组',
+      icon: (
+        <FolderPlus
+          className="swan-menu-icon is-folder swan-icon-tone-amber"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+    },
+    {
+      key: 'import',
+      label: '导入文档',
+      icon: (
+        <FileDown
+          className="swan-menu-icon is-import swan-icon-tone-teal"
+          aria-hidden="true"
+          size={17}
+          strokeWidth={1.8}
+        />
+      ),
+      disabled: createDisabled,
+    },
+    { type: 'divider' },
+    {
+      key: 'select',
+      label: '批量选择',
+      disabled: !canSelect,
+    },
+  ];
+
+  return (
+    <div className="swan-sidebar-create-control">
+      <button
+        type="button"
+        className="swan-sidebar-create-main"
+        disabled={createDisabled}
+        onClick={onCreate}
+      >
+        <Plus className="swan-sidebar-create-icon" aria-hidden="true" size={17} strokeWidth={2} />
+        新建文档
+      </button>
+      <Dropdown
+        trigger={['click']}
+        overlayClassName="swan-create-menu"
+        menu={{
+          items: createMenuItems,
+          onClick: ({ key }) => {
+            if (key === 'folder') onCreateFolder();
+            if (key === 'import') onImport();
+            if (key === 'select') onToggleSelectionMode();
+          },
+        }}
+      >
+        <button type="button" className="swan-sidebar-create-more" aria-label="更多新建方式">
+          <ChevronDown aria-hidden="true" size={15} strokeWidth={2} />
+        </button>
+      </Dropdown>
+    </div>
+  );
+}

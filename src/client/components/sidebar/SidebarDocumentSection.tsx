@@ -1,14 +1,10 @@
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
 import { Button, Dropdown, Tooltip, type MenuProps } from 'antd';
 import {
-  CheckSquare,
   ChevronDown,
   Clock3,
   FileText,
-  FileUp,
-  FolderPlus,
   MoreVertical,
-  Plus,
   SearchX,
   Star,
   Trash2,
@@ -19,18 +15,16 @@ import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 import { buildFolderTree } from '../../folder-utils';
 import type { SidebarDragPayload } from '../../sidebar-drag';
-import type { DocumentView, FolderScope, SaveState } from '../../workspace-utils';
+import type { DocumentView, FolderScope } from '../../workspace-utils';
 import { SidebarListSkeleton } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
 import { FolderCreateForm, FolderTreeItem } from '../SidebarFolderTree';
 
 export interface SidebarSectionContext {
-  activeDocument: DocumentSummary | null;
   allSelected: boolean;
   allSelectedFavorite: boolean;
   batchBusy: boolean;
   batchMenuItems: MenuProps['items'];
-  creating: boolean;
   creatingFolder: boolean;
   creatingFolderParentId: PublicId | null;
   documents: DocumentSummary[];
@@ -48,7 +42,6 @@ export interface SidebarSectionContext {
   listLoading: boolean;
   loadingMore: boolean;
   rootDocuments: DocumentSummary[];
-  saveState: SaveState;
   sectionSummary: string | null;
   sectionTitle: string;
   selectedCount: number;
@@ -64,8 +57,6 @@ export interface SidebarSectionContext {
   onBatchFavorite: (ids: PublicId[], favorite: boolean) => void;
   onCancelFolderCreate: () => void;
   onClearSelection: () => void;
-  onCreate: () => void;
-  onCreateChildDocument: (parent: DocumentSummary) => void;
   onCreateFolder: (parentId: PublicId | null) => void;
   onDragEnd: () => void;
   onDragLeaveTarget: (targetId: string) => void;
@@ -75,23 +66,19 @@ export interface SidebarSectionContext {
   onFolderCreateDocument: (folder: FolderSummary) => void;
   onFolderDraftChange: (value: string) => void;
   onFolderMenuAction: (folder: FolderSummary, key: string) => void;
-  onImport: () => void;
   onLoadMore: () => void;
   onSetExpanded: (folderId: PublicId, expanded: boolean) => void;
   onAddExpandedFolder: (folderId: PublicId) => void;
   onSubmitFolderCreate: () => void;
   onToggleSelectAll: (selected: boolean) => void;
-  onToggleSelectionMode: () => void;
 }
 
 export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) {
   const {
-    activeDocument,
     allSelected,
     allSelectedFavorite,
     batchBusy,
     batchMenuItems,
-    creating,
     creatingFolder,
     creatingFolderParentId,
     documents,
@@ -109,7 +96,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     listLoading,
     loadingMore,
     rootDocuments,
-    saveState,
     sectionSummary,
     sectionTitle,
     selectedCount,
@@ -125,8 +111,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onBatchFavorite,
     onCancelFolderCreate,
     onClearSelection,
-    onCreate,
-    onCreateChildDocument,
     onCreateFolder,
     onDragEnd,
     onDragLeaveTarget,
@@ -136,85 +120,12 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onFolderCreateDocument,
     onFolderDraftChange,
     onFolderMenuAction,
-    onImport,
     onLoadMore,
     onSetExpanded,
     onSubmitFolderCreate,
     onToggleSelectAll,
-    onToggleSelectionMode,
     onAddExpandedFolder,
   } = ctx;
-  const createMenuItems: MenuProps['items'] = [
-    {
-      key: 'document',
-      label: '新建文档',
-      icon: (
-        <FileText
-          className="swan-menu-icon is-document swan-icon-tone-blue"
-          aria-hidden="true"
-          size={17}
-          strokeWidth={1.8}
-        />
-      ),
-      disabled: creating || saveState === 'conflict',
-    },
-    ...(activeDocument
-      ? [
-          {
-            key: 'child-document',
-            label: '新建子文档',
-            icon: (
-              <FileText
-                className="swan-menu-icon is-child-document swan-icon-tone-violet"
-                aria-hidden="true"
-                size={17}
-                strokeWidth={1.8}
-              />
-            ),
-            disabled: creating || saveState === 'conflict',
-          },
-        ]
-      : []),
-    {
-      key: 'folder',
-      label: '新建分组',
-      icon: (
-        <FolderPlus
-          className="swan-menu-icon is-folder swan-icon-tone-amber"
-          aria-hidden="true"
-          size={17}
-          strokeWidth={1.8}
-        />
-      ),
-    },
-    {
-      key: 'import',
-      label: '导入文档',
-      icon: (
-        <FileUp
-          className="swan-menu-icon is-import swan-icon-tone-teal"
-          aria-hidden="true"
-          size={17}
-          strokeWidth={1.8}
-        />
-      ),
-      disabled: creating || saveState === 'conflict',
-    },
-    { type: 'divider' },
-    {
-      key: 'select',
-      label: '批量选择',
-      icon: (
-        <CheckSquare
-          className="swan-icon-tone-violet"
-          aria-hidden="true"
-          size={17}
-          strokeWidth={1.8}
-        />
-      ),
-      disabled: listLoading || documents.length === 0,
-    },
-  ];
   const emptyState =
     view === 'trash'
       ? {
@@ -316,42 +227,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                 <span className="swan-sidebar-count">
                   {String(documents.length).padStart(2, '0')}
                 </span>
-              )}
-              {view === 'documents' && (
-                <Dropdown
-                  trigger={['click']}
-                  placement="bottomRight"
-                  destroyOnHidden
-                  overlayClassName="swan-create-menu"
-                  menu={{
-                    items: createMenuItems,
-                    onClick: ({ key }) => {
-                      if (key === 'document') onCreate();
-                      if (key === 'child-document' && activeDocument) {
-                        onCreateChildDocument(activeDocument);
-                      }
-                      if (key === 'folder') onCreateFolder(null);
-                      if (key === 'import') onImport();
-                      if (key === 'select') onToggleSelectionMode();
-                    },
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="swan-sidebar-create"
-                    aria-label="新建"
-                    aria-haspopup="menu"
-                  >
-                    <Plus aria-hidden="true" size={15} strokeWidth={2} />
-                    <span>新建</span>
-                    <ChevronDown
-                      className="swan-sidebar-create-chevron"
-                      aria-hidden="true"
-                      size={12}
-                      strokeWidth={2}
-                    />
-                  </button>
-                </Dropdown>
               )}
             </>
           )}
