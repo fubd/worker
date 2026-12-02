@@ -153,11 +153,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
           <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
           {sectionSummary && <small>{sectionSummary}</small>}
         </span>
-        <span className="swan-sidebar-section-actions">
-          {!sectionSummary && !showDocumentTree && (
-            <span className="swan-sidebar-count">{String(documents.length).padStart(2, '0')}</span>
-          )}
-        </span>
       </div>
 
       <div className={showDocumentTree ? 'swan-sidebar-doc-list is-tree' : 'swan-sidebar-doc-list'}>

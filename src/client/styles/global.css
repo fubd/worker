@@ -512,20 +512,6 @@ input {
   white-space: nowrap;
 }
 
-.swan-sidebar-section-actions {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-}
-
-.swan-sidebar-count {
-  color: var(--swan-text-muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
 .swan-sidebar-create-control {
   min-height: 36px;
   margin: 8px 0 0;
