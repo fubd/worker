@@ -50,7 +50,7 @@ test('docs entry shows stable navigation while workspace data resolves', async (
   expect(workspaceRequests).toBe(1);
 });
 
-test('docs entry keeps the skeleton until the editor can render', async ({ page }) => {
+test('docs skeleton waits for the editor @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
   const title = `快速加载 ${Date.now()}`;

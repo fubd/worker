@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { isolateClient, registerByApi } from './workspace-helpers';
 
-test('creating a group preserves the current workspace tree', async ({ page }) => {
+test('creating a group preserves the tree @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -208,7 +208,7 @@ test('creates and nests documents under existing documents', async ({ page }) =>
   await expect(page.getByPlaceholder('无标题文档')).toBeVisible();
 });
 
-test('keeps document list order stable while browsing documents', async ({ page }) => {
+test('keeps document order while browsing @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -273,7 +273,7 @@ test('keeps document list order stable while browsing documents', async ({ page 
   await expect(recentRows.first()).toHaveClass(/is-selected/);
 });
 
-test('keeps list order stable while editing and loads one document on switch', async ({ page }) => {
+test('keeps order while editing and switching @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -354,7 +354,7 @@ test('keeps list order stable while editing and loads one document on switch', a
   console.log(`DOCUMENT_SWITCH_MS=${Math.round(switchDuration)}`);
 });
 
-test('keeps document topbar actions mounted while switching', async ({ page }) => {
+test('keeps topbar actions mounted while switching @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 

@@ -10,7 +10,7 @@ import {
   expectWorkspaceHydratedInPlace,
 } from './workspace-helpers';
 
-test('registers through the UI, edits, saves, and reloads a document', async ({ page }) => {
+test('registers, edits, saves, and reloads @smoke', async ({ page }) => {
   const username = uniqueUsername('ui');
   const password = 'Playwright-pass-2026';
 
