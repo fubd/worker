@@ -17,8 +17,11 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const main = page.locator('.swan-workspace-main');
   const brandCopy = sidebar.locator('.swan-sidebar-brand-copy');
   const createButton = sidebar.locator('.swan-sidebar-create-main');
+  const editorPage = page.locator('.swan-editor-page');
+  const editorStage = page.locator('.swan-editor-stage');
   const collapseButton = page.getByRole('button', { name: '收起侧栏' });
   const expandedCreateTop = (await createButton.boundingBox())?.y ?? 0;
+  const expandedEditorWidth = (await editorPage.boundingBox())?.width ?? 0;
 
   await sidebar.hover();
   await collapseButton.click();
@@ -26,6 +29,20 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(68, 0);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
+  await expect
+    .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(expandedEditorWidth + 100);
+  await expect
+    .poll(async () => {
+      const mainBox = await main.boundingBox();
+      const stageBox = await editorStage.boundingBox();
+      if (!mainBox || !stageBox) return Number.POSITIVE_INFINITY;
+      return Math.min(
+        stageBox.x - mainBox.x,
+        mainBox.x + mainBox.width - stageBox.x - stageBox.width,
+      );
+    })
+    .toBeLessThan(120);
   await expect
     .poll(async () => (await brandCopy.boundingBox())?.height ?? Number.POSITIVE_INFINITY)
     .toBeLessThan(40);
@@ -104,8 +121,10 @@ test('document outline releases unused space when empty or collapsed', async ({ 
   const outline = page.locator('.swan-document-outline');
   await expect(outline).toBeVisible();
   await expect(outline.getByRole('button', { name: '一级标题' })).toBeVisible();
+  await expect
+    .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
+    .toBeLessThan(emptyOutlineWidth);
   const expandedOutlineWidth = (await editorPage.boundingBox())?.width ?? 0;
-  expect(emptyOutlineWidth).toBeGreaterThan(expandedOutlineWidth);
 
   await page.getByRole('button', { name: '收起文档大纲' }).click();
   await expect

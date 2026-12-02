@@ -2641,6 +2641,7 @@ input {
     var(--swan-editor-right);
   justify-content: center;
   padding: 82px 24px 90px;
+  transition: grid-template-columns 300ms var(--swan-motion-spring);
 }
 
 .swan-editor-stage:has(> .swan-editor-margin.is-right:empty) {
@@ -4951,6 +4952,22 @@ input {
   }
 }
 
+@media (min-width: 1181px) {
+  .swan-workspace.is-sidebar-collapsed .swan-editor-stage {
+    grid-template-columns: 112px minmax(0, clamp(920px, 75vw, 1080px)) 0px;
+  }
+
+  .swan-workspace.is-sidebar-collapsed
+    .swan-editor-stage:has(> .swan-editor-margin.is-right:not(:empty)) {
+    grid-template-columns: 104px minmax(0, clamp(760px, 68vw, 920px)) 172px;
+  }
+
+  .swan-workspace.is-sidebar-collapsed
+    .swan-editor-stage:has(.swan-document-outline-head button[aria-expanded='false']) {
+    grid-template-columns: 112px minmax(0, clamp(920px, 75vw, 1080px)) 32px;
+  }
+}
+
 @media (max-width: 1180px) {
   .swan-editor-stage {
     --swan-editor-left: 104px;
@@ -5633,6 +5650,7 @@ input {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .swan-editor-stage,
   .swan-sidebar,
   .swan-sidebar-nav a,
   .swan-sidebar-doc,
