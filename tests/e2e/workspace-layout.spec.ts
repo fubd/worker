@@ -82,6 +82,14 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
     })
     .toBeLessThan(120);
   await expect
+    .poll(async () => {
+      const mainBox = await main.boundingBox();
+      const pageBox = await editorPage.boundingBox();
+      if (!mainBox || !pageBox) return Number.POSITIVE_INFINITY;
+      return Math.max(pageBox.x - mainBox.x, mainBox.x + mainBox.width - pageBox.x - pageBox.width);
+    })
+    .toBeLessThan(180);
+  await expect
     .poll(async () => (await brandCopy.boundingBox())?.height ?? Number.POSITIVE_INFINITY)
     .toBeLessThan(40);
   const collapsedCreateTop = (await createButton.boundingBox())?.y ?? 0;
