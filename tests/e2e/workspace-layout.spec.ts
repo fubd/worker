@@ -30,6 +30,13 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).boxShadow))
     .toBe('none');
+  for (const control of [
+    sidebar.locator('.swan-sidebar-search'),
+    sidebar.locator('.swan-sidebar-create-main'),
+  ]) {
+    await expect.poll(async () => (await control.boundingBox())?.width ?? 0).toBeCloseTo(36, 0);
+    await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeCloseTo(36, 0);
+  }
 
   await sidebar.hover();
   const expandButton = page.getByRole('button', { name: '固定展开侧栏' });

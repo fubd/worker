@@ -4820,8 +4820,8 @@ input {
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-search {
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     margin: 18px auto 0;
     grid-template-columns: 1fr;
     place-items: center;
@@ -4837,13 +4837,13 @@ input {
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-create-control {
-    width: 42px;
+    width: 36px;
     margin: 10px auto 0;
   }
 
   .swan-sidebar.is-collapsed .swan-sidebar-create-main {
-    width: 42px;
-    min-height: 42px;
+    width: 36px;
+    min-height: 36px;
     gap: 0;
     padding: 0;
   }
