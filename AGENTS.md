@@ -84,7 +84,7 @@ bun run --parallel dev:api dev:home
 PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.ts --workers=1
 ```
 
-`PLAYWRIGHT_REUSE_SERVER=1` 只跳过 API 和页面服务启动；源码变化后仍要重新执行 `bun run build`。一次性验证或推送前验证可直接运行 `bun run test:e2e` / `bun run test:e2e:full`，由 Playwright 自动启动和关闭服务。
+`PLAYWRIGHT_REUSE_SERVER=1` 只跳过 API 和页面服务启动；需要浏览器验证且源码变化后，重新执行一次 `bun run build`。本地只运行与改动直接相关的测试文件或用例，不再用 `bun run test:e2e` / `bun run test:e2e:full` 做日常本地验收。
 
 `dev:api` 默认设置 `X_LOCAL_OBSERVABILITY=false`，避免本地 `.wrangler` 观测数据库随测试次数持续膨胀；不要删除这个设置。
 
@@ -94,7 +94,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → Smoke E2E → 体积预算 → D1 迁移 → Worker 部署 → Vercel 部署 → 只读生产 Smoke → 可用性探测。任何一步失败都会让任务失败。
 - PR 运行快速门禁与 Smoke；完整 Chromium + WebKit 只在每日定时任务、里程碑验收和手动触发时运行。
 - 纯文档提交（`**/*.md`、`docs/**`）不触发 Deploy；确需在 CI 跳过 E2E 时，在提交信息里单独一行写 `[skip-e2e]`（整行匹配，正文提到该词不会触发），CI 会校验本次推送只含文档/测试/CI 文件，否则直接失败。
-- 本机若全局配置了 `hooksPath`，仓库自带的提交检查不会触发，提交前手动跑 `fmt:check`、`check`、`test`。
+- 本机若全局配置了 `hooksPath`，仓库自带的提交检查不会触发；提交前至少手动跑 `fmt:check`、`check`。
 - 不要提交 `.dev.vars`、密钥或一次性分析文档。新增迁移文件按编号追加，不改已有迁移。
 
 ## 约定
@@ -106,32 +106,29 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 样式写在 `global.css`，用 `swan-` 前缀的类名；先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `x-real-ip` / `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
 
-## 测试与验证策略（何时必须本地跑 E2E）
+## 测试与验证策略
 
-本地 E2E 只用于「浏览器里才会暴露」的风险；其余场景用静态检查与接口冒烟。PR 和部署依赖 Smoke 兜底，完整回归由夜间任务、里程碑验收和手动触发兜底。
+本地验证的目标是尽快发现本次改动自身的错误，完整质量门禁由 CI 承担。不要在本地重复执行 CI 已经覆盖的全量单测、Smoke、构建矩阵、体积预算或完整 Regression。
 
-**必须先在本地跑 E2E：**
+| 改动类型                                | 本地只跑                         | 交给 CI                                      |
+| --------------------------------------- | -------------------------------- | -------------------------------------------- |
+| 文档、注释、文案、独立图标              | `fmt:check`、`check`             | Deploy / Regression                          |
+| 单个页面或组件，无接口与共享状态变化    | `check` + 一个对应测试文件或用例 | 单测、构建、Smoke、体积预算                  |
+| 首屏、hydration、路由、全局布局、静态壳 | `check` + 一个能复现问题的 E2E   | 其余 Smoke 与完整回归                        |
+| Worker 业务逻辑                         | `check` + 对应单测文件           | 全量单测、构建、Smoke                        |
+| API 契约、鉴权、数据库、构建或部署配置  | `check` + 最小相关测试           | 全量单测、Smoke、完整 Regression、线上 Smoke |
 
-- 前端运行时行为变化：React 组件 / 状态管理（store、hooks）、路由与 loader、编辑器（TipTap）、登录态与 Cookie、首页水合与静态壳。
-- 路由或中间件注册方式变化、API 路径 / 参数 / 响应契约变化，尤其是客户端与服务端同批改动。
-- 升级 React / Router / antd / TipTap / zustand 等运行时依赖。
-- 修复只有真实交互才能复现的问题：竞态、拖拽、移动端触控、布局与样式。
-- 改动无法被单测或接口冒烟覆盖，且横跨多个公共模块。
+执行规则：
 
-**可以不跑本地 E2E（PR 会跑 Smoke，完整用例由夜间任务或手动触发）：**
+- 默认先跑 `bun run fmt:check && bun run check`。
+- 只有静态检查无法证明行为正确时，才增加一个最相关的测试文件或 `--grep` 用例。
+- 一次改动只运行一次目标测试；失败修复后再重跑，不在验证通过后重复跑同一组命令。
+- 不把 `bun run test`、`bun run test:e2e`、`bun run build`、`bun run perf:budget` 当作每次提交前的固定组合。
+- 构建只在改动影响构建产物、或目标 E2E 必须读取新 `dist/vercel` 时运行一次。
+- 完整 Regression 只在里程碑验收、发布前或明确的系统级改动时通过 CI 手动触发，本地不跑。
+- 无法确定本地测试范围时，选择最小且能复现本次问题的一项检查，其余交给 CI。
 
-- 纯文档、注释、README / AGENTS、CI 配置、体积预算数值。
-- 测试文件自身的重构，不改变产品代码。
-- 纯后端逻辑且已有单测或接口冒烟覆盖；删除死代码、类型与导入整理。
-- 补丁级依赖升级，且 `check` / `build` 通过、确认无运行时行为变化。
-
-**无论是否跑 E2E，本地最低门槛：**
-
-- `bun run fmt:check`、`bun run check`、`bun run test`、`bun run build`、`bun run perf:budget`。
-- 改了 Worker 路由或中间件时，额外做一次接口冒烟：启动 `wrangler dev`，覆盖注册、登录态、列表、保存、未登录 401 等关键路径。
-- 体积预算至少为当前 CI brotli 基线保留约 10% 余量；低于余量时优先拆包或懒加载，确认属于合理功能增长后再调整对应预算。
-
-拿不准时按「要跑」处理。交付里写明是否本地跑过 E2E；未跑则明确写「依赖 PR Smoke 或夜间完整回归」。
+交付时只报告实际执行过的验证；未执行的 CI 项目直接写「由 CI 验证」，不要为了追求完整性在本地重复执行。
 
 ## React useEffect 使用规范（react-useeffect）
 
