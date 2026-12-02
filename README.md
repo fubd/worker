@@ -105,8 +105,8 @@ E2E 默认使用四个 worker。日常开发先运行相关测试文件；`bun r
 本地 E2E 读取 `dist/vercel`，修改前端源码后先运行 `bun run build`。已有本地服务时
 设置 `PLAYWRIGHT_REUSE_SERVER=1`，可以跳过每次启动 API 和页面服务。
 
-CI 把完整 E2E 拆成三个并行 shard，全部通过后才部署。每次推送只运行 JS
-体积预算；Lighthouse 在每周定时任务和手动触发时运行。
+主分支部署只运行核心 E2E 和 JS 体积预算；完整 E2E 在 PR、每日定时任务和
+手动触发时运行。Lighthouse 在每周定时任务和手动触发时运行。
 
 ## 架构
 
