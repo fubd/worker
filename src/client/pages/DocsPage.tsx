@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { App, Alert, Button } from 'antd';
-import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star, Trash2 } from 'lucide-react';
-import { Navigate, useNavigate, useOutletContext, type LoaderFunction } from 'react-router';
+import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star } from 'lucide-react';
+import { Navigate, useOutletContext, type LoaderFunction } from 'react-router';
 
 import FolderDialog from '../components/FolderDialog';
 import { DocumentInfoModal } from '../components/DocumentInfoModal';
@@ -12,7 +12,7 @@ import { getWorkspaceSessionUserId } from '../auth/workspace-session';
 import { emptyDocsRouteData, loadDocsRouteData, type DocsRouteData } from '../docs-loader';
 import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
-import { docsRoute, parseFolderScope, parsePublicId } from '../workspace/document-utils';
+import { parseFolderScope, parsePublicId } from '../workspace/document-utils';
 import { selectDocumentMode, useWorkspaceStore, workspaceRuntime } from '../workspace/store';
 import { parseDocumentView } from '../workspace-utils';
 import { useDocumentActions } from '../workspace/useDocumentActions';
@@ -176,8 +176,7 @@ export default function DocsPage() {
 }
 
 function DocsPageContent() {
-  const { view, folderScope, searchQuery, searchParams, authUnavailable, routeUser } =
-    useWorkspaceRoute();
+  const { view, folderScope, searchQuery, authUnavailable, routeUser } = useWorkspaceRoute();
   const {
     user: authUser,
     bindProvider,
@@ -185,7 +184,6 @@ function DocsPageContent() {
     signOut,
   } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
-  const navigate = useNavigate();
   const ws = useWorkspaceStore();
   const {
     activeDocument,
@@ -260,6 +258,7 @@ function DocsPageContent() {
 
   if (isStaticRender) return <HydrateFallback />;
 
+  if (view === 'trash') return <Navigate to="/trash" replace />;
   if (authUnavailable) return <Navigate to="/login" replace />;
   if (!user) return <HydrateFallback />;
 
@@ -277,13 +276,11 @@ function DocsPageContent() {
     : (selectedFolder?.name ??
       (folderScope === 'unfiled'
         ? '根目录'
-        : view === 'trash'
-          ? '回收站'
-          : view === 'favorites'
-            ? '收藏'
-            : view === 'recent'
-              ? '最近浏览'
-              : '全部文档'));
+        : view === 'favorites'
+          ? '收藏'
+          : view === 'recent'
+            ? '最近浏览'
+            : '全部文档'));
   const closeSidebar = () => ws.patch({ sidebarOpen: false });
 
   return (
@@ -353,12 +350,6 @@ function DocsPageContent() {
         onRestore={(document) => void ws.restoreDocument(document)}
         onSearchChange={(value) => {
           ws.changeSearch(value);
-          if (view === 'trash' && value.trim()) {
-            const next = new URLSearchParams(searchParams);
-            next.delete('view');
-            next.delete('id');
-            navigate(docsRoute(null, next), { replace: true });
-          }
         }}
         onSelect={(id) => {
           closeSidebar();
@@ -435,17 +426,7 @@ function DocsPageContent() {
           </div>
         )}
 
-        {view === 'trash' ? (
-          <div className="swan-workspace-empty">
-            <div className="swan-empty-state">
-              <span className="swan-empty-state-icon is-trash">
-                <Trash2 aria-hidden="true" size={22} strokeWidth={1.7} />
-              </span>
-              <strong>回收站里还没有可编辑的文档</strong>
-              <span>恢复后会重新出现在全部文档中。</span>
-            </div>
-          </div>
-        ) : documentWaiting ? (
+        {documentWaiting ? (
           <DocumentLoading />
         ) : loadError ? (
           <div className="swan-workspace-empty">

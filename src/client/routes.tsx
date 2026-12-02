@@ -9,6 +9,7 @@ import {
   loadHomeRoute,
   loadLoginRoute,
   loadShareRoute,
+  loadTrashRoute,
 } from './route-loaders';
 
 type HomeModule = typeof import('./pages/HomePage');
@@ -16,6 +17,7 @@ type LoginModule = typeof import('./pages/LoginPage');
 type DocsModule = typeof import('./pages/DocsPage');
 type ShareModule = typeof import('./pages/SharePage');
 type AccountModule = typeof import('./pages/AccountPage');
+type TrashModule = typeof import('./pages/TrashPage');
 
 export interface InitialRouteModules {
   home?: HomeModule;
@@ -23,6 +25,7 @@ export interface InitialRouteModules {
   docs?: DocsModule;
   share?: ShareModule;
   account?: AccountModule;
+  trash?: TrashModule;
 }
 
 function RouteFallback() {
@@ -98,6 +101,28 @@ export function createRoutes(initial: InitialRouteModules = {}): RouteObject[] {
         }),
   };
 
+  const trashRoute: RouteObject = {
+    id: 'trash',
+    path: 'trash',
+    handle: { title: '回收站 · 雨燕' },
+    ...(initial.trash
+      ? {
+          Component: initial.trash.default,
+          HydrateFallback: initial.trash.HydrateFallback,
+          loader: initial.trash.loader,
+        }
+      : {
+          lazy: async () => {
+            const route = await loadTrashRoute();
+            return {
+              Component: route.default,
+              HydrateFallback: route.HydrateFallback,
+              loader: route.loader,
+            };
+          },
+        }),
+  };
+
   return [
     {
       id: 'root',
@@ -110,7 +135,7 @@ export function createRoutes(initial: InitialRouteModules = {}): RouteObject[] {
         {
           id: 'app',
           element: <RootLayout />,
-          children: [docsRoute, accountRoute],
+          children: [docsRoute, accountRoute, trashRoute],
         },
         {
           id: 'not-found',
@@ -128,6 +153,7 @@ export async function loadInitialRouteModules(pathname: string): Promise<Initial
   if (path === '/') return { home: await loadHomeRoute() };
   if (path === '/login') return { login: await loadLoginRoute() };
   if (path === '/account') return { account: await loadAccountRoute() };
+  if (path === '/trash') return { trash: await loadTrashRoute() };
   if (path.startsWith('/share/')) return { share: await loadShareRoute() };
   if (path === '/docs' || path.startsWith('/docs/')) return { docs: await loadDocsRoute() };
   return {};

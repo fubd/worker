@@ -26,6 +26,7 @@ const required = [
   'login.html',
   'account.html',
   'docs.html',
+  'trash.html',
   'share.html',
   'favicon.svg',
   'favicon.ico',
@@ -48,6 +49,7 @@ for (const file of [
   'login.html',
   'account.html',
   'docs.html',
+  'trash.html',
   'share.html',
   'favicon.svg',
   'favicon.ico',
@@ -59,7 +61,7 @@ for (const file of [
 cpSync(`${DIST}/brand`, `${OUT}/brand`, { recursive: true });
 cpSync(`${DIST}/static`, `${OUT}/static`, { recursive: true });
 mkdirSync(`${OUT}/_home`, { recursive: true });
-for (const file of ['login.html', 'account.html', 'docs.html', 'share.html']) {
+for (const file of ['login.html', 'account.html', 'docs.html', 'trash.html', 'share.html']) {
   cpSync(`${DIST}/${file}`, `${OUT}/_home/${file}`);
 }
 const commit = buildHash;
@@ -88,6 +90,9 @@ if (!readFileSync(`${OUT}/docs.html`, 'utf8').includes('swan-workspace-is-loadin
 if (!readFileSync(`${OUT}/account.html`, 'utf8').includes('swan-account-page')) {
   throw new Error('/account is missing its account shell');
 }
+if (!readFileSync(`${OUT}/trash.html`, 'utf8').includes('swan-trash-page')) {
+  throw new Error('/trash is missing its recycle bin shell');
+}
 if (!readFileSync(`${OUT}/share.html`, 'utf8').includes('swan-share-shell')) {
   throw new Error('/share is missing its public document shell');
 }
@@ -110,6 +115,7 @@ const config = {
     { source: '/account', destination: '/_home/account.html' },
     { source: '/docs', destination: '/_home/docs.html' },
     { source: '/docs/:path*', destination: '/_home/docs.html' },
+    { source: '/trash', destination: '/_home/trash.html' },
     { source: '/share/:path*', destination: '/_home/share.html' },
   ],
   headers: [
@@ -155,7 +161,7 @@ const config = {
         { key: 'Vary', value: 'Cookie' },
       ],
     },
-    ...['/login', '/account', '/docs', '/docs/:path*', '/share/:path*'].map((source) => ({
+    ...['/login', '/account', '/docs', '/docs/:path*', '/trash', '/share/:path*'].map((source) => ({
       source,
       headers: [{ key: 'CDN-Cache-Control', value: HOME_EDGE_CACHE }],
       has: [{ type: 'cookie', key: 'yuyan_session' }],
@@ -176,6 +182,13 @@ const config = {
     },
     {
       source: '/account',
+      headers: [
+        { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+        { key: 'CDN-Cache-Control', value: APP_SHELL_EDGE_CACHE },
+      ],
+    },
+    {
+      source: '/trash',
       headers: [
         { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
         { key: 'CDN-Cache-Control', value: APP_SHELL_EDGE_CACHE },

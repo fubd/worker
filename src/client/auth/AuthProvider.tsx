@@ -37,8 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useRef<Promise<AuthSessionResponse> | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
-  const docsBootstrap =
-    typeof window !== 'undefined' && /^\/docs(?:\/|$)/.test(window.location.pathname);
+  const routeOwnsSessionBootstrap =
+    typeof window !== 'undefined' && /^\/(?:docs|trash)(?:\/|$)/.test(window.location.pathname);
 
   const refresh = useCallback(async () => {
     setStatus((current) => (current === 'authenticated' ? current : 'loading'));
@@ -61,8 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!docsBootstrap) void refresh();
-  }, [docsBootstrap, refresh]);
+    if (!routeOwnsSessionBootstrap) void refresh();
+  }, [refresh, routeOwnsSessionBootstrap]);
 
   const signIn = useCallback((provider: LoginProvider) => {
     window.location.assign(`/api/auth/${provider}`);

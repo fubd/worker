@@ -53,9 +53,11 @@ const homeServer = Bun.serve({
           ? '/account.html'
           : path === '/docs' || path.startsWith('/docs/')
             ? '/docs.html'
-            : path.startsWith('/share/')
-              ? '/share.html'
-              : path;
+            : path === '/trash'
+              ? '/trash.html'
+              : path.startsWith('/share/')
+                ? '/share.html'
+                : path;
     const asset = resolve(bundleRoot, `.${file}`);
     if (!asset.startsWith(`${bundleRoot}${sep}`) || !existsSync(asset)) {
       return new Response('Not Found', { status: 404 });

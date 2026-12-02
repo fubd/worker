@@ -54,7 +54,7 @@ const loginHtml = readFileSync(`${OUT}/login.html`, 'utf8');
 if (!loginHtml.includes('swan-login-card') || !loginHtml.includes('继续写作')) {
   throw new Error('/login is missing its login form');
 }
-for (const file of ['login.html', 'docs.html', 'share.html']) {
+for (const file of ['login.html', 'docs.html', 'trash.html', 'share.html']) {
   if (!existsSync(`${OUT}/_home/${file}`)) {
     throw new Error(`Vercel rewrite target /_home/${file} is missing`);
   }
@@ -68,6 +68,14 @@ for (const file of ['visitor.html', 'member.html']) {
 const docsHtml = readFileSync(`${OUT}/docs.html`, 'utf8');
 if (!docsHtml.includes('swan-workspace-is-loading')) {
   throw new Error('/docs is missing its authentication shell');
+}
+
+const trashHtml = readFileSync(`${OUT}/trash.html`, 'utf8');
+if (!trashHtml.includes('swan-trash-page')) {
+  throw new Error('/trash is missing its recycle bin shell');
+}
+if (!trashHtml.includes('__swanPageBootstrap')) {
+  throw new Error('/trash is missing its early recycle bin bootstrap');
 }
 if (!docsHtml.includes('__swanPageBootstrap')) {
   throw new Error('/docs is missing its early workspace bootstrap');
@@ -127,7 +135,7 @@ for (const source of ['/', '/_home/member.html']) {
     throw new Error(`${source} must not be cached across sessions`);
   }
 }
-for (const path of ['/login', '/docs', '/docs/:path*']) {
+for (const path of ['/login', '/docs', '/docs/:path*', '/trash']) {
   if (
     !config.headers?.some(
       (header) =>
@@ -168,6 +176,7 @@ for (const [source, destination] of [
   ['/login', '/_home/login.html'],
   ['/docs', '/_home/docs.html'],
   ['/docs/:path*', '/_home/docs.html'],
+  ['/trash', '/_home/trash.html'],
   ['/share/:path*', '/_home/share.html'],
 ]) {
   if (

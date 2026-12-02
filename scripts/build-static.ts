@@ -109,6 +109,11 @@ function injectPageBootstrap(html: string, path: string): string {
       query.set('sort', view === 'recent' ? 'activity' : 'edited');
       if (view === 'trash') query.set('trash', '1');
       start('workspace', '/api/workspace?' + query.toString());`;
+  } else if (path === '/trash') {
+    body = `
+      ${shared}
+      start('workspace', '/api/workspace?trash=1');
+      start('account', '/api/account');`;
   } else if (path === '/account') {
     body = `
       ${shared}
@@ -170,6 +175,7 @@ const pages = [
   { path: '/login', output: 'login.html' },
   { path: '/account', output: 'account.html' },
   { path: '/docs', output: 'docs.html' },
+  { path: '/trash', output: 'trash.html' },
   { path: '/share/preview', output: 'share.html' },
 ] as const;
 

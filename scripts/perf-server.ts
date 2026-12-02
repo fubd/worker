@@ -119,7 +119,9 @@ const server = Bun.serve({
           ? '/login.html'
           : url.pathname === '/docs' || url.pathname.startsWith('/docs/')
             ? '/docs.html'
-            : url.pathname;
+            : url.pathname === '/trash'
+              ? '/trash.html'
+              : url.pathname;
     const file = safeFile(pathname);
     if (!file || !existsSync(file)) return new Response('not found', { status: 404 });
 

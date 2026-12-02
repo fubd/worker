@@ -108,7 +108,7 @@ export function CommandPalette({
     {
       value: 'navigate-trash',
       label: '回收站',
-      path: '/docs?view=trash',
+      path: '/trash',
       icon: Trash2,
       tone: 'rose',
     },

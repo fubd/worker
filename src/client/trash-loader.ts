@@ -1,0 +1,69 @@
+import type { AccountUsage, AuthUser, DocumentSummary, FolderSummary } from '@/shared/types';
+import { api, ApiError } from './api/client';
+
+export interface TrashRouteData {
+  error: string | null;
+  folders: FolderSummary[];
+  initialPlaceholder?: boolean;
+  items: DocumentSummary[];
+  nextCursor: string | null;
+  unauthorized: boolean;
+  usage: AccountUsage | null;
+  user: AuthUser | null;
+}
+
+export function emptyTrashRouteData(): TrashRouteData {
+  return {
+    error: null,
+    folders: [],
+    initialPlaceholder: true,
+    items: [],
+    nextCursor: null,
+    unauthorized: false,
+    usage: null,
+    user: null,
+  };
+}
+
+export async function loadTrashRouteData(): Promise<TrashRouteData> {
+  if (typeof window === 'undefined') return emptyTrashRouteData();
+
+  try {
+    const [workspace, account] = await Promise.all([
+      api.getWorkspace({ trash: true }),
+      api.getAccountSummary().catch(() => null),
+    ]);
+
+    return {
+      error: null,
+      folders: workspace.folders,
+      items: workspace.documents.items,
+      nextCursor: workspace.documents.nextCursor,
+      unauthorized: false,
+      usage: account?.usage ?? null,
+      user: workspace.user,
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return {
+        error: null,
+        folders: [],
+        items: [],
+        nextCursor: null,
+        unauthorized: true,
+        usage: null,
+        user: null,
+      };
+    }
+
+    return {
+      error: error instanceof Error ? error.message : '回收站加载失败',
+      folders: [],
+      items: [],
+      nextCursor: null,
+      unauthorized: false,
+      usage: null,
+      user: null,
+    };
+  }
+}

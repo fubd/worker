@@ -15,6 +15,7 @@ function targetPath(pathname: string): string {
   if (pathname === '/login') return '/login.html';
   if (pathname === '/account') return '/account.html';
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return '/docs.html';
+  if (pathname === '/trash') return '/trash.html';
   if (pathname.startsWith('/share/')) return '/share.html';
   return pathname;
 }

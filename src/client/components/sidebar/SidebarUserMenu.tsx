@@ -140,7 +140,7 @@ export function SidebarUserMenu({
         <Link
           aria-current={isTrashActive ? 'page' : undefined}
           className={isTrashActive ? 'is-selected' : undefined}
-          to="/docs?view=trash"
+          to="/trash"
           onClick={() => {
             closePanel();
             onNavigate();
