@@ -1,5 +1,5 @@
 import { Dropdown, type MenuProps } from 'antd';
-import { FileDown, FileText, FolderPlus, Plus } from 'lucide-react';
+import { ChevronDown, FileDown, FileText, FolderPlus, Plus } from 'lucide-react';
 
 import type { SaveState } from '../../workspace-utils';
 
@@ -88,7 +88,13 @@ export function SidebarCreateControl({
       >
         <button type="button" className="swan-sidebar-create-main" disabled={busy}>
           <Plus className="swan-sidebar-create-icon" aria-hidden="true" size={17} strokeWidth={2} />
-          新建
+          <span>新建</span>
+          <ChevronDown
+            className="swan-sidebar-create-chevron"
+            aria-hidden="true"
+            size={14}
+            strokeWidth={1.8}
+          />
         </button>
       </Dropdown>
     </div>
