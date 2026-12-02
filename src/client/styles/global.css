@@ -4964,21 +4964,21 @@ html[data-swan-sidebar-collapsed='true'] .swan-sidebar-bootstrap .swan-sidebar-l
 @media (min-width: 1181px) {
   .swan-workspace.is-sidebar-collapsed .swan-editor-stage {
     grid-template-columns:
-      80px minmax(0, clamp(920px, calc(100vw - 280px), 1440px))
+      64px minmax(0, clamp(920px, calc(100vw - 240px), 1440px))
       0px;
   }
 
   .swan-workspace.is-sidebar-collapsed
     .swan-editor-stage:has(> .swan-editor-margin.is-right:not(:empty)) {
     grid-template-columns:
-      80px minmax(0, clamp(680px, calc(100vw - 520px), 1080px))
-      172px;
+      64px minmax(0, clamp(760px, calc(100vw - 400px), 1120px))
+      104px;
   }
 
   .swan-workspace.is-sidebar-collapsed
     .swan-editor-stage:has(.swan-document-outline-head button[aria-expanded='false']) {
     grid-template-columns:
-      80px minmax(0, clamp(920px, calc(100vw - 280px), 1440px))
+      64px minmax(0, clamp(920px, calc(100vw - 240px), 1440px))
       32px;
   }
 }
