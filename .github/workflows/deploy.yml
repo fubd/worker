@@ -15,12 +15,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  prepare:
-    name: Prepare
+  deploy:
+    name: Verify & Deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      skip: ${{ steps.e2e-skip.outputs.skip }}
+    timeout-minutes: 15
+
+    # VERCEL_ORG_ID / VERCEL_PROJECT_ID 只是项目标识，不是凭据；
+    # 站点静态资源全部由 Vercel 托管，因此缺少 token 时必须让部署失败。
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_YGqOJG3kJ2aprfzzfz5gtMcr
+      VERCEL_PROJECT_ID: prj_BM3XiaqbCR5s3KyoYBNOf4kc84am
 
     steps:
       - name: Checkout
@@ -59,23 +64,6 @@ jobs:
           echo "skip=true" >> "$GITHUB_OUTPUT"
           echo "::notice::[skip-e2e] 生效：本次推送仅含文档/测试/CI 变更"
 
-  deploy:
-    name: Verify & Deploy
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    # VERCEL_ORG_ID / VERCEL_PROJECT_ID 只是项目标识，不是凭据；
-    # 站点静态资源全部由 Vercel 托管，因此缺少 token 时必须让部署失败。
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: team_YGqOJG3kJ2aprfzzfz5gtMcr
-      VERCEL_PROJECT_ID: prj_BM3XiaqbCR5s3KyoYBNOf4kc84am
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -100,7 +88,7 @@ jobs:
         run: bun run build
 
       - name: Smoke E2E
-        if: ${{ needs.prepare.outputs.skip != 'true' }}
+        if: ${{ steps.e2e-skip.outputs.skip != 'true' }}
         run: bun run test:e2e
         env:
           RUN_FULL_STATIC_BUILD: '1'
