@@ -26,7 +26,7 @@ test('separates document creation from secondary create actions', async ({ page 
   const createMain = page.getByRole('button', { name: '新建', exact: true });
   const mainBox = await createMain.boundingBox();
   expect(mainBox?.width ?? 0).toBeGreaterThanOrEqual(150);
-  expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(36);
 
   await page.getByRole('button', { name: '新建', exact: true }).click();
   const createMenu = page.getByRole('menu');

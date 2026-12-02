@@ -505,8 +505,8 @@ input {
 }
 
 .swan-sidebar-create-control {
-  min-height: 44px;
-  margin: 10px 8px 0;
+  min-height: 36px;
+  margin: 8px 0 0;
   transition:
     background-color 0.16s ease,
     color 0.16s ease;
@@ -519,28 +519,32 @@ input {
 .swan-sidebar-create-main {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: 36px;
   min-width: 0;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #59636f;
+  border-radius: 8px;
+  background: var(--swan-brand);
+  box-shadow: 0 2px 7px rgba(47, 111, 232, 0.18);
+  color: #fff;
   cursor: pointer;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  text-align: left;
+  text-align: center;
   transition:
     background-color 0.18s ease,
-    color 0.18s ease;
+    color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .swan-sidebar-create-main:hover {
-  background: var(--swan-list-hover);
-  color: var(--swan-text);
+  background: var(--swan-brand-deep);
+  box-shadow: 0 3px 9px rgba(47, 111, 232, 0.22);
+  color: #fff;
 }
 
 .swan-sidebar-create-main:disabled {
@@ -550,17 +554,12 @@ input {
 
 .swan-sidebar-create-icon {
   flex: 0 0 17px;
-  color: var(--swan-brand);
-}
-
-.swan-sidebar-create-chevron {
-  margin-left: auto;
-  color: #98a1ad;
+  color: #fff;
 }
 
 .swan-sidebar-create-main:focus-visible {
   outline: 2px solid rgba(47, 111, 232, 0.45);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .swan-create-menu .ant-dropdown-menu {
