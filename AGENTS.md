@@ -100,6 +100,7 @@ bun run perf:budget                 # JS 体积预算
 
 - `bun run fmt:check`、`bun run check`、`bun run test`、`bun run build`、`bun run perf:budget`。
 - 改了 Worker 路由或中间件时，额外做一次接口冒烟：启动 `wrangler dev`，覆盖注册、登录态、列表、保存、未登录 401 等关键路径。
+- 体积预算至少为当前 CI brotli 基线保留约 10% 余量；低于余量时优先拆包或懒加载，确认属于合理功能增长后再调整对应预算。
 
 拿不准时按「要跑」处理。交付里写明是否本地跑过 E2E；未跑则明确写「依赖 CI 的 E2E 兜底」。
 

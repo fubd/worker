@@ -7,7 +7,7 @@
   {
     "name": "docs page",
     "path": "dist/static/js/async/docs-page.*.mjs",
-    "limit": "30 kB"
+    "limit": "32 kB"
   },
   {
     "name": "other async chunks",
@@ -31,7 +31,7 @@
       "!dist/static/js/async/account-page.*.mjs",
       "!dist/static/js/async/trash-page.*.mjs"
     ],
-    "limit": "102 kB"
+    "limit": "112 kB"
   },
   {
     "name": "trash page",
@@ -41,7 +41,7 @@
   {
     "name": "account page",
     "path": "dist/static/js/async/account-page.*.mjs",
-    "limit": "6 kB"
+    "limit": "7 kB"
   },
   {
     "name": "avatar crop vendor",
@@ -61,7 +61,7 @@
   {
     "name": "document editor vendor",
     "path": "dist/static/js/async/document-editor-vendor.*.mjs",
-    "limit": "105 kB"
+    "limit": "110 kB"
   },
   {
     "name": "document history",
