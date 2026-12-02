@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 export const DOCS_URL = /\/docs(?:\/[A-Za-z0-9]{24})?(?:\?|$)/;
 
@@ -12,6 +12,13 @@ export async function isolateClient(page: Page): Promise<void> {
     'cf-connecting-ip': `10.${octet()}.${octet()}.${octet()}`,
     'x-real-ip': `10.${octet()}.${octet()}.${octet()}`,
   });
+}
+
+export async function createIsolatedPage(browser: Browser, baseURL: string | undefined) {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await isolateClient(page);
+  return { context, page };
 }
 
 export async function registerByApi(page: Page): Promise<{ username: string; password: string }> {

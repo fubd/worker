@@ -1,15 +1,8 @@
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { isolateClient, registerByApi } from './workspace-helpers';
+import { createIsolatedPage, isolateClient, registerByApi } from './workspace-helpers';
 
 const INVALID_ID = 'not-a-public-id';
-
-async function createIsolatedPage(browser: Browser, baseURL: string | undefined) {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  await isolateClient(page);
-  return { context, page };
-}
 
 test('document APIs require authentication before parsing input @smoke', async ({
   browser,
