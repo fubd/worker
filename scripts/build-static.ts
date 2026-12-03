@@ -81,10 +81,10 @@ function injectPageBootstrap(html: string, path: string): string {
       const stored = JSON.parse(localStorage.getItem(${JSON.stringify(SIDEBAR_LAYOUT_STORAGE_KEY)}) || 'null');
       const layoutViewport = innerWidth >= ${DESKTOP_SIDEBAR_MIN_VIEWPORT}
         ? innerWidth
-        : ${MAX_SIDEBAR_WIDTH + WORKSPACE_MIN_CONTENT_WIDTH};
+        : ${MAX_SIDEBAR_WIDTH + COLLAPSED_SIDEBAR_WIDTH + WORKSPACE_MIN_CONTENT_WIDTH};
       const availableMax = Math.max(
         ${MIN_SIDEBAR_WIDTH},
-        layoutViewport - ${WORKSPACE_MIN_CONTENT_WIDTH}
+        layoutViewport - ${COLLAPSED_SIDEBAR_WIDTH} - ${WORKSPACE_MIN_CONTENT_WIDTH}
       );
       const maxWidth = Math.min(${MAX_SIDEBAR_WIDTH}, availableMax);
       const width = Math.round(
@@ -94,9 +94,10 @@ function injectPageBootstrap(html: string, path: string): string {
       document.documentElement.dataset.swanSidebarCollapsed = String(collapsed);
       document.documentElement.style.setProperty(
         '--swan-sidebar-width',
-        collapsed ? '${COLLAPSED_SIDEBAR_WIDTH}px' : width + 'px'
+        width + 'px'
       );
     } catch {
+      document.documentElement.dataset.swanSidebarCollapsed = 'false';
       document.documentElement.style.setProperty(
         '--swan-sidebar-width',
         '${DEFAULT_SIDEBAR_WIDTH}px'

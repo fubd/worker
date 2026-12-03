@@ -152,6 +152,7 @@ export function WorkspaceSidebar({
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const maxSidebarWidth = clampSidebarWidth(
     MAX_SIDEBAR_WIDTH,
     typeof window === 'undefined' ? MAX_SIDEBAR_WIDTH + 560 : window.innerWidth,
@@ -219,6 +220,12 @@ export function WorkspaceSidebar({
   const toggleSidebar = (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.currentTarget.blur();
     onToggleSidebar();
+  };
+  const focusSearch = () => {
+    if (sidebarCollapsed) onToggleSidebar();
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => searchInputRef.current?.focus());
+    });
   };
   const isViewActive = (target: DocumentView) =>
     view === target && folderScope === 'all' && !hasSearch;
@@ -431,131 +438,155 @@ export function WorkspaceSidebar({
         .filter(Boolean)
         .join(' ')}
     >
-      <button
-        type="button"
-        className="swan-sidebar-layout-toggle"
-        aria-controls="swan-workspace-sidebar"
-        aria-expanded={!sidebarCollapsed}
-        aria-label={sidebarCollapsed ? '固定展开侧栏' : '收起侧栏'}
-        title={sidebarCollapsed ? '固定展开侧栏' : '收起侧栏'}
-        onClick={toggleSidebar}
-      >
-        {sidebarCollapsed ? (
-          <PanelLeftOpen aria-hidden="true" size={16} strokeWidth={1.8} />
-        ) : (
-          <PanelLeftClose aria-hidden="true" size={16} strokeWidth={1.8} />
-        )}
-      </button>
-      <div className="swan-sidebar-brand">
-        <span className="swan-sidebar-brand-mark">
-          <BrandMark size={34} />
-        </span>
-        <span className="swan-sidebar-brand-copy">
-          <strong>{BRAND.name}</strong>
-          <small>{BRAND.tagline}</small>
-        </span>
-      </div>
+      <div className="swan-navigation-rail">
+        <div className="swan-sidebar-brand" title={BRAND.name}>
+          <span className="swan-sidebar-brand-mark">
+            <BrandMark size={34} />
+          </span>
+        </div>
 
-      <div className="swan-sidebar-search">
-        <Search aria-hidden="true" size={15} strokeWidth={1.8} />
-        <input
-          type="search"
-          value={searchValue}
+        <button
+          type="button"
+          className="swan-sidebar-layout-toggle"
+          aria-controls="swan-documents-panel"
+          aria-expanded={!sidebarCollapsed}
+          aria-label={sidebarCollapsed ? '展开文档列表' : '收起文档列表'}
+          title={sidebarCollapsed ? '展开文档列表' : '收起文档列表'}
+          onClick={toggleSidebar}
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen aria-hidden="true" size={17} strokeWidth={1.8} />
+          ) : (
+            <PanelLeftClose aria-hidden="true" size={17} strokeWidth={1.8} />
+          )}
+        </button>
+
+        <button
+          type="button"
+          className="swan-sidebar-search-trigger"
           aria-label="搜索文档"
-          placeholder="搜索标题和正文"
-          onChange={(event) => onSearchChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              onSearchChange('');
-              event.currentTarget.blur();
-            }
-          }}
-        />
-        {hasSearch ? (
-          <button type="button" aria-label="清除搜索" onClick={() => onSearchChange('')}>
-            <X className="swan-icon-tone-slate" aria-hidden="true" size={13} strokeWidth={1.8} />
-          </button>
-        ) : (
-          <kbd>⌘K</kbd>
+          title="搜索文档"
+          onClick={focusSearch}
+        >
+          <Search aria-hidden="true" size={18} strokeWidth={1.8} />
+        </button>
+
+        {view !== 'trash' && (
+          <SidebarCreateControl
+            creating={creating}
+            saveState={saveState}
+            onCreate={onCreate}
+            onCreateFolder={() => onCreateFolder(null)}
+            onImport={onImport}
+          />
         )}
+
+        <nav className="swan-sidebar-nav" aria-label="站点导航">
+          <Link
+            aria-label="全部文档"
+            title="全部文档"
+            className={view === 'documents' && folderScope === 'all' ? 'is-selected' : undefined}
+            to={viewTo('documents')}
+            replace
+            onClick={(event) => handleViewClick(event, 'documents')}
+            onMouseEnter={() => prefetchView('documents')}
+            onTouchStart={() => prefetchView('documents')}
+            onFocus={() => prefetchView('documents')}
+          >
+            <FileText
+              className="swan-nav-icon is-documents"
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.8}
+            />
+            <span>全部文档</span>
+          </Link>
+          <Link
+            aria-label="最近浏览"
+            title="最近浏览"
+            className={view === 'recent' ? 'is-selected' : undefined}
+            to={viewTo('recent')}
+            replace
+            onClick={(event) => handleViewClick(event, 'recent')}
+            onMouseEnter={() => prefetchView('recent')}
+            onTouchStart={() => prefetchView('recent')}
+            onFocus={() => prefetchView('recent')}
+          >
+            <Clock3
+              className="swan-nav-icon is-recent"
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.8}
+            />
+            <span>最近浏览</span>
+          </Link>
+          <Link
+            aria-label="收藏"
+            title="收藏"
+            className={view === 'favorites' ? 'is-selected' : undefined}
+            to={viewTo('favorites')}
+            replace
+            onClick={(event) => handleViewClick(event, 'favorites')}
+            onMouseEnter={() => prefetchView('favorites')}
+            onTouchStart={() => prefetchView('favorites')}
+            onFocus={() => prefetchView('favorites')}
+          >
+            <Star
+              className="swan-nav-icon is-favorites"
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.8}
+            />
+            <span>收藏</span>
+          </Link>
+        </nav>
+
+        <div className="swan-navigation-rail-spacer" />
+
+        <div className="swan-sidebar-footer">
+          <SidebarUserMenu
+            user={user}
+            linkedProviders={linkedProviders}
+            onBindProvider={onBindProvider}
+            onOpenPasswordSettings={onOpenPasswordSettings}
+            onSignOut={onSignOut}
+            isTrashActive={view === 'trash'}
+            onNavigate={onNavigate}
+          />
+        </div>
       </div>
 
-      {view !== 'trash' && (
-        <SidebarCreateControl
-          creating={creating}
-          saveState={saveState}
-          onCreate={onCreate}
-          onCreateFolder={() => onCreateFolder(null)}
-          onImport={onImport}
-        />
-      )}
-
-      <nav className="swan-sidebar-nav" aria-label="站点导航">
-        <Link
-          className={view === 'documents' && folderScope === 'all' ? 'is-selected' : undefined}
-          to={viewTo('documents')}
-          replace
-          onClick={(event) => handleViewClick(event, 'documents')}
-          onMouseEnter={() => prefetchView('documents')}
-          onTouchStart={() => prefetchView('documents')}
-          onFocus={() => prefetchView('documents')}
-        >
-          <FileText
-            className="swan-nav-icon is-documents"
-            aria-hidden="true"
-            size={16}
-            strokeWidth={1.8}
+      <div
+        id="swan-documents-panel"
+        className="swan-documents-panel"
+        aria-hidden={sidebarCollapsed}
+      >
+        <div className="swan-sidebar-search">
+          <Search aria-hidden="true" size={15} strokeWidth={1.8} />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchValue}
+            aria-label="搜索文档"
+            placeholder="搜索标题和正文"
+            onChange={(event) => onSearchChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                onSearchChange('');
+                event.currentTarget.blur();
+              }
+            }}
           />
-          <span>全部文档</span>
-        </Link>
-        <Link
-          className={view === 'recent' ? 'is-selected' : undefined}
-          to={viewTo('recent')}
-          replace
-          onClick={(event) => handleViewClick(event, 'recent')}
-          onMouseEnter={() => prefetchView('recent')}
-          onTouchStart={() => prefetchView('recent')}
-          onFocus={() => prefetchView('recent')}
-        >
-          <Clock3
-            className="swan-nav-icon is-recent"
-            aria-hidden="true"
-            size={16}
-            strokeWidth={1.8}
-          />
-          <span>最近浏览</span>
-        </Link>
-        <Link
-          className={view === 'favorites' ? 'is-selected' : undefined}
-          to={viewTo('favorites')}
-          replace
-          onClick={(event) => handleViewClick(event, 'favorites')}
-          onMouseEnter={() => prefetchView('favorites')}
-          onTouchStart={() => prefetchView('favorites')}
-          onFocus={() => prefetchView('favorites')}
-        >
-          <Star
-            className="swan-nav-icon is-favorites"
-            aria-hidden="true"
-            size={16}
-            strokeWidth={1.8}
-          />
-          <span>收藏</span>
-        </Link>
-      </nav>
+          {hasSearch ? (
+            <button type="button" aria-label="清除搜索" onClick={() => onSearchChange('')}>
+              <X className="swan-icon-tone-slate" aria-hidden="true" size={13} strokeWidth={1.8} />
+            </button>
+          ) : (
+            <kbd>⌘K</kbd>
+          )}
+        </div>
 
-      <SidebarDocumentSection ctx={sectionContext} />
-
-      <div className="swan-sidebar-footer">
-        <SidebarUserMenu
-          user={user}
-          linkedProviders={linkedProviders}
-          onBindProvider={onBindProvider}
-          onOpenPasswordSettings={onOpenPasswordSettings}
-          onSignOut={onSignOut}
-          isTrashActive={view === 'trash'}
-          onNavigate={onNavigate}
-        />
+        <SidebarDocumentSection ctx={sectionContext} />
       </div>
       <div
         className="swan-sidebar-resizer"

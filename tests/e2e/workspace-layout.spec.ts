@@ -32,7 +32,8 @@ test('docs first paint uses the persisted collapsed sidebar before hydration', a
     await expect
       .poll(async () => (await sidebar.boundingBox())?.width ?? Infinity)
       .toBeLessThan(72);
-    await expect(sidebar.locator('.swan-sidebar-nav')).toBeHidden();
+    await expect(sidebar.locator('.swan-sidebar-nav')).toBeVisible();
+    await expect(sidebar.locator('.swan-documents-panel')).toBeHidden();
     expect(interceptedMainScript).toBe(true);
   } finally {
     releaseMainScript();
@@ -52,19 +53,23 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
 
   const workspace = page.locator('.swan-workspace');
   const sidebar = page.locator('.swan-sidebar');
+  const navigationRail = sidebar.locator('.swan-navigation-rail');
+  const documentsPanel = sidebar.locator('.swan-documents-panel');
   const main = page.locator('.swan-workspace-main');
-  const brandCopy = sidebar.locator('.swan-sidebar-brand-copy');
   const createButton = sidebar.locator('.swan-sidebar-create-main');
+  const searchButton = sidebar.locator('.swan-sidebar-search-trigger');
   const editorPage = page.locator('.swan-editor-page');
   const editorStage = page.locator('.swan-editor-stage');
-  const collapseButton = page.getByRole('button', { name: '收起侧栏' });
-  const expandedCreateTop = (await createButton.boundingBox())?.y ?? 0;
+  const collapseButton = page.getByRole('button', { name: '收起文档列表' });
   const expandedEditorWidth = (await editorPage.boundingBox())?.width ?? 0;
 
-  await sidebar.hover();
   await collapseButton.click();
   await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+  await expect
+    .poll(async () => (await navigationRail.boundingBox())?.width ?? 0)
+    .toBeCloseTo(68, 0);
+  await expect(documentsPanel).toBeHidden();
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(68, 0);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
   await expect
@@ -89,11 +94,6 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
       return Math.max(pageBox.x - mainBox.x, mainBox.x + mainBox.width - pageBox.x - pageBox.width);
     })
     .toBeLessThan(180);
-  await expect
-    .poll(async () => (await brandCopy.boundingBox())?.height ?? Number.POSITIVE_INFINITY)
-    .toBeLessThan(40);
-  const collapsedCreateTop = (await createButton.boundingBox())?.y ?? 0;
-  expect(collapsedCreateTop).toBeLessThan(expandedCreateTop);
   const avatar = page.locator('.swan-sidebar-user-avatar');
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
@@ -101,26 +101,28 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).boxShadow))
     .toBe('none');
-  for (const control of [
-    sidebar.locator('.swan-sidebar-search'),
-    sidebar.locator('.swan-sidebar-create-main'),
-  ]) {
-    await expect.poll(async () => (await control.boundingBox())?.width ?? 0).toBeCloseTo(36, 0);
-    await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeCloseTo(36, 0);
-  }
+  await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(42, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(42, 0);
 
-  await sidebar.hover();
-  const expandButton = page.getByRole('button', { name: '固定展开侧栏' });
-  await expect(expandButton).toBeVisible();
+  await page.getByRole('link', { name: '最近浏览' }).click();
+  await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
+  await expect(documentsPanel).toBeHidden();
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
   expect(Math.abs(((await main.boundingBox())?.x ?? 0) - collapsedMainX)).toBeLessThanOrEqual(1);
 
+  const expandButton = page.getByRole('button', { name: '展开文档列表' });
+  await expect(expandButton).toBeVisible();
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+
   await expandButton.click();
   await expect(workspace).not.toHaveClass(/is-sidebar-collapsed/);
-  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(300, 0);
+  await expect(documentsPanel).toBeVisible();
+  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(368, 0);
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
-    .toBe('2px');
+    .toBe('0px');
 
   const resizer = page.getByRole('separator', { name: '调整侧栏宽度' });
   await resizer.focus();

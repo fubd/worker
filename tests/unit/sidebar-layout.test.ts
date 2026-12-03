@@ -13,7 +13,7 @@ describe('sidebar layout', () => {
   });
 
   test('leaves at least 560px for the workspace', () => {
-    expect(clampSidebarWidth(400, 900)).toBe(340);
+    expect(clampSidebarWidth(400, 900)).toBe(272);
   });
 
   test('rounds fractional widths for stable CSS and storage values', () => {

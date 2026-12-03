@@ -12,7 +12,10 @@ export interface SidebarLayout {
 }
 
 export function clampSidebarWidth(width: number, viewportWidth: number): number {
-  const availableMax = Math.max(MIN_SIDEBAR_WIDTH, viewportWidth - WORKSPACE_MIN_CONTENT_WIDTH);
+  const availableMax = Math.max(
+    MIN_SIDEBAR_WIDTH,
+    viewportWidth - COLLAPSED_SIDEBAR_WIDTH - WORKSPACE_MIN_CONTENT_WIDTH,
+  );
   const maxWidth = Math.min(MAX_SIDEBAR_WIDTH, availableMax);
   return Math.round(Math.min(maxWidth, Math.max(MIN_SIDEBAR_WIDTH, width)));
 }
@@ -28,7 +31,7 @@ export function readSidebarLayout(): SidebarLayout {
     const layoutViewport =
       window.innerWidth >= DESKTOP_SIDEBAR_MIN_VIEWPORT
         ? window.innerWidth
-        : MAX_SIDEBAR_WIDTH + 560;
+        : MAX_SIDEBAR_WIDTH + COLLAPSED_SIDEBAR_WIDTH + WORKSPACE_MIN_CONTENT_WIDTH;
     return {
       collapsed: value?.collapsed === true,
       width: clampSidebarWidth(Number(value?.width) || DEFAULT_SIDEBAR_WIDTH, layoutViewport),

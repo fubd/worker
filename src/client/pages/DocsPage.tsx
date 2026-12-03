@@ -1,9 +1,20 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { App, Alert, Button } from 'antd';
-import { CircleAlert, Clock3, FilePlus2, Plus, RefreshCw, Star } from 'lucide-react';
+import {
+  CircleAlert,
+  Clock3,
+  FilePlus2,
+  FileText,
+  PanelLeftOpen,
+  Plus,
+  RefreshCw,
+  Search,
+  Star,
+} from 'lucide-react';
 import { Navigate, useOutletContext, type LoaderFunction } from 'react-router';
 
 import FolderDialog from '../components/FolderDialog';
+import { BrandMark } from '../components/BrandMark';
 import { DocumentInfoModal } from '../components/DocumentInfoModal';
 import { DocumentLoading, SidebarListSkeleton } from '../components/LoadingSkeletons';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
@@ -151,24 +162,51 @@ export function HydrateFallback() {
   return (
     <div className="swan-workspace swan-workspace-is-loading">
       <aside className="swan-sidebar swan-sidebar-bootstrap">
-        <div className="swan-sidebar-brand">
-          <span className="swan-sidebar-brand-copy">
-            <strong>{BRAND.name}</strong>
-            <small>{BRAND.tagline}</small>
+        <div className="swan-navigation-rail">
+          <div className="swan-sidebar-brand" title={BRAND.name}>
+            <span className="swan-sidebar-brand-mark">
+              <BrandMark size={34} />
+            </span>
+          </div>
+          <span className="swan-sidebar-layout-toggle" aria-hidden="true">
+            <PanelLeftOpen aria-hidden="true" size={17} strokeWidth={1.8} />
           </span>
+          <span className="swan-sidebar-search-trigger" aria-hidden="true">
+            <Search size={18} strokeWidth={1.8} />
+          </span>
+          <span className="swan-sidebar-create-control" aria-hidden="true">
+            <span className="swan-sidebar-create-main">
+              <Plus className="swan-sidebar-create-icon" size={17} strokeWidth={2} />
+              <span className="swan-sidebar-create-label">新建</span>
+            </span>
+          </span>
+          <nav className="swan-sidebar-nav" aria-label="文档视图">
+            <a className="is-selected" href="/docs" aria-label="全部文档">
+              <FileText className="swan-nav-icon is-documents" aria-hidden="true" size={18} />
+              <span>全部文档</span>
+            </a>
+            <a href="/docs?view=recent" aria-label="最近浏览">
+              <Clock3 className="swan-nav-icon is-recent" aria-hidden="true" size={18} />
+              <span>最近浏览</span>
+            </a>
+            <a href="/docs?view=favorites" aria-label="收藏">
+              <Star className="swan-nav-icon is-favorites" aria-hidden="true" size={18} />
+              <span>收藏</span>
+            </a>
+          </nav>
+          <div className="swan-navigation-rail-spacer" />
+          <div className="swan-sidebar-footer">
+            <span className="swan-sidebar-user-avatar-placeholder" />
+          </div>
         </div>
-        <nav className="swan-sidebar-nav" aria-label="文档视图">
-          <a className="is-selected" href="/docs">
-            <span>全部文档</span>
-          </a>
-          <a href="/docs?view=favorites">
-            <span>收藏</span>
-          </a>
-          <a href="/docs?view=recent">
-            <span>最近浏览</span>
-          </a>
-        </nav>
-        <SidebarListSkeleton label="正在读取文档列表" />
+        <div className="swan-documents-panel">
+          <div className="swan-sidebar-search" aria-hidden="true">
+            <Search size={15} strokeWidth={1.8} />
+            <span>搜索标题和正文</span>
+            <kbd>⌘K</kbd>
+          </div>
+          <SidebarListSkeleton label="正在读取文档列表" />
+        </div>
       </aside>
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">
