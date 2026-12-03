@@ -168,9 +168,6 @@ export function HydrateFallback() {
               <BrandMark size={34} />
             </span>
           </div>
-          <span className="swan-sidebar-layout-toggle" aria-hidden="true">
-            <PanelLeftOpen aria-hidden="true" size={17} strokeWidth={1.8} />
-          </span>
           <span className="swan-sidebar-search-trigger" aria-hidden="true">
             <Search size={18} strokeWidth={1.8} />
           </span>
@@ -207,6 +204,9 @@ export function HydrateFallback() {
           </div>
           <SidebarListSkeleton label="正在读取文档列表" />
         </div>
+        <span className="swan-sidebar-layout-toggle" aria-hidden="true">
+          <PanelLeftOpen aria-hidden="true" size={16} strokeWidth={1.9} />
+        </span>
       </aside>
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">

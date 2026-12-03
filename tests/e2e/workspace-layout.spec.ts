@@ -62,6 +62,13 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const editorStage = page.locator('.swan-editor-stage');
   const collapseButton = page.getByRole('button', { name: '收起文档列表' });
   const expandedEditorWidth = (await editorPage.boundingBox())?.width ?? 0;
+  const navigationRailBox = await navigationRail.boundingBox();
+  const expandedToggleBox = await collapseButton.boundingBox();
+  expect(navigationRailBox).not.toBeNull();
+  expect(expandedToggleBox).not.toBeNull();
+  expect((expandedToggleBox?.x ?? 0) + (expandedToggleBox?.width ?? 0)).toBeGreaterThan(
+    (navigationRailBox?.x ?? 0) + (navigationRailBox?.width ?? 0),
+  );
 
   await collapseButton.click();
   await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
@@ -72,6 +79,9 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect(documentsPanel).toBeHidden();
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(68, 0);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
+  await expect
+    .poll(async () => (await page.getByRole('button', { name: '展开文档列表' }).boundingBox())?.x)
+    .toBeCloseTo(expandedToggleBox?.x ?? 0, 0);
   await expect
     .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
     .toBeGreaterThan(expandedEditorWidth + 100);

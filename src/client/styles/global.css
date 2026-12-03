@@ -4893,7 +4893,8 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   }
 
   .swan-sidebar {
-    contain: layout paint;
+    overflow: visible;
+    contain: layout style;
     transition: grid-template-columns 300ms var(--swan-motion-in-out);
   }
 
@@ -4925,37 +4926,37 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   }
 
   .swan-sidebar-layout-toggle {
+    position: absolute;
+    z-index: 24;
+    top: 73px;
+    left: 58px;
     display: grid;
-    width: 34px;
-    height: 34px;
-    margin-top: 8px;
+    width: 22px;
+    height: 42px;
     place-items: center;
     padding: 0;
     border: 1px solid rgba(31, 42, 53, 0.1);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.72);
-    box-shadow: 0 3px 10px rgba(31, 42, 53, 0.07);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 4px 12px rgba(31, 42, 53, 0.08);
     color: var(--swan-text-muted);
     cursor: pointer;
-    opacity: 0.72;
+    opacity: 0.84;
     transition:
       opacity 0.16s ease,
       color 0.16s ease,
       background-color 0.16s ease,
-      transform 0.16s ease;
-  }
-
-  .swan-navigation-rail:hover .swan-sidebar-layout-toggle,
-  .swan-navigation-rail:focus-within .swan-sidebar-layout-toggle {
-    opacity: 1;
+      box-shadow 0.16s ease;
   }
 
   .swan-sidebar-layout-toggle:hover,
   .swan-sidebar-layout-toggle:focus-visible {
+    opacity: 1;
     border-color: rgba(47, 111, 232, 0.24);
     background: #fff;
+    box-shadow: 0 6px 16px rgba(31, 42, 53, 0.12);
     color: var(--swan-icon-blue-deep);
-    transform: translateY(-1px);
   }
 
   .swan-sidebar-layout-toggle:focus-visible,

@@ -447,22 +447,6 @@ export function WorkspaceSidebar({
 
         <button
           type="button"
-          className="swan-sidebar-layout-toggle"
-          aria-controls="swan-documents-panel"
-          aria-expanded={!sidebarCollapsed}
-          aria-label={sidebarCollapsed ? '展开文档列表' : '收起文档列表'}
-          title={sidebarCollapsed ? '展开文档列表' : '收起文档列表'}
-          onClick={toggleSidebar}
-        >
-          {sidebarCollapsed ? (
-            <PanelLeftOpen aria-hidden="true" size={17} strokeWidth={1.8} />
-          ) : (
-            <PanelLeftClose aria-hidden="true" size={17} strokeWidth={1.8} />
-          )}
-        </button>
-
-        <button
-          type="button"
           className="swan-sidebar-search-trigger"
           aria-label="搜索文档"
           title="搜索文档"
@@ -608,6 +592,21 @@ export function WorkspaceSidebar({
         onPointerCancel={handleResizeEnd}
         onLostPointerCapture={finishSidebarResize}
       />
+      <button
+        type="button"
+        className="swan-sidebar-layout-toggle"
+        aria-controls="swan-documents-panel"
+        aria-expanded={!sidebarCollapsed}
+        aria-label={sidebarCollapsed ? '展开文档列表' : '收起文档列表'}
+        title={sidebarCollapsed ? '展开文档列表' : '收起文档列表'}
+        onClick={toggleSidebar}
+      >
+        {sidebarCollapsed ? (
+          <PanelLeftOpen aria-hidden="true" size={16} strokeWidth={1.9} />
+        ) : (
+          <PanelLeftClose aria-hidden="true" size={16} strokeWidth={1.9} />
+        )}
+      </button>
     </aside>
   );
 }
