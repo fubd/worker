@@ -14,7 +14,7 @@ export async function notifyCollaborationAccessChanged(
         const stub = await getServerByName(env.COLLABORATION_ROOMS, documentId, {
           locationHint: 'apac',
         });
-        await stub.revalidateAccess();
+        await stub.fetch('https://collaboration.internal/revalidate', { method: 'POST' });
       } catch (error) {
         console.error(`[collaboration] failed to revalidate room ${documentId}:`, error);
       }

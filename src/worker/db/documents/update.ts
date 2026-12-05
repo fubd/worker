@@ -39,7 +39,7 @@ export async function updateDocument(
 
   const current = await getVersionSource(db, ownerId, id);
   if (!current) return { kind: 'not_found' };
-  if (current.version !== expectedVersion) {
+  if (!input.skipVersionCheck && current.version !== expectedVersion) {
     return { kind: 'conflict', currentVersion: current.version };
   }
 
@@ -50,10 +50,12 @@ export async function updateDocument(
     .prepare(
       `UPDATE documents
        SET ${sets.join(', ')}
-       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL AND version = ?
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL${
+         input.skipVersionCheck ? '' : ' AND version = ?'
+       }
        RETURNING public_id`,
     )
-    .bind(...params, id, ownerId, expectedVersion)
+    .bind(...params, id, ownerId, ...(input.skipVersionCheck ? [] : [expectedVersion]))
     .first<{ public_id: PublicId }>();
 
   if (updated) {

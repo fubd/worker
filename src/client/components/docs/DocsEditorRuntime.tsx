@@ -28,7 +28,6 @@ import {
   type JSONContent,
 } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { isChangeOrigin } from '@tiptap/extension-collaboration';
 
 import type { AuthUser, DocumentRecord } from '@/shared/types';
 import { useCollaboration, type CollaborationSession } from '../../collaboration/useCollaboration';
@@ -173,7 +172,7 @@ function DocsEditorSurface({
       },
     },
     onUpdate: ({ transaction }) => {
-      if (collaborative && isChangeOrigin(transaction)) return;
+      if (collaborative) return;
       onUpdateRef.current();
     },
   });

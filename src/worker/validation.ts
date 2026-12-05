@@ -62,6 +62,7 @@ export const updateDocumentBody = z.object({
   content: documentContent.optional(),
   contentHtml: optionalText('contentHtml'),
   contentText: optionalText('contentText'),
+  collaboration: z.boolean().optional(),
 });
 
 export const moveDocumentBody = z.object({

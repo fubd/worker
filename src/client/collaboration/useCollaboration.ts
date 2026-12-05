@@ -83,7 +83,8 @@ export function useCollaboration(
     }
 
     let disposed = false;
-    let settled = false;
+    let initialSyncSettled = false;
+    let failed = false;
     const document = new Y.Doc();
     const user = collaborationUser(currentUser);
     const provider = new YProvider(collaborationHost(), documentId, document, {
@@ -97,8 +98,9 @@ export function useCollaboration(
     provider.awareness.setLocalStateField('user', user);
 
     const fallback = (error: unknown) => {
-      if (disposed || settled) return;
-      settled = true;
+      if (disposed || failed) return;
+      failed = true;
+      initialSyncSettled = true;
       provider.destroy();
       setSession({
         status: 'fallback',
@@ -113,8 +115,8 @@ export function useCollaboration(
       SYNC_TIMEOUT_MS,
     );
     const handleSync = (synced: boolean) => {
-      if (!synced || disposed || settled) return;
-      settled = true;
+      if (!synced || disposed || initialSyncSettled) return;
+      initialSyncSettled = true;
       window.clearTimeout(timeout);
       setSession({ status: 'active', provider, document, user, error: null });
     };

@@ -71,7 +71,16 @@ export async function permanentlyDeleteDocument(
     .all<{ object_key: string }>();
   const objectKeys = (attachmentRows.results ?? []).map((row) => row.object_key);
 
-  const [, attachmentResult, documentResult] = await db.batch([
+  const [, , attachmentResult, documentResult] = await db.batch([
+    db
+      .prepare(
+        `DELETE FROM document_collaboration_projections
+         WHERE document_id = (
+           SELECT id FROM documents
+           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+         )`,
+      )
+      .bind(id, ownerId),
     db
       .prepare(
         `DELETE FROM document_versions

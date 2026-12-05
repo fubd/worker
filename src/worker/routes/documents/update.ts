@@ -21,9 +21,17 @@ export const updateRoutes = new Hono<AppEnv>()
     if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
     const parsed = updateDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-    const { version, title, content, contentHtml, contentText } = parsed.data;
+    const { version, title, content, contentHtml, contentText, collaboration } = parsed.data;
+    if (
+      collaboration &&
+      (content !== undefined || contentHtml !== undefined || contentText !== undefined)
+    ) {
+      return c.json({ error: '协作保存只能更新标题' }, 400);
+    }
 
-    const input: repo.UpdateDocumentInput = {};
+    const input: repo.UpdateDocumentInput = {
+      skipVersionCheck: collaboration === true,
+    };
     if (title !== undefined) input.title = title;
     if (content !== undefined) input.content = content;
     if (contentHtml !== undefined) input.contentHtml = contentHtml;

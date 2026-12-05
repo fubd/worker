@@ -438,6 +438,7 @@ export const api = {
       contentHtml?: string;
       contentText?: string;
       version: number;
+      collaboration?: boolean;
     },
   ) =>
     unwrap<DocumentRecord>(

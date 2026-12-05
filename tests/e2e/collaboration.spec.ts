@@ -45,6 +45,37 @@ test('two editors receive live document updates and presence', async ({
     await collaborator.page.keyboard.press('End');
     await collaborator.page.keyboard.type('，协作者继续输入');
     await expect(ownerEditor).toContainText('协作者继续输入');
+
+    await expect
+      .poll(async () => {
+        const response = await page.context().request.get(`/api/documents/${document.id}`, {
+          headers: { 'cache-control': 'no-cache' },
+        });
+        if (!response.ok()) return '';
+        const record = (await response.json()) as { contentText?: string };
+        return record.contentText ?? '';
+      })
+      .toContain('来自所有者的实时内容，协作者继续输入');
+
+    const title = page.locator('.swan-doc-title-input');
+    await title.fill('实时协作测试（已改名）');
+    await expect
+      .poll(async () => {
+        const response = await page.context().request.get(`/api/documents/${document.id}`, {
+          headers: { 'cache-control': 'no-cache' },
+        });
+        if (!response.ok()) return '';
+        const record = (await response.json()) as { title?: string };
+        return record.title ?? '';
+      })
+      .toBe('实时协作测试（已改名）');
+    await expect(page.getByText('版本冲突')).toHaveCount(0);
+
+    const removed = await page
+      .context()
+      .request.delete(`/api/documents/${document.id}/members/${member.username}`);
+    expect(removed.status()).toBe(200);
+    await expect(collaborator.page.getByText('协作暂不可用 · 已切换本地保存')).toBeVisible();
   } finally {
     await collaborator.context.close();
   }

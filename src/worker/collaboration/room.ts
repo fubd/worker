@@ -4,19 +4,37 @@ import type { Connection, ConnectionContext } from 'partyserver';
 
 import { isPublicId } from '../../shared/ids';
 import { resolveDocumentRole, roleAllows } from '../authz/documents';
+import { projectCollaborationContent } from '../db/collaboration-projections';
 import { canUseCollaboration } from './access';
+import { projectCollaborationDocument } from './projection';
 import { collaborationSeedFromContent } from './seed';
 
-const SNAPSHOT_KEY = 'snapshot';
+const LEGACY_SNAPSHOT_KEY = 'snapshot';
+const SNAPSHOT_META_KEY = 'snapshot_meta';
+const SNAPSHOT_CHUNK_PREFIX = 'snapshot_chunk:';
+const PROJECTION_OUTBOX_KEY = 'projection_outbox';
+const SNAPSHOT_CHUNK_SIZE = 96 * 1024;
 const ACCESS_CHECK_INTERVAL_MS = 30_000;
+const PROJECTION_RETRY_BASE_MS = 5_000;
+const PROJECTION_RETRY_MAX_MS = 60_000;
 
 interface CollaborationConnectionState {
   userId: number | null;
 }
 
+interface SnapshotMeta {
+  generation: string;
+  chunks: number;
+}
+
+interface ProjectionOutbox {
+  attempts: number;
+  nextAttemptAt: number;
+}
+
 /**
  * 每篇文档对应一个 Yjs Durable Object。
- * 第一阶段先使用 DO 自带持久化；后续再把最终状态幂等投影到 D1。
+ * Yjs 快照保存在 DO 中，并异步、幂等地投影到 D1 供搜索、摘要和版本历史使用。
  */
 export class CollaborationRoom extends YServer {
   static options = {
@@ -42,13 +60,28 @@ export class CollaborationRoom extends YServer {
   }
 
   async onAlarm(): Promise<void> {
+    await this.flushProjection();
     await this.revalidateConnections();
-    if ([...this.getConnections()].length === 0) return;
-    await this.scheduleAlarm(Date.now() + ACCESS_CHECK_INTERVAL_MS);
+
+    const pending = await this.ctx.storage.get<ProjectionOutbox>(PROJECTION_OUTBOX_KEY);
+    const hasConnections = [...this.getConnections()].length > 0;
+    const nextAt = Math.min(
+      pending?.nextAttemptAt ?? Number.POSITIVE_INFINITY,
+      hasConnections ? Date.now() + ACCESS_CHECK_INTERVAL_MS : Number.POSITIVE_INFINITY,
+    );
+    if (Number.isFinite(nextAt)) await this.scheduleAlarm(nextAt);
   }
 
   async revalidateAccess(): Promise<void> {
     await this.revalidateConnections();
+  }
+
+  async onRequest(request: Request): Promise<Response> {
+    if (request.method === 'POST' && new URL(request.url).pathname === '/revalidate') {
+      await this.revalidateConnections();
+      return new Response(null, { status: 204 });
+    }
+    return new Response('Not Found', { status: 404 });
   }
 
   private async revalidateConnections(): Promise<void> {
@@ -104,9 +137,9 @@ export class CollaborationRoom extends YServer {
   }
 
   async onLoad(): Promise<void> {
-    const snapshot = await this.ctx.storage.get<ArrayBuffer>(SNAPSHOT_KEY);
+    const snapshot = await this.loadSnapshot();
     if (snapshot) {
-      Y.applyUpdate(this.document, new Uint8Array(snapshot));
+      Y.applyUpdate(this.document, snapshot);
       return;
     }
 
@@ -132,6 +165,99 @@ export class CollaborationRoom extends YServer {
   }
 
   async onSave(): Promise<void> {
-    await this.ctx.storage.put(SNAPSHOT_KEY, Y.encodeStateAsUpdate(this.document));
+    const snapshot = Y.encodeStateAsUpdate(this.document);
+    await this.saveSnapshot(snapshot);
+    await this.ctx.storage.put(PROJECTION_OUTBOX_KEY, {
+      attempts: 0,
+      nextAttemptAt: Date.now(),
+    } satisfies ProjectionOutbox);
+    await this.scheduleAlarm(Date.now());
+    await this.flushProjection();
+  }
+
+  private async flushProjection(): Promise<void> {
+    const pending = await this.ctx.storage.get<ProjectionOutbox>(PROJECTION_OUTBOX_KEY);
+    if (!pending) return;
+    const documentId = this.name;
+    if (!isPublicId(documentId)) {
+      await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
+      return;
+    }
+
+    try {
+      const projection = await projectCollaborationDocument(this.document);
+      await projectCollaborationContent(this.env.DB, documentId, projection);
+      await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
+    } catch (error) {
+      const attempts = pending.attempts + 1;
+      const delay = Math.min(
+        PROJECTION_RETRY_BASE_MS * 2 ** Math.min(attempts - 1, 4),
+        PROJECTION_RETRY_MAX_MS,
+      );
+      const retry = {
+        attempts,
+        nextAttemptAt: Date.now() + delay,
+      } satisfies ProjectionOutbox;
+      await this.ctx.storage.put(PROJECTION_OUTBOX_KEY, retry);
+      await this.scheduleAlarm(retry.nextAttemptAt);
+      console.error(`[collaboration] failed to project room ${documentId}:`, error);
+    }
+  }
+
+  private async loadSnapshot(): Promise<Uint8Array | null> {
+    const meta = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
+    if (meta?.chunks) {
+      const keys = Array.from(
+        { length: meta.chunks },
+        (_, index) => `${SNAPSHOT_CHUNK_PREFIX}${meta.generation}:${index}`,
+      );
+      const values = await this.ctx.storage.get<ArrayBuffer>(keys);
+      const chunks = keys.map((key) => values.get(key));
+      if (chunks.some((chunk) => !chunk)) {
+        console.error(`[collaboration] snapshot for ${this.name} is incomplete`);
+        return null;
+      }
+      const size = chunks.reduce((total, chunk) => total + (chunk?.byteLength ?? 0), 0);
+      const merged = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        if (!chunk) continue;
+        merged.set(new Uint8Array(chunk), offset);
+        offset += chunk.byteLength;
+      }
+      return merged;
+    }
+
+    const legacy = await this.ctx.storage.get<ArrayBuffer>(LEGACY_SNAPSHOT_KEY);
+    return legacy ? new Uint8Array(legacy) : null;
+  }
+
+  private async saveSnapshot(snapshot: Uint8Array): Promise<void> {
+    const previous = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
+    const generation = crypto.randomUUID();
+    const chunks: ArrayBuffer[] = [];
+    for (let offset = 0; offset < snapshot.byteLength; offset += SNAPSHOT_CHUNK_SIZE) {
+      chunks.push(snapshot.slice(offset, offset + SNAPSHOT_CHUNK_SIZE).buffer as ArrayBuffer);
+    }
+    await Promise.all(
+      chunks.map((chunk, index) =>
+        this.ctx.storage.put(`${SNAPSHOT_CHUNK_PREFIX}${generation}:${index}`, chunk),
+      ),
+    );
+    await this.ctx.storage.put(SNAPSHOT_META_KEY, {
+      generation,
+      chunks: chunks.length,
+    } satisfies SnapshotMeta);
+
+    const staleKeys: string[] = [LEGACY_SNAPSHOT_KEY];
+    if (previous) {
+      staleKeys.push(
+        ...Array.from(
+          { length: previous.chunks },
+          (_, index) => `${SNAPSHOT_CHUNK_PREFIX}${previous.generation}:${index}`,
+        ),
+      );
+    }
+    await this.ctx.storage.delete(staleKeys);
   }
 }

@@ -82,6 +82,7 @@ export interface UpdateDocumentInput {
   content?: Record<string, unknown>;
   contentHtml?: string;
   contentText?: string;
+  skipVersionCheck?: boolean;
 }
 
 export type UpdateDocumentResult =

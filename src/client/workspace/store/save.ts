@@ -72,6 +72,7 @@ export function createSaveSlice(
           const updated = await api.updateDocument(document.id, {
             version: document.version,
             title: savedTitle,
+            ...(collaborative ? { collaboration: true } : {}),
             ...(savedBody ?? {}),
           });
 
