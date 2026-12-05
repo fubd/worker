@@ -163,6 +163,7 @@ test('document members follow viewer, commenter, and editor permissions', async 
     expect(editorEdit.status()).toBe(200);
 
     await page.goto(`/docs/${document.id}`);
+    await expect(page.getByRole('heading', { name: 'editor 修改后的标题' })).toBeVisible();
     await page.getByRole('button', { name: '管理文档成员' }).click();
     const memberDialog = page.getByRole('dialog');
     await expect(memberDialog.getByText(member.username, { exact: true })).toBeVisible();
