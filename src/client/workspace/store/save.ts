@@ -60,16 +60,19 @@ export function createSaveSlice(
 
       const task = (async () => {
         try {
-          const savedContent = editor.getJSON() as Record<string, unknown>;
-          const savedContentHtml = editor.getHTML();
-          const savedContentText = editor.getText();
+          const collaborative = Boolean(editor.storage.collaboration);
+          const savedBody = collaborative
+            ? null
+            : {
+                content: editor.getJSON() as Record<string, unknown>,
+                contentHtml: editor.getHTML(),
+                contentText: editor.getText(),
+              };
           const savedTitle = get().editorTitle.trim() || '无标题文档';
           const updated = await api.updateDocument(document.id, {
             version: document.version,
             title: savedTitle,
-            content: savedContent,
-            contentHtml: savedContentHtml,
-            contentText: savedContentText,
+            ...(savedBody ?? {}),
           });
 
           invalidateDocsRouteCache();
@@ -80,9 +83,7 @@ export function createSaveSlice(
             const current = {
               ...updated,
               title: typedTitle,
-              content: savedContent,
-              contentHtml: savedContentHtml,
-              contentText: savedContentText,
+              ...(savedBody ?? {}),
             };
             // 保存期间又有输入时保留服务端那份作为基线，避免把未保存的内容当成已加载
             const baseline = get().revision > revision ? updated : current;
@@ -144,7 +145,9 @@ export function createSaveSlice(
           savedRevision: 0,
           saveState: 'idle',
         });
-        editor?.commands.setContent(document.content as JSONContent, { emitUpdate: false });
+        if (editor && !editor.storage.collaboration) {
+          editor.commands.setContent(document.content as JSONContent, { emitUpdate: false });
+        }
         feedback().message.success('已加载其他页面的最新版本');
       } catch (error) {
         if (isUnauthorized(error)) {

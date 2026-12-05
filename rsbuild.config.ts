@@ -82,6 +82,12 @@ export default defineConfig(({ command }) => ({
             chunks: 'async',
             priority: 20,
           },
+          'collaboration-vendor': {
+            name: 'collaboration-vendor',
+            test: /node_modules[\\/](?:yjs|y-partyserver|y-protocols|lib0)[\\/]/,
+            chunks: 'async',
+            priority: 25,
+          },
         },
       },
 

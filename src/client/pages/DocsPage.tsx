@@ -606,6 +606,7 @@ function DocsPageContent() {
               activeFolderName={activeFolderName}
               autoFocusTitle={ws.createdDocumentId === activeDocument.id}
               content={pendingContent?.content ?? null}
+              currentUser={user}
               documentMode={presentationOpen ? 'read' : documentMode}
               documentPending={documentPending}
               editorTitle={editorTitle}

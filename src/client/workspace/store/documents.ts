@@ -77,7 +77,10 @@ export function createDocumentsSlice(
         saveState: 'idle',
         pendingContent: null,
       }));
-      get().editor?.commands.setContent(EMPTY_CONTENT, { emitUpdate: false });
+      const editor = get().editor;
+      if (editor && !editor.storage.collaboration) {
+        editor.commands.setContent(EMPTY_CONTENT, { emitUpdate: false });
+      }
     },
 
     applyDocument: (document, requestId) => {

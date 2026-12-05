@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import YProvider from 'y-partyserver/provider';
+import * as Y from 'yjs';
+
+import { API_UPSTREAM_ORIGIN } from '@/shared/api-config';
+import type { AuthUser } from '@/shared/types';
+import { api } from '../api/client';
+
+export type CollaborationStatus = 'connecting' | 'active' | 'fallback' | 'disabled';
+
+export interface CollaborationSession {
+  status: CollaborationStatus;
+  provider: YProvider | null;
+  document: Y.Doc | null;
+  user: CollaborationUser | null;
+  error: string | null;
+}
+
+export interface CollaborationUser {
+  id: number;
+  name: string;
+  username: string;
+  color: string;
+}
+
+const USER_COLORS = [
+  '#2f6fe8',
+  '#0f9f8f',
+  '#d97706',
+  '#7c5ce5',
+  '#db4b74',
+  '#2f8f4e',
+  '#be5b20',
+  '#3976a8',
+] as const;
+const SYNC_TIMEOUT_MS = 6_000;
+
+function collaborationHost(): string {
+  if (typeof window === 'undefined') return new URL(API_UPSTREAM_ORIGIN).host;
+  if (
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname.startsWith('192.168.')
+  ) {
+    return `${window.location.hostname}:8787`;
+  }
+  return new URL(API_UPSTREAM_ORIGIN).host;
+}
+
+export function collaborationUser(user: AuthUser): CollaborationUser {
+  const seed = [...user.name].reduce((total, character) => total + character.codePointAt(0)!, 0);
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username ?? '',
+    color: USER_COLORS[seed % USER_COLORS.length] ?? USER_COLORS[0],
+  };
+}
+
+export function useCollaboration(
+  documentId: string,
+  enabled: boolean,
+  currentUser: AuthUser | null,
+): CollaborationSession {
+  const [session, setSession] = useState<CollaborationSession>({
+    status: enabled ? 'connecting' : 'disabled',
+    provider: null,
+    document: null,
+    user: currentUser ? collaborationUser(currentUser) : null,
+    error: null,
+  });
+
+  useEffect(() => {
+    if (!enabled || !currentUser) {
+      setSession({
+        status: 'disabled',
+        provider: null,
+        document: null,
+        user: currentUser ? collaborationUser(currentUser) : null,
+        error: null,
+      });
+      return;
+    }
+
+    let disposed = false;
+    let settled = false;
+    const document = new Y.Doc();
+    const user = collaborationUser(currentUser);
+    const provider = new YProvider(collaborationHost(), documentId, document, {
+      connect: false,
+      prefix: `/api/collaboration/${documentId}/ws`,
+      params: async () => ({
+        ticket: (await api.getCollaborationTicket(documentId as never)).token,
+      }),
+      maxBackoffTime: 5_000,
+    });
+    provider.awareness.setLocalStateField('user', user);
+
+    const fallback = (error: unknown) => {
+      if (disposed || settled) return;
+      settled = true;
+      provider.destroy();
+      setSession({
+        status: 'fallback',
+        provider: null,
+        document: null,
+        user,
+        error: error instanceof Error ? error.message : '实时协作连接失败',
+      });
+    };
+    const timeout = window.setTimeout(
+      () => fallback(new Error('实时协作连接超时')),
+      SYNC_TIMEOUT_MS,
+    );
+    const handleSync = (synced: boolean) => {
+      if (!synced || disposed || settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      setSession({ status: 'active', provider, document, user, error: null });
+    };
+
+    provider.on('sync', handleSync);
+    setSession({ status: 'connecting', provider, document, user, error: null });
+    void provider.connect().catch(fallback);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(timeout);
+      provider.off('sync', handleSync);
+      provider.destroy();
+      document.destroy();
+    };
+  }, [currentUser, documentId, enabled]);
+
+  return session;
+}

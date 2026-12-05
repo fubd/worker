@@ -168,7 +168,9 @@ export function useWorkspaceRoute() {
 
   useEffect(() => {
     if (!editor || !pendingContent) return;
-    editor.commands.setContent(pendingContent.content, { emitUpdate: false });
+    if (!editor.storage.collaboration) {
+      editor.commands.setContent(pendingContent.content, { emitUpdate: false });
+    }
     const store = useWorkspaceStore;
     if (store.getState().pendingContent === pendingContent) {
       store.setState({ pendingContent: null });

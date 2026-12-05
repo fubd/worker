@@ -17,6 +17,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import CharacterCount from '@tiptap/extension-character-count';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Placeholder from '@tiptap/extension-placeholder';
 import {
   EditorContent,
@@ -26,9 +28,12 @@ import {
   type JSONContent,
 } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { isChangeOrigin } from '@tiptap/extension-collaboration';
 
-import type { DocumentRecord } from '@/shared/types';
+import type { AuthUser, DocumentRecord } from '@/shared/types';
+import { useCollaboration, type CollaborationSession } from '../../collaboration/useCollaboration';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
+import { canEditDocument } from '../../workspace-utils';
 import { DocumentLoading } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
 import { DocumentTitleInput } from './DocsEditor';
@@ -43,6 +48,7 @@ type DocsEditorRuntimeProps = {
   activeFolderName: string;
   autoFocusTitle: boolean;
   content: JSONContent | null;
+  currentUser: AuthUser | null;
   documentMode: DocumentMode;
   documentPending: boolean;
   editorTitle: string;
@@ -58,6 +64,7 @@ export default function DocsEditorRuntime({
   activeFolderName,
   autoFocusTitle,
   content,
+  currentUser,
   documentMode,
   documentPending,
   editorTitle,
@@ -67,9 +74,58 @@ export default function DocsEditorRuntime({
   onTitleChange,
   onUpdate,
 }: DocsEditorRuntimeProps) {
+  const collaboration = useCollaboration(
+    activeDocument.id,
+    canEditDocument(activeDocument.accessRole),
+    currentUser,
+  );
+
+  if (collaboration.status === 'connecting') {
+    return <DocumentLoading label="正在同步协作内容" />;
+  }
+
+  return (
+    <DocsEditorSurface
+      activeDocument={activeDocument}
+      activeFolderName={activeFolderName}
+      autoFocusTitle={autoFocusTitle}
+      collaboration={collaboration}
+      content={content}
+      documentMode={documentMode}
+      documentPending={documentPending}
+      editorTitle={editorTitle}
+      reloadingActiveDocument={reloadingActiveDocument}
+      onEditorReady={onEditorReady}
+      onOpenAttachments={onOpenAttachments}
+      onTitleChange={onTitleChange}
+      onUpdate={onUpdate}
+    />
+  );
+}
+
+type DocsEditorSurfaceProps = Omit<DocsEditorRuntimeProps, 'currentUser'> & {
+  collaboration: CollaborationSession;
+};
+
+function DocsEditorSurface({
+  activeDocument,
+  activeFolderName,
+  autoFocusTitle,
+  collaboration,
+  content,
+  documentMode,
+  documentPending,
+  editorTitle,
+  reloadingActiveDocument,
+  onEditorReady,
+  onOpenAttachments,
+  onTitleChange,
+  onUpdate,
+}: DocsEditorSurfaceProps) {
   const runtimeIdRef = useRef(Symbol('docs-editor-runtime'));
   const onEditorReadyRef = useRef(onEditorReady);
   const onUpdateRef = useRef(onUpdate);
+  const collaborative = collaboration.status === 'active';
 
   useEffect(() => {
     onEditorReadyRef.current = onEditorReady;
@@ -81,13 +137,28 @@ export default function DocsEditorRuntime({
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        undoRedo: collaborative ? false : undefined,
+      }),
       CharacterCount,
       Placeholder.configure({
         placeholder: '开始写点什么，内容会自动保存。',
       }),
+      ...(collaborative && collaboration.document
+        ? [
+            Collaboration.configure({
+              document: collaboration.document,
+              field: 'default',
+              provider: collaboration.provider,
+            }),
+            CollaborationCaret.configure({
+              provider: collaboration.provider,
+              user: collaboration.user ?? { name: '协作者', color: '#2f6fe8' },
+            }),
+          ]
+        : []),
     ],
-    content: content ?? EMPTY_CONTENT,
+    content: collaborative ? undefined : (content ?? EMPTY_CONTENT),
     immediatelyRender: true,
     onCreate: ({ editor: currentEditor }) =>
       onEditorReadyRef.current(currentEditor, runtimeIdRef.current),
@@ -101,7 +172,10 @@ export default function DocsEditorRuntime({
         spellcheck: 'false',
       },
     },
-    onUpdate: () => onUpdateRef.current(),
+    onUpdate: ({ transaction }) => {
+      if (collaborative && isChangeOrigin(transaction)) return;
+      onUpdateRef.current();
+    },
   });
 
   useEffect(() => {
@@ -151,6 +225,7 @@ export default function DocsEditorRuntime({
                 <OverflowText text={activeFolderName} className="swan-doc-folder-label" />
               </span>
             </span>
+            <CollaborationPresence collaboration={collaboration} />
           </div>
 
           {documentMode === 'edit' && (
@@ -170,6 +245,53 @@ export default function DocsEditorRuntime({
         <DocumentOutline editor={editor} />
       </div>
     </div>
+  );
+}
+
+function CollaborationPresence({ collaboration }: { collaboration: CollaborationSession }) {
+  const [onlineCount, setOnlineCount] = useState(1);
+
+  useEffect(() => {
+    const awareness = collaboration.provider?.awareness;
+    if (!awareness) return;
+    const update = () => {
+      const users = new Set<string>();
+      for (const state of awareness.getStates().values()) {
+        const user = state.user as { id?: unknown; name?: unknown } | undefined;
+        const key =
+          typeof user?.id === 'number'
+            ? String(user.id)
+            : typeof user?.name === 'string'
+              ? user.name
+              : null;
+        if (key) users.add(key);
+      }
+      setOnlineCount(Math.max(users.size, 1));
+    };
+    awareness.on('change', update);
+    update();
+    return () => awareness.off('change', update);
+  }, [collaboration.provider]);
+
+  if (collaboration.status === 'disabled') return null;
+  const label =
+    collaboration.status === 'active'
+      ? onlineCount > 1
+        ? `实时协作 · ${onlineCount} 人在线`
+        : '实时协作 · 仅你在线'
+      : collaboration.status === 'connecting'
+        ? '正在连接协作'
+        : '协作暂不可用 · 已切换本地保存';
+
+  return (
+    <span
+      className={`swan-collaboration-state is-${collaboration.status}`}
+      title={collaboration.error ?? label}
+      aria-live="polite"
+    >
+      <span className="swan-collaboration-dot" aria-hidden="true" />
+      {label}
+    </span>
   );
 }
 

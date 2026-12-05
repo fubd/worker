@@ -3206,6 +3206,44 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   font-size: 10px;
 }
 
+.swan-collaboration-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--swan-text-muted);
+  white-space: nowrap;
+}
+
+.swan-collaboration-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #a8b1b8;
+}
+
+.swan-collaboration-state.is-active {
+  color: #23825f;
+}
+
+.swan-collaboration-state.is-active .swan-collaboration-dot {
+  background: #32a575;
+  box-shadow: 0 0 0 3px rgb(50 165 117 / 12%);
+}
+
+.swan-collaboration-state.is-connecting .swan-collaboration-dot {
+  background: #6d7f91;
+  animation: swan-save-spin 1.2s ease-in-out infinite alternate;
+}
+
+.swan-collaboration-state.is-fallback {
+  color: #a26718;
+}
+
+.swan-collaboration-state.is-fallback .swan-collaboration-dot {
+  background: #d39335;
+}
+
 .swan-doc-folder {
   display: inline-flex;
   min-width: 0;
@@ -3301,6 +3339,37 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   font-size: 18px;
   line-height: 2.05;
   letter-spacing: 0.002em;
+}
+
+.collaboration-carets__caret {
+  position: relative;
+  margin-right: -1px;
+  margin-left: -1px;
+  border-right: 1px solid currentcolor;
+  border-left: 1px solid currentcolor;
+  pointer-events: none;
+  word-break: normal;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.55em;
+  left: -1px;
+  padding: 2px 6px;
+  border-radius: 5px 5px 5px 1px;
+  color: #fff;
+  font-family: var(--swan-sans);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.collaboration-carets__selection {
+  border-radius: 2px;
+  background: rgb(47 111 232 / 12%);
 }
 
 .swan-editor-page.is-read-mode .swan-prosemirror {
