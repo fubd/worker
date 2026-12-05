@@ -145,6 +145,32 @@ async function loadDocsRouteDataFromNetwork(
     folderScope === 'all' ? undefined : folderScope === 'unfiled' ? null : folderScope;
 
   try {
+    if (routeView === 'shared') {
+      const [documents, session] = await Promise.all([
+        api.listSharedDocuments({
+          cursor: url.searchParams.get('cursor') ?? undefined,
+          query: searchQuery,
+          signal,
+        }),
+        api.getSession(),
+      ]);
+      const activeDocument = activeId ? await api.getDocument(activeId, { signal }) : null;
+      const data: DocsRouteData = {
+        activeId,
+        document: activeDocument,
+        documentChildren: {},
+        documents: documents.items,
+        error: null,
+        folders: [],
+        nextCursor: documents.nextCursor,
+        unauthorized: false,
+        user: session.user,
+        view: routeView,
+      };
+      primeDocsRouteCache(request, data);
+      return data;
+    }
+
     const response = await api.getWorkspace({
       activeId: activeId ?? undefined,
       folderId: routeView === 'documents' ? folderId : undefined,

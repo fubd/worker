@@ -14,6 +14,7 @@ import {
   RotateCw,
   Share2,
   Star,
+  UsersRound,
 } from 'lucide-react';
 
 import { useShallow } from 'zustand/react/shallow';
@@ -23,6 +24,11 @@ import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
 import type { DocumentView, FolderScope } from '../workspace-utils';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
+import {
+  canCommentOnDocument,
+  canEditDocument,
+  canManageDocumentMembers,
+} from '../workspace-utils';
 
 export function WorkspaceTopbar({
   view,
@@ -57,6 +63,9 @@ export function WorkspaceTopbar({
   const saveState = useWorkspaceStore((state) => state.saveState);
   const documentMode = useWorkspaceStore(selectDocumentMode);
   const presentationOpen = useWorkspaceStore((state) => state.presentationOpen);
+  const owner = canManageDocumentMembers(activeDocument?.accessRole);
+  const editable = canEditDocument(activeDocument?.accessRole);
+  const commentable = canCommentOnDocument(activeDocument?.accessRole);
   const {
     enterEditMode,
     finishEditing,
@@ -182,7 +191,13 @@ export function WorkspaceTopbar({
             </>
           ) : (
             <span className="swan-editor-breadcrumb-current">
-              {view === 'trash' ? '回收站' : view === 'favorites' ? '收藏' : '最近浏览'}
+              {view === 'trash'
+                ? '回收站'
+                : view === 'favorites'
+                  ? '收藏'
+                  : view === 'shared'
+                    ? '共享给我'
+                    : '最近浏览'}
             </span>
           )}
         </nav>
@@ -213,85 +228,106 @@ export function WorkspaceTopbar({
               重新加载
             </Button>
           )}
-          <Button
-            className="swan-document-comments-button"
-            type="text"
-            disabled={actionsBusy}
-            icon={
-              <MessageSquareText
-                className="swan-icon-tone-blue"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-              />
-            }
-            aria-label="页面评论"
-            onClick={() => patch({ commentsOpen: true })}
-          />
-          <Button
-            className={
-              activeDocument.pinned
-                ? 'swan-document-pin-button is-active'
-                : 'swan-document-pin-button'
-            }
-            type="text"
-            disabled={actionsBusy}
-            icon={
-              <Pin
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-                fill={activeDocument.pinned ? 'currentColor' : 'none'}
-              />
-            }
-            aria-label={activeDocument.pinned ? '取消置顶' : '置顶文档'}
-            aria-pressed={activeDocument.pinned}
-            onClick={() => void togglePinned(activeDocument)}
-          />
-          <Button
-            className={
-              activeDocument.favorite
-                ? 'swan-document-favorite-button is-active'
-                : 'swan-document-favorite-button'
-            }
-            type="text"
-            disabled={actionsBusy}
-            icon={
-              <Star
-                aria-hidden="true"
-                size={17}
-                strokeWidth={1.8}
-                fill={activeDocument.favorite ? 'currentColor' : 'none'}
-              />
-            }
-            aria-label={activeDocument.favorite ? '取消收藏' : '收藏'}
-            aria-pressed={activeDocument.favorite}
-            onClick={() => void toggleFavorite(activeDocument)}
-          />
-          <Dropdown
-            disabled={actionsBusy}
-            trigger={['click']}
-            placement="bottomRight"
-            menu={{
-              items: shareActionItems,
-              onClick: ({ key }) => onRunAction(key),
-            }}
-          >
+          {commentable && (
             <Button
-              className="swan-document-share-button"
+              className="swan-document-comments-button"
               type="text"
               disabled={actionsBusy}
               icon={
-                <Share2
-                  className="swan-icon-tone-teal"
+                <MessageSquareText
+                  className="swan-icon-tone-blue"
                   aria-hidden="true"
                   size={16}
                   strokeWidth={1.8}
                 />
               }
-              aria-label="分享"
+              aria-label="页面评论"
+              onClick={() => patch({ commentsOpen: true })}
             />
-          </Dropdown>
+          )}
+          {owner && (
+            <>
+              <Button
+                className={
+                  activeDocument.pinned
+                    ? 'swan-document-pin-button is-active'
+                    : 'swan-document-pin-button'
+                }
+                type="text"
+                disabled={actionsBusy}
+                icon={
+                  <Pin
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={1.8}
+                    fill={activeDocument.pinned ? 'currentColor' : 'none'}
+                  />
+                }
+                aria-label={activeDocument.pinned ? '取消置顶' : '置顶文档'}
+                aria-pressed={activeDocument.pinned}
+                onClick={() => void togglePinned(activeDocument)}
+              />
+              <Button
+                className={
+                  activeDocument.favorite
+                    ? 'swan-document-favorite-button is-active'
+                    : 'swan-document-favorite-button'
+                }
+                type="text"
+                disabled={actionsBusy}
+                icon={
+                  <Star
+                    aria-hidden="true"
+                    size={17}
+                    strokeWidth={1.8}
+                    fill={activeDocument.favorite ? 'currentColor' : 'none'}
+                  />
+                }
+                aria-label={activeDocument.favorite ? '取消收藏' : '收藏'}
+                aria-pressed={activeDocument.favorite}
+                onClick={() => void toggleFavorite(activeDocument)}
+              />
+              <Button
+                className="swan-document-members-button"
+                type="text"
+                disabled={actionsBusy}
+                icon={
+                  <UsersRound
+                    className="swan-icon-tone-blue"
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={1.8}
+                  />
+                }
+                aria-label="管理文档成员"
+                onClick={() => patch({ membersOpen: true })}
+              />
+              <Dropdown
+                disabled={actionsBusy}
+                trigger={['click']}
+                placement="bottomRight"
+                menu={{
+                  items: shareActionItems,
+                  onClick: ({ key }) => onRunAction(key),
+                }}
+              >
+                <Button
+                  className="swan-document-share-button"
+                  type="text"
+                  disabled={actionsBusy}
+                  icon={
+                    <Share2
+                      className="swan-icon-tone-teal"
+                      aria-hidden="true"
+                      size={16}
+                      strokeWidth={1.8}
+                    />
+                  }
+                  aria-label="分享"
+                />
+              </Dropdown>
+            </>
+          )}
           <Button
             className="swan-document-present-button"
             type="text"
@@ -307,25 +343,27 @@ export function WorkspaceTopbar({
             aria-label="演示"
             onClick={onEnterPresentation}
           />
-          <Button
-            className={
-              documentMode === 'edit'
-                ? 'swan-document-mode-button is-completing'
-                : 'swan-document-mode-button'
-            }
-            type="text"
-            disabled={actionsBusy}
-            icon={
-              documentMode === 'edit' ? (
-                <Check aria-hidden="true" size={15} strokeWidth={2} />
-              ) : (
-                <PencilLine aria-hidden="true" size={15} strokeWidth={1.8} />
-              )
-            }
-            onClick={() => (documentMode === 'edit' ? void finishEditing() : enterEditMode())}
-          >
-            {documentMode === 'edit' ? '完成' : '编辑'}
-          </Button>
+          {editable && (
+            <Button
+              className={
+                documentMode === 'edit'
+                  ? 'swan-document-mode-button is-completing'
+                  : 'swan-document-mode-button'
+              }
+              type="text"
+              disabled={actionsBusy}
+              icon={
+                documentMode === 'edit' ? (
+                  <Check aria-hidden="true" size={15} strokeWidth={2} />
+                ) : (
+                  <PencilLine aria-hidden="true" size={15} strokeWidth={1.8} />
+                )
+              }
+              onClick={() => (documentMode === 'edit' ? void finishEditing() : enterEditMode())}
+            >
+              {documentMode === 'edit' ? '完成' : '编辑'}
+            </Button>
+          )}
           <Dropdown
             disabled={actionsBusy}
             trigger={['click']}

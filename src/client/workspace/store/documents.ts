@@ -210,14 +210,16 @@ export function createDocumentsSlice(
         const response =
           view === 'trash'
             ? await api.listTrashDocuments({ cursor: nextCursor })
-            : await api.listDocuments({
-                folderId: view === 'documents' ? folderId : undefined,
-                query: searchQuery,
-                favoriteOnly: view === 'favorites',
-                recentOnly: view === 'recent',
-                sort: view === 'recent' ? 'activity' : 'edited',
-                cursor: nextCursor,
-              });
+            : view === 'shared'
+              ? await api.listSharedDocuments({ query: searchQuery, cursor: nextCursor })
+              : await api.listDocuments({
+                  folderId: view === 'documents' ? folderId : undefined,
+                  query: searchQuery,
+                  favoriteOnly: view === 'favorites',
+                  recentOnly: view === 'recent',
+                  sort: view === 'recent' ? 'activity' : 'edited',
+                  cursor: nextCursor,
+                });
 
         set((state) => {
           const existingIds = new Set(state.documents.map((document) => document.id));

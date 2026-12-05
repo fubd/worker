@@ -21,9 +21,11 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export default function DocumentAttachmentsModal({
   documentId,
+  canManage,
   onClose,
 }: {
   documentId: PublicId;
+  canManage: boolean;
   onClose: () => void;
 }) {
   const { message, modal } = App.useApp();
@@ -122,34 +124,36 @@ export default function DocumentAttachmentsModal({
           event.target.value = '';
         }}
       />
-      <button
-        type="button"
-        className="swan-attachment-upload"
-        disabled={uploading}
-        onClick={() => inputRef.current?.click()}
-      >
-        <span>
-          {uploading ? (
-            <Upload
-              className="is-spinning swan-icon-tone-blue"
-              aria-hidden="true"
-              size={19}
-              strokeWidth={1.8}
-            />
-          ) : (
-            <Paperclip
-              className="swan-icon-tone-blue"
-              aria-hidden="true"
-              size={19}
-              strokeWidth={1.8}
-            />
-          )}
-        </span>
-        <span>
-          <strong>{uploading ? '正在上传…' : '添加附件'}</strong>
-          <small>单个文件最大 10 MB，文件会安全保存在当前文档下</small>
-        </span>
-      </button>
+      {canManage && (
+        <button
+          type="button"
+          className="swan-attachment-upload"
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+        >
+          <span>
+            {uploading ? (
+              <Upload
+                className="is-spinning swan-icon-tone-blue"
+                aria-hidden="true"
+                size={19}
+                strokeWidth={1.8}
+              />
+            ) : (
+              <Paperclip
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={19}
+                strokeWidth={1.8}
+              />
+            )}
+          </span>
+          <span>
+            <strong>{uploading ? '正在上传…' : '添加附件'}</strong>
+            <small>单个文件最大 10 MB，文件会安全保存在当前文档下</small>
+          </span>
+        </button>
+      )}
 
       <div className="swan-attachment-list" aria-busy={loading || undefined}>
         {loading ? (
@@ -193,22 +197,24 @@ export default function DocumentAttachmentsModal({
                 aria-label={`下载 ${attachment.fileName}`}
                 onClick={() => download(attachment)}
               />
-              <Button
-                danger
-                type="text"
-                size="small"
-                loading={deletingId === attachment.id}
-                icon={
-                  <Trash2
-                    className="swan-icon-tone-danger"
-                    aria-hidden="true"
-                    size={15}
-                    strokeWidth={1.8}
-                  />
-                }
-                aria-label={`删除 ${attachment.fileName}`}
-                onClick={() => remove(attachment)}
-              />
+              {canManage && (
+                <Button
+                  danger
+                  type="text"
+                  size="small"
+                  loading={deletingId === attachment.id}
+                  icon={
+                    <Trash2
+                      className="swan-icon-tone-danger"
+                      aria-hidden="true"
+                      size={15}
+                      strokeWidth={1.8}
+                    />
+                  }
+                  aria-label={`删除 ${attachment.fileName}`}
+                  onClick={() => remove(attachment)}
+                />
+              )}
             </div>
           ))
         )}

@@ -16,6 +16,7 @@ import {
   Printer,
   Share2,
   Trash2,
+  UsersRound,
 } from 'lucide-react';
 
 import {
@@ -27,6 +28,7 @@ import {
 } from './document-utils';
 import { useWorkspaceStore } from './store';
 import type { DocumentSummary } from '@/shared/types';
+import { canCommentOnDocument, canManageDocumentMembers } from '../workspace-utils';
 
 export function useDocumentActions() {
   const { message, modal } = App.useApp();
@@ -49,6 +51,8 @@ export function useDocumentActions() {
     })),
   );
   const { activeDocument, editor, editorTitle } = ws;
+  const owner = canManageDocumentMembers(activeDocument?.accessRole);
+  const commenter = canCommentOnDocument(activeDocument?.accessRole);
 
   const requestDeleteDocument = (document: Pick<DocumentSummary, 'id' | 'title'>) => {
     if (ws.deletingDocumentId !== null) return;
@@ -167,7 +171,7 @@ export function useDocumentActions() {
   ];
 
   const documentActionItems: MenuProps['items'] = [
-    ...(compactActions
+    ...(compactActions && owner
       ? [
           {
             key: 'share',
@@ -182,12 +186,28 @@ export function useDocumentActions() {
             ),
             children: shareActionItems,
           },
+        ]
+      : []),
+    {
+      key: 'present',
+      label: '演示',
+      icon: (
+        <Presentation
+          className="swan-icon-tone-violet"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+        />
+      ),
+    },
+    ...(compactActions && owner
+      ? [
           {
-            key: 'present',
-            label: '演示',
+            key: 'members',
+            label: '文档成员',
             icon: (
-              <Presentation
-                className="swan-icon-tone-violet"
+              <UsersRound
+                className="swan-icon-tone-blue"
                 aria-hidden="true"
                 size={15}
                 strokeWidth={1.8}
@@ -196,7 +216,7 @@ export function useDocumentActions() {
           },
         ]
       : []),
-    ...(compactActions
+    ...(compactActions && commenter
       ? [
           {
             key: 'comments',
@@ -241,11 +261,22 @@ export function useDocumentActions() {
       ),
       children: exportActionItems,
     },
-    {
-      key: 'duplicate',
-      label: '创建副本',
-      icon: <Copy className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />,
-    },
+    ...(owner
+      ? [
+          {
+            key: 'duplicate',
+            label: '创建副本',
+            icon: (
+              <Copy
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'print',
       label: '打印',
@@ -253,15 +284,24 @@ export function useDocumentActions() {
         <Printer className="swan-icon-tone-slate" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
     },
-    { type: 'divider' },
-    {
-      key: 'delete',
-      label: '移入回收站',
-      danger: true,
-      icon: (
-        <Trash2 className="swan-icon-tone-danger" aria-hidden="true" size={15} strokeWidth={1.8} />
-      ),
-    },
+    ...(owner
+      ? [
+          { type: 'divider' as const },
+          {
+            key: 'delete',
+            label: '移入回收站',
+            danger: true,
+            icon: (
+              <Trash2
+                className="swan-icon-tone-danger"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+          },
+        ]
+      : []),
   ];
 
   const runDocumentAction = async (key: string) => {
@@ -337,6 +377,11 @@ export function useDocumentActions() {
 
     if (key === 'comments') {
       ws.patch({ commentsOpen: true });
+      return;
+    }
+
+    if (key === 'members') {
+      ws.patch({ membersOpen: true });
       return;
     }
 

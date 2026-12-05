@@ -12,6 +12,9 @@ function fakeDatabase(
     public_id: PublicId;
     owner_id: number | null;
     deleted_at: string | null;
+    owner_username?: string | null;
+    owner_name?: string | null;
+    owner_avatar_url?: string | null;
   } | null,
   member: { role: string } | null = null,
 ): D1Queryable {
@@ -39,6 +42,9 @@ describe('document authorization roles', () => {
         public_id: DOCUMENT_ID,
         owner_id: 7,
         deleted_at: null,
+        owner_username: 'owner',
+        owner_name: '所有者',
+        owner_avatar_url: '',
       }),
       7,
       DOCUMENT_ID,
@@ -50,6 +56,11 @@ describe('document authorization roles', () => {
       ownerId: 7,
       role: 'owner',
       deletedAt: null,
+      owner: {
+        username: 'owner',
+        name: '所有者',
+        avatarUrl: '',
+      },
     });
   });
 

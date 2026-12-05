@@ -2,8 +2,9 @@ import type { DocumentListSort } from '../../../shared/types';
 import { decodeDocumentListCursor } from '../../../shared/pagination';
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { authorizeDocument } from '../../authz/documents';
+import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
 import * as repo from '../../db/documents';
+import * as members from '../../db/document-members';
 
 import type { AppEnv } from '../../types';
 
@@ -56,10 +57,28 @@ export const listRoutes = new Hono<AppEnv>()
     );
     return c.json(result);
   })
+  .get('/shared-with-me', async (c) => {
+    const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 30) || 30, 1), 100);
+    const offset = Math.max(Number(c.req.query('cursor') ?? 0) || 0, 0);
+    const query = (c.req.query('q') ?? '').trim();
+    if (query.length > MAX_SEARCH_LENGTH) {
+      return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);
+    }
+    const result = await wrapTime(
+      c,
+      'db',
+      members.listSharedDocuments(c.get('db'), c.get('user').id, {
+        limit,
+        offset,
+        query,
+      }),
+    );
+    return c.json(result);
+  })
   .get('/:id/children', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
-    const access = await authorizeDocument(c, id, 'viewer');
+    const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
     const children = await wrapTime(
       c,
@@ -78,13 +97,15 @@ export const listRoutes = new Hono<AppEnv>()
     if (access instanceof Response) return access;
     const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
-    c.executionCtx.waitUntil(repo.markDocumentViewed(c.get('db'), access.ownerId, id));
-    return c.json(document);
+    if (access.role === 'owner') {
+      c.executionCtx.waitUntil(repo.markDocumentViewed(c.get('db'), access.ownerId, id));
+    }
+    return c.json(withDocumentAccess(document, access));
   })
   .get('/:id/tree', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
-    const access = await authorizeDocument(c, id, 'viewer');
+    const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
     const children = await wrapTime(
       c,

@@ -18,6 +18,8 @@ export interface DocumentSummary {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  accessRole?: DocumentRole;
+  owner?: PublicUserProfile;
 }
 
 export type DocumentListSort = 'activity' | 'edited';

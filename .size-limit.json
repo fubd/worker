@@ -22,6 +22,8 @@
       "!dist/static/js/async/document-import.*.mjs",
       "!dist/static/js/async/document-import-parser.*.mjs",
       "!dist/static/js/async/document-attachments.*.mjs",
+      "!dist/static/js/async/document-comments.*.mjs",
+      "!dist/static/js/async/document-members.*.mjs",
       "!dist/static/js/async/docs-page.*.mjs",
       "!dist/static/js/async/document-editor.*.mjs",
       "!dist/static/js/async/document-editor-vendor.*.mjs",
@@ -30,7 +32,7 @@
       "!dist/static/js/async/account-page.*.mjs",
       "!dist/static/js/async/trash-page.*.mjs"
     ],
-    "limit": "112 kB"
+    "limit": "130 kB"
   },
   {
     "name": "trash page",
@@ -86,6 +88,16 @@
     "name": "document attachments",
     "path": "dist/static/js/async/document-attachments.*.mjs",
     "limit": "8 kB"
+  },
+  {
+    "name": "document comments",
+    "path": "dist/static/js/async/document-comments.*.mjs",
+    "limit": "3 kB"
+  },
+  {
+    "name": "document members",
+    "path": "dist/static/js/async/document-members.*.mjs",
+    "limit": "3 kB"
   },
   {
     "name": "share route",

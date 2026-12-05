@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { authorizeDocument } from '../../authz/documents';
+import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
@@ -43,7 +43,7 @@ export const updateRoutes = new Hono<AppEnv>()
         409,
       );
     }
-    return c.json(result.document);
+    return c.json(withDocumentAccess(result.document, access));
   })
   .patch('/:id/folder', async (c) => {
     const id = parsePublicId(c.req.param('id'));

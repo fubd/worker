@@ -60,6 +60,43 @@ test('document members follow viewer, commenter, and editor permissions', async 
       .context()
       .request.get(`/api/documents/${document.id}`);
     expect(viewerRead.status()).toBe(200);
+    const sharedWithMe = await collaborator.page
+      .context()
+      .request.get('/api/documents/shared-with-me');
+    expect(sharedWithMe.status()).toBe(200);
+    expect(
+      (await sharedWithMe.json()) as {
+        items: Array<{
+          id: string;
+          accessRole: string;
+          owner: { username: string };
+        }>;
+        nextCursor: string | null;
+      },
+    ).toEqual({
+      items: [
+        expect.objectContaining({
+          id: document.id,
+          accessRole: 'viewer',
+          owner: expect.objectContaining({ username: owner.username }),
+        }),
+      ],
+      nextCursor: null,
+    });
+
+    await collaborator.page.goto('/docs?view=shared');
+    await expect(collaborator.page.getByRole('link', { name: '共享给我' })).toHaveClass(
+      /is-selected/,
+    );
+    await expect(collaborator.page.getByRole('heading', { name: '成员权限测试' })).toBeVisible();
+    await expect(collaborator.page.getByText('仅查看', { exact: true })).toBeVisible();
+    await expect(collaborator.page.getByRole('button', { name: '编辑', exact: true })).toHaveCount(
+      0,
+    );
+    await expect(collaborator.page.getByRole('button', { name: '管理文档成员' })).toHaveCount(0);
+    await expect(collaborator.page.getByRole('button', { name: '分享' })).toHaveCount(0);
+    await expect(collaborator.page.getByRole('button', { name: '页面评论' })).toHaveCount(0);
+
     const viewerEdit = await collaborator.page
       .context()
       .request.patch(`/api/documents/${document.id}`, {
@@ -83,6 +120,11 @@ test('document members follow viewer, commenter, and editor permissions', async 
         { data: { role: 'commenter' } },
       );
     expect(commenterUpdate.status()).toBe(200);
+    await collaborator.page.reload();
+    await expect(collaborator.page.getByRole('button', { name: '页面评论' })).toBeVisible();
+    await expect(collaborator.page.getByRole('button', { name: '编辑', exact: true })).toHaveCount(
+      0,
+    );
     const commenterComment = await collaborator.page
       .context()
       .request.post(`/api/documents/${document.id}/comments`, {
@@ -103,6 +145,10 @@ test('document members follow viewer, commenter, and editor permissions', async 
         { data: { role: 'editor' } },
       );
     expect(editorUpdate.status()).toBe(200);
+    await collaborator.page.reload();
+    await expect(
+      collaborator.page.getByRole('button', { name: '编辑', exact: true }),
+    ).toBeVisible();
     const editorEdit = await collaborator.page
       .context()
       .request.patch(`/api/documents/${document.id}`, {
@@ -116,6 +162,13 @@ test('document members follow viewer, commenter, and editor permissions', async 
       });
     expect(editorEdit.status()).toBe(200);
 
+    await page.goto(`/docs/${document.id}`);
+    await page.getByRole('button', { name: '管理文档成员' }).click();
+    const memberDialog = page.getByRole('dialog');
+    await expect(memberDialog.getByText(member.username, { exact: true })).toBeVisible();
+    await expect(memberDialog.getByText('所有者', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+
     const removed = await page
       .context()
       .request.delete(
@@ -126,6 +179,13 @@ test('document members follow viewer, commenter, and editor permissions', async 
       .context()
       .request.get(`/api/documents/${document.id}`);
     expect(afterRemoval.status()).toBe(404);
+    const sharedAfterRemoval = await collaborator.page
+      .context()
+      .request.get('/api/documents/shared-with-me');
+    expect(sharedAfterRemoval.status()).toBe(200);
+    expect(
+      (await sharedAfterRemoval.json()) as { items: unknown[]; nextCursor: string | null },
+    ).toEqual({ items: [], nextCursor: null });
   } finally {
     await collaborator.context.close();
   }

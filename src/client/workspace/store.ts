@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { DocsRouteData } from '../docs-loader';
-import type { DocumentMode } from '../workspace-utils';
+import { canEditDocument, type DocumentMode } from '../workspace-utils';
 import type { PublicId } from '@/shared/ids';
 import { createBatchSlice } from './store/batch';
 import { createStoreHelpers, EDITOR_MODE_STORAGE_KEY, initialData } from './store/context';
@@ -117,6 +117,7 @@ export function createWorkspace() {
 
 export const selectDocumentMode = (state: WorkspaceData): DocumentMode =>
   state.activeId !== null &&
+  canEditDocument(state.activeDocument?.accessRole) &&
   (state.createdDocumentId === state.activeId || state.documentModes[state.activeId] === 'edit')
     ? 'edit'
     : 'read';

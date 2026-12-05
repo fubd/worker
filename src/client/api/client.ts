@@ -18,12 +18,15 @@ import type {
   DocumentImportInput,
   DocumentListSort,
   DocumentListResponse,
+  DocumentMember,
+  DocumentMemberListResponse,
   DocumentRecord,
   DocumentVersionListResponse,
   DocumentVersionRecord,
   FolderListResponse,
   FolderSummary,
   SharedDocument,
+  UserLookupResponse,
   WorkspaceBootstrapResponse,
 } from '@/shared/types';
 import { takePageBootstrap } from '../page-bootstrap';
@@ -199,6 +202,20 @@ export const api = {
     );
   },
 
+  listSharedDocuments: (
+    options: { signal?: AbortSignal; cursor?: string; query?: string } = {},
+  ) => {
+    const query: Record<string, string> = {};
+    if (options.cursor) query.cursor = options.cursor;
+    if (options.query?.trim()) query.q = options.query.trim();
+    return unwrap<DocumentListResponse>(
+      rpc.api.documents['shared-with-me'].$get({
+        query,
+        init: { cache: 'no-store', signal: options.signal },
+      } as never),
+    );
+  },
+
   getDocument: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
     unwrap<DocumentRecord>(
       rpc.api.documents[':id'].$get(
@@ -289,6 +306,49 @@ export const api = {
     unwrap<{ ok: boolean; id: PublicId }>(
       rpc.api.documents[':id'].comments[':commentId'].$delete({
         param: { id: documentId, commentId },
+      }),
+    ),
+
+  lookupUser: (username: string) =>
+    unwrap<UserLookupResponse>(
+      rpc.api.users.lookup.$get({ query: { username } }, { init: { cache: 'no-store' } }),
+    ),
+
+  listDocumentMembers: (documentId: PublicId, options: { signal?: AbortSignal } = {}) =>
+    unwrap<DocumentMemberListResponse>(
+      rpc.api.documents[':id'].members.$get(
+        { param: { id: documentId } },
+        { init: { cache: 'no-store', signal: options.signal } },
+      ),
+    ),
+
+  addDocumentMember: (
+    documentId: PublicId,
+    input: { username: string; role: 'editor' | 'commenter' | 'viewer' },
+  ) =>
+    unwrap<DocumentMember>(
+      rpc.api.documents[':id'].members.$post({
+        param: { id: documentId },
+        json: input,
+      } as never),
+    ),
+
+  updateDocumentMemberRole: (
+    documentId: PublicId,
+    username: string,
+    role: 'editor' | 'commenter' | 'viewer',
+  ) =>
+    unwrap<DocumentMember>(
+      rpc.api.documents[':id'].members[':username'].$patch({
+        param: { id: documentId, username },
+        json: { role },
+      } as never),
+    ),
+
+  removeDocumentMember: (documentId: PublicId, username: string) =>
+    unwrap<{ ok: boolean; username: string }>(
+      rpc.api.documents[':id'].members[':username'].$delete({
+        param: { id: documentId, username },
       }),
     ),
 

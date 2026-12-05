@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 
 import type { PublicId } from '../../shared/ids';
-import type { DocumentRole } from '../../shared/types';
+import type { DocumentRecord, DocumentRole, PublicUserProfile } from '../../shared/types';
 import type { AppEnv, D1Queryable } from '../types';
 
 export type { DocumentRole } from '../../shared/types';
@@ -18,6 +18,9 @@ interface DocumentAccessRow {
   public_id: PublicId;
   owner_id: number | null;
   deleted_at: string | null;
+  owner_username: string | null;
+  owner_name: string | null;
+  owner_avatar_url: string | null;
 }
 
 interface DocumentMemberRow {
@@ -30,6 +33,7 @@ export interface DocumentAccess {
   ownerId: number;
   role: DocumentRole;
   deletedAt: string | null;
+  owner: PublicUserProfile;
 }
 
 export function roleAllows(actual: DocumentRole, required: DocumentRole): boolean {
@@ -49,14 +53,23 @@ export async function resolveDocumentRole(
   const deletedCondition = options.includeDeleted ? '' : 'AND deleted_at IS NULL';
   const row = await db
     .prepare(
-      `SELECT id, public_id, owner_id, deleted_at
-       FROM documents
-       WHERE public_id = ? ${deletedCondition}`,
+      `SELECT d.id, d.public_id, d.owner_id, d.deleted_at,
+              u.username AS owner_username,
+              u.display_name AS owner_name,
+              u.avatar_url AS owner_avatar_url
+       FROM documents d
+       LEFT JOIN users u ON u.id = d.owner_id
+       WHERE d.public_id = ? ${deletedCondition}`,
     )
     .bind(publicId)
     .first<DocumentAccessRow>();
 
   if (!row?.owner_id) return null;
+  const owner = {
+    username: row.owner_username ?? '',
+    name: row.owner_name ?? '未知用户',
+    avatarUrl: row.owner_avatar_url ?? '',
+  };
 
   if (row.owner_id !== userId) {
     const member = await db
@@ -74,6 +87,7 @@ export async function resolveDocumentRole(
       ownerId: row.owner_id,
       role: member.role,
       deletedAt: row.deleted_at,
+      owner,
     };
   }
 
@@ -83,6 +97,18 @@ export async function resolveDocumentRole(
     ownerId: row.owner_id,
     role: 'owner',
     deletedAt: row.deleted_at,
+    owner,
+  };
+}
+
+export function withDocumentAccess(
+  document: DocumentRecord,
+  access: DocumentAccess,
+): DocumentRecord {
+  return {
+    ...document,
+    accessRole: access.role,
+    owner: access.owner,
   };
 }
 

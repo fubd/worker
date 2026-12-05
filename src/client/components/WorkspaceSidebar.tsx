@@ -6,7 +6,16 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Clock3, FileText, PanelLeftClose, PanelLeftOpen, Search, Star, X } from 'lucide-react';
+import {
+  Clock3,
+  FileText,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Star,
+  Users,
+  X,
+} from 'lucide-react';
 import { Link, useFetcher } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -236,7 +245,10 @@ export function WorkspaceSidebar({
     const activeDocument = documents.find((document) => document.id === activeId);
     const preserveDocument =
       activeId !== null &&
-      (target === 'documents' || target === 'recent' || activeDocument?.favorite === true);
+      (target === 'documents' ||
+        target === 'recent' ||
+        target === 'shared' ||
+        activeDocument?.favorite === true);
     return docsRoute(preserveDocument ? activeId : null, search);
   };
   const prefetchView = (target: DocumentView) => {
@@ -293,7 +305,9 @@ export function WorkspaceSidebar({
           ? '收藏'
           : view === 'recent'
             ? '最近浏览'
-            : '文档';
+            : view === 'shared'
+              ? '共享给我'
+              : '文档';
   const currentFolder = isPublicId(folderScope)
     ? folders.find((folder) => folder.id === folderScope)
     : undefined;
@@ -522,6 +536,25 @@ export function WorkspaceSidebar({
               strokeWidth={1.8}
             />
             <span>收藏</span>
+          </Link>
+          <Link
+            aria-label="共享给我"
+            title="共享给我"
+            className={view === 'shared' ? 'is-selected' : undefined}
+            to={viewTo('shared')}
+            replace
+            onClick={(event) => handleViewClick(event, 'shared')}
+            onMouseEnter={() => prefetchView('shared')}
+            onTouchStart={() => prefetchView('shared')}
+            onFocus={() => prefetchView('shared')}
+          >
+            <Users
+              className="swan-nav-icon is-shared"
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.8}
+            />
+            <span>共享给我</span>
           </Link>
         </nav>
 

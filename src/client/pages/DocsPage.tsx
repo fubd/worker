@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Star,
+  UsersRound,
 } from 'lucide-react';
 import { Navigate, useOutletContext, type LoaderFunction } from 'react-router';
 
@@ -30,7 +31,7 @@ import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 import { parseFolderScope, parsePublicId } from '../workspace/document-utils';
 import { selectDocumentMode, useWorkspaceStore, workspaceRuntime } from '../workspace/store';
-import { parseDocumentView } from '../workspace-utils';
+import { canEditDocument, canManageDocumentMembers, parseDocumentView } from '../workspace-utils';
 import { useDocumentActions } from '../workspace/useDocumentActions';
 import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import {
@@ -60,6 +61,9 @@ const DocumentHistoryModal = lazy(() =>
 );
 const DocumentCommentsDrawer = lazy(
   () => import(/* webpackChunkName: "document-comments" */ '../components/DocumentCommentsDrawer'),
+);
+const DocumentMembersModal = lazy(
+  () => import(/* webpackChunkName: "document-members" */ '../components/DocumentMembersModal'),
 );
 const CommandPalette = lazy(() =>
   import(/* webpackChunkName: "command-palette" */ '../components/CommandPalette').then(
@@ -192,6 +196,10 @@ export function HydrateFallback() {
             <a href="/docs?view=favorites" aria-label="收藏">
               <Star className="swan-nav-icon is-favorites" aria-hidden="true" size={18} />
               <span>收藏</span>
+            </a>
+            <a href="/docs?view=shared" aria-label="共享给我">
+              <UsersRound className="swan-nav-icon is-shared" aria-hidden="true" size={18} />
+              <span>共享给我</span>
             </a>
           </nav>
           <div className="swan-navigation-rail-spacer" />
@@ -344,9 +352,11 @@ function DocsPageContent() {
       : folders.find((folder) => folder.id === folderScope);
   const breadcrumbFolders = selectedFolder ? getFolderAncestors(folders, selectedFolder.id) : [];
   const activeFolderName =
-    activeDocument?.folderId == null
-      ? '根目录'
-      : getFolderPathLabel(folders, activeDocument.folderId);
+    view === 'shared'
+      ? '共享文档'
+      : activeDocument?.folderId == null
+        ? '根目录'
+        : getFolderPathLabel(folders, activeDocument.folderId);
   const mobileLocationLabel = searchQuery
     ? `搜索：${searchQuery}`
     : (selectedFolder?.name ??
@@ -356,7 +366,9 @@ function DocsPageContent() {
           ? '收藏'
           : view === 'recent'
             ? '最近浏览'
-            : '全部文档'));
+            : view === 'shared'
+              ? '共享给我'
+              : '全部文档'));
   const closeSidebar = () => ws.patch({ sidebarOpen: false });
   const updateSidebarLayout = (next: SidebarLayout) => {
     sidebarLayoutRef.current = next;
@@ -559,6 +571,14 @@ function DocsPageContent() {
                   <strong>还没有浏览记录</strong>
                   <span>打开一篇文档后，它会出现在这里。</span>
                 </>
+              ) : view === 'shared' ? (
+                <>
+                  <span className="swan-empty-state-icon is-shared">
+                    <UsersRound aria-hidden="true" size={22} strokeWidth={1.7} />
+                  </span>
+                  <strong>还没有共享文档</strong>
+                  <span>其他账号把文档共享给你后，会集中显示在这里。</span>
+                </>
               ) : (
                 <>
                   <span className="swan-empty-state-icon">
@@ -611,6 +631,8 @@ function DocsPageContent() {
           <DocumentHistoryModal
             documentId={activeDocument.id}
             currentVersion={activeDocument.version}
+            canCreateCheckpoint={canEditDocument(activeDocument.accessRole)}
+            canRestore={canManageDocumentMembers(activeDocument.accessRole)}
             open={ws.historyOpen}
             onClose={() => ws.patch({ historyOpen: false })}
             onCreateCheckpoint={ws.createCheckpoint}
@@ -625,6 +647,16 @@ function DocsPageContent() {
             documentId={activeDocument.id}
             open={ws.commentsOpen}
             onClose={() => ws.patch({ commentsOpen: false })}
+          />
+        </Suspense>
+      )}
+
+      {activeDocument && ws.membersOpen && (
+        <Suspense fallback={null}>
+          <DocumentMembersModal
+            documentId={activeDocument.id}
+            open={ws.membersOpen}
+            onClose={() => ws.patch({ membersOpen: false })}
           />
         </Suspense>
       )}
@@ -658,6 +690,7 @@ function DocsPageContent() {
         <Suspense fallback={null}>
           <DocumentAttachmentsModal
             documentId={activeId!}
+            canManage={canEditDocument(activeDocument?.accessRole)}
             onClose={() => ws.patch({ attachmentsOpen: false })}
           />
         </Suspense>

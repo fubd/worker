@@ -13,7 +13,13 @@ import {
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
-import { formatUpdatedAt, type DocumentView, type SaveState } from '../../workspace-utils';
+import {
+  documentRoleLabel,
+  formatUpdatedAt,
+  isSharedDocument,
+  type DocumentView,
+  type SaveState,
+} from '../../workspace-utils';
 import { OverflowText } from '../OverflowText';
 import type { SidebarDragPayload } from '../../sidebar-drag';
 
@@ -116,6 +122,7 @@ export function SidebarDocumentRow({
     onToggleFavorite,
     onTogglePinned,
   } = ctx;
+  const shared = isSharedDocument(document.accessRole);
 
   if (view === 'trash') {
     return (
@@ -197,12 +204,14 @@ export function SidebarDocumentRow({
           />
         </button>
       )}
-      <DocumentDragHandle
-        document={document}
-        dragging={draggingItem?.kind === 'document' && draggingItem.id === document.id}
-        onBeginDrag={beginDrag}
-        onDragEnd={resetDrag}
-      />
+      {!shared && (
+        <DocumentDragHandle
+          document={document}
+          dragging={draggingItem?.kind === 'document' && draggingItem.id === document.id}
+          onBeginDrag={beginDrag}
+          onDragEnd={resetDrag}
+        />
+      )}
       <button
         type="button"
         className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
@@ -240,64 +249,73 @@ export function SidebarDocumentRow({
             </span>
           )}
         </span>
-        <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
+        {shared ? (
+          <span className="swan-sidebar-doc-shared-meta">
+            <span>{document.owner?.name || '协作者'}</span>
+            <span>{documentRoleLabel(document.accessRole)}</span>
+          </span>
+        ) : (
+          <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
+        )}
       </button>
-      <div className="swan-sidebar-doc-actions">
-        {document.childCount > 0 && <span aria-hidden="true" />}
-        <Dropdown
-          trigger={['click']}
-          placement="bottomRight"
-          menu={{
-            items: getDocumentMenuItems(document),
-            onClick: ({ key }) => {
-              if (key === 'create-child') {
-                onCreateChildDocument(document);
-                return;
-              }
-              if (key === 'pin') {
-                onTogglePinned(document);
-                return;
-              }
-              if (key === 'favorite') {
-                onToggleFavorite(document);
-                return;
-              }
-              if (key === 'delete') {
-                onDeleteDocument(document);
-                return;
-              }
-              if (!key.startsWith('move:')) return;
-              const target = key.slice('move:'.length);
-              if (target === 'none') {
-                onMoveDocument(document, null);
-              } else if (target.startsWith('folder:')) {
-                const folderId = target.slice('folder:'.length);
-                if (isPublicId(folderId)) onMoveDocument(document, folderId);
-              } else if (target.startsWith('document:')) {
-                const parentId = target.slice('document:'.length);
-                const parent = [...documents, ...allChildDocuments].find(
-                  (item) => item.id === parentId,
-                );
-                if (parent) onMoveDocumentToParent(document, parent.folderId, parent.id);
-              }
-            },
-          }}
-        >
-          <button
-            type="button"
-            className="swan-sidebar-doc-more"
-            aria-label={`更多操作 ${document.title}`}
-            disabled={saveState === 'saving' || deletingDocumentId === document.id}
+      {!shared && (
+        <div className="swan-sidebar-doc-actions">
+          {document.childCount > 0 && <span aria-hidden="true" />}
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: getDocumentMenuItems(document),
+              onClick: ({ key }) => {
+                if (key === 'create-child') {
+                  onCreateChildDocument(document);
+                  return;
+                }
+                if (key === 'pin') {
+                  onTogglePinned(document);
+                  return;
+                }
+                if (key === 'favorite') {
+                  onToggleFavorite(document);
+                  return;
+                }
+                if (key === 'delete') {
+                  onDeleteDocument(document);
+                  return;
+                }
+                if (!key.startsWith('move:')) return;
+                const target = key.slice('move:'.length);
+                if (target === 'none') {
+                  onMoveDocument(document, null);
+                } else if (target.startsWith('folder:')) {
+                  const folderId = target.slice('folder:'.length);
+                  if (isPublicId(folderId)) onMoveDocument(document, folderId);
+                } else if (target.startsWith('document:')) {
+                  const parentId = target.slice('document:'.length);
+                  const parent = [...documents, ...allChildDocuments].find(
+                    (item) => item.id === parentId,
+                  );
+                  if (parent) onMoveDocumentToParent(document, parent.folderId, parent.id);
+                }
+              },
+            }}
           >
-            <MoreVertical
-              className="swan-icon-tone-slate"
-              aria-hidden="true"
-              size={16}
-              strokeWidth={1.8}
-            />
-          </button>
-        </Dropdown>
-      </div>
+            <button
+              type="button"
+              className="swan-sidebar-doc-more"
+              aria-label={`更多操作 ${document.title}`}
+              disabled={saveState === 'saving' || deletingDocumentId === document.id}
+            >
+              <MoreVertical
+                className="swan-icon-tone-slate"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+            </button>
+          </Dropdown>
+        </div>
+      )}
       {expandedDocumentIds.has(document.id) && (
         <div className="swan-document-children">
           {(initialDocumentChildren[document.id] ?? [])

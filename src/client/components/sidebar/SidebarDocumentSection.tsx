@@ -1,6 +1,6 @@
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
 import { Button, type MenuProps } from 'antd';
-import { ChevronDown, Clock3, FileText, SearchX, Star, Trash2 } from 'lucide-react';
+import { ChevronDown, Clock3, FileText, SearchX, Star, Trash2, Users } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -112,17 +112,23 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
               icon: <Clock3 aria-hidden="true" size={20} strokeWidth={1.7} />,
               tone: 'is-recent',
             }
-          : hasSearch
+          : view === 'shared'
             ? {
-                label: '没有匹配的文档',
-                icon: <SearchX aria-hidden="true" size={20} strokeWidth={1.7} />,
-                tone: 'is-search',
+                label: hasSearch ? '共享文档中没有匹配项' : '还没有人向你共享文档',
+                icon: <Users aria-hidden="true" size={20} strokeWidth={1.7} />,
+                tone: 'is-shared',
               }
-            : {
-                label: '这里还没有文档',
-                icon: <FileText aria-hidden="true" size={20} strokeWidth={1.7} />,
-                tone: 'is-document',
-              };
+            : hasSearch
+              ? {
+                  label: '没有匹配的文档',
+                  icon: <SearchX aria-hidden="true" size={20} strokeWidth={1.7} />,
+                  tone: 'is-search',
+                }
+              : {
+                  label: '这里还没有文档',
+                  icon: <FileText aria-hidden="true" size={20} strokeWidth={1.7} />,
+                  tone: 'is-document',
+                };
 
   return (
     <div className="swan-sidebar-scroll">

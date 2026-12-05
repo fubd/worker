@@ -9,6 +9,8 @@ import { api, ApiError } from '../api/client';
 interface DocumentHistoryModalProps {
   currentVersion: number;
   documentId: PublicId;
+  canCreateCheckpoint: boolean;
+  canRestore: boolean;
   open: boolean;
   onClose: () => void;
   onCreateCheckpoint: () => Promise<void>;
@@ -30,6 +32,8 @@ function formatVersionTime(value: string): string {
 export function DocumentHistoryModal({
   currentVersion,
   documentId,
+  canCreateCheckpoint,
+  canRestore,
   open,
   onClose,
   onCreateCheckpoint,
@@ -152,16 +156,23 @@ export function DocumentHistoryModal({
     >
       <div className="swan-history-toolbar">
         <span>当前为第 {currentVersion} 版，最多保留最近 30 个版本</span>
-        <Button
-          size="small"
-          icon={
-            <Save className="swan-icon-tone-blue" aria-hidden="true" size={14} strokeWidth={1.8} />
-          }
-          loading={saving}
-          onClick={() => void saveCurrentVersion()}
-        >
-          保存当前版本
-        </Button>
+        {canCreateCheckpoint && (
+          <Button
+            size="small"
+            icon={
+              <Save
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={14}
+                strokeWidth={1.8}
+              />
+            }
+            loading={saving}
+            onClick={() => void saveCurrentVersion()}
+          >
+            保存当前版本
+          </Button>
+        )}
       </div>
 
       <div className="swan-history-layout">
@@ -230,22 +241,24 @@ export function DocumentHistoryModal({
                     {formatVersionTime(preview.createdAt)}
                   </span>
                 </div>
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={
-                    <RotateCcw
-                      className="swan-icon-tone-blue"
-                      aria-hidden="true"
-                      size={14}
-                      strokeWidth={1.8}
-                    />
-                  }
-                  loading={restoring}
-                  onClick={restoreSelectedVersion}
-                >
-                  恢复此版本
-                </Button>
+                {canRestore && (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={
+                      <RotateCcw
+                        className="swan-icon-tone-blue"
+                        aria-hidden="true"
+                        size={14}
+                        strokeWidth={1.8}
+                      />
+                    }
+                    loading={restoring}
+                    onClick={restoreSelectedVersion}
+                  >
+                    恢复此版本
+                  </Button>
+                )}
               </div>
               <div className="swan-history-preview-body">
                 {preview.contentText.trim() || '空白文档'}

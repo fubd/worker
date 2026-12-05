@@ -1,5 +1,10 @@
 import type { PublicId } from '../../shared/ids';
-import type { AssignableDocumentRole, DocumentMember, DocumentRole } from '../../shared/types';
+import type {
+  AssignableDocumentRole,
+  DocumentMember,
+  DocumentRole,
+  DocumentSummary,
+} from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { toIso } from './documents/columns';
 
@@ -179,30 +184,81 @@ export async function removeDocumentMember(
   return (result.meta.changes ?? 0) > 0;
 }
 
-export async function listSharedDocumentRows(
+interface SharedDocumentRow {
+  role: AssignableDocumentRole;
+  member_updated_at: string;
+  public_id: PublicId;
+  title: string;
+  content_text: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  owner_username: string | null;
+  owner_name: string;
+  owner_avatar_url: string;
+}
+
+export async function listSharedDocuments(
   db: D1Queryable,
   userId: number,
-  options: { limit?: number; offset?: number } = {},
-) {
+  options: { limit?: number; offset?: number; query?: string } = {},
+): Promise<{ items: DocumentSummary[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(options.limit ?? 30, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
-  return db
+  const conditions = ['m.user_id = ?', 'd.deleted_at IS NULL'];
+  const params: unknown[] = [userId];
+  const query = options.query?.trim();
+  if (query) {
+    conditions.push(
+      '(instr(lower(d.title), lower(?)) > 0 OR instr(lower(d.content_text), lower(?)) > 0)',
+    );
+    params.push(query, query);
+  }
+
+  const result = await db
     .prepare(
-      `SELECT m.role, m.updated_at AS member_updated_at, d.public_id, d.title,
-              substr(d.content_text, 1, 140) AS content_text, d.updated_at
+      `SELECT m.role, m.updated_at AS member_updated_at,
+              d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
+              d.version, d.created_at, d.updated_at,
+              u.username AS owner_username,
+              u.display_name AS owner_name,
+              u.avatar_url AS owner_avatar_url
        FROM document_members m
        JOIN documents d ON d.id = m.document_id
-       WHERE m.user_id = ? AND d.deleted_at IS NULL
-       ORDER BY m.updated_at DESC, d.id DESC
+       JOIN users u ON u.id = d.owner_id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY m.updated_at DESC, d.updated_at DESC, d.id DESC
        LIMIT ? OFFSET ?`,
     )
-    .bind(userId, limit + 1, offset)
-    .all<{
-      role: AssignableDocumentRole;
-      member_updated_at: string;
-      public_id: PublicId;
-      title: string;
-      content_text: string;
-      updated_at: string;
-    }>();
+    .bind(...params, limit + 1, offset)
+    .all<SharedDocumentRow>();
+
+  const rows = result.results ?? [];
+  const pageRows = rows.slice(0, limit);
+  return {
+    items: pageRows.map((row) => ({
+      id: row.public_id,
+      title: row.title,
+      excerpt: row.content_text.trim(),
+      folderId: null,
+      parentId: null,
+      childCount: 0,
+      favorite: false,
+      pinned: false,
+      lastViewedAt: null,
+      shareId: null,
+      sharedAt: null,
+      version: row.version,
+      createdAt: toIso(row.created_at),
+      updatedAt: toIso(row.updated_at),
+      deletedAt: null,
+      accessRole: row.role,
+      owner: {
+        username: row.owner_username ?? '',
+        name: row.owner_name,
+        avatarUrl: row.owner_avatar_url,
+      },
+    })),
+    nextCursor: rows.length > limit ? String(offset + limit) : null,
+  };
 }

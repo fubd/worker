@@ -30,6 +30,8 @@ export function toSummary(document: DocumentRecord): DocumentSummary {
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
     deletedAt: document.deletedAt,
+    accessRole: document.accessRole,
+    owner: document.owner,
   };
 }
 

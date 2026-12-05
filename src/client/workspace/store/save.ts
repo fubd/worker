@@ -6,6 +6,7 @@ import { errorMessage, isUnauthorized } from '../document-utils';
 import { ApiError } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
 import type { WorkspaceState } from './types';
+import { canEditDocument } from '../../workspace-utils';
 
 export function createSaveSlice(
   ctx: StoreContext,
@@ -50,7 +51,7 @@ export function createSaveSlice(
       }
       const document = get().activeDocument;
       const editor = get().editor;
-      if (!document || !editor) return false;
+      if (!document || !editor || !canEditDocument(document.accessRole)) return false;
       runtime.saveDocumentId = document.id;
 
       const revision = get().revision;
@@ -182,7 +183,7 @@ export function createSaveSlice(
         return;
       }
       const document = get().activeDocument;
-      if (!document) return;
+      if (!document || !canEditDocument(document.accessRole)) return;
       set((state) => ({ documentModes: { ...state.documentModes, [document.id]: 'edit' } }));
     },
 

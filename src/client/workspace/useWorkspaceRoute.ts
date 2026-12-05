@@ -85,12 +85,14 @@ export function useWorkspaceRoute() {
       state.documentInfoOpen ||
       state.historyOpen ||
       state.attachmentsOpen ||
+      state.membersOpen ||
       state.presentationOpen
     ) {
       store.setState({
         documentInfoOpen: false,
         historyOpen: false,
         attachmentsOpen: false,
+        membersOpen: false,
         presentationOpen: false,
       });
     }
