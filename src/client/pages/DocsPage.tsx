@@ -58,6 +58,9 @@ const DocumentHistoryModal = lazy(() =>
     }),
   ),
 );
+const DocumentCommentsDrawer = lazy(
+  () => import(/* webpackChunkName: "document-comments" */ '../components/DocumentCommentsDrawer'),
+);
 const CommandPalette = lazy(() =>
   import(/* webpackChunkName: "command-palette" */ '../components/CommandPalette').then(
     (module) => ({
@@ -612,6 +615,16 @@ function DocsPageContent() {
             onClose={() => ws.patch({ historyOpen: false })}
             onCreateCheckpoint={ws.createCheckpoint}
             onRestore={ws.restoreVersion}
+          />
+        </Suspense>
+      )}
+
+      {activeDocument && ws.commentsOpen && (
+        <Suspense fallback={null}>
+          <DocumentCommentsDrawer
+            documentId={activeDocument.id}
+            open={ws.commentsOpen}
+            onClose={() => ws.patch({ commentsOpen: false })}
           />
         </Suspense>
       )}

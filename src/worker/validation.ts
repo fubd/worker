@@ -5,6 +5,7 @@ import { DISPLAY_NAME_MAX_LENGTH, DOCUMENT_TITLE_MAX_LENGTH } from '../shared/li
 
 export const MAX_CONTENT_LENGTH = 1_000_000;
 export const MAX_BATCH_DOCUMENTS = 200;
+export const MAX_COMMENT_LENGTH = 2_000;
 
 const titleMessage = `title 长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 之间`;
 const folderNameMessage = '分组名称需在 1~30 个字符之间';
@@ -113,6 +114,14 @@ export const accountProfileBody = z.object({
     .min(1, displayNameMessage)
     .max(DISPLAY_NAME_MAX_LENGTH, displayNameMessage)
     .refine((value) => !/[\u0000-\u001f\u007f]/u.test(value), '显示名称不能包含控制字符'),
+});
+
+export const commentBody = z.object({
+  bodyText: z
+    .string({ required_error: '评论不能为空', invalid_type_error: '评论不能为空' })
+    .trim()
+    .min(1, '评论不能为空')
+    .max(MAX_COMMENT_LENGTH, `评论不能超过 ${MAX_COMMENT_LENGTH} 个字符`),
 });
 
 export function firstIssue(result: z.SafeParseError<unknown>): string {

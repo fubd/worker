@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { PublicId } from '../../src/shared/ids';
+import { toDocumentComment } from '../../src/worker/db/comments';
+import { commentBody } from '../../src/worker/validation';
+
+const COMMENT_ID = 'Abcdefghijklmnopqrstuvwx' as PublicId;
+
+function row(overrides: Partial<Parameters<typeof toDocumentComment>[0]> = {}) {
+  return {
+    id: 9,
+    public_id: COMMENT_ID,
+    author_id: 7,
+    body_text: '需要补充发布步骤',
+    status: 'open' as const,
+    created_at: '2026-12-05 10:00:00',
+    updated_at: '2026-12-05 10:00:00',
+    deleted_at: null,
+    username: 'writer',
+    display_name: '作者',
+    avatar_url: '',
+    ...overrides,
+  };
+}
+
+describe('document comments', () => {
+  test('allows the author to edit and delete their own comment', () => {
+    const comment = toDocumentComment(row(), 7, 'commenter');
+
+    expect(comment.canEdit).toBe(true);
+    expect(comment.canDelete).toBe(true);
+    expect(comment.author).toEqual({
+      username: 'writer',
+      name: '作者',
+      avatarUrl: '',
+    });
+  });
+
+  test('allows the owner to delete another member comment without edit access', () => {
+    const comment = toDocumentComment(row(), 8, 'owner');
+
+    expect(comment.canEdit).toBe(false);
+    expect(comment.canDelete).toBe(true);
+  });
+
+  test('hides deleted comment content and actions', () => {
+    const comment = toDocumentComment(row({ deleted_at: '2026-12-05 11:00:00' }), 7, 'owner');
+
+    expect(comment.deleted).toBe(true);
+    expect(comment.bodyText).toBe('');
+    expect(comment.canEdit).toBe(false);
+    expect(comment.canDelete).toBe(false);
+  });
+});
+
+describe('comment validation', () => {
+  test('trims a valid comment', () => {
+    const result = commentBody.safeParse({ bodyText: '  继续完善  ' });
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.bodyText).toBe('继续完善');
+  });
+
+  test('rejects blank and overlong comments', () => {
+    expect(commentBody.safeParse({ bodyText: '   ' }).success).toBe(false);
+    expect(commentBody.safeParse({ bodyText: 'x'.repeat(2001) }).success).toBe(false);
+  });
+});

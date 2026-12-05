@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Menu,
+  MessageSquareText,
   Minimize2,
   MoreVertical,
   PencilLine,
@@ -212,6 +213,21 @@ export function WorkspaceTopbar({
               重新加载
             </Button>
           )}
+          <Button
+            className="swan-document-comments-button"
+            type="text"
+            disabled={actionsBusy}
+            icon={
+              <MessageSquareText
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+            }
+            aria-label="页面评论"
+            onClick={() => patch({ commentsOpen: true })}
+          />
           <Button
             className={
               activeDocument.pinned

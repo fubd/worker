@@ -57,6 +57,31 @@ export interface DocumentAttachmentListResponse {
   items: DocumentAttachment[];
 }
 
+export interface DocumentCommentAuthor {
+  username: string | null;
+  name: string;
+  avatarUrl: string;
+}
+
+export interface DocumentComment {
+  id: PublicId;
+  bodyText: string;
+  status: 'open' | 'resolved';
+  author: DocumentCommentAuthor;
+  createdAt: string;
+  updatedAt: string;
+  deleted: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export interface DocumentCommentListResponse {
+  items: DocumentComment[];
+  nextOffset: number | null;
+  canComment: boolean;
+  canResolve: boolean;
+}
+
 export interface DocumentVersionSummary {
   version: number;
   title: string;

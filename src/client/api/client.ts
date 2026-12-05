@@ -13,6 +13,8 @@ import type {
   DocumentAttachment,
   DocumentAttachmentListResponse,
   DocumentChildrenResponse,
+  DocumentComment,
+  DocumentCommentListResponse,
   DocumentImportInput,
   DocumentListSort,
   DocumentListResponse,
@@ -239,6 +241,55 @@ export const api = {
         { param: { id: documentId } },
         { init: { cache: 'no-store', signal: options.signal } },
       ),
+    ),
+
+  listDocumentComments: (
+    documentId: PublicId,
+    options: { limit?: number; offset?: number; signal?: AbortSignal } = {},
+  ) => {
+    const query: Record<string, string> = {};
+    if (options.limit) query.limit = String(options.limit);
+    if (options.offset) query.offset = String(options.offset);
+    return unwrap<DocumentCommentListResponse>(
+      rpc.api.documents[':id'].comments.$get({ param: { id: documentId }, query } as never, {
+        init: { cache: 'no-store', signal: options.signal },
+      }),
+    );
+  },
+
+  createDocumentComment: (documentId: PublicId, bodyText: string) =>
+    unwrap<DocumentComment>(
+      rpc.api.documents[':id'].comments.$post({
+        param: { id: documentId },
+        json: { bodyText },
+      } as never),
+    ),
+
+  updateDocumentComment: (documentId: PublicId, commentId: PublicId, bodyText: string) =>
+    unwrap<DocumentComment>(
+      rpc.api.documents[':id'].comments[':commentId'].$patch({
+        param: { id: documentId, commentId },
+        json: { bodyText },
+      } as never),
+    ),
+
+  setDocumentCommentStatus: (
+    documentId: PublicId,
+    commentId: PublicId,
+    status: DocumentComment['status'],
+  ) =>
+    unwrap<DocumentComment>(
+      rpc.api.documents[':id'].comments[':commentId'].status.$patch({
+        param: { id: documentId, commentId },
+        json: { status },
+      } as never),
+    ),
+
+  deleteDocumentComment: (documentId: PublicId, commentId: PublicId) =>
+    unwrap<{ ok: boolean; id: PublicId }>(
+      rpc.api.documents[':id'].comments[':commentId'].$delete({
+        param: { id: documentId, commentId },
+      }),
     ),
 
   uploadAttachment: (documentId: PublicId, file: File) => {

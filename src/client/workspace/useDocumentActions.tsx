@@ -10,6 +10,7 @@ import {
   Info,
   Link2,
   Link2Off,
+  MessageSquareText,
   Paperclip,
   Presentation,
   Printer,
@@ -195,6 +196,22 @@ export function useDocumentActions() {
           },
         ]
       : []),
+    ...(compactActions
+      ? [
+          {
+            key: 'comments',
+            label: '页面评论',
+            icon: (
+              <MessageSquareText
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'info',
       label: '文档信息',
@@ -315,6 +332,11 @@ export function useDocumentActions() {
 
     if (key === 'info') {
       ws.patch({ documentInfoOpen: true });
+      return;
+    }
+
+    if (key === 'comments') {
+      ws.patch({ commentsOpen: true });
       return;
     }
 

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 
 import { requireAuth } from '../../auth/session';
 import type { AppEnv } from '../../types';
+import { commentRoutes } from './comments';
 import { createRoutes } from './create';
 import { listRoutes } from './list';
 import { removeRoutes } from './remove';
@@ -12,6 +13,7 @@ import { versionsRoutes } from './versions';
 export const documentRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
   .route('/', listRoutes)
+  .route('/', commentRoutes)
   .route('/', createRoutes)
   .route('/', versionsRoutes)
   .route('/', shareRoutes)
