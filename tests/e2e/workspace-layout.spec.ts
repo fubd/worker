@@ -116,6 +116,8 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).boxShadow))
     .toBe('none');
+  await expect.poll(async () => (await avatar.boundingBox())?.width ?? 0).toBeCloseTo(32, 0);
+  await expect.poll(async () => (await avatar.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
   await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
   await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
   await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);

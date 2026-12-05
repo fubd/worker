@@ -1581,7 +1581,7 @@ input {
 }
 
 .swan-sidebar-user-avatar.ant-avatar {
-  flex: 0 0 34px;
+  flex: 0 0 32px;
   border: 2px solid rgba(255, 255, 255, 0.96);
   box-shadow:
     0 0 0 1px rgba(96, 104, 116, 0.08),
