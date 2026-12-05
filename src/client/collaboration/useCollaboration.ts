@@ -157,7 +157,7 @@ export function useCollaboration(
         fallback(new Error(event.reason || '实时编辑权限已失效'));
         return;
       }
-      if (!initialSyncSettled || disposed || failed) return;
+      if (disposed || failed) return;
 
       // 握手失败时浏览器不会暴露 HTTP 状态。连接断开后重新申请票据：
       // 403/404 表示访问权限已被撤销；网络错误则保留连接，等待 provider 自动重连。
