@@ -1,5 +1,7 @@
 /** 绑定类型由 `wrangler types --include-runtime=false` 生成，避免与 wrangler.jsonc 漂移。 */
 export type Env = Cloudflare.Env & {
+  COLLABORATION_MODE?: string;
+  COLLABORATION_ALLOWLIST?: string;
   GOOGLE_ID?: string;
   GOOGLE_SECRET?: string;
   GITHUB_ID?: string;

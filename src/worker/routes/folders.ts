@@ -3,6 +3,7 @@ import { wrapTime } from 'hono/timing';
 import { normalizeUsername, validateUsername } from '../auth/password';
 import { requireAuth } from '../auth/session';
 import { authorizeFolder } from '../authz/folders';
+import { notifyCollaborationAccessChanged } from '../collaboration/notify';
 import { apiWriteRateLimit } from '../rate-limit';
 import * as members from '../db/folder-members';
 import * as repo from '../db/folders';
@@ -76,6 +77,8 @@ export const folderRoutes = new Hono<AppEnv>()
     if (result.kind === 'user_not_found') return c.json({ error: '账号不存在' }, 404);
     if (result.kind === 'owner') return c.json({ error: '分组所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是分组成员' }, 409);
+    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.member, 201);
   })
   .patch('/:id/members/:username', async (c) => {
@@ -96,6 +99,8 @@ export const folderRoutes = new Hono<AppEnv>()
       members.updateFolderMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
+    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(member);
   })
   .delete('/:id/members/:username', async (c) => {
@@ -112,6 +117,8 @@ export const folderRoutes = new Hono<AppEnv>()
       members.removeFolderMember(c.get('db'), access.id, username),
     );
     if (!removed) return c.json({ error: '成员不存在' }, 404);
+    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, username });
   })
   .post('/', async (c) => {
@@ -179,13 +186,17 @@ export const folderRoutes = new Hono<AppEnv>()
       return c.json({ error: `分组最多支持 ${repo.MAX_FOLDER_DEPTH} 层` }, 400);
     }
     if (result.kind === 'conflict') return c.json({ error: '目标目录下已有同名分组' }, 409);
+    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.folder);
   })
   .delete('/:id', async (c) => {
     const id = parseId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
+    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
     const result = await wrapTime(c, 'db', repo.deleteFolder(c.get('db'), c.get('user').id, id));
     if (!result.deleted) return c.json({ error: '分组不存在' }, 404);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, id, ...result });
   });

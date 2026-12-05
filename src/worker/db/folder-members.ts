@@ -246,6 +246,31 @@ export async function removeFolderMember(
   return (result.meta.changes ?? 0) > 0;
 }
 
+export async function listDocumentPublicIdsUnderFolder(
+  db: D1Queryable,
+  folderPublicId: PublicId,
+): Promise<PublicId[]> {
+  const result = await db
+    .prepare(
+      `WITH RECURSIVE subtree(id) AS (
+         SELECT id
+         FROM folders
+         WHERE public_id = ?
+         UNION ALL
+         SELECT child.id
+         FROM folders child
+         JOIN subtree ON child.parent_id = subtree.id
+       )
+       SELECT d.public_id
+       FROM documents d
+       JOIN subtree ON subtree.id = d.folder_id
+       WHERE d.deleted_at IS NULL`,
+    )
+    .bind(folderPublicId)
+    .all<{ public_id: PublicId }>();
+  return (result.results ?? []).map((row) => row.public_id);
+}
+
 export async function listSharedFolders(db: D1Queryable, userId: number): Promise<FolderSummary[]> {
   const result = await db
     .prepare(

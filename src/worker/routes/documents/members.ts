@@ -3,6 +3,7 @@ import { wrapTime } from 'hono/timing';
 
 import { normalizeUsername, validateUsername } from '../../auth/password';
 import { authorizeDocument } from '../../authz/documents';
+import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as members from '../../db/document-members';
 import * as notifications from '../../db/notifications';
 import { documentMemberBody, documentMemberRoleBody, firstIssue } from '../../validation';
@@ -80,6 +81,7 @@ export const memberRoutes = new Hono<AppEnv>()
     } catch (error) {
       console.error(`[members] failed to create invite notification for ${username}:`, error);
     }
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(result.member, 201);
   })
   .patch('/:id/members/:username', async (c) => {
@@ -112,6 +114,7 @@ export const memberRoutes = new Hono<AppEnv>()
     } catch (error) {
       console.error(`[members] failed to create role notification for ${username}:`, error);
     }
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(member);
   })
   .delete('/:id/members/:username', async (c) => {
@@ -128,5 +131,6 @@ export const memberRoutes = new Hono<AppEnv>()
       members.removeDocumentMember(c.get('db'), access.id, username),
     );
     if (!removed) return c.json({ error: '成员不存在' }, 404);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json({ ok: true, username });
   });

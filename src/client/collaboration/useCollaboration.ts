@@ -118,8 +118,27 @@ export function useCollaboration(
       window.clearTimeout(timeout);
       setSession({ status: 'active', provider, document, user, error: null });
     };
+    const handleCustomMessage = (message: string) => {
+      try {
+        const payload = JSON.parse(message) as { type?: unknown; message?: unknown };
+        if (payload.type === 'access-revoked') {
+          fallback(
+            new Error(typeof payload.message === 'string' ? payload.message : '实时编辑权限已失效'),
+          );
+        }
+      } catch {
+        // 其他协作扩展消息由对应功能处理。
+      }
+    };
+    const handleConnectionClose = (event: CloseEvent) => {
+      if (event.code === 4003) {
+        fallback(new Error(event.reason || '实时编辑权限已失效'));
+      }
+    };
 
     provider.on('sync', handleSync);
+    provider.on('custom-message', handleCustomMessage);
+    provider.on('connection-close', handleConnectionClose);
     setSession({ status: 'connecting', provider, document, user, error: null });
     void provider.connect().catch(fallback);
 
@@ -127,6 +146,8 @@ export function useCollaboration(
       disposed = true;
       window.clearTimeout(timeout);
       provider.off('sync', handleSync);
+      provider.off('custom-message', handleCustomMessage);
+      provider.off('connection-close', handleConnectionClose);
       provider.destroy();
       document.destroy();
     };

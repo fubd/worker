@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import { authorizeFolder } from '../../authz/folders';
+import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
@@ -112,6 +113,7 @@ export const createRoutes = new Hono<AppEnv>()
           action.folderId,
         ),
       );
+      c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, movedIds));
       return c.json({
         requestedCount: ids.length,
         updatedCount: movedIds.length,
@@ -123,6 +125,9 @@ export const createRoutes = new Hono<AppEnv>()
       'db',
       repo.batchUpdateDocuments(c.get('db'), c.get('user').id, ids as PublicId[], action),
     );
+    if (action.kind === 'delete') {
+      c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, ids as PublicId[]));
+    }
     return c.json(result);
   })
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {

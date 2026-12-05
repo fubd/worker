@@ -2,6 +2,7 @@ import { getServerByName } from 'partyserver';
 import { Hono } from 'hono';
 
 import { resolveDocumentRole, roleAllows } from '../authz/documents';
+import { canUseCollaboration } from '../collaboration/access';
 import { consumeCollaborationTicket } from '../db/collaboration-tickets';
 import type { AppEnv } from '../types';
 import { parsePublicId } from './documents/helpers';
@@ -18,6 +19,9 @@ export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) =
 
   const ticket = await consumeCollaborationTicket(c.env.DB, token, id);
   if (!ticket) return c.json({ error: '协作票据无效或已过期' }, 401);
+  if (!canUseCollaboration(c.env, ticket.userId)) {
+    return c.json({ error: '实时协作暂未开放', code: 'collaboration_disabled' }, 503);
+  }
 
   // 票据签发后权限可能被撤销，建立连接时再检查一次当前有效角色。
   const access = await resolveDocumentRole(c.env.DB, ticket.userId, id);

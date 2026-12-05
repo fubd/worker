@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
+import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as repo from '../../db/documents';
 
 import type { AppEnv } from '../../types';
@@ -16,6 +17,7 @@ export const removeRoutes = new Hono<AppEnv>()
 
     const ok = await wrapTime(c, 'db', repo.deleteDocument(c.get('db'), access.ownerId, id));
     if (!ok) return c.json({ error: '文档不存在' }, 404);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json({ ok: true, id });
   })
   .delete('/:id/permanent', async (c) => {

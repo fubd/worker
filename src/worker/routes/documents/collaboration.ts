@@ -5,6 +5,7 @@ import {
   collaborationTicketExpiresAt,
   issueCollaborationTicket,
 } from '../../db/collaboration-tickets';
+import { canUseCollaboration } from '../../collaboration/access';
 import type { AppEnv } from '../../types';
 import { parsePublicId } from './helpers';
 
@@ -18,6 +19,9 @@ export const collaborationRoutes = new Hono<AppEnv>().post(
     if (access instanceof Response) return access;
     if (access.role !== 'owner' && access.role !== 'editor') {
       return c.json({ error: '没有实时编辑权限' }, 403);
+    }
+    if (!canUseCollaboration(c.env, c.get('user').id)) {
+      return c.json({ error: '实时协作暂未开放', code: 'collaboration_disabled' }, 503);
     }
 
     const expiresAt = collaborationTicketExpiresAt();

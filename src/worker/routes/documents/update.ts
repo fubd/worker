@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
+import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
@@ -80,6 +81,7 @@ export const updateRoutes = new Hono<AppEnv>()
       repo.moveDocument(c.get('db'), access.ownerId, id, folderId, parentId),
     );
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(document);
   })
   .patch('/:id/favorite', async (c) => {
