@@ -26,6 +26,7 @@ import {
   downloadHtml,
   downloadJson,
   downloadMarkdown,
+  documentWebUrl,
 } from './document-utils';
 import { useWorkspaceStore } from './store';
 import type { DocumentSummary } from '@/shared/types';
@@ -84,6 +85,19 @@ export function useDocumentActions({
   };
 
   const shareActionItems: MenuProps['items'] = [
+    {
+      key: 'members',
+      label: '成员与权限',
+      icon: (
+        <UsersRound
+          className="swan-icon-tone-blue"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+        />
+      ),
+    },
+    { type: 'divider' },
     {
       key: 'copy-link',
       label: '复制文档链接',
@@ -180,7 +194,7 @@ export function useDocumentActions({
       ? [
           {
             key: 'share',
-            label: '分享',
+            label: '分享与权限',
             icon: (
               <Share2
                 className="swan-icon-tone-teal"
@@ -193,26 +207,30 @@ export function useDocumentActions({
           },
         ]
       : []),
-    {
-      key: 'present',
-      label: '演示',
-      icon: (
-        <Presentation
-          className="swan-icon-tone-violet"
-          aria-hidden="true"
-          size={15}
-          strokeWidth={1.8}
-        />
-      ),
-    },
-    ...(compactActions && owner
+    ...(!owner
       ? [
           {
-            key: 'members',
-            label: '文档成员',
+            key: 'copy-link',
+            label: '复制文档链接',
             icon: (
-              <UsersRound
+              <Link2
                 className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(compactActions
+      ? [
+          {
+            key: 'present',
+            label: '演示',
+            icon: (
+              <Presentation
+                className="swan-icon-tone-violet"
                 aria-hidden="true"
                 size={15}
                 strokeWidth={1.8}
@@ -329,13 +347,8 @@ export function useDocumentActions({
     if (!activeDocument) return;
 
     if (key === 'copy-link') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('view');
-      url.searchParams.delete('q');
-      url.searchParams.delete('id');
-      url.pathname = `/docs/${activeDocument.id}`;
       try {
-        await navigator.clipboard.writeText(url.toString());
+        await navigator.clipboard.writeText(documentWebUrl(activeDocument.id));
         message.success('文档链接已复制');
       } catch {
         message.error('复制链接失败，请检查浏览器权限');

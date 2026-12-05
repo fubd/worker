@@ -51,11 +51,13 @@ test('separates frequent document actions from the more menu', async ({ page }) 
   await page.goto(`/docs/${documentId}`);
   const actions = page.locator('.swan-workspace-actions');
   await expect(actions.getByRole('button', { name: '附件' })).toHaveCount(0);
-  await expect(actions.getByRole('button', { name: '分享' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: '管理文档成员' })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: '分享与权限' })).toBeVisible();
   await expect(actions.getByRole('button', { name: '演示' })).toBeVisible();
 
-  await actions.getByRole('button', { name: '分享' }).click();
+  await actions.getByRole('button', { name: '分享与权限' }).click();
   let menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: '成员与权限' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: '复制文档链接' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: '创建只读分享' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -102,7 +104,7 @@ test('separates frequent document actions from the more menu', async ({ page }) 
   await expect(actions.getByRole('button', { name: '演示' })).toBeVisible();
 });
 
-test('keeps the create entry available in recent and favorites views', async ({ page }) => {
+test('keeps the create entry available in aggregated views', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -111,7 +113,7 @@ test('keeps the create entry available in recent and favorites views', async ({ 
   });
   expect(response.status()).toBe(201);
 
-  for (const view of ['recent', 'favorites']) {
+  for (const view of ['recent', 'favorites', 'shared']) {
     await page.goto(`/docs?view=${view}`);
     const createButton = page.getByRole('button', { name: '新建', exact: true });
     await expect(createButton).toBeVisible();

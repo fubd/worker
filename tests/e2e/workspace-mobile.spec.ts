@@ -24,7 +24,7 @@ test('mobile workspace keeps the topbar readable and primary targets at least 44
   await expect(page.getByRole('separator', { name: '调整侧栏宽度' })).toBeHidden();
   const topbarActions = page.locator('.swan-workspace-actions');
   await expect(topbarActions.getByRole('button', { name: '附件' })).toHaveCount(0);
-  await expect(topbarActions.getByRole('button', { name: '分享' })).toBeHidden();
+  await expect(topbarActions.getByRole('button', { name: '分享与权限' })).toBeHidden();
   await expect(topbarActions.getByRole('button', { name: '演示' })).toBeHidden();
 
   const dimensions = await page.evaluate(() => ({
@@ -46,7 +46,7 @@ test('mobile workspace keeps the topbar readable and primary targets at least 44
 
   await page.getByRole('button', { name: '文档操作' }).click();
   const documentActions = page.getByRole('menu');
-  await expect(documentActions.getByRole('menuitem', { name: '分享' })).toBeVisible();
+  await expect(documentActions.getByRole('menuitem', { name: '分享与权限' })).toBeVisible();
   await expect(documentActions.getByRole('menuitem', { name: '附件' })).toBeVisible();
   await expect(documentActions.getByRole('menuitem', { name: '演示' })).toBeVisible();
   await documentActions.getByRole('menuitem', { name: '演示' }).click();

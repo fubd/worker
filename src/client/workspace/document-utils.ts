@@ -43,6 +43,10 @@ export function docsRoute(id: PublicId | null, search: URLSearchParams) {
   };
 }
 
+export function documentWebUrl(id: PublicId): string {
+  return new URL(`/docs/${id}`, window.location.origin).toString();
+}
+
 export function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }

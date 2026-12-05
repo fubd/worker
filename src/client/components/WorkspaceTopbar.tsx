@@ -14,7 +14,6 @@ import {
   RotateCw,
   Share2,
   Star,
-  UsersRound,
 } from 'lucide-react';
 
 import { useShallow } from 'zustand/react/shallow';
@@ -287,21 +286,6 @@ export function WorkspaceTopbar({
                 aria-pressed={activeDocument.favorite}
                 onClick={() => void toggleFavorite(activeDocument)}
               />
-              <Button
-                className="swan-document-members-button"
-                type="text"
-                disabled={actionsBusy}
-                icon={
-                  <UsersRound
-                    className="swan-icon-tone-blue"
-                    aria-hidden="true"
-                    size={16}
-                    strokeWidth={1.8}
-                  />
-                }
-                aria-label="管理文档成员"
-                onClick={() => patch({ membersOpen: true })}
-              />
               <Dropdown
                 disabled={actionsBusy}
                 trigger={['click']}
@@ -323,7 +307,7 @@ export function WorkspaceTopbar({
                       strokeWidth={1.8}
                     />
                   }
-                  aria-label="分享"
+                  aria-label="分享与权限"
                 />
               </Dropdown>
             </>

@@ -502,7 +502,7 @@ export function WorkspaceSidebar({
           <NotificationCenter onUnreadCountChange={setNotificationUnread} />
         </Suspense>
 
-        {view !== 'trash' && view !== 'shared' && (
+        {view !== 'trash' && (
           <SidebarCreateControl
             creating={creating}
             saveState={saveState}

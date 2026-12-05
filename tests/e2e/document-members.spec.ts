@@ -94,8 +94,11 @@ test('document members follow viewer, commenter, and editor permissions', async 
       0,
     );
     await expect(collaborator.page.getByRole('button', { name: '管理文档成员' })).toHaveCount(0);
-    await expect(collaborator.page.getByRole('button', { name: '分享' })).toHaveCount(0);
+    await expect(collaborator.page.getByRole('button', { name: '分享与权限' })).toHaveCount(0);
     await expect(collaborator.page.getByRole('button', { name: '页面评论' })).toHaveCount(0);
+    await collaborator.page.getByRole('button', { name: '文档操作' }).click();
+    await expect(collaborator.page.getByRole('menuitem', { name: '复制文档链接' })).toBeVisible();
+    await collaborator.page.keyboard.press('Escape');
 
     const viewerEdit = await collaborator.page
       .context()
@@ -164,7 +167,8 @@ test('document members follow viewer, commenter, and editor permissions', async 
 
     await page.goto(`/docs/${document.id}`);
     await expect(page.getByRole('heading', { name: 'editor 修改后的标题' })).toBeVisible();
-    await page.getByRole('button', { name: '管理文档成员' }).click();
+    await page.getByRole('button', { name: '分享与权限' }).click();
+    await page.getByRole('menuitem', { name: '成员与权限' }).click();
     const memberDialog = page.getByRole('dialog');
     await expect(memberDialog.getByText(member.username, { exact: true })).toBeVisible();
     await expect(memberDialog.getByText('所有者', { exact: true })).toBeVisible();
