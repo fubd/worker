@@ -502,7 +502,22 @@ export async function createCommentNotifications(
     const placeholders = usernames.map(() => '?').join(', ');
     const result = await db
       .prepare(
-        `SELECT u.id
+        `WITH RECURSIVE ancestors(id, parent_id, depth) AS (
+           SELECT f.id, f.parent_id, 0
+           FROM documents d
+           JOIN folders f ON f.id = d.folder_id
+           WHERE d.id = ?
+           UNION ALL
+           SELECT f.id, f.parent_id, ancestors.depth + 1
+           FROM folders f
+           JOIN ancestors ON f.id = ancestors.parent_id
+         ),
+         folder_access AS (
+           SELECT DISTINCT fm.user_id
+           FROM ancestors a
+           JOIN folder_members fm ON fm.folder_id = a.id
+         )
+         SELECT u.id
          FROM users u
          WHERE u.username COLLATE NOCASE IN (${placeholders})
            AND (
@@ -511,9 +526,13 @@ export async function createCommentNotifications(
                SELECT 1 FROM document_members m
                WHERE m.document_id = ? AND m.user_id = u.id
              )
+             OR EXISTS (
+               SELECT 1 FROM folder_access a
+               WHERE a.user_id = u.id
+             )
            )`,
       )
-      .bind(...usernames, input.ownerId, input.documentId)
+      .bind(input.documentId, ...usernames, input.ownerId, input.documentId)
       .all<{ id: number }>();
     mentioned = result.results ?? [];
   }
