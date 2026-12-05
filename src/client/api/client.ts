@@ -10,6 +10,7 @@ import type {
   AccountProfileUpdateResponse,
   AccountSummaryResponse,
   AuthSessionResponse,
+  CollaborationDiagnostics,
   CollaborationTicketResponse,
   DocumentAttachment,
   DocumentAttachmentListResponse,
@@ -238,6 +239,14 @@ export const api = {
       rpc.api.documents[':id']['collaboration-ticket'].$post({
         param: { id },
       }),
+    ),
+
+  getCollaborationDiagnostics: (id: PublicId) =>
+    unwrap<CollaborationDiagnostics>(
+      rpc.api.documents[':id']['collaboration-diagnostics'].$get(
+        { param: { id } },
+        { init: { cache: 'no-store' } },
+      ),
     ),
 
   listDocumentChildren: (id: PublicId, options: { signal?: AbortSignal } = {}) =>

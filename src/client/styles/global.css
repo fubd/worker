@@ -6649,6 +6649,196 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   background: var(--swan-icon-blue);
 }
 
+/* ---------- 协作诊断 ---------- */
+.swan-diagnostics-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swan-diagnostics {
+  display: grid;
+  gap: 14px;
+  min-height: 360px;
+}
+
+.swan-diagnostics-state {
+  display: flex;
+  min-height: 260px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+}
+
+.swan-diagnostics-state.is-loading svg {
+  animation: swan-diagnostics-spin 1.1s linear infinite;
+}
+
+.swan-diagnostics-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.swan-diagnostics-summary > div {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid rgba(44, 58, 74, 0.09);
+  border-radius: 12px;
+  background: #fbfcfd;
+  color: var(--swan-text-muted);
+}
+
+.swan-diagnostics-summary > div.is-alert {
+  border-color: rgba(201, 74, 74, 0.18);
+  background: #fff8f7;
+}
+
+.swan-diagnostics-summary span {
+  font-size: 10px;
+}
+
+.swan-diagnostics-summary strong {
+  color: var(--swan-text);
+  font-size: 18px;
+  font-weight: 680;
+}
+
+.swan-diagnostics-projection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(44, 58, 74, 0.08);
+  border-radius: 12px;
+}
+
+.swan-diagnostics-projection > span {
+  display: grid;
+  gap: 3px;
+}
+
+.swan-diagnostics-projection strong {
+  color: var(--swan-text);
+  font-size: 12px;
+}
+
+.swan-diagnostics-projection small {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-diagnostics-projection code {
+  color: var(--swan-icon-blue-deep);
+  font-size: 10px;
+}
+
+.swan-diagnostics-events {
+  overflow: hidden;
+  border: 1px solid rgba(44, 58, 74, 0.08);
+  border-radius: 12px;
+}
+
+.swan-diagnostics-events-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  background: #fafbfc;
+}
+
+.swan-diagnostics-events-head strong {
+  color: var(--swan-text);
+  font-size: 12px;
+}
+
+.swan-diagnostics-events-head span {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-collaboration-event {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(44, 58, 74, 0.07);
+}
+
+.swan-collaboration-event-mark {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #9aa7b4;
+}
+
+.swan-collaboration-event-mark.is-success {
+  background: #2f9a68;
+}
+
+.swan-collaboration-event-mark.is-warning {
+  background: #d18a23;
+}
+
+.swan-collaboration-event-mark.is-error {
+  background: #cb5a5a;
+}
+
+.swan-collaboration-event-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.swan-collaboration-event-copy > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.swan-collaboration-event-copy strong {
+  color: var(--swan-text-soft);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.swan-collaboration-event-copy .ant-tag {
+  margin: 0;
+  padding-inline: 5px;
+  font-size: 9px;
+  line-height: 17px;
+}
+
+.swan-collaboration-event-copy small {
+  overflow: hidden;
+  color: var(--swan-text-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-collaboration-event time {
+  color: #9aa2aa;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+@keyframes swan-diagnostics-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (max-width: 575px) {
   .swan-comments-drawer .ant-drawer-content-wrapper {
     width: 100% !important;
@@ -6656,6 +6846,10 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
   .swan-comment-actions {
     opacity: 1;
+  }
+
+  .swan-diagnostics-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

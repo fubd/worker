@@ -34,6 +34,22 @@ test('two editors receive live document updates and presence', async ({
 
     await expect(page.getByText('实时协作 · 2 人在线')).toBeVisible();
     await expect(collaborator.page.getByText('实时协作 · 2 人在线')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const response = await page
+          .context()
+          .request.get(`/api/documents/${document.id}/collaboration-diagnostics`);
+        if (!response.ok()) return 0;
+        const diagnostics = (await response.json()) as {
+          summary: { connectionOpens: number; ticketIssued: number };
+        };
+        return Math.min(diagnostics.summary.connectionOpens, diagnostics.summary.ticketIssued);
+      })
+      .toBeGreaterThanOrEqual(2);
+    const collaboratorDiagnostics = await collaborator.page
+      .context()
+      .request.get(`/api/documents/${document.id}/collaboration-diagnostics`);
+    expect([403, 404]).toContain(collaboratorDiagnostics.status());
 
     const ownerEditor = page.getByRole('textbox', { name: '文档正文' });
     const collaboratorEditor = collaborator.page.getByRole('textbox', { name: '文档正文' });
@@ -83,6 +99,25 @@ test('two editors receive live document updates and presence', async ({
       .request.delete(`/api/documents/${document.id}/members/${member.username}`);
     expect(removed.status()).toBe(200);
     await expect(collaborator.page.getByText('协作暂不可用 · 已切换本地保存')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const response = await page
+          .context()
+          .request.get(`/api/documents/${document.id}/collaboration-diagnostics`);
+        if (!response.ok()) return 0;
+        const diagnostics = (await response.json()) as {
+          summary: { accessRevoked: number };
+        };
+        return diagnostics.summary.accessRevoked;
+      })
+      .toBeGreaterThanOrEqual(1);
+
+    await page.getByRole('button', { name: '文档操作' }).click();
+    await page.getByText('协作诊断', { exact: true }).click();
+    const diagnosticsDialog = page.getByRole('dialog');
+    await expect(diagnosticsDialog.getByText('协作诊断', { exact: true })).toBeVisible();
+    await expect(diagnosticsDialog.getByText('建立连接', { exact: true })).toBeVisible();
+    await expect(diagnosticsDialog.getByText('正文投影', { exact: true })).toBeVisible();
   } finally {
     await collaborator.context.close();
   }

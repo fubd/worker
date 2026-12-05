@@ -100,6 +100,45 @@ export interface CollaborationTicketResponse {
   websocketPath: string;
 }
 
+export type CollaborationEventType =
+  | 'ticket_issued'
+  | 'ticket_rejected'
+  | 'connection_open'
+  | 'connection_close'
+  | 'access_revoked'
+  | 'access_check_failed'
+  | 'projection_failed'
+  | 'projection_recovered'
+  | 'snapshot_incomplete'
+  | 'seed_failed';
+
+export interface CollaborationDiagnosticEvent {
+  id: number;
+  type: CollaborationEventType;
+  actor: 'user' | 'system';
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface CollaborationDiagnostics {
+  documentId: PublicId;
+  windowHours: number;
+  summary: {
+    ticketIssued: number;
+    ticketRejected: number;
+    connectionOpens: number;
+    connectionCloses: number;
+    accessRevoked: number;
+    failures: number;
+  };
+  projection: {
+    contentHash: string;
+    projectedVersion: number;
+    projectedAt: string;
+  } | null;
+  events: CollaborationDiagnosticEvent[];
+}
+
 export interface PublicUserProfile {
   username: string;
   name: string;

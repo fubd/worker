@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 
 import { resolveDocumentRole, roleAllows } from '../authz/documents';
 import { canUseCollaboration } from '../collaboration/access';
+import { recordCollaborationEvent } from '../db/collaboration-diagnostics';
 import { consumeCollaborationTicket } from '../db/collaboration-tickets';
 import type { AppEnv } from '../types';
 import { parsePublicId } from './documents/helpers';
@@ -15,17 +16,43 @@ export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) =
   const id = parsePublicId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
   const token = c.req.query('ticket');
-  if (!token) return c.json({ error: '缺少协作票据' }, 401);
+  if (!token) {
+    await recordCollaborationEvent(c.get('db'), {
+      documentId: id,
+      type: 'ticket_rejected',
+      details: { reason: 'missing_ticket' },
+    });
+    return c.json({ error: '缺少协作票据' }, 401);
+  }
 
   const ticket = await consumeCollaborationTicket(c.env.DB, token, id);
-  if (!ticket) return c.json({ error: '协作票据无效或已过期' }, 401);
+  if (!ticket) {
+    await recordCollaborationEvent(c.get('db'), {
+      documentId: id,
+      type: 'ticket_rejected',
+      details: { reason: 'invalid_or_expired_ticket' },
+    });
+    return c.json({ error: '协作票据无效或已过期' }, 401);
+  }
   if (!canUseCollaboration(c.env, ticket.userId)) {
+    await recordCollaborationEvent(c.get('db'), {
+      documentId: id,
+      userId: ticket.userId,
+      type: 'ticket_rejected',
+      details: { reason: 'collaboration_disabled' },
+    });
     return c.json({ error: '实时协作暂未开放', code: 'collaboration_disabled' }, 503);
   }
 
   // 票据签发后权限可能被撤销，建立连接时再检查一次当前有效角色。
   const access = await resolveDocumentRole(c.env.DB, ticket.userId, id);
   if (!access || !roleAllows(access.role, 'editor')) {
+    await recordCollaborationEvent(c.get('db'), {
+      documentId: id,
+      userId: ticket.userId,
+      type: 'ticket_rejected',
+      details: { reason: 'permission_revoked' },
+    });
     return c.json({ error: '没有实时编辑权限' }, 403);
   }
 

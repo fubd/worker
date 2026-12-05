@@ -4,6 +4,7 @@ import type { Connection, ConnectionContext } from 'partyserver';
 
 import { isPublicId } from '../../shared/ids';
 import { resolveDocumentRole, roleAllows } from '../authz/documents';
+import { recordCollaborationEvent } from '../db/collaboration-diagnostics';
 import { projectCollaborationContent } from '../db/collaboration-projections';
 import { canUseCollaboration } from './access';
 import { projectCollaborationDocument } from './projection';
@@ -56,7 +57,33 @@ export class CollaborationRoom extends YServer {
     connection.setState({
       userId: Number.isSafeInteger(userId) && userId > 0 ? userId : null,
     });
+    const documentId = this.name;
+    if (!isPublicId(documentId)) return;
+    this.ctx.waitUntil(
+      recordCollaborationEvent(this.env.DB, {
+        documentId,
+        userId: connection.state?.userId,
+        type: 'connection_open',
+      }),
+    );
     await this.scheduleAlarm(Date.now() + ACCESS_CHECK_INTERVAL_MS);
+  }
+
+  async onClose(
+    connection: Connection<CollaborationConnectionState>,
+    code: number,
+    reason: string,
+    wasClean: boolean,
+  ): Promise<void> {
+    await super.onClose(connection, code, reason, wasClean);
+    const documentId = this.name;
+    if (!isPublicId(documentId)) return;
+    await recordCollaborationEvent(this.env.DB, {
+      documentId,
+      userId: connection.state?.userId,
+      type: 'connection_close',
+      details: { code, clean: wasClean, reason: reason.slice(0, 120) },
+    });
   }
 
   async onAlarm(): Promise<void> {
@@ -110,6 +137,14 @@ export class CollaborationRoom extends YServer {
         } catch (error) {
           // 数据库短暂不可用时保留现有连接，等待下一轮检查。
           console.error(`[collaboration] failed to revalidate user ${userId}:`, error);
+          this.ctx.waitUntil(
+            recordCollaborationEvent(this.env.DB, {
+              documentId,
+              userId,
+              type: 'access_check_failed',
+              details: { error: error instanceof Error ? error.name : 'unknown' },
+            }),
+          );
         }
       }),
     );
@@ -117,6 +152,13 @@ export class CollaborationRoom extends YServer {
     for (const connection of connections) {
       const userId = connection.state?.userId;
       if (typeof userId !== 'number' || accessByUser.get(userId) === false) {
+        this.ctx.waitUntil(
+          recordCollaborationEvent(this.env.DB, {
+            documentId,
+            userId: typeof userId === 'number' ? userId : null,
+            type: 'access_revoked',
+          }),
+        );
         this.sendCustomMessage(
           connection,
           JSON.stringify({
@@ -137,6 +179,8 @@ export class CollaborationRoom extends YServer {
   }
 
   async onLoad(): Promise<void> {
+    const documentId = this.name;
+    if (!isPublicId(documentId)) return;
     const snapshot = await this.loadSnapshot();
     if (snapshot) {
       Y.applyUpdate(this.document, snapshot);
@@ -148,7 +192,7 @@ export class CollaborationRoom extends YServer {
        FROM documents
        WHERE public_id = ? AND deleted_at IS NULL`,
     )
-      .bind(this.name)
+      .bind(documentId)
       .first<{ content_json: string }>();
     if (!row) return;
 
@@ -161,6 +205,13 @@ export class CollaborationRoom extends YServer {
       );
     } catch (error) {
       console.error(`[collaboration] failed to seed room ${this.name}:`, error);
+      this.ctx.waitUntil(
+        recordCollaborationEvent(this.env.DB, {
+          documentId,
+          type: 'seed_failed',
+          details: { error: error instanceof Error ? error.name : 'unknown' },
+        }),
+      );
     }
   }
 
@@ -188,6 +239,13 @@ export class CollaborationRoom extends YServer {
       const projection = await projectCollaborationDocument(this.document);
       await projectCollaborationContent(this.env.DB, documentId, projection);
       await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
+      if (pending.attempts > 0) {
+        await recordCollaborationEvent(this.env.DB, {
+          documentId,
+          type: 'projection_recovered',
+          details: { attempts: pending.attempts },
+        });
+      }
     } catch (error) {
       const attempts = pending.attempts + 1;
       const delay = Math.min(
@@ -201,10 +259,20 @@ export class CollaborationRoom extends YServer {
       await this.ctx.storage.put(PROJECTION_OUTBOX_KEY, retry);
       await this.scheduleAlarm(retry.nextAttemptAt);
       console.error(`[collaboration] failed to project room ${documentId}:`, error);
+      await recordCollaborationEvent(this.env.DB, {
+        documentId,
+        type: 'projection_failed',
+        details: {
+          attempts,
+          error: error instanceof Error ? error.name : 'unknown',
+        },
+      });
     }
   }
 
   private async loadSnapshot(): Promise<Uint8Array | null> {
+    const documentId = this.name;
+    if (!isPublicId(documentId)) return null;
     const meta = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
     if (meta?.chunks) {
       const keys = Array.from(
@@ -215,6 +283,12 @@ export class CollaborationRoom extends YServer {
       const chunks = keys.map((key) => values.get(key));
       if (chunks.some((chunk) => !chunk)) {
         console.error(`[collaboration] snapshot for ${this.name} is incomplete`);
+        this.ctx.waitUntil(
+          recordCollaborationEvent(this.env.DB, {
+            documentId,
+            type: 'snapshot_incomplete',
+          }),
+        );
         return null;
       }
       const size = chunks.reduce((total, chunk) => total + (chunk?.byteLength ?? 0), 0);

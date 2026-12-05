@@ -1,6 +1,7 @@
 import { App, Grid, type MenuProps } from 'antd';
 import { useShallow } from 'zustand/react/shallow';
 import {
+  Activity,
   ClipboardCopy,
   Clock3,
   Copy,
@@ -30,7 +31,11 @@ import { useWorkspaceStore } from './store';
 import type { DocumentSummary } from '@/shared/types';
 import { canCommentOnDocument, canManageDocumentMembers } from '../workspace-utils';
 
-export function useDocumentActions() {
+export function useDocumentActions({
+  onOpenCollaborationDiagnostics,
+}: {
+  onOpenCollaborationDiagnostics: () => void;
+}) {
   const { message, modal } = App.useApp();
   const screens = Grid.useBreakpoint();
   const compactActions = screens.sm === false;
@@ -246,6 +251,22 @@ export function useDocumentActions() {
         <Clock3 className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
     },
+    ...(owner
+      ? [
+          {
+            key: 'collaboration-diagnostics',
+            label: '协作诊断',
+            icon: (
+              <Activity
+                className="swan-icon-tone-teal"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'attachments',
       label: '附件',
@@ -392,6 +413,11 @@ export function useDocumentActions() {
 
     if (key === 'history') {
       ws.patch({ historyOpen: true });
+      return;
+    }
+
+    if (key === 'collaboration-diagnostics') {
+      onOpenCollaborationDiagnostics();
       return;
     }
 

@@ -25,6 +25,7 @@
       "!dist/static/js/async/document-comments.*.mjs",
       "!dist/static/js/async/document-members.*.mjs",
       "!dist/static/js/async/notification-center.*.mjs",
+      "!dist/static/js/async/collaboration-diagnostics.*.mjs",
       "!dist/static/js/async/docs-page.*.mjs",
       "!dist/static/js/async/document-editor.*.mjs",
       "!dist/static/js/async/document-editor-vendor.*.mjs",
@@ -34,7 +35,7 @@
       "!dist/static/js/async/account-page.*.mjs",
       "!dist/static/js/async/trash-page.*.mjs"
     ],
-    "limit": "130 kB"
+    "limit": "140 kB"
   },
   {
     "name": "trash page",
@@ -110,6 +111,11 @@
     "name": "notification center",
     "path": "dist/static/js/async/notification-center.*.mjs",
     "limit": "6 kB"
+  },
+  {
+    "name": "collaboration diagnostics",
+    "path": "dist/static/js/async/collaboration-diagnostics.*.mjs",
+    "limit": "8 kB"
   },
   {
     "name": "share route",

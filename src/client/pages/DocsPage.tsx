@@ -65,6 +65,13 @@ const DocumentCommentsDrawer = lazy(
 const DocumentMembersModal = lazy(
   () => import(/* webpackChunkName: "document-members" */ '../components/DocumentMembersModal'),
 );
+const CollaborationDiagnosticsModal = lazy(() =>
+  import(
+    /* webpackChunkName: "collaboration-diagnostics" */ '../components/CollaborationDiagnosticsModal'
+  ).then((module) => ({
+    default: module.CollaborationDiagnosticsModal,
+  })),
+);
 const CommandPalette = lazy(() =>
   import(/* webpackChunkName: "command-palette" */ '../components/CommandPalette').then(
     (module) => ({
@@ -250,6 +257,7 @@ function DocsPageContent() {
   const user = authUser ?? routeUser;
   const ws = useWorkspaceStore();
   const [sidebarLayout, setSidebarLayout] = useState<SidebarLayout>(() => readSidebarLayout());
+  const [collaborationDiagnosticsOpen, setCollaborationDiagnosticsOpen] = useState(false);
   const sidebarLayoutRef = useRef(sidebarLayout);
 
   useEffect(() => {
@@ -338,7 +346,9 @@ function DocsPageContent() {
     documentActionItems,
     shareActionItems,
     runDocumentAction,
-  } = useDocumentActions();
+  } = useDocumentActions({
+    onOpenCollaborationDiagnostics: () => setCollaborationDiagnosticsOpen(true),
+  });
 
   if (isStaticRender) return <HydrateFallback />;
 
@@ -664,6 +674,16 @@ function DocsPageContent() {
             }}
             open={ws.membersOpen}
             onClose={() => ws.patch({ membersOpen: false })}
+          />
+        </Suspense>
+      )}
+
+      {activeDocument && collaborationDiagnosticsOpen && (
+        <Suspense fallback={null}>
+          <CollaborationDiagnosticsModal
+            documentId={activeDocument.id}
+            open={collaborationDiagnosticsOpen}
+            onClose={() => setCollaborationDiagnosticsOpen(false)}
           />
         </Suspense>
       )}
