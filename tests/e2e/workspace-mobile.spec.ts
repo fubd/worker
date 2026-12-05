@@ -22,6 +22,8 @@ test('mobile workspace keeps the topbar readable and primary targets at least 44
   await expect(page.getByRole('button', { name: /打开位置菜单/ })).toBeVisible();
   await expect(page.getByRole('button', { name: '收起文档列表' })).toBeHidden();
   await expect(page.getByRole('separator', { name: '调整侧栏宽度' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '附件' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '分享' })).toBeHidden();
 
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -39,6 +41,12 @@ test('mobile workspace keeps the topbar readable and primary targets at least 44
 
   await expect(page.locator('.swan-format-more')).toBeVisible();
   await expect(page.locator('.swan-format-secondary').first()).toBeHidden();
+
+  await page.getByRole('button', { name: '文档操作' }).click();
+  const documentActions = page.getByRole('menu');
+  await expect(documentActions.getByRole('menuitem', { name: '分享' })).toBeVisible();
+  await expect(documentActions.getByRole('menuitem', { name: '附件' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: '打开菜单' }).click();
   const addButton = page

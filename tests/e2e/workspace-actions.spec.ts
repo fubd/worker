@@ -38,6 +38,41 @@ test('keeps document creation focused on create actions', async ({ page }) => {
   await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
 });
 
+test('separates frequent document actions from the more menu', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const response = await page.context().request.post('/api/documents', {
+    data: { title: '文档操作分层', folderId: null },
+  });
+  expect(response.status()).toBe(201);
+  const documentId = ((await response.json()) as { id: string }).id;
+
+  await page.goto(`/docs/${documentId}`);
+  const actions = page.locator('.swan-workspace-actions');
+  await expect(actions.getByRole('button', { name: '附件' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: '分享' })).toBeVisible();
+
+  await actions.getByRole('button', { name: '分享' }).click();
+  let menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: '复制文档链接' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: '创建只读分享' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await actions.getByRole('button', { name: '文档操作' }).click();
+  menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: '置顶文档' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '收藏文档' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '分享' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '附件' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '文档信息' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: '版本历史' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: '导出' }).hover();
+  await expect(page.getByRole('menuitem', { name: '复制 Markdown' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '导出 HTML' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: '移入回收站' })).toBeVisible();
+});
+
 test('keeps the create entry available in recent and favorites views', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

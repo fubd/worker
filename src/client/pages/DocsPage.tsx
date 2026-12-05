@@ -311,8 +311,13 @@ function DocsPageContent() {
   const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
   const documentWaiting = !loadError && (documentPending || reloadingActiveDocument);
 
-  const { requestDeleteDocument, requestPermanentDelete, documentActionItems, runDocumentAction } =
-    useDocumentActions();
+  const {
+    requestDeleteDocument,
+    requestPermanentDelete,
+    documentActionItems,
+    shareActionItems,
+    runDocumentAction,
+  } = useDocumentActions();
 
   if (isStaticRender) return <HydrateFallback />;
 
@@ -465,6 +470,7 @@ function DocsPageContent() {
           documentPending={documentPending}
           reloadingActiveDocument={reloadingActiveDocument}
           actionItems={documentActionItems}
+          shareActionItems={shareActionItems}
           onRunAction={(key) => void runDocumentAction(key)}
         />
 

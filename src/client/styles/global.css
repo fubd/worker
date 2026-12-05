@@ -2143,6 +2143,25 @@ input {
   color: var(--swan-icon-blue-deep);
 }
 
+.swan-document-attachment-button.ant-btn,
+.swan-document-share-button.ant-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--swan-icon-slate);
+}
+
+.swan-document-attachment-button.ant-btn:hover {
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-document-share-button.ant-btn:hover {
+  background: var(--swan-icon-teal-bg);
+  color: var(--swan-icon-teal);
+}
+
 .swan-document-info-list {
   display: grid;
   margin: 22px 0 4px;
@@ -4006,6 +4025,8 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 .swan-workspace-more:focus-visible,
 .swan-document-favorite-button:focus-visible,
 .swan-document-pin-button:focus-visible,
+.swan-document-attachment-button:focus-visible,
+.swan-document-share-button:focus-visible,
 .swan-document-outline button:focus-visible,
 .swan-sidebar-doc:focus-visible {
   outline: 2px solid rgba(47, 111, 232, 0.4);
@@ -5341,6 +5362,13 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
   .swan-account-card {
     padding: 23px;
+  }
+}
+
+@media (max-width: 575px) {
+  .swan-workspace-actions .swan-document-attachment-button,
+  .swan-workspace-actions .swan-document-share-button {
+    display: none;
   }
 }
 

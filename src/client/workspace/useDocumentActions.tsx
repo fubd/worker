@@ -1,4 +1,4 @@
-import { App, type MenuProps } from 'antd';
+import { App, Grid, type MenuProps } from 'antd';
 import { useShallow } from 'zustand/react/shallow';
 import {
   ClipboardCopy,
@@ -11,10 +11,8 @@ import {
   Link2,
   Link2Off,
   Paperclip,
-  Pin,
   Printer,
   Share2,
-  Star,
   Trash2,
 } from 'lucide-react';
 
@@ -30,6 +28,8 @@ import type { DocumentSummary } from '@/shared/types';
 
 export function useDocumentActions() {
   const { message, modal } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const compactActions = screens.sm === false;
   const ws = useWorkspaceStore(
     useShallow((state) => ({
       activeDocument: state.activeDocument,
@@ -44,8 +44,6 @@ export function useDocumentActions() {
       patch: state.patch,
       permanentlyDeleteDocument: state.permanentlyDeleteDocument,
       revokeShareLink: state.revokeShareLink,
-      toggleFavorite: state.toggleFavorite,
-      togglePinned: state.togglePinned,
     })),
   );
   const { activeDocument, editor, editorTitle } = ws;
@@ -74,33 +72,7 @@ export function useDocumentActions() {
     });
   };
 
-  const documentActionItems: MenuProps['items'] = [
-    {
-      key: 'pin',
-      label: activeDocument?.pinned ? '取消置顶' : '置顶文档',
-      icon: (
-        <Pin
-          className="swan-icon-tone-blue"
-          aria-hidden="true"
-          size={15}
-          strokeWidth={1.8}
-          fill={activeDocument?.pinned ? 'currentColor' : 'none'}
-        />
-      ),
-    },
-    {
-      key: 'favorite',
-      label: activeDocument?.favorite ? '取消收藏' : '收藏文档',
-      icon: (
-        <Star
-          className="swan-icon-tone-amber"
-          aria-hidden="true"
-          size={15}
-          strokeWidth={1.8}
-          fill={activeDocument?.favorite ? 'currentColor' : 'none'}
-        />
-      ),
-    },
+  const shareActionItems: MenuProps['items'] = [
     {
       key: 'copy-link',
       label: '复制文档链接',
@@ -149,6 +121,9 @@ export function useDocumentActions() {
             ),
           },
         ]),
+  ];
+
+  const exportActionItems: MenuProps['items'] = [
     {
       key: 'copy-markdown',
       label: '复制 Markdown',
@@ -187,7 +162,38 @@ export function useDocumentActions() {
         <Braces className="swan-icon-tone-amber" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
     },
-    { type: 'divider' },
+  ];
+
+  const documentActionItems: MenuProps['items'] = [
+    ...(compactActions
+      ? [
+          {
+            key: 'share',
+            label: '分享',
+            icon: (
+              <Share2
+                className="swan-icon-tone-teal"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+            children: shareActionItems,
+          },
+          {
+            key: 'attachments',
+            label: '附件',
+            icon: (
+              <Paperclip
+                className="swan-icon-tone-teal"
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.8}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'info',
       label: '文档信息',
@@ -196,18 +202,19 @@ export function useDocumentActions() {
       ),
     },
     {
-      key: 'attachments',
-      label: '附件',
-      icon: (
-        <Paperclip className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
-      ),
-    },
-    {
       key: 'history',
       label: '版本历史',
       icon: (
         <Clock3 className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
+    },
+    {
+      key: 'export',
+      label: '导出',
+      icon: (
+        <FileDown className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
+      children: exportActionItems,
     },
     {
       key: 'duplicate',
@@ -247,16 +254,6 @@ export function useDocumentActions() {
       } catch {
         message.error('复制链接失败，请检查浏览器权限');
       }
-      return;
-    }
-
-    if (key === 'pin') {
-      void ws.togglePinned(activeDocument);
-      return;
-    }
-
-    if (key === 'favorite') {
-      void ws.toggleFavorite(activeDocument);
       return;
     }
 
@@ -340,6 +337,7 @@ export function useDocumentActions() {
     requestDeleteDocument,
     requestPermanentDelete,
     documentActionItems,
+    shareActionItems,
     runDocumentAction,
   };
 }

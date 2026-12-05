@@ -5,10 +5,12 @@ import {
   ChevronRight,
   Menu,
   MoreVertical,
+  Paperclip,
   PencilLine,
   Pin,
   RefreshCw,
   RotateCw,
+  Share2,
   Star,
 } from 'lucide-react';
 
@@ -30,6 +32,7 @@ export function WorkspaceTopbar({
   documentPending,
   reloadingActiveDocument,
   actionItems,
+  shareActionItems,
   onRunAction,
 }: {
   view: DocumentView;
@@ -41,6 +44,7 @@ export function WorkspaceTopbar({
   documentPending: boolean;
   reloadingActiveDocument: boolean;
   actionItems: MenuProps['items'];
+  shareActionItems: MenuProps['items'];
   onRunAction: (key: string) => void;
 }) {
   const actionsBusy = documentPending || reloadingActiveDocument;
@@ -223,6 +227,45 @@ export function WorkspaceTopbar({
             aria-pressed={activeDocument.favorite}
             onClick={() => void toggleFavorite(activeDocument)}
           />
+          <Button
+            className="swan-document-attachment-button"
+            type="text"
+            disabled={actionsBusy}
+            icon={
+              <Paperclip
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+            }
+            aria-label="附件"
+            onClick={() => onRunAction('attachments')}
+          />
+          <Dropdown
+            disabled={actionsBusy}
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: shareActionItems,
+              onClick: ({ key }) => onRunAction(key),
+            }}
+          >
+            <Button
+              className="swan-document-share-button"
+              type="text"
+              disabled={actionsBusy}
+              icon={
+                <Share2
+                  className="swan-icon-tone-teal"
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={1.8}
+                />
+              }
+              aria-label="分享"
+            />
+          </Dropdown>
           <Button
             className={
               documentMode === 'edit'
