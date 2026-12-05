@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
+import { authorizeDocument } from '../../authz/documents';
 import * as repo from '../../db/documents';
 import * as versions from '../../db/document-versions';
 
@@ -11,12 +12,17 @@ export const versionsRoutes = new Hono<AppEnv>()
   .get('/:id/versions', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'viewer');
+    if (access instanceof Response) return access;
 
-    const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), ownerId, id));
+    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
-    const items = await wrapTime(c, 'db', versions.listDocumentVersions(c.get('db'), ownerId, id));
+    const items = await wrapTime(
+      c,
+      'db',
+      versions.listDocumentVersions(c.get('db'), access.ownerId, id),
+    );
     return c.json({ items });
   })
   .get('/:id/versions/:version', async (c) => {
@@ -24,11 +30,13 @@ export const versionsRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: 'id 非法' }, 400);
     const version = parseVersion(c.req.param('version'));
     if (!version) return c.json({ error: 'version 必须是正整数' }, 400);
+    const access = await authorizeDocument(c, id, 'viewer');
+    if (access instanceof Response) return access;
 
     const snapshot = await wrapTime(
       c,
       'db',
-      versions.getDocumentVersion(c.get('db'), c.get('user').id, id, version),
+      versions.getDocumentVersion(c.get('db'), access.ownerId, id, version),
     );
     if (!snapshot) return c.json({ error: '版本不存在' }, 404);
     return c.json(snapshot);
@@ -36,11 +44,13 @@ export const versionsRoutes = new Hono<AppEnv>()
   .post('/:id/versions', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'editor');
+    if (access instanceof Response) return access;
 
     const version = await wrapTime(
       c,
       'db',
-      repo.createDocumentCheckpoint(c.get('db'), c.get('user').id, id),
+      repo.createDocumentCheckpoint(c.get('db'), access.ownerId, id),
     );
     if (version === null) return c.json({ error: '文档不存在' }, 404);
     return c.json({ version }, 201);
@@ -50,6 +60,8 @@ export const versionsRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: 'id 非法' }, 400);
     const version = parseVersion(c.req.param('version'));
     if (!version) return c.json({ error: 'version 必须是正整数' }, 400);
+    const access = await authorizeDocument(c, id, 'owner');
+    if (access instanceof Response) return access;
 
     const body = (await c.req.json().catch(() => null)) as {
       expectedVersion?: unknown;
@@ -62,7 +74,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.restoreDocumentVersion(c.get('db'), c.get('user').id, id, version, expectedVersion),
+      repo.restoreDocumentVersion(c.get('db'), access.ownerId, id, version, expectedVersion),
     );
     if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
     if (result.kind === 'version_not_found') return c.json({ error: '版本不存在' }, 404);

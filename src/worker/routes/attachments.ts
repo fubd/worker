@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
+import { authorizeDocument } from '../authz/documents';
 import { requireAuth } from '../auth/session';
 import * as attachments from '../db/attachments';
 import { getDocument } from '../db/documents';
@@ -34,15 +35,16 @@ export const attachmentRoutes = new Hono<AppEnv>()
   .get('/:id/attachments', async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
     if (!documentId) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, documentId, 'viewer');
+    if (access instanceof Response) return access;
 
-    const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', getDocument(c.get('db'), ownerId, documentId));
+    const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, documentId));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
     const items = await wrapTime(
       c,
       'db',
-      attachments.listAttachments(c.get('db'), ownerId, documentId),
+      attachments.listAttachments(c.get('db'), access.ownerId, documentId),
     );
     return c.json({ items });
   })
@@ -50,8 +52,10 @@ export const attachmentRoutes = new Hono<AppEnv>()
   .post('/:id/attachments', attachmentUploadRateLimit, async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
     if (!documentId) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, documentId, 'editor');
+    if (access instanceof Response) return access;
 
-    const ownerId = c.get('user').id;
+    const ownerId = access.ownerId;
     const document = await wrapTime(c, 'db', getDocument(c.get('db'), ownerId, documentId));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
@@ -121,11 +125,13 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const documentId = parsePublicId(c.req.param('id'));
     const attachmentId = parsePublicId(c.req.param('attachmentId'));
     if (!documentId || !attachmentId) return c.json({ error: '附件 ID 非法' }, 400);
+    const access = await authorizeDocument(c, documentId, 'viewer');
+    if (access instanceof Response) return access;
 
     const row = await wrapTime(
       c,
       'db',
-      attachments.getAttachment(c.get('db'), c.get('user').id, documentId, attachmentId),
+      attachments.getAttachment(c.get('db'), access.ownerId, documentId, attachmentId),
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 
@@ -146,11 +152,13 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const documentId = parsePublicId(c.req.param('id'));
     const attachmentId = parsePublicId(c.req.param('attachmentId'));
     if (!documentId || !attachmentId) return c.json({ error: '附件 ID 非法' }, 400);
+    const access = await authorizeDocument(c, documentId, 'editor');
+    if (access instanceof Response) return access;
 
     const row = await wrapTime(
       c,
       'db',
-      attachments.deleteAttachment(c.get('db'), c.get('user').id, documentId, attachmentId),
+      attachments.deleteAttachment(c.get('db'), access.ownerId, documentId, attachmentId),
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 

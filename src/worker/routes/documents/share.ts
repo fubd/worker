@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
+import { authorizeDocument } from '../../authz/documents';
 import * as repo from '../../db/documents';
 
 import type { AppEnv } from '../../types';
@@ -9,6 +10,8 @@ import { parsePublicId } from './helpers';
 export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const id = parsePublicId(c.req.param('id'));
   if (!id) return c.json({ error: 'id 非法' }, 400);
+  const access = await authorizeDocument(c, id, 'owner');
+  if (access instanceof Response) return access;
 
   const body = (await c.req.json().catch(() => null)) as { shared?: unknown } | null;
   if (!body || typeof body.shared !== 'boolean') {
@@ -18,7 +21,7 @@ export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const document = await wrapTime(
     c,
     'db',
-    repo.setDocumentSharing(c.get('db'), c.get('user').id, id, body.shared),
+    repo.setDocumentSharing(c.get('db'), access.ownerId, id, body.shared),
   );
   if (!document) return c.json({ error: '文档不存在' }, 404);
   return c.json(document);

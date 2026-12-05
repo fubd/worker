@@ -2,6 +2,7 @@ import type { DocumentListSort } from '../../../shared/types';
 import { decodeDocumentListCursor } from '../../../shared/pagination';
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
+import { authorizeDocument } from '../../authz/documents';
 import * as repo from '../../db/documents';
 
 import type { AppEnv } from '../../types';
@@ -58,8 +59,13 @@ export const listRoutes = new Hono<AppEnv>()
   .get('/:id/children', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
-    const ownerId = c.get('user').id;
-    const children = await wrapTime(c, 'db', repo.listDocumentChildren(c.get('db'), ownerId, id));
+    const access = await authorizeDocument(c, id, 'viewer');
+    if (access instanceof Response) return access;
+    const children = await wrapTime(
+      c,
+      'db',
+      repo.listDocumentChildren(c.get('db'), access.ownerId, id),
+    );
     if (!children) return c.json({ error: '文档不存在' }, 404);
     const items = children.items;
     return c.json({ items });
@@ -68,19 +74,22 @@ export const listRoutes = new Hono<AppEnv>()
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
 
-    const ownerId = c.get('user').id;
-    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), ownerId, id));
+    const access = await authorizeDocument(c, id, 'viewer');
+    if (access instanceof Response) return access;
+    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
-    c.executionCtx.waitUntil(repo.markDocumentViewed(c.get('db'), ownerId, id));
+    c.executionCtx.waitUntil(repo.markDocumentViewed(c.get('db'), access.ownerId, id));
     return c.json(document);
   })
   .get('/:id/tree', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'viewer');
+    if (access instanceof Response) return access;
     const children = await wrapTime(
       c,
       'db',
-      repo.listDescendantDocuments(c.get('db'), c.get('user').id, id),
+      repo.listDescendantDocuments(c.get('db'), access.ownerId, id),
     );
     if (!children) return c.json({ error: '文档不存在' }, 404);
     return c.json({ items: children.items });

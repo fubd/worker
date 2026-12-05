@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
+import { authorizeDocument } from '../../authz/documents';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
@@ -12,6 +13,8 @@ export const updateRoutes = new Hono<AppEnv>()
   .patch('/:id', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'editor');
+    if (access instanceof Response) return access;
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
@@ -28,7 +31,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.updateDocument(c.get('db'), c.get('user').id, id, version, input),
+      repo.updateDocument(c.get('db'), access.ownerId, id, version, input),
     );
     if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
     if (result.kind === 'conflict') {
@@ -45,6 +48,8 @@ export const updateRoutes = new Hono<AppEnv>()
   .patch('/:id/folder', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'owner');
+    if (access instanceof Response) return access;
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'folderId')) {
@@ -54,14 +59,14 @@ export const updateRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { folderId } = parsed.data;
     const parentId = parsed.data.parentId ?? null;
-    if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
+    if (folderId !== null && !(await folderExists(c.get('db'), access.ownerId, folderId))) {
       return c.json({ error: '分组不存在' }, 404);
     }
     if (parentId !== null) {
       const parent = await wrapTime(
         c,
         'db',
-        repo.getDocument(c.get('db'), c.get('user').id, parentId),
+        repo.getDocument(c.get('db'), access.ownerId, parentId),
       );
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
       if (parent.folderId !== folderId) {
@@ -72,7 +77,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.moveDocument(c.get('db'), c.get('user').id, id, folderId, parentId),
+      repo.moveDocument(c.get('db'), access.ownerId, id, folderId, parentId),
     );
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
     return c.json(document);
@@ -80,6 +85,8 @@ export const updateRoutes = new Hono<AppEnv>()
   .patch('/:id/favorite', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'owner');
+    if (access instanceof Response) return access;
 
     const body = (await c.req.json().catch(() => null)) as { favorite?: unknown } | null;
     if (!body || typeof body.favorite !== 'boolean') {
@@ -89,7 +96,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.setDocumentFavorite(c.get('db'), c.get('user').id, id, body.favorite),
+      repo.setDocumentFavorite(c.get('db'), access.ownerId, id, body.favorite),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document);
@@ -97,6 +104,8 @@ export const updateRoutes = new Hono<AppEnv>()
   .patch('/:id/pin', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'owner');
+    if (access instanceof Response) return access;
 
     const body = (await c.req.json().catch(() => null)) as { pinned?: unknown } | null;
     if (!body || typeof body.pinned !== 'boolean') {
@@ -106,7 +115,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.setDocumentPinned(c.get('db'), c.get('user').id, id, body.pinned),
+      repo.setDocumentPinned(c.get('db'), access.ownerId, id, body.pinned),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document);

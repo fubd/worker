@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
+import { authorizeDocument } from '../../authz/documents';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
@@ -66,6 +67,12 @@ export const createRoutes = new Hono<AppEnv>()
     if (ids.length > MAX_BATCH_DOCUMENTS) {
       return c.json({ error: `一次最多操作 ${MAX_BATCH_DOCUMENTS} 篇文档，且 ID 必须合法` }, 400);
     }
+    for (const id of ids) {
+      const access = await authorizeDocument(c, id, 'owner', {
+        includeDeleted: body.action === 'restore',
+      });
+      if (access instanceof Response) return access;
+    }
 
     let action:
       | { kind: 'move'; folderId: PublicId | null }
@@ -120,6 +127,8 @@ export const createRoutes = new Hono<AppEnv>()
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'owner');
+    if (access instanceof Response) return access;
 
     const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), c.get('user').id));
     if (!quota.allowed) {
@@ -136,7 +145,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.duplicateDocument(c.get('db'), c.get('user').id, id),
+      repo.duplicateDocument(c.get('db'), access.ownerId, id),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document, 201);
@@ -152,10 +161,12 @@ export const createRoutes = new Hono<AppEnv>()
       return c.json({ error: '分组不存在' }, 404);
     }
     if (parentId !== null) {
+      const parentAccess = await authorizeDocument(c, parentId, 'owner');
+      if (parentAccess instanceof Response) return parentAccess;
       const parent = await wrapTime(
         c,
         'db',
-        repo.getDocument(c.get('db'), c.get('user').id, parentId),
+        repo.getDocument(c.get('db'), parentAccess.ownerId, parentId),
       );
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
       if (parent.folderId !== folderId) {
