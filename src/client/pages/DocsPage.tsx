@@ -165,7 +165,7 @@ export function HydrateFallback() {
         <div className="swan-navigation-rail">
           <div className="swan-sidebar-brand" title={BRAND.name}>
             <span className="swan-sidebar-brand-mark">
-              <BrandMark size={34} />
+              <BrandMark size={30} />
             </span>
           </div>
           <span className="swan-sidebar-search-trigger" aria-hidden="true">
@@ -173,7 +173,7 @@ export function HydrateFallback() {
           </span>
           <span className="swan-sidebar-create-control" aria-hidden="true">
             <span className="swan-sidebar-create-main">
-              <Plus className="swan-sidebar-create-icon" size={17} strokeWidth={2} />
+              <Plus className="swan-sidebar-create-icon" size={16} strokeWidth={1.8} />
               <span className="swan-sidebar-create-label">新建</span>
             </span>
           </span>

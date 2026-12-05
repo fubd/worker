@@ -82,7 +82,12 @@ export function SidebarCreateControl({
           title="新建"
           disabled={busy}
         >
-          <Plus className="swan-sidebar-create-icon" aria-hidden="true" size={17} strokeWidth={2} />
+          <Plus
+            className="swan-sidebar-create-icon"
+            aria-hidden="true"
+            size={16}
+            strokeWidth={1.8}
+          />
           <span className="swan-sidebar-create-label">新建</span>
         </button>
       </Dropdown>

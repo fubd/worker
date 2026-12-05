@@ -441,7 +441,7 @@ export function WorkspaceSidebar({
       <div className="swan-navigation-rail">
         <div className="swan-sidebar-brand" title={BRAND.name}>
           <span className="swan-sidebar-brand-mark">
-            <BrandMark size={34} />
+            <BrandMark size={30} />
           </span>
         </div>
 

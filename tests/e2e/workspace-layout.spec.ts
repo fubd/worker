@@ -25,15 +25,14 @@ test('docs first paint uses the persisted collapsed sidebar before hydration', a
   await page.goto('/docs', { waitUntil: 'commit' });
   try {
     const sidebar = page.locator('.swan-sidebar-bootstrap');
-    await expect(sidebar).toBeVisible();
+    await expect(sidebar).toBeAttached();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.dataset.swanSidebarCollapsed))
       .toBe('true');
-    await expect
-      .poll(async () => (await sidebar.boundingBox())?.width ?? Infinity)
-      .toBeLessThan(72);
-    await expect(sidebar.locator('.swan-sidebar-nav')).toBeVisible();
+    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? Infinity).toBeLessThan(1);
+    await expect(sidebar.locator('.swan-sidebar-nav')).toBeHidden();
     await expect(sidebar.locator('.swan-documents-panel')).toBeHidden();
+    await expect(sidebar.locator('.swan-sidebar-layout-toggle')).toBeVisible();
     expect(interceptedMainScript).toBe(true);
   } finally {
     releaseMainScript();
@@ -62,26 +61,32 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const editorStage = page.locator('.swan-editor-stage');
   const collapseButton = page.getByRole('button', { name: '收起文档列表' });
   const expandedEditorWidth = (await editorPage.boundingBox())?.width ?? 0;
-  const navigationRailBox = await navigationRail.boundingBox();
+  const sidebarBox = await sidebar.boundingBox();
   const expandedToggleBox = await collapseButton.boundingBox();
-  expect(navigationRailBox).not.toBeNull();
+  expect(sidebarBox).not.toBeNull();
   expect(expandedToggleBox).not.toBeNull();
-  expect((expandedToggleBox?.x ?? 0) + (expandedToggleBox?.width ?? 0)).toBeGreaterThan(
-    (navigationRailBox?.x ?? 0) + (navigationRailBox?.width ?? 0),
+  expect((expandedToggleBox?.x ?? 0) + (expandedToggleBox?.width ?? 0) / 2).toBeCloseTo(
+    (sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0),
+    0,
   );
+  await expect
+    .poll(() => collapseButton.evaluate((element) => getComputedStyle(element).opacity))
+    .toBe('0');
+  await collapseButton.hover();
+  await expect
+    .poll(() => collapseButton.evaluate((element) => getComputedStyle(element).opacity))
+    .toBe('1');
 
   await collapseButton.click();
   await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
-  await expect
-    .poll(async () => (await navigationRail.boundingBox())?.width ?? 0)
-    .toBeCloseTo(68, 0);
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(1);
+  await expect(navigationRail).toBeHidden();
   await expect(documentsPanel).toBeHidden();
-  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(68, 0);
+  await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(0, 0);
   const collapsedMainX = (await main.boundingBox())?.x ?? 0;
   await expect
     .poll(async () => (await page.getByRole('button', { name: '展开文档列表' }).boundingBox())?.x)
-    .toBeCloseTo(expandedToggleBox?.x ?? 0, 0);
+    .toBeCloseTo(0, 0);
   await expect
     .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
     .toBeGreaterThan(expandedEditorWidth + 100);
@@ -113,21 +118,25 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
     .toBe('none');
   await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
   await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(42, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(42, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
+  await expect
+    .poll(async () => (await sidebar.locator('.swan-sidebar-brand-mark').boundingBox())?.width ?? 0)
+    .toBeCloseTo(30, 0);
 
-  await page.getByRole('link', { name: '最近浏览' }).click();
+  await page.goto('/docs?view=recent');
   await expect(workspace).toHaveClass(/is-sidebar-collapsed/);
   await expect(documentsPanel).toBeHidden();
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(1);
   expect(Math.abs(((await main.boundingBox())?.x ?? 0) - collapsedMainX)).toBeLessThanOrEqual(1);
 
   const expandButton = page.getByRole('button', { name: '展开文档列表' });
   await expect(expandButton).toBeVisible();
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(72);
+  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(1);
 
   await expandButton.click();
   await expect(workspace).not.toHaveClass(/is-sidebar-collapsed/);
+  await expect(navigationRail).toBeVisible();
   await expect(documentsPanel).toBeVisible();
   await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeCloseTo(368, 0);
   await expect
