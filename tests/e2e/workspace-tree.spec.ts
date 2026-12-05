@@ -307,7 +307,16 @@ test('keeps order while editing and switching @smoke', async ({ page }) => {
   const orderBefore = await order();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.getByRole('textbox', { name: '文档正文' }).fill('验证保存不会改变列表顺序。');
-  await expect(page.getByText('已保存')).toBeVisible();
+  await expect(page.getByText('实时协作 · 仅你在线')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const response = await page.context().request.get(`/api/documents/${initialDocumentId}`, {
+        headers: { 'cache-control': 'no-cache' },
+      });
+      if (!response.ok()) return '';
+      return ((await response.json()) as { contentText?: string }).contentText ?? '';
+    })
+    .toContain('验证保存不会改变列表顺序。');
   await expect(page.getByRole('textbox', { name: '文档正文' })).toContainText(
     '验证保存不会改变列表顺序。',
   );
