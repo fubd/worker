@@ -60,7 +60,7 @@ export function createSaveSlice(
 
       const task = (async () => {
         try {
-          const collaborative = Boolean(editor.storage.collaboration);
+          const collaborative = Boolean(editor.storage?.collaboration);
           const savedBody = collaborative
             ? null
             : {
@@ -146,7 +146,7 @@ export function createSaveSlice(
           savedRevision: 0,
           saveState: 'idle',
         });
-        if (editor && !editor.storage.collaboration) {
+        if (editor && !editor.storage?.collaboration) {
           editor.commands.setContent(document.content as JSONContent, { emitUpdate: false });
         }
         feedback().message.success('已加载其他页面的最新版本');

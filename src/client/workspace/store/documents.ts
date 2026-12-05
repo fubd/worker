@@ -78,7 +78,7 @@ export function createDocumentsSlice(
         pendingContent: null,
       }));
       const editor = get().editor;
-      if (editor && !editor.storage.collaboration) {
+      if (editor && !editor.storage?.collaboration) {
         editor.commands.setContent(EMPTY_CONTENT, { emitUpdate: false });
       }
     },
