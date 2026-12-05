@@ -32,7 +32,7 @@ export const collaborationRoutes = new Hono<AppEnv>().post(
       ...ticket,
       documentId: id,
       role: access.role,
-      websocketPath: `/api/documents/${id}/collaboration/ws`,
+      websocketPath: `/api/collaboration/${id}/ws`,
     });
   },
 );

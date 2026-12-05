@@ -1,5 +1,11 @@
-/** 绑定类型由 `wrangler types --include-runtime=false` 生成，避免与 wrangler.jsonc 漂移 */
-export type Env = Cloudflare.Env;
+/** 绑定类型由 `wrangler types --include-runtime=false` 生成，避免与 wrangler.jsonc 漂移。 */
+export type Env = Cloudflare.Env & {
+  GOOGLE_ID?: string;
+  GOOGLE_SECRET?: string;
+  GITHUB_ID?: string;
+  GITHUB_SECRET?: string;
+  OWNER_EMAIL?: string;
+};
 
 /** D1 数据库与会话共同支持的最小查询接口。 */
 export type D1Queryable = Pick<D1Database, 'prepare' | 'batch'>;

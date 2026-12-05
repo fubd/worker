@@ -9,6 +9,7 @@ import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
 import { avatarRoutes } from './routes/avatars';
+import { collaborationRoutes } from './routes/collaboration';
 import { documentRoutes } from './routes/documents';
 import { folderRoutes } from './routes/folders';
 import { notificationRoutes } from './routes/notifications';
@@ -18,6 +19,8 @@ import { workspaceRoutes } from './routes/workspace';
 import { resolveHome } from './home';
 import { d1Session } from './db/session';
 import type { AppEnv } from './types';
+
+export { CollaborationRoom } from './collaboration/room';
 
 /**
  * 站点 HTML 与静态资源已由 Vercel 托管（deephos.com）；
@@ -65,6 +68,7 @@ const app = new Hono<AppEnv>()
     );
     return c.json({ ok: result?.ok === 1 });
   })
+  .route('/api/collaboration', collaborationRoutes)
   .route('/api/account', accountRoutes)
   .route('/api/auth', authRoutes)
   .route('/api/avatars', avatarRoutes)

@@ -1,0 +1,43 @@
+import { getServerByName } from 'partyserver';
+import { Hono } from 'hono';
+
+import { resolveDocumentRole, roleAllows } from '../authz/documents';
+import { consumeCollaborationTicket } from '../db/collaboration-tickets';
+import type { AppEnv } from '../types';
+import { parsePublicId } from './documents/helpers';
+
+export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) => {
+  if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') {
+    return c.json({ error: '需要 WebSocket 升级请求' }, 426);
+  }
+
+  const id = parsePublicId(c.req.param('id'));
+  if (!id) return c.json({ error: 'id 非法' }, 400);
+  const token = c.req.query('ticket');
+  if (!token) return c.json({ error: '缺少协作票据' }, 401);
+
+  const ticket = await consumeCollaborationTicket(c.env.DB, token, id);
+  if (!ticket) return c.json({ error: '协作票据无效或已过期' }, 401);
+
+  // 票据签发后权限可能被撤销，建立连接时再检查一次当前有效角色。
+  const access = await resolveDocumentRole(c.env.DB, ticket.userId, id);
+  if (!access || !roleAllows(access.role, 'editor')) {
+    return c.json({ error: '没有实时编辑权限' }, 403);
+  }
+
+  const stub = await getServerByName(c.env.COLLABORATION_ROOMS, id, {
+    locationHint: 'apac',
+  });
+  const url = new URL(c.req.url);
+  url.searchParams.delete('ticket');
+  const headers = new Headers(c.req.raw.headers);
+  headers.set('x-yuyan-collaboration-user-id', String(ticket.userId));
+  headers.set('x-yuyan-collaboration-role', access.role);
+  return stub.fetch(
+    new Request(url, {
+      method: c.req.raw.method,
+      headers,
+      redirect: c.req.raw.redirect,
+    }),
+  );
+});

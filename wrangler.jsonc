@@ -58,6 +58,22 @@
     },
   ],
 
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COLLABORATION_ROOMS",
+        "class_name": "CollaborationRoom",
+      },
+    ],
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CollaborationRoom"],
+    },
+  ],
+
   "dev": {
     "port": 8787,
   },
