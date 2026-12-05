@@ -13,11 +13,12 @@ function fakeDatabase(
     owner_id: number | null;
     deleted_at: string | null;
   } | null,
+  member: { role: string } | null = null,
 ): D1Queryable {
   return {
-    prepare: () => ({
+    prepare: (sql: string) => ({
       bind: () => ({
-        first: async () => row,
+        first: async () => (sql.includes('FROM document_members') ? member : row),
       }),
     }),
   } as unknown as D1Queryable;
@@ -60,6 +61,45 @@ describe('document authorization roles', () => {
         owner_id: 7,
         deleted_at: null,
       }),
+      8,
+      DOCUMENT_ID,
+    );
+
+    expect(access).toBeNull();
+  });
+
+  test('resolves an explicit document member role', async () => {
+    const access = await resolveDocumentRole(
+      fakeDatabase(
+        {
+          id: 12,
+          public_id: DOCUMENT_ID,
+          owner_id: 7,
+          deleted_at: null,
+        },
+        { role: 'commenter' },
+      ),
+      8,
+      DOCUMENT_ID,
+    );
+
+    expect(access).toMatchObject({
+      ownerId: 7,
+      role: 'commenter',
+    });
+  });
+
+  test('ignores an invalid member role', async () => {
+    const access = await resolveDocumentRole(
+      fakeDatabase(
+        {
+          id: 12,
+          public_id: DOCUMENT_ID,
+          owner_id: 7,
+          deleted_at: null,
+        },
+        { role: 'admin' },
+      ),
       8,
       DOCUMENT_ID,
     );

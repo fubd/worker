@@ -19,6 +19,10 @@ interface DocumentAccessRow {
   deleted_at: string | null;
 }
 
+interface DocumentMemberRow {
+  role: string;
+}
+
 export interface DocumentAccess {
   id: number;
   publicId: PublicId;
@@ -29,6 +33,10 @@ export interface DocumentAccess {
 
 export function roleAllows(actual: DocumentRole, required: DocumentRole): boolean {
   return ROLE_RANK[actual] >= ROLE_RANK[required];
+}
+
+function isAssignableRole(value: string): value is Exclude<DocumentRole, 'owner'> {
+  return value === 'editor' || value === 'commenter' || value === 'viewer';
 }
 
 export async function resolveDocumentRole(
@@ -49,8 +57,24 @@ export async function resolveDocumentRole(
 
   if (!row?.owner_id) return null;
 
-  // 成员权限会在 C2 扩展为文档成员查询；当前阶段只有 owner 能访问。
-  if (row.owner_id !== userId) return null;
+  if (row.owner_id !== userId) {
+    const member = await db
+      .prepare(
+        `SELECT role
+         FROM document_members
+         WHERE document_id = ? AND user_id = ?`,
+      )
+      .bind(row.id, userId)
+      .first<DocumentMemberRow>();
+    if (!member || !isAssignableRole(member.role)) return null;
+    return {
+      id: row.id,
+      publicId: row.public_id,
+      ownerId: row.owner_id,
+      role: member.role,
+      deletedAt: row.deleted_at,
+    };
+  }
 
   return {
     id: row.id,
