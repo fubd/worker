@@ -75,7 +75,9 @@ export function createCrudSlice(
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
-        presentCreatedDocument(document, true);
+        const nextSearch = searchParamsWithoutList();
+        if (runtime.route.view === 'shared') nextSearch.set('view', 'shared');
+        presentCreatedDocument(document, true, nextSearch);
         if (parent || folderId) {
           const key = parent?.id ?? folderId;
           if (key) {

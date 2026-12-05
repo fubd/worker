@@ -109,6 +109,21 @@ export interface DocumentMemberListResponse {
   items: DocumentMember[];
 }
 
+export interface FolderMember {
+  user: PublicUserProfile;
+  role: DocumentRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FolderMemberListResponse {
+  items: FolderMember[];
+}
+
+export interface SharedFolderListResponse {
+  items: FolderSummary[];
+}
+
 export interface UserLookupResponse {
   user: PublicUserProfile | null;
 }
@@ -177,6 +192,7 @@ export interface FolderSummary {
   documentCount: number;
   createdAt: string;
   updatedAt: string;
+  accessRole?: DocumentRole;
 }
 
 export interface FolderListResponse {

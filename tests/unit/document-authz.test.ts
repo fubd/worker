@@ -17,11 +17,17 @@ function fakeDatabase(
     owner_avatar_url?: string | null;
   } | null,
   member: { role: string } | null = null,
+  folderRole: { role: string } | null = null,
 ): D1Queryable {
   return {
     prepare: (sql: string) => ({
       bind: () => ({
-        first: async () => (sql.includes('FROM document_members') ? member : row),
+        first: async () =>
+          sql.includes('FROM document_members')
+            ? member
+            : sql.includes('JOIN folder_members')
+              ? folderRole
+              : row,
       }),
     }),
   } as unknown as D1Queryable;
@@ -97,6 +103,28 @@ describe('document authorization roles', () => {
     expect(access).toMatchObject({
       ownerId: 7,
       role: 'commenter',
+    });
+  });
+
+  test('inherits the nearest folder member role when there is no direct document member', async () => {
+    const access = await resolveDocumentRole(
+      fakeDatabase(
+        {
+          id: 12,
+          public_id: DOCUMENT_ID,
+          owner_id: 7,
+          deleted_at: null,
+        },
+        null,
+        { role: 'editor' },
+      ),
+      8,
+      DOCUMENT_ID,
+    );
+
+    expect(access).toMatchObject({
+      ownerId: 7,
+      role: 'editor',
     });
   });
 

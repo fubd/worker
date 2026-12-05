@@ -6,6 +6,7 @@ import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 import { isFolderInSubtree, type FolderTreeNode } from '../folder-utils';
 import type { SidebarDragPayload } from '../sidebar-drag';
+import { canEditDocument, documentRoleLabel, isSharedDocument } from '../workspace-utils';
 import { OverflowText } from './OverflowText';
 
 interface FolderCreateFormProps {
@@ -61,6 +62,8 @@ interface FolderTreeItemProps {
   folders: FolderSummary[];
   folderDraft: string;
   folderSaving: boolean;
+  allowCreate: boolean;
+  allowManage: boolean;
   getFolderMenuItems: (folder: FolderSummary) => MenuProps['items'];
   node: FolderTreeNode;
   rootLevel?: boolean;
@@ -91,6 +94,8 @@ export function FolderTreeItem({
   folders,
   folderDraft,
   folderSaving,
+  allowCreate,
+  allowManage,
   getFolderMenuItems,
   node,
   rootLevel = false,
@@ -112,6 +117,7 @@ export function FolderTreeItem({
   'use no memo';
 
   const { folder, children } = node;
+  const canCreate = allowCreate && canEditDocument(folder.accessRole);
   const documents = documentsByFolder.get(folder.id) ?? [];
   const expanded = expandedFolderIds.has(folder.id);
   const targetId = `folder:${folder.id}`;
@@ -179,79 +185,86 @@ export function FolderTreeItem({
             <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
             <OverflowText text={folder.name} />
             <span className="swan-folder-meta">
+              {isSharedDocument(folder.accessRole) && (
+                <small>{documentRoleLabel(folder.accessRole)}</small>
+              )}
               <small>{folder.documentCount}</small>
             </span>
           </button>
-          <Dropdown
-            trigger={['click']}
-            placement="bottomRight"
-            destroyOnHidden
-            open={createMenuOpen}
-            onOpenChange={setCreateMenuOpen}
-            menu={{
-              items: [
-                {
-                  key: 'document',
-                  label: '新建文档',
-                  icon: (
-                    <FileText
-                      className="swan-menu-icon is-document swan-icon-tone-blue"
-                      aria-hidden="true"
-                      size={15}
-                      strokeWidth={1.8}
-                    />
-                  ),
+          {canCreate && (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              destroyOnHidden
+              open={createMenuOpen}
+              onOpenChange={setCreateMenuOpen}
+              menu={{
+                items: [
+                  {
+                    key: 'document',
+                    label: '新建文档',
+                    icon: (
+                      <FileText
+                        className="swan-menu-icon is-document swan-icon-tone-blue"
+                        aria-hidden="true"
+                        size={15}
+                        strokeWidth={1.8}
+                      />
+                    ),
+                  },
+                  {
+                    key: 'group',
+                    label: '新建分组',
+                    icon: (
+                      <Folder
+                        className="swan-menu-icon is-folder swan-icon-tone-amber"
+                        aria-hidden="true"
+                        size={15}
+                        strokeWidth={1.8}
+                      />
+                    ),
+                  },
+                ],
+                onClick: ({ key }) => {
+                  setCreateMenuOpen(false);
+                  if (key === 'document') onFolderCreateDocument(folder);
+                  else onFolderCreateChild(folder);
                 },
-                {
-                  key: 'group',
-                  label: '新建分组',
-                  icon: (
-                    <Folder
-                      className="swan-menu-icon is-folder swan-icon-tone-amber"
-                      aria-hidden="true"
-                      size={15}
-                      strokeWidth={1.8}
-                    />
-                  ),
-                },
-              ],
-              onClick: ({ key }) => {
-                setCreateMenuOpen(false);
-                if (key === 'document') onFolderCreateDocument(folder);
-                else onFolderCreateChild(folder);
-              },
-            }}
-          >
-            <button
-              type="button"
-              className="swan-folder-add"
-              aria-label={`在 ${folder.name} 中新建`}
+              }}
             >
-              <Plus aria-hidden="true" size={15} strokeWidth={1.9} />
-            </button>
-          </Dropdown>
-          <Dropdown
-            trigger={['click']}
-            placement="bottomRight"
-            destroyOnHidden
-            menu={{
-              items: getFolderMenuItems(folder),
-              onClick: ({ key }) => onFolderMenuAction(folder, key),
-            }}
-          >
-            <button
-              type="button"
-              className="swan-folder-edit"
-              aria-label={`分组操作 ${folder.name}`}
+              <button
+                type="button"
+                className="swan-folder-add"
+                aria-label={`在 ${folder.name} 中新建`}
+              >
+                <Plus aria-hidden="true" size={15} strokeWidth={1.9} />
+              </button>
+            </Dropdown>
+          )}
+          {allowManage && (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              destroyOnHidden
+              menu={{
+                items: getFolderMenuItems(folder),
+                onClick: ({ key }) => onFolderMenuAction(folder, key),
+              }}
             >
-              <MoreHorizontal
-                className="swan-icon-tone-slate"
-                aria-hidden="true"
-                size={15}
-                strokeWidth={1.8}
-              />
-            </button>
-          </Dropdown>
+              <button
+                type="button"
+                className="swan-folder-edit"
+                aria-label={`分组操作 ${folder.name}`}
+              >
+                <MoreHorizontal
+                  className="swan-icon-tone-slate"
+                  aria-hidden="true"
+                  size={15}
+                  strokeWidth={1.8}
+                />
+              </button>
+            </Dropdown>
+          )}
         </div>
       </div>
 
@@ -284,6 +297,8 @@ export function FolderTreeItem({
               folders={folders}
               folderDraft={folderDraft}
               folderSaving={folderSaving}
+              allowCreate={allowCreate}
+              allowManage={allowManage}
               getFolderMenuItems={getFolderMenuItems}
               node={child}
               rootLevel={false}

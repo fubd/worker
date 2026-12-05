@@ -24,10 +24,13 @@ import type {
   DocumentRecord,
   DocumentVersionListResponse,
   DocumentVersionRecord,
+  FolderMember,
+  FolderMemberListResponse,
   FolderListResponse,
   FolderSummary,
   NotificationListResponse,
   NotificationUnreadCountResponse,
+  SharedFolderListResponse,
   SharedDocument,
   UserLookupResponse,
   WorkspaceBootstrapResponse,
@@ -506,6 +509,52 @@ export const api = {
   listFolders: (options: { signal?: AbortSignal } = {}) =>
     unwrap<FolderListResponse>(
       rpc.api.folders.$get({}, { init: { cache: 'no-store', signal: options.signal } }),
+    ),
+
+  listSharedFolders: (options: { signal?: AbortSignal } = {}) =>
+    unwrap<SharedFolderListResponse>(
+      rpc.api.folders['shared-with-me'].$get(
+        {},
+        { init: { cache: 'no-store', signal: options.signal } },
+      ),
+    ),
+
+  listFolderMembers: (folderId: PublicId, options: { signal?: AbortSignal } = {}) =>
+    unwrap<FolderMemberListResponse>(
+      rpc.api.folders[':id'].members.$get(
+        { param: { id: folderId } },
+        { init: { cache: 'no-store', signal: options.signal } },
+      ),
+    ),
+
+  addFolderMember: (
+    folderId: PublicId,
+    input: { username: string; role: 'editor' | 'commenter' | 'viewer' },
+  ) =>
+    unwrap<FolderMember>(
+      rpc.api.folders[':id'].members.$post({
+        param: { id: folderId },
+        json: input,
+      } as never),
+    ),
+
+  updateFolderMemberRole: (
+    folderId: PublicId,
+    username: string,
+    role: 'editor' | 'commenter' | 'viewer',
+  ) =>
+    unwrap<FolderMember>(
+      rpc.api.folders[':id'].members[':username'].$patch({
+        param: { id: folderId, username },
+        json: { role },
+      } as never),
+    ),
+
+  removeFolderMember: (folderId: PublicId, username: string) =>
+    unwrap<{ ok: boolean; username: string }>(
+      rpc.api.folders[':id'].members[':username'].$delete({
+        param: { id: folderId, username },
+      }),
     ),
 
   getWorkspace: (options: {

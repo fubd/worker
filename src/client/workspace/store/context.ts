@@ -69,6 +69,7 @@ export function initialData(
     commentsOpen: false,
     commentsFocusId: null,
     membersOpen: false,
+    folderMembersOpen: null,
     presentationOpen: false,
     folderDialog: null,
     folderName: '',

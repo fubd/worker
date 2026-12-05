@@ -22,6 +22,8 @@ export interface SidebarSectionContext {
   folders: FolderSummary[];
   folderDraft: string;
   folderSaving: boolean;
+  allowCreate: boolean;
+  allowManage: boolean;
   folderScope: FolderScope;
   folderTree: ReturnType<typeof buildFolderTree>;
   hasMore: boolean;
@@ -64,6 +66,8 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     folders,
     folderDraft,
     folderSaving,
+    allowCreate,
+    allowManage,
     folderScope,
     folderTree,
     hasMore,
@@ -166,7 +170,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
           <SidebarListSkeleton />
         ) : showDocumentTree ? (
           <div className="swan-sidebar-tree">
-            {creatingFolder && creatingFolderParentId === null && (
+            {view === 'documents' && creatingFolder && creatingFolderParentId === null && (
               <FolderCreateForm
                 draft={folderDraft}
                 saving={folderSaving}
@@ -191,6 +195,8 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                 folders={folders}
                 folderDraft={folderDraft}
                 folderSaving={folderSaving}
+                allowCreate={allowCreate}
+                allowManage={allowManage}
                 getFolderMenuItems={getFolderMenuItems}
                 node={node}
                 rootLevel

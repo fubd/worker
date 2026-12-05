@@ -17,6 +17,7 @@ function toFolder(row: FolderRow): FolderSummary {
     documentCount: Number(row.document_count ?? 0),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
+    accessRole: 'owner',
   };
 }
 

@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 
 import type { PublicId } from '../../shared/ids';
 import type { DocumentRecord, DocumentRole, PublicUserProfile } from '../../shared/types';
+import { resolveDocumentFolderRole } from '../db/folder-members';
 import type { AppEnv, D1Queryable } from '../types';
 
 export type { DocumentRole } from '../../shared/types';
@@ -80,12 +81,16 @@ export async function resolveDocumentRole(
       )
       .bind(row.id, userId)
       .first<DocumentMemberRow>();
-    if (!member || !isAssignableRole(member.role)) return null;
+    const role =
+      member && isAssignableRole(member.role)
+        ? member.role
+        : await resolveDocumentFolderRole(db, userId, row.id);
+    if (!role) return null;
     return {
       id: row.id,
       publicId: row.public_id,
       ownerId: row.owner_id,
-      role: member.role,
+      role,
       deletedAt: row.deleted_at,
       owner,
     };

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
+import { authorizeFolder } from '../../authz/folders';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
 
@@ -27,11 +28,11 @@ export const createRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { title, content, contentHtml, contentText } = parsed.data;
     const folderId = parsed.data.folderId ?? null;
-    if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
-      return c.json({ error: '分组不存在' }, 404);
-    }
+    const folderAccess = folderId === null ? null : await authorizeFolder(c, folderId, 'editor');
+    if (folderAccess instanceof Response) return folderAccess;
+    const ownerId = folderAccess?.ownerId ?? c.get('user').id;
 
-    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), c.get('user').id));
+    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
     if (!quota.allowed) {
       return c.json(
         {
@@ -46,7 +47,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.createImportedDocument(c.get('db'), c.get('user').id, {
+      repo.createImportedDocument(c.get('db'), ownerId, {
         title,
         content,
         contentHtml,
@@ -54,7 +55,7 @@ export const createRoutes = new Hono<AppEnv>()
         folderId,
       }),
     );
-    return c.json(document, 201);
+    return c.json(folderAccess ? { ...document, accessRole: folderAccess.role } : document, 201);
   })
   .post('/batch', async (c) => {
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
@@ -157,11 +158,10 @@ export const createRoutes = new Hono<AppEnv>()
     const title = parsed.data.title ?? '无标题文档';
     const folderId = parsed.data.folderId ?? null;
     const parentId = parsed.data.parentId ?? null;
-    if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
-      return c.json({ error: '分组不存在' }, 404);
-    }
+    let ownerId = c.get('user').id;
+    let accessRole: 'owner' | 'editor' = 'owner';
     if (parentId !== null) {
-      const parentAccess = await authorizeDocument(c, parentId, 'owner');
+      const parentAccess = await authorizeDocument(c, parentId, 'editor');
       if (parentAccess instanceof Response) return parentAccess;
       const parent = await wrapTime(
         c,
@@ -172,9 +172,23 @@ export const createRoutes = new Hono<AppEnv>()
       if (parent.folderId !== folderId) {
         return c.json({ error: '子文档必须和父文档位于同一分组' }, 400);
       }
+      if (parent.folderId === null && parentAccess.role !== 'owner') {
+        return c.json({ error: '仅所有者可以在独立文档下创建子文档' }, 403);
+      }
+      ownerId = parentAccess.ownerId;
+      accessRole = parentAccess.role === 'owner' ? 'owner' : 'editor';
+    }
+    if (folderId !== null) {
+      const folderAccess = await authorizeFolder(c, folderId, 'editor');
+      if (folderAccess instanceof Response) return folderAccess;
+      if (parentId !== null && folderAccess.ownerId !== ownerId) {
+        return c.json({ error: '父文档与分组不属于同一所有者' }, 400);
+      }
+      ownerId = folderAccess.ownerId;
+      accessRole = folderAccess.role === 'owner' ? 'owner' : 'editor';
     }
 
-    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), c.get('user').id));
+    const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
     if (!quota.allowed) {
       return c.json(
         {
@@ -189,7 +203,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.createDocument(c.get('db'), c.get('user').id, title, folderId, parentId),
+      repo.createDocument(c.get('db'), ownerId, title, folderId, parentId),
     );
-    return c.json(document, 201);
+    return c.json({ ...document, accessRole }, 201);
   });

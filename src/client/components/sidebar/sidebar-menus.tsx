@@ -1,5 +1,5 @@
 import type { MenuProps } from 'antd';
-import { Folder, FolderPlus, Pencil, Pin, Plus, Star, Trash2 } from 'lucide-react';
+import { Folder, FolderPlus, Pencil, Pin, Plus, Star, Trash2, UsersRound } from 'lucide-react';
 
 import { getFolderPathLabel, isFolderInSubtree } from '../../folder-utils';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -35,6 +35,18 @@ export function folderMenuItems(
       icon: (
         <FolderPlus
           className="swan-icon-tone-amber"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+        />
+      ),
+    },
+    {
+      key: 'share',
+      label: '共享分组',
+      icon: (
+        <UsersRound
+          className="swan-icon-tone-blue"
           aria-hidden="true"
           size={15}
           strokeWidth={1.8}

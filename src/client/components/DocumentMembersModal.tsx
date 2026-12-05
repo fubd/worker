@@ -3,7 +3,12 @@ import { App, Avatar, Button, Input, Modal, Select } from 'antd';
 import { Search, Trash2, UserPlus, UsersRound } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
-import type { AssignableDocumentRole, DocumentMember, PublicUserProfile } from '@/shared/types';
+import type {
+  AssignableDocumentRole,
+  DocumentMember,
+  FolderMember,
+  PublicUserProfile,
+} from '@/shared/types';
 import { api } from '../api/client';
 
 const ROLE_OPTIONS: Array<{ value: AssignableDocumentRole; label: string }> = [
@@ -13,16 +18,18 @@ const ROLE_OPTIONS: Array<{ value: AssignableDocumentRole; label: string }> = [
 ];
 
 export default function DocumentMembersModal({
-  documentId,
+  target,
   open,
   onClose,
 }: {
-  documentId: PublicId;
+  target:
+    | { kind: 'document'; id: PublicId; name: string }
+    | { kind: 'folder'; id: PublicId; name: string };
   open: boolean;
   onClose: () => void;
 }) {
   const { message, modal } = App.useApp();
-  const [items, setItems] = useState<DocumentMember[]>([]);
+  const [items, setItems] = useState<Array<DocumentMember | FolderMember>>([]);
   const [loading, setLoading] = useState(false);
   const [username, setUsername] = useState('');
   const [role, setRole] = useState<AssignableDocumentRole>('viewer');
@@ -35,8 +42,11 @@ export default function DocumentMembersModal({
     if (!open) return;
     const controller = new AbortController();
     setLoading(true);
-    api
-      .listDocumentMembers(documentId, { signal: controller.signal })
+    const request =
+      target.kind === 'folder'
+        ? api.listFolderMembers(target.id, { signal: controller.signal })
+        : api.listDocumentMembers(target.id, { signal: controller.signal });
+    request
       .then(({ items: nextItems }) => setItems(nextItems))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -47,7 +57,7 @@ export default function DocumentMembersModal({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [documentId, message, open]);
+  }, [message, open, target.id, target.kind]);
 
   const findUser = async () => {
     const value = username.trim();
@@ -66,11 +76,14 @@ export default function DocumentMembersModal({
   };
 
   const addMember = async () => {
-    const target = lookup?.username ?? username.trim();
-    if (!target || adding) return;
+    const targetUsername = lookup?.username ?? username.trim();
+    if (!targetUsername || adding) return;
     setAdding(true);
     try {
-      const member = await api.addDocumentMember(documentId, { username: target, role });
+      const member =
+        target.kind === 'folder'
+          ? await api.addFolderMember(target.id, { username: targetUsername, role })
+          : await api.addDocumentMember(target.id, { username: targetUsername, role });
       setItems((current) => [...current, member]);
       setUsername('');
       setLookup(null);
@@ -87,11 +100,10 @@ export default function DocumentMembersModal({
     if (busyUsername) return;
     setBusyUsername(member.user.username);
     try {
-      const updated = await api.updateDocumentMemberRole(
-        documentId,
-        member.user.username,
-        nextRole,
-      );
+      const updated =
+        target.kind === 'folder'
+          ? await api.updateFolderMemberRole(target.id, member.user.username, nextRole)
+          : await api.updateDocumentMemberRole(target.id, member.user.username, nextRole);
       setItems((current) =>
         current.map((item) => (item.user.username === updated.user.username ? updated : item)),
       );
@@ -107,14 +119,21 @@ export default function DocumentMembersModal({
     if (busyUsername) return;
     modal.confirm({
       title: `移除 ${member.user.name}？`,
-      content: '移除后，对方会立即失去这篇文档的访问权限。',
+      content:
+        target.kind === 'folder'
+          ? '移除后，对方会立即失去这个分组及其后代内容的访问权限。'
+          : '移除后，对方会立即失去这篇文档的访问权限。',
       okText: '移除成员',
       cancelText: '取消',
       okButtonProps: { danger: true },
       onOk: async () => {
         setBusyUsername(member.user.username);
         try {
-          await api.removeDocumentMember(documentId, member.user.username);
+          if (target.kind === 'folder') {
+            await api.removeFolderMember(target.id, member.user.username);
+          } else {
+            await api.removeDocumentMember(target.id, member.user.username);
+          }
           setItems((current) =>
             current.filter((item) => item.user.username !== member.user.username),
           );
@@ -134,7 +153,7 @@ export default function DocumentMembersModal({
       title={
         <span className="swan-members-title">
           <UsersRound className="swan-icon-tone-blue" aria-hidden="true" size={18} />
-          文档成员
+          {target.kind === 'folder' ? '分组共享' : '文档成员'}
         </span>
       }
       width={620}
@@ -147,7 +166,11 @@ export default function DocumentMembersModal({
         <div className="swan-members-invite">
           <div className="swan-members-invite-copy">
             <strong>添加已注册账号</strong>
-            <span>成员会立即获得访问权限，不会发送邮件邀请。</span>
+            <span>
+              {target.kind === 'folder'
+                ? `成员会继承「${target.name}」及其后代内容的访问权限。`
+                : '成员会立即获得访问权限，不会发送邮件邀请。'}
+            </span>
           </div>
           <div className="swan-members-invite-row">
             <Input

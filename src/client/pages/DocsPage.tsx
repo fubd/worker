@@ -446,6 +446,7 @@ function DocsPageContent() {
           void ws.createDocument(null, folder.id);
         }}
         onFolderDraftChange={(value) => ws.patch({ folderName: value })}
+        onShareFolder={(folder) => ws.patch({ folderMembersOpen: folder })}
         onImport={() => {
           ws.patch({ sidebarOpen: false, importOpen: true });
         }}
@@ -655,9 +656,27 @@ function DocsPageContent() {
       {activeDocument && ws.membersOpen && (
         <Suspense fallback={null}>
           <DocumentMembersModal
-            documentId={activeDocument.id}
+            target={{
+              kind: 'document',
+              id: activeDocument.id,
+              name: activeDocument.title,
+            }}
             open={ws.membersOpen}
             onClose={() => ws.patch({ membersOpen: false })}
+          />
+        </Suspense>
+      )}
+
+      {ws.folderMembersOpen && (
+        <Suspense fallback={null}>
+          <DocumentMembersModal
+            target={{
+              kind: 'folder',
+              id: ws.folderMembersOpen.id,
+              name: ws.folderMembersOpen.name,
+            }}
+            open
+            onClose={() => ws.patch({ folderMembersOpen: null })}
           />
         </Suspense>
       )}

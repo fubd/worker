@@ -81,6 +81,7 @@ interface WorkspaceSidebarProps {
   onEditFolder: (folder: FolderSummary) => void;
   onFolderCreateDocument: (folder: FolderSummary) => void;
   onFolderDraftChange: (value: string) => void;
+  onShareFolder: (folder: FolderSummary) => void;
   onImport: () => void;
   onLoadMore: () => void;
   onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
@@ -141,6 +142,7 @@ export function WorkspaceSidebar({
   onEditFolder,
   onFolderCreateDocument,
   onFolderDraftChange,
+  onShareFolder,
   onImport,
   onLoadMore,
   onMoveDocument,
@@ -354,12 +356,17 @@ export function WorkspaceSidebar({
     }
   }
   const folderTree = buildFolderTree(folders);
-  const showDocumentTree = view === 'documents' && !hasSearch;
+  const showDocumentTree =
+    !hasSearch && (view === 'documents' || (view === 'shared' && folders.length > 0));
   const getFolderMenuItems = (folder: FolderSummary) => folderMenuItems(folders, folder);
 
   const handleFolderMenuAction = (folder: FolderSummary, key: string) => {
     if (key === 'create-child') {
       onCreateFolder(folder.id);
+      return;
+    }
+    if (key === 'share') {
+      onShareFolder(folder);
       return;
     }
     if (key === 'rename') {
@@ -424,6 +431,8 @@ export function WorkspaceSidebar({
     folders,
     folderDraft,
     folderSaving,
+    allowCreate: view === 'documents' || view === 'shared',
+    allowManage: view === 'documents',
     folderScope,
     folderTree,
     hasMore,
@@ -493,7 +502,7 @@ export function WorkspaceSidebar({
           <NotificationCenter onUnreadCountChange={setNotificationUnread} />
         </Suspense>
 
-        {view !== 'trash' && (
+        {view !== 'trash' && view !== 'shared' && (
           <SidebarCreateControl
             creating={creating}
             saveState={saveState}

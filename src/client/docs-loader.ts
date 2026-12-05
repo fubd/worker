@@ -146,12 +146,13 @@ async function loadDocsRouteDataFromNetwork(
 
   try {
     if (routeView === 'shared') {
-      const [documents, session] = await Promise.all([
+      const [documents, sharedFolders, session] = await Promise.all([
         api.listSharedDocuments({
           cursor: url.searchParams.get('cursor') ?? undefined,
           query: searchQuery,
           signal,
         }),
+        api.listSharedFolders({ signal }),
         api.getSession(),
       ]);
       const activeDocument = activeId ? await api.getDocument(activeId, { signal }) : null;
@@ -161,7 +162,7 @@ async function loadDocsRouteDataFromNetwork(
         documentChildren: {},
         documents: documents.items,
         error: null,
-        folders: [],
+        folders: sharedFolders.items,
         nextCursor: documents.nextCursor,
         unauthorized: false,
         user: session.user,
