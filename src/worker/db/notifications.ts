@@ -20,6 +20,7 @@ interface NotificationRow {
   actor_username: string | null;
   actor_name: string;
   actor_avatar_url: string;
+  document_id: number | null;
   document_public_id: PublicId | null;
   document_title: string | null;
   comment_public_id: PublicId | null;
@@ -232,6 +233,45 @@ async function resolveFolderRoles(
   return new Map((result.results ?? []).map((row) => [Number(row.root_id), row.role]));
 }
 
+async function resolveDocumentRoles(
+  db: D1Queryable,
+  recipientUserId: number,
+  documentIds: number[],
+): Promise<Map<number, AssignableDocumentRole>> {
+  if (documentIds.length === 0) return new Map();
+  const placeholders = documentIds.map(() => '?').join(', ');
+  const result = await db
+    .prepare(
+      `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
+         SELECT d.id, f.id, f.parent_id, 0
+         FROM documents d
+         JOIN folders f ON f.id = d.folder_id
+         WHERE d.id IN (${placeholders}) AND d.deleted_at IS NULL
+         UNION ALL
+         SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
+         FROM ancestors
+         JOIN folders parent ON parent.id = ancestors.parent_id
+       ),
+       ranked AS (
+         SELECT ancestors.root_id, fm.role, ancestors.depth,
+                ROW_NUMBER() OVER (
+                  PARTITION BY ancestors.root_id
+                  ORDER BY ancestors.depth ASC
+                ) AS row_number
+         FROM ancestors
+         JOIN folder_members fm
+           ON fm.folder_id = ancestors.folder_id
+          AND fm.user_id = ?
+       )
+       SELECT root_id, role
+       FROM ranked
+       WHERE row_number = 1`,
+    )
+    .bind(...documentIds, recipientUserId)
+    .all<{ root_id: number; role: AssignableDocumentRole }>();
+  return new Map((result.results ?? []).map((row) => [Number(row.root_id), row.role]));
+}
+
 export async function listNotifications(
   db: D1Queryable,
   recipientUserId: number,
@@ -257,6 +297,7 @@ export async function listNotifications(
                 actor.username AS actor_username,
                 actor.display_name AS actor_name,
                 actor.avatar_url AS actor_avatar_url,
+                n.document_id,
                 d.public_id AS document_public_id,
                 d.title AS document_title,
                 n.folder_id,
@@ -303,7 +344,26 @@ export async function listNotifications(
         .filter((id): id is number => id !== null && id !== recipientUserId),
     ),
   ];
-  const folderRoles = await resolveFolderRoles(db, recipientUserId, folderIds);
+  const inheritedDocumentIds = [
+    ...new Set(
+      rows
+        .filter(
+          (row) =>
+            row.document_id !== null && row.document_public_id !== null && row.access_role === null,
+        )
+        .map((row) => row.document_id)
+        .filter((id): id is number => id !== null),
+    ),
+  ];
+  const [folderRoles, documentRoles] = await Promise.all([
+    resolveFolderRoles(db, recipientUserId, folderIds),
+    resolveDocumentRoles(db, recipientUserId, inheritedDocumentIds),
+  ]);
+  for (const row of rows) {
+    if (row.access_role === null && row.document_id !== null) {
+      row.access_role = documentRoles.get(row.document_id) ?? null;
+    }
+  }
   return {
     items: rows.slice(0, limit).map((row) => toNotification(row, recipientUserId, folderRoles)),
     nextCursor: rows.length > limit ? String(offset + limit) : null,
