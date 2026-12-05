@@ -12,6 +12,7 @@ import { avatarRoutes } from './routes/avatars';
 import { documentRoutes } from './routes/documents';
 import { folderRoutes } from './routes/folders';
 import { shareRoutes } from './routes/shares';
+import { userRoutes } from './routes/users';
 import { workspaceRoutes } from './routes/workspace';
 import { resolveHome } from './home';
 import { d1Session } from './db/session';
@@ -70,6 +71,7 @@ const app = new Hono<AppEnv>()
   .route('/api/documents', documentRoutes)
   .route('/api/folders', folderRoutes)
   .route('/api/shares', shareRoutes)
+  .route('/api/users', userRoutes)
   .route('/api/workspace', workspaceRoutes)
   .get('/home', resolveHome)
   .get('/api/home', resolveHome)

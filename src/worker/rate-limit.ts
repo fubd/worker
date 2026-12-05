@@ -231,3 +231,13 @@ export const publicShareRateLimit = createPublicRateLimitMiddleware(
   },
   'RATE_PUBLIC',
 );
+
+export const userLookupRateLimit = createPublicRateLimitMiddleware(
+  {
+    name: 'users:lookup',
+    limit: PUBLIC_READS_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_PUBLIC',
+);

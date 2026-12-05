@@ -5,6 +5,7 @@ import type { AppEnv } from '../../types';
 import { commentRoutes } from './comments';
 import { createRoutes } from './create';
 import { listRoutes } from './list';
+import { memberRoutes } from './members';
 import { removeRoutes } from './remove';
 import { shareRoutes } from './share';
 import { updateRoutes } from './update';
@@ -14,6 +15,7 @@ export const documentRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
   .route('/', listRoutes)
   .route('/', commentRoutes)
+  .route('/', memberRoutes)
   .route('/', createRoutes)
   .route('/', versionsRoutes)
   .route('/', shareRoutes)

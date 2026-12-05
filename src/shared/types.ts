@@ -82,6 +82,30 @@ export interface DocumentCommentListResponse {
   canResolve: boolean;
 }
 
+export type DocumentRole = 'owner' | 'editor' | 'commenter' | 'viewer';
+export type AssignableDocumentRole = Exclude<DocumentRole, 'owner'>;
+
+export interface PublicUserProfile {
+  username: string;
+  name: string;
+  avatarUrl: string;
+}
+
+export interface DocumentMember {
+  user: PublicUserProfile;
+  role: DocumentRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentMemberListResponse {
+  items: DocumentMember[];
+}
+
+export interface UserLookupResponse {
+  user: PublicUserProfile | null;
+}
+
 export interface DocumentVersionSummary {
   version: number;
   title: string;

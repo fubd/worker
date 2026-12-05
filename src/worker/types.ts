@@ -69,6 +69,8 @@ export type {
   DocumentCommentAuthor,
   DocumentCommentListResponse,
   DocumentChildrenResponse,
+  DocumentMember,
+  DocumentMemberListResponse,
   DocumentImportInput,
   DocumentListSort,
   DocumentListResponse,
@@ -80,4 +82,5 @@ export type {
   FolderListResponse,
   FolderSummary,
   SharedDocument,
+  UserLookupResponse,
 } from '../shared/types';

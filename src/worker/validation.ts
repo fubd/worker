@@ -124,6 +124,23 @@ export const commentBody = z.object({
     .max(MAX_COMMENT_LENGTH, `评论不能超过 ${MAX_COMMENT_LENGTH} 个字符`),
 });
 
+export const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {
+  required_error: '请选择成员权限',
+  invalid_type_error: '成员权限非法',
+});
+
+export const documentMemberBody = z.object({
+  username: z
+    .string({ required_error: '请输入账号名', invalid_type_error: '账号名非法' })
+    .trim()
+    .min(1, '请输入账号名'),
+  role: documentMemberRole,
+});
+
+export const documentMemberRoleBody = z.object({
+  role: documentMemberRole,
+});
+
 export function firstIssue(result: z.SafeParseError<unknown>): string {
   return result.error.issues[0]?.message ?? '请求参数不合法';
 }

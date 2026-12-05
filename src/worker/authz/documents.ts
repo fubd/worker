@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
 
 import type { PublicId } from '../../shared/ids';
+import type { DocumentRole } from '../../shared/types';
 import type { AppEnv, D1Queryable } from '../types';
 
-export type DocumentRole = 'owner' | 'editor' | 'commenter' | 'viewer';
+export type { DocumentRole } from '../../shared/types';
 
 const ROLE_RANK: Record<DocumentRole, number> = {
   viewer: 1,
