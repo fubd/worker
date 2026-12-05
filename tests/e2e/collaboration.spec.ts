@@ -46,6 +46,13 @@ test('two editors receive live document updates and presence', async ({
     await collaborator.page.keyboard.type('，协作者继续输入');
     await expect(ownerEditor).toContainText('协作者继续输入');
 
+    await collaborator.page.context().setOffline(true);
+    await ownerEditor.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('，离线期间继续编辑');
+    await collaborator.page.context().setOffline(false);
+    await expect(collaboratorEditor).toContainText('离线期间继续编辑');
+
     await expect
       .poll(async () => {
         const response = await page.context().request.get(`/api/documents/${document.id}`, {
@@ -55,7 +62,7 @@ test('two editors receive live document updates and presence', async ({
         const record = (await response.json()) as { contentText?: string };
         return record.contentText ?? '';
       })
-      .toContain('来自所有者的实时内容，协作者继续输入');
+      .toContain('来自所有者的实时内容，协作者继续输入，离线期间继续编辑');
 
     const title = page.locator('.swan-doc-title-input');
     await title.fill('实时协作测试（已改名）');
