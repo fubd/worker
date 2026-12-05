@@ -239,7 +239,6 @@ export function SidebarDocumentRow({
               )}
             </span>
           )}
-          <time>{formatUpdatedAt(document.updatedAt)}</time>
         </span>
         <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
       </button>

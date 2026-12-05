@@ -1171,7 +1171,7 @@ input {
 .swan-sidebar-doc-title-row {
   display: grid;
   min-width: 0;
-  grid-template-columns: 15px minmax(0, 1fr) auto auto;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
 }
@@ -1211,17 +1211,8 @@ input {
   font-weight: 620;
 }
 
-.swan-sidebar-doc.is-selected time,
 .swan-sidebar-doc.is-selected .swan-sidebar-doc-excerpt {
   color: var(--swan-text-soft);
-}
-
-.swan-sidebar-doc time {
-  flex: 0 0 auto;
-  color: #8a939a;
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-  transition: opacity 0.15s ease;
 }
 
 .swan-sidebar-doc:not(.is-trash) .swan-sidebar-doc-excerpt {
@@ -1281,11 +1272,6 @@ input {
 .swan-sidebar-doc-item:focus-within .swan-document-drag {
   opacity: 1;
   pointer-events: auto;
-}
-
-.swan-sidebar-doc-item:hover time,
-.swan-sidebar-doc-item:focus-within time {
-  opacity: 0;
 }
 
 .swan-sidebar-doc-more:hover,
@@ -5278,10 +5264,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
   .swan-sidebar-load-more.ant-btn {
     min-height: 44px;
-  }
-
-  .swan-sidebar-doc time {
-    display: none;
   }
 
   .swan-editor-stage {

@@ -49,6 +49,7 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await page.goto('/docs');
   await createDocumentFromSidebar(page);
   await expect(page.getByRole('textbox', { name: '文档正文' })).toBeVisible();
+  await expect(page.locator('.swan-sidebar-doc time')).toHaveCount(0);
 
   const workspace = page.locator('.swan-workspace');
   const sidebar = page.locator('.swan-sidebar');
