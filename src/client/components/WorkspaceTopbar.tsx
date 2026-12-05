@@ -4,10 +4,11 @@ import {
   ChevronDown,
   ChevronRight,
   Menu,
+  Minimize2,
   MoreVertical,
-  Paperclip,
   PencilLine,
   Pin,
+  Presentation,
   RefreshCw,
   RotateCw,
   Share2,
@@ -34,6 +35,8 @@ export function WorkspaceTopbar({
   actionItems,
   shareActionItems,
   onRunAction,
+  onEnterPresentation,
+  onExitPresentation,
 }: {
   view: DocumentView;
   folderScope: FolderScope;
@@ -46,10 +49,13 @@ export function WorkspaceTopbar({
   actionItems: MenuProps['items'];
   shareActionItems: MenuProps['items'];
   onRunAction: (key: string) => void;
+  onEnterPresentation: () => void;
+  onExitPresentation: () => void;
 }) {
   const actionsBusy = documentPending || reloadingActiveDocument;
   const saveState = useWorkspaceStore((state) => state.saveState);
   const documentMode = useWorkspaceStore(selectDocumentMode);
+  const presentationOpen = useWorkspaceStore((state) => state.presentationOpen);
   const {
     enterEditMode,
     finishEditing,
@@ -71,6 +77,25 @@ export function WorkspaceTopbar({
       togglePinned: state.togglePinned,
     })),
   );
+
+  if (presentationOpen) {
+    return (
+      <header className="swan-workspace-topbar swan-presentation-topbar">
+        <div className="swan-presentation-label">
+          <Presentation className="swan-icon-tone-violet" aria-hidden="true" size={17} />
+          <span>演示模式</span>
+        </div>
+        <Button
+          className="swan-presentation-exit"
+          type="text"
+          icon={<Minimize2 aria-hidden="true" size={16} strokeWidth={1.8} />}
+          onClick={onExitPresentation}
+        >
+          退出演示
+        </Button>
+      </header>
+    );
+  }
 
   return (
     <header className="swan-workspace-topbar">
@@ -227,21 +252,6 @@ export function WorkspaceTopbar({
             aria-pressed={activeDocument.favorite}
             onClick={() => void toggleFavorite(activeDocument)}
           />
-          <Button
-            className="swan-document-attachment-button"
-            type="text"
-            disabled={actionsBusy}
-            icon={
-              <Paperclip
-                className="swan-icon-tone-blue"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-              />
-            }
-            aria-label="附件"
-            onClick={() => onRunAction('attachments')}
-          />
           <Dropdown
             disabled={actionsBusy}
             trigger={['click']}
@@ -266,6 +276,21 @@ export function WorkspaceTopbar({
               aria-label="分享"
             />
           </Dropdown>
+          <Button
+            className="swan-document-present-button"
+            type="text"
+            disabled={actionsBusy}
+            icon={
+              <Presentation
+                className="swan-icon-tone-violet"
+                aria-hidden="true"
+                size={16}
+                strokeWidth={1.8}
+              />
+            }
+            aria-label="演示"
+            onClick={onEnterPresentation}
+          />
           <Button
             className={
               documentMode === 'edit'

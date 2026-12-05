@@ -50,8 +50,9 @@ test('separates frequent document actions from the more menu', async ({ page }) 
 
   await page.goto(`/docs/${documentId}`);
   const actions = page.locator('.swan-workspace-actions');
-  await expect(actions.getByRole('button', { name: '附件' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: '附件' })).toHaveCount(0);
   await expect(actions.getByRole('button', { name: '分享' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: '演示' })).toBeVisible();
 
   await actions.getByRole('button', { name: '分享' }).click();
   let menu = page.getByRole('menu');
@@ -64,7 +65,8 @@ test('separates frequent document actions from the more menu', async ({ page }) 
   await expect(menu.getByRole('menuitem', { name: '置顶文档' })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: '收藏文档' })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: '分享' })).toHaveCount(0);
-  await expect(menu.getByRole('menuitem', { name: '附件' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '演示' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: '附件' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: '文档信息' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: '版本历史' })).toBeVisible();
   await menu.getByRole('menuitem', { name: '导出' }).hover();
@@ -85,6 +87,19 @@ test('separates frequent document actions from the more menu', async ({ page }) 
     });
   expect(submenuAlignment).toBeLessThanOrEqual(1);
   await expect(menu.getByRole('menuitem', { name: '移入回收站' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await actions.getByRole('button', { name: '演示' }).click();
+  const workspace = page.locator('.swan-workspace');
+  await expect(workspace).toHaveClass(/is-presenting/);
+  await expect(page.locator('.swan-sidebar')).toBeHidden();
+  await expect(page.getByText('演示模式', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '退出演示' })).toBeVisible();
+  await expect(page.locator('.swan-editor-toolbar')).toHaveCount(0);
+
+  await page.getByRole('button', { name: '退出演示' }).click();
+  await expect(workspace).not.toHaveClass(/is-presenting/);
+  await expect(actions.getByRole('button', { name: '演示' })).toBeVisible();
 });
 
 test('keeps the create entry available in recent and favorites views', async ({ page }) => {

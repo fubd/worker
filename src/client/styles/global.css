@@ -1974,6 +1974,20 @@ input {
   background: var(--swan-canvas);
 }
 
+.swan-workspace.is-presenting {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.swan-workspace.is-presenting .swan-sidebar,
+.swan-workspace.is-presenting .swan-sidebar-scrim,
+.swan-workspace.is-presenting .swan-sidebar-resizer {
+  display: none;
+}
+
+.swan-workspace.is-presenting .swan-workspace-main {
+  grid-column: 1;
+}
+
 .swan-workspace-topbar {
   display: flex;
   height: 62px;
@@ -1984,6 +1998,37 @@ input {
   padding: 0 30px 0 38px;
   border-bottom: 1px solid #e7e8e8;
   background: var(--swan-canvas);
+}
+
+.swan-presentation-topbar {
+  height: 54px;
+  flex-basis: 54px;
+  padding: 0 clamp(18px, 3vw, 42px);
+  border-bottom-color: rgba(31, 42, 53, 0.06);
+  background: rgba(252, 252, 251, 0.94);
+  backdrop-filter: blur(16px);
+}
+
+.swan-presentation-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.swan-presentation-exit.ant-btn {
+  height: 32px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+}
+
+.swan-presentation-exit.ant-btn:hover {
+  background: var(--swan-icon-violet-bg);
+  color: var(--swan-icon-violet);
 }
 
 .swan-workspace-location {
@@ -2158,7 +2203,7 @@ input {
   color: var(--swan-icon-blue-deep);
 }
 
-.swan-document-attachment-button.ant-btn,
+.swan-document-present-button.ant-btn,
 .swan-document-share-button.ant-btn {
   width: 30px;
   height: 30px;
@@ -2167,9 +2212,9 @@ input {
   color: var(--swan-icon-slate);
 }
 
-.swan-document-attachment-button.ant-btn:hover {
-  background: var(--swan-icon-blue-bg);
-  color: var(--swan-icon-blue-deep);
+.swan-document-present-button.ant-btn:hover {
+  background: var(--swan-icon-violet-bg);
+  color: var(--swan-icon-violet);
 }
 
 .swan-document-share-button.ant-btn:hover {
@@ -2835,6 +2880,32 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   justify-content: center;
   padding: 82px 24px 90px;
   transition: grid-template-columns 300ms var(--swan-motion-spring);
+}
+
+.swan-workspace.is-presenting .swan-editor-stage {
+  --swan-editor-left: 0px;
+  --swan-editor-content: 900px;
+  --swan-editor-right: 0px;
+  grid-template-columns: minmax(0, 900px);
+  justify-content: center;
+  padding: clamp(54px, 8vh, 92px) 28px 96px;
+}
+
+.swan-workspace.is-presenting .swan-editor-margin,
+.swan-workspace.is-presenting .swan-editor-kicker,
+.swan-workspace.is-presenting .swan-editor-submeta,
+.swan-workspace.is-presenting .swan-editor-toolbar,
+.swan-workspace.is-presenting .swan-editor-meta {
+  display: none;
+}
+
+.swan-workspace.is-presenting .swan-doc-title-input.ant-input,
+.swan-workspace.is-presenting .swan-doc-title-display {
+  margin-top: 0;
+}
+
+.swan-workspace.is-presenting .swan-tiptap {
+  padding-top: 42px;
 }
 
 .swan-editor-stage:has(> .swan-editor-margin.is-right:empty) {
@@ -4040,8 +4111,9 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 .swan-workspace-more:focus-visible,
 .swan-document-favorite-button:focus-visible,
 .swan-document-pin-button:focus-visible,
-.swan-document-attachment-button:focus-visible,
+.swan-document-present-button:focus-visible,
 .swan-document-share-button:focus-visible,
+.swan-presentation-exit:focus-visible,
 .swan-document-outline button:focus-visible,
 .swan-sidebar-doc:focus-visible {
   outline: 2px solid rgba(47, 111, 232, 0.4);
@@ -5381,8 +5453,8 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 }
 
 @media (max-width: 575px) {
-  .swan-workspace-actions .swan-document-attachment-button,
-  .swan-workspace-actions .swan-document-share-button {
+  .swan-workspace-actions .swan-document-share-button,
+  .swan-workspace-actions .swan-document-present-button {
     display: none;
   }
 }
@@ -5644,6 +5716,10 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   }
 }
 
+#root .swan-workspace.is-presenting .swan-editor-stage {
+  grid-template-columns: minmax(0, 900px);
+}
+
 .swan-import-dropzone {
   padding: 26px 20px 22px;
   border: 1px dashed var(--swan-border-strong);
@@ -5780,7 +5856,8 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   .swan-sidebar-user::before,
   .swan-sidebar-user-action,
   .swan-sidebar-user-chevron,
-  .swan-skeleton-bar {
+  .swan-skeleton-bar,
+  .swan-workspace.is-presenting .swan-editor-stage {
     animation: none;
     transition: none;
   }

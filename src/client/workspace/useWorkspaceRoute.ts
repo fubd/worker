@@ -81,11 +81,17 @@ export function useWorkspaceRoute() {
   useEffect(() => {
     const store = useWorkspaceStore;
     const state = store.getState();
-    if (state.documentInfoOpen || state.historyOpen || state.attachmentsOpen) {
+    if (
+      state.documentInfoOpen ||
+      state.historyOpen ||
+      state.attachmentsOpen ||
+      state.presentationOpen
+    ) {
       store.setState({
         documentInfoOpen: false,
         historyOpen: false,
         attachmentsOpen: false,
+        presentationOpen: false,
       });
     }
     if (state.createdDocumentId !== null && state.createdDocumentId !== state.activeId) {

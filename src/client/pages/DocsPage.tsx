@@ -280,6 +280,7 @@ function DocsPageContent() {
     documentChildren,
     documents,
     pendingContent,
+    presentationOpen,
     purgingId,
     restoringId,
     saveState,
@@ -310,6 +311,15 @@ function DocsPageContent() {
 
   const reloadingActiveDocument = editorLoading && activeDocument?.id === activeId;
   const documentWaiting = !loadError && (documentPending || reloadingActiveDocument);
+
+  useEffect(() => {
+    if (!presentationOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') ws.patch({ presentationOpen: false });
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [presentationOpen, ws.patch]);
 
   const {
     requestDeleteDocument,
@@ -370,6 +380,7 @@ function DocsPageContent() {
     'swan-workspace',
     sidebarOpen && 'is-sidebar-open',
     sidebarLayout.collapsed && 'is-sidebar-collapsed',
+    presentationOpen && 'is-presenting',
   ]
     .filter(Boolean)
     .join(' ');
@@ -472,6 +483,8 @@ function DocsPageContent() {
           actionItems={documentActionItems}
           shareActionItems={shareActionItems}
           onRunAction={(key) => void runDocumentAction(key)}
+          onEnterPresentation={() => ws.patch({ presentationOpen: true })}
+          onExitPresentation={() => ws.patch({ presentationOpen: false })}
         />
 
         {(loadError || saveState === 'conflict') && (
@@ -569,11 +582,12 @@ function DocsPageContent() {
               activeFolderName={activeFolderName}
               autoFocusTitle={ws.createdDocumentId === activeDocument.id}
               content={pendingContent?.content ?? null}
-              documentMode={documentMode}
+              documentMode={presentationOpen ? 'read' : documentMode}
               documentPending={documentPending}
               editorTitle={editorTitle}
               reloadingActiveDocument={reloadingActiveDocument}
               onEditorReady={ws.setEditor}
+              onOpenAttachments={() => ws.patch({ attachmentsOpen: true })}
               onTitleChange={ws.changeTitle}
               onUpdate={ws.markDirty}
             />

@@ -11,6 +11,7 @@ import {
   List,
   ListOrdered,
   MoreVertical,
+  Paperclip,
   Quote,
   Redo2,
   Undo2,
@@ -47,6 +48,7 @@ type DocsEditorRuntimeProps = {
   editorTitle: string;
   reloadingActiveDocument: boolean;
   onEditorReady: (editor: Editor | null, runtimeId: symbol) => void;
+  onOpenAttachments: () => void;
   onTitleChange: (value: string) => void;
   onUpdate: () => void;
 };
@@ -61,6 +63,7 @@ export default function DocsEditorRuntime({
   editorTitle,
   reloadingActiveDocument,
   onEditorReady,
+  onOpenAttachments,
   onTitleChange,
   onUpdate,
 }: DocsEditorRuntimeProps) {
@@ -150,7 +153,9 @@ export default function DocsEditorRuntime({
             </span>
           </div>
 
-          {documentMode === 'edit' && <EditorToolbar editor={editor} />}
+          {documentMode === 'edit' && (
+            <EditorToolbar editor={editor} onOpenAttachments={onOpenAttachments} />
+          )}
           <div className="swan-tiptap">
             <EditorContent editor={editor} />
           </div>
@@ -248,7 +253,13 @@ function DocumentOutline({ editor }: { editor: Editor }) {
   );
 }
 
-function EditorToolbar({ editor }: { editor: Editor }) {
+function EditorToolbar({
+  editor,
+  onOpenAttachments,
+}: {
+  editor: Editor;
+  onOpenAttachments: () => void;
+}) {
   const activeFormats = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => ({
@@ -326,6 +337,13 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         icon={<CodeXml aria-hidden="true" size={16} strokeWidth={1.8} />}
         aria-label="代码块"
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+      />
+      <Button
+        size="small"
+        type="text"
+        icon={<Paperclip aria-hidden="true" size={16} strokeWidth={1.8} />}
+        aria-label="附件"
+        onClick={onOpenAttachments}
       />
       <Dropdown
         trigger={['click']}

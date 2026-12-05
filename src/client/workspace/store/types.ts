@@ -81,6 +81,7 @@ export interface WorkspaceData {
   commandPaletteOpen: boolean;
   importOpen: boolean;
   attachmentsOpen: boolean;
+  presentationOpen: boolean;
   folderDialog: FolderDialogState;
   folderName: string;
   creatingFolder: boolean;

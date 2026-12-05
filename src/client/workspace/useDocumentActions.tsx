@@ -11,6 +11,7 @@ import {
   Link2,
   Link2Off,
   Paperclip,
+  Presentation,
   Printer,
   Share2,
   Trash2,
@@ -181,11 +182,11 @@ export function useDocumentActions() {
             children: shareActionItems,
           },
           {
-            key: 'attachments',
-            label: '附件',
+            key: 'present',
+            label: '演示',
             icon: (
-              <Paperclip
-                className="swan-icon-tone-teal"
+              <Presentation
+                className="swan-icon-tone-violet"
                 aria-hidden="true"
                 size={15}
                 strokeWidth={1.8}
@@ -206,6 +207,13 @@ export function useDocumentActions() {
       label: '版本历史',
       icon: (
         <Clock3 className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
+    },
+    {
+      key: 'attachments',
+      label: '附件',
+      icon: (
+        <Paperclip className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
     },
     {
@@ -317,6 +325,11 @@ export function useDocumentActions() {
 
     if (key === 'history') {
       ws.patch({ historyOpen: true });
+      return;
+    }
+
+    if (key === 'present') {
+      ws.patch({ presentationOpen: true });
       return;
     }
 
