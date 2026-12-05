@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
@@ -7,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
+  Bell,
   Clock3,
   FileText,
   PanelLeftClose,
@@ -37,6 +40,12 @@ import { beginSidebarDrag, readSidebarDrag, type SidebarDragPayload } from '../s
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, clampSidebarWidth } from '../sidebar-layout';
 import { docsRoute } from '../workspace/document-utils';
 import { type DocumentView, type FolderScope, type SaveState } from '../workspace-utils';
+
+const NotificationCenter = lazy(() =>
+  import(/* webpackChunkName: "notification-center" */ './NotificationCenter').then((module) => ({
+    default: module.NotificationCenter,
+  })),
+);
 
 interface WorkspaceSidebarProps {
   activeId: PublicId | null;
@@ -160,6 +169,7 @@ export function WorkspaceSidebar({
   const viewPrefetcher = useFetcher();
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [notificationUnread, setNotificationUnread] = useState(0);
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const maxSidebarWidth = clampSidebarWidth(
@@ -468,6 +478,20 @@ export function WorkspaceSidebar({
         >
           <Search aria-hidden="true" size={18} strokeWidth={1.8} />
         </button>
+        <Suspense
+          fallback={
+            <button
+              type="button"
+              className="swan-sidebar-search-trigger"
+              aria-label="通知"
+              disabled
+            >
+              <Bell aria-hidden="true" size={18} strokeWidth={1.8} />
+            </button>
+          }
+        >
+          <NotificationCenter onUnreadCountChange={setNotificationUnread} />
+        </Suspense>
 
         {view !== 'trash' && (
           <SidebarCreateControl
@@ -564,6 +588,7 @@ export function WorkspaceSidebar({
           <SidebarUserMenu
             user={user}
             linkedProviders={linkedProviders}
+            notificationUnread={notificationUnread}
             onBindProvider={onBindProvider}
             onOpenPasswordSettings={onOpenPasswordSettings}
             onSignOut={onSignOut}

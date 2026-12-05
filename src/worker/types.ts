@@ -71,6 +71,7 @@ export type {
   DocumentChildrenResponse,
   DocumentMember,
   DocumentMemberListResponse,
+  DocumentMentionCandidateListResponse,
   DocumentImportInput,
   DocumentListSort,
   DocumentListResponse,
@@ -81,6 +82,10 @@ export type {
   DocumentVersionSummary,
   FolderListResponse,
   FolderSummary,
+  NotificationItem,
+  NotificationListResponse,
+  NotificationType,
+  NotificationUnreadCountResponse,
   SharedDocument,
   UserLookupResponse,
 } from '../shared/types';

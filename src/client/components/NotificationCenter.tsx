@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { App, Badge, Button, Popover } from 'antd';
+import {
+  Bell,
+  CheckCheck,
+  ChevronDown,
+  MessageSquareText,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
+
+import type { NotificationItem, NotificationType } from '@/shared/types';
+import { api } from '../api/client';
+import { documentRoleLabel } from '../workspace-utils';
+
+const PAGE_SIZE = 20;
+
+function notificationText(item: NotificationItem): string {
+  switch (item.type) {
+    case 'invite':
+      return `邀请你${documentRoleLabel(item.payload.role)}「${item.document.title}」`;
+    case 'role_changed':
+      return `将你的权限改为${documentRoleLabel(item.payload.role)}`;
+    case 'comment':
+      return `评论了「${item.document.title}」`;
+    case 'mention':
+      return `在「${item.document.title}」的评论中提到了你`;
+  }
+}
+
+function notificationIcon(type: NotificationType) {
+  if (type === 'invite') {
+    return <UserPlus className="swan-icon-tone-blue" aria-hidden="true" size={16} />;
+  }
+  if (type === 'role_changed') {
+    return <ShieldCheck className="swan-icon-tone-violet" aria-hidden="true" size={16} />;
+  }
+  return <MessageSquareText className="swan-icon-tone-teal" aria-hidden="true" size={16} />;
+}
+
+function formatNotificationTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const elapsed = Date.now() - date.getTime();
+  if (elapsed < 60_000) return '刚刚';
+  if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} 分钟前`;
+  if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} 小时前`;
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+  }).format(date);
+}
+
+export function NotificationCenter({
+  onUnreadCountChange,
+}: {
+  onUnreadCountChange: (count: number) => void;
+}) {
+  const { message } = App.useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [readingAll, setReadingAll] = useState(false);
+
+  const refreshUnread = useCallback(async () => {
+    try {
+      const result = await api.getUnreadNotificationCount();
+      setUnreadCount(result.unreadCount);
+      onUnreadCountChange(result.unreadCount);
+    } catch {
+      // 未读角标是辅助信息，不打断当前编辑。
+    }
+  }, [onUnreadCountChange]);
+
+  useEffect(() => {
+    void refreshUnread();
+    const handleFocus = () => void refreshUnread();
+    const handleChanged = () => void refreshUnread();
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('swan:notifications-changed', handleChanged);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('swan:notifications-changed', handleChanged);
+    };
+  }, [refreshUnread]);
+
+  useEffect(() => {
+    void refreshUnread();
+  }, [location.pathname, location.search, refreshUnread]);
+
+  const load = useCallback(
+    async (filterUnread = unreadOnly) => {
+      setLoading(true);
+      try {
+        const result = await api.listNotifications({ unreadOnly: filterUnread, limit: PAGE_SIZE });
+        setItems(result.items);
+        setNextCursor(result.nextCursor);
+        setUnreadCount(result.unreadCount);
+        onUnreadCountChange(result.unreadCount);
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : '通知加载失败');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [message, onUnreadCountChange, unreadOnly],
+  );
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) void load();
+  };
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const result = await api.listNotifications({
+        cursor: nextCursor,
+        unreadOnly,
+        limit: PAGE_SIZE,
+      });
+      setItems((current) => [...current, ...result.items]);
+      setNextCursor(result.nextCursor);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '更多通知加载失败');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const changeFilter = (nextUnreadOnly: boolean) => {
+    setUnreadOnly(nextUnreadOnly);
+    void load(nextUnreadOnly);
+  };
+
+  const openNotification = async (item: NotificationItem) => {
+    if (!item.document.accessRole) {
+      message.warning('你已经没有这篇文档的访问权限');
+      return;
+    }
+    if (!item.readAt) {
+      try {
+        await api.markNotificationRead(item.id);
+        setItems((current) =>
+          current.map((entry) =>
+            entry.id === item.id ? { ...entry, readAt: new Date().toISOString() } : entry,
+          ),
+        );
+        const nextCount = Math.max(0, unreadCount - 1);
+        setUnreadCount(nextCount);
+        onUnreadCountChange(nextCount);
+      } catch {
+        // 打开目标优先，已读失败不阻塞导航。
+      }
+    }
+
+    const query = new URLSearchParams();
+    if (item.document.accessRole !== 'owner') query.set('view', 'shared');
+    if (item.commentId) query.set('comment', item.commentId);
+    const search = query.toString();
+    setOpen(false);
+    navigate(`/docs/${item.document.id}${search ? `?${search}` : ''}`);
+  };
+
+  const readAll = async () => {
+    if (readingAll || unreadCount === 0) return;
+    setReadingAll(true);
+    try {
+      await api.markAllNotificationsRead();
+      setItems((current) =>
+        current.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })),
+      );
+      setUnreadCount(0);
+      onUnreadCountChange(0);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '全部已读失败');
+    } finally {
+      setReadingAll(false);
+    }
+  };
+
+  const content = useMemo(
+    () => (
+      <div className="swan-notification-panel">
+        <div className="swan-notification-head">
+          <div>
+            <strong>通知</strong>
+            <span>{unreadCount > 0 ? `${unreadCount} 条未读` : '没有未读通知'}</span>
+          </div>
+          <Button
+            type="text"
+            size="small"
+            loading={readingAll}
+            disabled={unreadCount === 0}
+            icon={<CheckCheck aria-hidden="true" size={15} strokeWidth={1.8} />}
+            onClick={() => void readAll()}
+          >
+            全部已读
+          </Button>
+        </div>
+        <div className="swan-notification-filters">
+          <button
+            type="button"
+            className={!unreadOnly ? 'is-selected' : undefined}
+            onClick={() => changeFilter(false)}
+          >
+            全部
+          </button>
+          <button
+            type="button"
+            className={unreadOnly ? 'is-selected' : undefined}
+            onClick={() => changeFilter(true)}
+          >
+            未读
+          </button>
+        </div>
+        <div className="swan-notification-list" aria-busy={loading || undefined}>
+          {loading ? (
+            <div className="swan-notification-state">正在加载通知…</div>
+          ) : items.length === 0 ? (
+            <div className="swan-notification-state">
+              <Bell aria-hidden="true" size={21} strokeWidth={1.7} />
+              <strong>{unreadOnly ? '没有未读通知' : '还没有通知'}</strong>
+            </div>
+          ) : (
+            items.map((item) => (
+              <button
+                type="button"
+                className={
+                  item.readAt ? 'swan-notification-item' : 'swan-notification-item is-unread'
+                }
+                key={item.id}
+                onClick={() => void openNotification(item)}
+              >
+                <span className="swan-notification-icon">{notificationIcon(item.type)}</span>
+                <span className="swan-notification-copy">
+                  <span>
+                    <strong>{item.actor.name}</strong>
+                    {notificationText(item)}
+                  </span>
+                  {item.payload.excerpt && <small>{item.payload.excerpt}</small>}
+                  <time>{formatNotificationTime(item.createdAt)}</time>
+                </span>
+                {!item.readAt && <i aria-label="未读" />}
+              </button>
+            ))
+          )}
+          {nextCursor && (
+            <Button type="text" block loading={loadingMore} onClick={() => void loadMore()}>
+              <ChevronDown aria-hidden="true" size={14} strokeWidth={1.8} />
+              加载更多
+            </Button>
+          )}
+        </div>
+      </div>
+    ),
+    [items, loading, loadingMore, nextCursor, readAll, readingAll, unreadCount, unreadOnly],
+  );
+
+  return (
+    <Popover
+      arrow={false}
+      content={content}
+      open={open}
+      placement="rightTop"
+      trigger="click"
+      rootClassName="swan-notification-popover"
+      onOpenChange={handleOpenChange}
+      styles={{ content: { padding: 0 } }}
+    >
+      <button
+        type="button"
+        className={open ? 'swan-sidebar-search-trigger is-active' : 'swan-sidebar-search-trigger'}
+        aria-label={unreadCount > 0 ? `通知，${unreadCount} 条未读` : '通知'}
+        title="通知"
+      >
+        <Badge count={unreadCount} size="small" overflowCount={99}>
+          <Bell aria-hidden="true" size={18} strokeWidth={1.8} />
+        </Badge>
+      </button>
+    </Popover>
+  );
+}

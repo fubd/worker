@@ -9,6 +9,7 @@ interface CommentRow {
   id: number;
   public_id: PublicId;
   author_id: number;
+  body_json: string;
   body_text: string;
   status: 'open' | 'resolved';
   created_at: string;
@@ -20,10 +21,83 @@ interface CommentRow {
 }
 
 const COMMENT_COLUMNS = `
-  c.id, c.public_id, c.author_id, c.body_text, c.status,
+  c.id, c.public_id, c.author_id, c.body_json, c.body_text, c.status,
   c.created_at, c.updated_at, c.deleted_at,
   u.username, u.display_name, u.avatar_url
 `;
+
+function extractMentionUsernames(value: string): string[] {
+  try {
+    const root = JSON.parse(value) as unknown;
+    const usernames = new Set<string>();
+    const visit = (node: unknown) => {
+      if (!node || typeof node !== 'object') return;
+      const record = node as Record<string, unknown>;
+      if (record.type === 'mention') {
+        const attrs = record.attrs;
+        if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
+          const id = (attrs as Record<string, unknown>).id;
+          if (typeof id === 'string' && id.trim()) usernames.add(id.trim());
+        }
+      }
+      const content = record.content;
+      if (Array.isArray(content)) content.forEach(visit);
+    };
+    visit(root);
+    return [...usernames];
+  } catch {
+    return [];
+  }
+}
+
+export function buildCommentBodyJson(bodyText: string, mentionUsernames: string[] = []) {
+  const mentions = [
+    ...new Set(mentionUsernames.map((username) => username.trim()).filter(Boolean)),
+  ].sort((left, right) => right.length - left.length);
+  if (mentions.length === 0) {
+    return JSON.stringify({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: bodyText }],
+        },
+      ],
+    });
+  }
+
+  const matcher = new RegExp(
+    `(@(?:${mentions.map((username) => username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}))`,
+    'gi',
+  );
+  const content: Array<Record<string, unknown>> = [];
+  let cursor = 0;
+  for (const match of bodyText.matchAll(matcher)) {
+    const index = match.index ?? 0;
+    if (index > cursor) {
+      content.push({ type: 'text', text: bodyText.slice(cursor, index) });
+    }
+    const label = match[0];
+    const username = label.slice(1);
+    content.push({
+      type: 'mention',
+      attrs: { id: username, label },
+    });
+    cursor = index + label.length;
+  }
+  if (cursor < bodyText.length) {
+    content.push({ type: 'text', text: bodyText.slice(cursor) });
+  }
+  return JSON.stringify({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content,
+      },
+    ],
+  });
+}
 
 function toAuthor(row: CommentRow): DocumentCommentAuthor {
   return {
@@ -43,6 +117,7 @@ export function toDocumentComment(
   return {
     id: row.public_id,
     bodyText: deleted ? '' : row.body_text,
+    mentionUsernames: deleted ? [] : extractMentionUsernames(row.body_json),
     status: row.status,
     author: toAuthor(row),
     createdAt: toIso(row.created_at),
@@ -100,17 +175,10 @@ export async function createDocumentComment(
   authorId: number,
   role: DocumentRole,
   bodyText: string,
+  mentionUsernames: string[] = [],
 ): Promise<DocumentComment> {
   const publicId = createPublicId();
-  const bodyJson = JSON.stringify({
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: bodyText }],
-      },
-    ],
-  });
+  const bodyJson = buildCommentBodyJson(bodyText, mentionUsernames);
   await db
     .prepare(
       `INSERT INTO document_comments
@@ -132,16 +200,9 @@ export async function updateDocumentComment(
   authorId: number,
   role: DocumentRole,
   bodyText: string,
+  mentionUsernames: string[] = [],
 ): Promise<DocumentComment | null> {
-  const bodyJson = JSON.stringify({
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: bodyText }],
-      },
-    ],
-  });
+  const bodyJson = buildCommentBodyJson(bodyText, mentionUsernames);
   const updated = await db
     .prepare(
       `UPDATE document_comments

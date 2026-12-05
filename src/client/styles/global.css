@@ -317,6 +317,20 @@ input {
   transform: scale(0.96);
 }
 
+.swan-sidebar-search-trigger .ant-badge {
+  line-height: 1;
+}
+
+.swan-sidebar-search-trigger .ant-badge-count {
+  min-width: 15px;
+  height: 15px;
+  padding-inline: 3px;
+  border: 2px solid var(--swan-navigation-bg, #f1f3f4);
+  background: var(--swan-icon-rose);
+  font-size: 8px;
+  line-height: 11px;
+}
+
 .swan-sidebar-nav {
   display: grid;
   margin-top: 14px;
@@ -2065,6 +2079,25 @@ input {
   border-radius: 7px;
   color: var(--swan-text-soft);
   font-size: 12px;
+}
+
+.swan-sidebar-user-notification {
+  position: absolute;
+  top: 4px;
+  left: 33px;
+  z-index: 2;
+  display: grid;
+  min-width: 16px;
+  height: 16px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid var(--swan-navigation-bg, #f1f3f4);
+  border-radius: 99px;
+  background: var(--swan-icon-rose);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .swan-presentation-exit.ant-btn:hover {
@@ -6146,6 +6179,11 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   background: rgba(239, 242, 244, 0.72);
 }
 
+.swan-comment.is-focused {
+  background: rgba(232, 239, 255, 0.84);
+  box-shadow: inset 0 0 0 1px rgba(79, 127, 232, 0.14);
+}
+
 .swan-comment.is-resolved {
   opacity: 0.72;
 }
@@ -6238,8 +6276,32 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
 .swan-comment-edit > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
+}
+
+.swan-comment-mention-option {
+  display: flex;
+  min-width: 180px;
+  align-items: center;
+  gap: 8px;
+}
+
+.swan-comment-mention-option > span {
+  display: grid;
+  gap: 1px;
+}
+
+.swan-comment-mention-option strong {
+  color: var(--swan-text);
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.swan-comment-mention-option small {
+  color: var(--swan-text-muted);
+  font-size: 9px;
 }
 
 .swan-comment-composer {
@@ -6265,8 +6327,197 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 }
 
 .swan-comment-composer-foot > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--swan-text-muted);
   font-size: 11px;
+}
+
+.swan-comment-composer-foot .ant-btn {
+  height: 26px;
+  padding-inline: 6px;
+  color: var(--swan-icon-blue-deep);
+  font-size: 11px;
+}
+
+/* ---------- 通知中心 ---------- */
+.swan-notification-popover .ant-popover-inner {
+  overflow: hidden;
+  border: 1px solid rgba(47, 62, 78, 0.1);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 18px 46px rgba(27, 39, 55, 0.14),
+    0 2px 8px rgba(27, 39, 55, 0.05);
+  backdrop-filter: blur(20px);
+}
+
+.swan-notification-panel {
+  width: min(370px, calc(100vw - 34px));
+}
+
+.swan-notification-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 17px 10px;
+}
+
+.swan-notification-head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.swan-notification-head strong {
+  color: var(--swan-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.swan-notification-head span {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-notification-head .ant-btn {
+  height: 28px;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-notification-filters {
+  display: flex;
+  gap: 4px;
+  padding: 0 17px 10px;
+  border-bottom: 1px solid rgba(44, 58, 74, 0.08);
+}
+
+.swan-notification-filters button {
+  height: 27px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.swan-notification-filters button:hover {
+  background: #f1f3f5;
+  color: var(--swan-text);
+}
+
+.swan-notification-filters button.is-selected {
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+  font-weight: 650;
+}
+
+.swan-notification-list {
+  max-height: min(520px, calc(100vh - 170px));
+  overflow-y: auto;
+  padding: 6px;
+  overscroll-behavior: contain;
+}
+
+.swan-notification-state {
+  display: flex;
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-notification-state strong {
+  color: var(--swan-text-soft);
+  font-size: 12px;
+}
+
+.swan-notification-item {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 34px minmax(0, 1fr) 8px;
+  align-items: start;
+  gap: 10px;
+  padding: 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.swan-notification-item:hover,
+.swan-notification-item:focus-visible {
+  background: #f5f7f9;
+  outline: none;
+}
+
+.swan-notification-item.is-unread {
+  background: rgba(239, 244, 255, 0.66);
+}
+
+.swan-notification-item.is-unread:hover {
+  background: rgba(232, 239, 255, 0.88);
+}
+
+.swan-notification-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(71, 92, 118, 0.08);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.swan-notification-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.swan-notification-copy > span {
+  color: var(--swan-text-soft);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.swan-notification-copy > span strong {
+  margin-right: 4px;
+  color: var(--swan-text);
+  font-weight: 680;
+}
+
+.swan-notification-copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.swan-notification-copy time {
+  color: #9aa2aa;
+  font-size: 9px;
+}
+
+.swan-notification-item > i {
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--swan-icon-blue);
 }
 
 @media (max-width: 575px) {

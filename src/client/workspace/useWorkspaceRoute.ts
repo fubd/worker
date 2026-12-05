@@ -23,6 +23,7 @@ export function useWorkspaceRoute() {
   const navigate = useNavigate();
   const view: DocumentView = parseDocumentView(searchParams.get('view'));
   const urlActiveId = view !== 'trash' ? parsePublicId(documentId) : null;
+  const focusedCommentId = parsePublicId(searchParams.get('comment'));
   const folderScope = parseFolderScope(searchParams.get('folder'));
   const searchQuery = searchParams.get('q')?.trim() ?? '';
   const authUnavailable = status === 'unauthenticated';
@@ -136,6 +137,20 @@ export function useWorkspaceRoute() {
       cancelled = true;
     };
   }, [storeActiveId, listIdentity, loaderData, view]);
+
+  useEffect(() => {
+    if (!storeActiveId) return;
+    if (!focusedCommentId) {
+      if (useWorkspaceStore.getState().commentsFocusId) {
+        useWorkspaceStore.setState({ commentsFocusId: null });
+      }
+      return;
+    }
+    useWorkspaceStore.setState({
+      commentsOpen: true,
+      commentsFocusId: focusedCommentId,
+    });
+  }, [focusedCommentId, storeActiveId]);
 
   // 没有打开任何文档且列表非空时，自动打开列表第一篇
   useEffect(() => {

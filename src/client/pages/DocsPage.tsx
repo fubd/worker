@@ -645,8 +645,9 @@ function DocsPageContent() {
         <Suspense fallback={null}>
           <DocumentCommentsDrawer
             documentId={activeDocument.id}
+            focusCommentId={ws.commentsFocusId}
             open={ws.commentsOpen}
-            onClose={() => ws.patch({ commentsOpen: false })}
+            onClose={() => ws.patch({ commentsOpen: false, commentsFocusId: null })}
           />
         </Suspense>
       )}

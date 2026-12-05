@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Avatar, Button, Drawer, Input } from 'antd';
+import { App, Avatar, Button, Drawer, Dropdown, Input, type MenuProps } from 'antd';
 import {
   Check,
   CheckCircle2,
@@ -8,10 +8,11 @@ import {
   Pencil,
   RotateCcw,
   Trash2,
+  UserRoundPlus,
 } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
-import type { DocumentComment } from '@/shared/types';
+import type { DocumentComment, PublicUserProfile } from '@/shared/types';
 import { api } from '../api/client';
 
 const { TextArea } = Input;
@@ -31,10 +32,12 @@ function formatCommentTime(value: string): string {
 
 export default function DocumentCommentsDrawer({
   documentId,
+  focusCommentId,
   open,
   onClose,
 }: {
   documentId: PublicId;
+  focusCommentId?: PublicId | null;
   open: boolean;
   onClose: () => void;
 }) {
@@ -47,9 +50,12 @@ export default function DocumentCommentsDrawer({
   const [loadingMore, setLoadingMore] = useState(false);
   const [posting, setPosting] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftMentions, setDraftMentions] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<PublicId | null>(null);
   const [editingDraft, setEditingDraft] = useState('');
+  const [editingMentions, setEditingMentions] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<PublicId | null>(null);
+  const [mentionCandidates, setMentionCandidates] = useState<PublicUserProfile[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,6 +78,12 @@ export default function DocumentCommentsDrawer({
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
+    void api
+      .listDocumentMentionCandidates(documentId, { signal: controller.signal })
+      .then((result) => setMentionCandidates(result.items))
+      .catch(() => {
+        if (!controller.signal.aborted) setMentionCandidates([]);
+      });
     return () => controller.abort();
   }, [documentId, message, open]);
 
@@ -80,9 +92,10 @@ export default function DocumentCommentsDrawer({
     if (!bodyText || posting) return;
     setPosting(true);
     try {
-      const comment = await api.createDocumentComment(documentId, bodyText);
+      const comment = await api.createDocumentComment(documentId, bodyText, draftMentions);
       setItems((current) => [comment, ...current]);
       setDraft('');
+      setDraftMentions([]);
       message.success('评论已发布');
     } catch (error) {
       message.error(error instanceof Error ? error.message : '评论发布失败');
@@ -113,9 +126,15 @@ export default function DocumentCommentsDrawer({
     if (!bodyText || busyId) return;
     setBusyId(comment.id);
     try {
-      const updated = await api.updateDocumentComment(documentId, comment.id, bodyText);
+      const updated = await api.updateDocumentComment(
+        documentId,
+        comment.id,
+        bodyText,
+        editingMentions,
+      );
       setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setEditingId(null);
+      setEditingMentions([]);
       message.success('评论已更新');
     } catch (error) {
       message.error(error instanceof Error ? error.message : '评论更新失败');
@@ -172,6 +191,41 @@ export default function DocumentCommentsDrawer({
     }
   };
 
+  const insertMention = (target: 'draft' | 'edit', user: PublicUserProfile) => {
+    const token = `@${user.username}`;
+    if (target === 'draft') {
+      setDraft((current) => (current.includes(token) ? current : `${current}${token} `));
+      setDraftMentions((current) => [...new Set([...current, user.username])]);
+      return;
+    }
+    setEditingDraft((current) => (current.includes(token) ? current : `${current}${token} `));
+    setEditingMentions((current) => [...new Set([...current, user.username])]);
+  };
+
+  const mentionMenu = (target: 'draft' | 'edit'): MenuProps => ({
+    items:
+      mentionCandidates.length > 0
+        ? mentionCandidates.map((user) => ({
+            key: user.username,
+            label: (
+              <span className="swan-comment-mention-option">
+                <Avatar src={user.avatarUrl || undefined} size={22}>
+                  {user.name.slice(0, 1)}
+                </Avatar>
+                <span>
+                  <strong>{user.name}</strong>
+                  <small>@{user.username}</small>
+                </span>
+              </span>
+            ),
+          }))
+        : [{ key: 'empty', label: '暂无可提及成员', disabled: true }],
+    onClick: ({ key }) => {
+      const user = mentionCandidates.find((item) => item.username === key);
+      if (user) insertMention(target, user);
+    },
+  });
+
   return (
     <Drawer
       open={open}
@@ -212,6 +266,7 @@ export default function DocumentCommentsDrawer({
                 <article
                   className={[
                     'swan-comment',
+                    comment.id === focusCommentId && 'is-focused',
                     comment.deleted && 'is-deleted',
                     comment.status === 'resolved' && 'is-resolved',
                   ]
@@ -274,6 +329,7 @@ export default function DocumentCommentsDrawer({
                               onClick={() => {
                                 setEditingId(comment.id);
                                 setEditingDraft(comment.bodyText);
+                                setEditingMentions(comment.mentionUsernames);
                               }}
                             />
                           )}
@@ -310,6 +366,16 @@ export default function DocumentCommentsDrawer({
                           <Button size="small" onClick={() => setEditingId(null)}>
                             取消
                           </Button>
+                          <Dropdown trigger={['click']} menu={mentionMenu('edit')}>
+                            <Button
+                              size="small"
+                              icon={
+                                <UserRoundPlus aria-hidden="true" size={14} strokeWidth={1.8} />
+                              }
+                            >
+                              提及
+                            </Button>
+                          </Dropdown>
                           <Button
                             type="primary"
                             size="small"
@@ -352,7 +418,18 @@ export default function DocumentCommentsDrawer({
               }}
             />
             <div className="swan-comment-composer-foot">
-              <span>{draft.length}/2000 · ⌘ Enter 发布</span>
+              <span>
+                <Dropdown trigger={['click']} menu={mentionMenu('draft')}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<UserRoundPlus aria-hidden="true" size={14} strokeWidth={1.8} />}
+                  >
+                    提及
+                  </Button>
+                </Dropdown>
+                {draft.length}/2000 · ⌘ Enter 发布
+              </span>
               <Button
                 type="primary"
                 loading={posting}

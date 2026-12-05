@@ -4,6 +4,7 @@ import { wrapTime } from 'hono/timing';
 import { normalizeUsername, validateUsername } from '../../auth/password';
 import { authorizeDocument } from '../../authz/documents';
 import * as members from '../../db/document-members';
+import * as notifications from '../../db/notifications';
 import { documentMemberBody, documentMemberRoleBody, firstIssue } from '../../validation';
 import type { AppEnv } from '../../types';
 import { parsePublicId } from './helpers';
@@ -14,6 +15,19 @@ function memberUsername(value: string): string | null {
 }
 
 export const memberRoutes = new Hono<AppEnv>()
+  .get('/:id/mentions', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: 'id 非法' }, 400);
+    const access = await authorizeDocument(c, id, 'viewer');
+    if (access instanceof Response) return access;
+
+    const items = await wrapTime(
+      c,
+      'db',
+      members.listDocumentMentionCandidates(c.get('db'), access.id, access.ownerId),
+    );
+    return c.json({ items });
+  })
   .get('/:id/members', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: 'id 非法' }, 400);
@@ -54,6 +68,18 @@ export const memberRoutes = new Hono<AppEnv>()
     if (result.kind === 'user_not_found') return c.json({ error: '账号不存在' }, 404);
     if (result.kind === 'owner') return c.json({ error: '文档所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是文档成员' }, 409);
+    try {
+      await notifications.createMemberNotification(c.get('db'), {
+        documentId: access.id,
+        ownerId: access.ownerId,
+        actorUserId: c.get('user').id,
+        username,
+        type: 'invite',
+        role: result.member.role as 'editor' | 'commenter' | 'viewer',
+      });
+    } catch (error) {
+      console.error(`[members] failed to create invite notification for ${username}:`, error);
+    }
     return c.json(result.member, 201);
   })
   .patch('/:id/members/:username', async (c) => {
@@ -74,6 +100,18 @@ export const memberRoutes = new Hono<AppEnv>()
       members.updateDocumentMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
+    try {
+      await notifications.createMemberNotification(c.get('db'), {
+        documentId: access.id,
+        ownerId: access.ownerId,
+        actorUserId: c.get('user').id,
+        username,
+        type: 'role_changed',
+        role: parsed.data.role,
+      });
+    } catch (error) {
+      console.error(`[members] failed to create role notification for ${username}:`, error);
+    }
     return c.json(member);
   })
   .delete('/:id/members/:username', async (c) => {

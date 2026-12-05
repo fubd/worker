@@ -68,6 +68,7 @@ export interface DocumentCommentAuthor {
 export interface DocumentComment {
   id: PublicId;
   bodyText: string;
+  mentionUsernames: string[];
   status: 'open' | 'resolved';
   author: DocumentCommentAuthor;
   createdAt: string;
@@ -82,6 +83,10 @@ export interface DocumentCommentListResponse {
   nextOffset: number | null;
   canComment: boolean;
   canResolve: boolean;
+}
+
+export interface DocumentMentionCandidateListResponse {
+  items: PublicUserProfile[];
 }
 
 export type DocumentRole = 'owner' | 'editor' | 'commenter' | 'viewer';
@@ -106,6 +111,36 @@ export interface DocumentMemberListResponse {
 
 export interface UserLookupResponse {
   user: PublicUserProfile | null;
+}
+
+export type NotificationType = 'invite' | 'role_changed' | 'comment' | 'mention';
+
+export interface NotificationItem {
+  id: PublicId;
+  type: NotificationType;
+  actor: PublicUserProfile;
+  document: {
+    id: PublicId;
+    title: string;
+    accessRole: DocumentRole | null;
+  };
+  commentId: PublicId | null;
+  payload: {
+    role?: AssignableDocumentRole;
+    excerpt?: string;
+  };
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+export interface NotificationUnreadCountResponse {
+  unreadCount: number;
 }
 
 export interface DocumentVersionSummary {

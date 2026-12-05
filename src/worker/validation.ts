@@ -122,6 +122,17 @@ export const commentBody = z.object({
     .trim()
     .min(1, '评论不能为空')
     .max(MAX_COMMENT_LENGTH, `评论不能超过 ${MAX_COMMENT_LENGTH} 个字符`),
+  mentionUsernames: z
+    .array(
+      z
+        .string({ invalid_type_error: '被提及账号非法' })
+        .trim()
+        .min(1, '被提及账号非法')
+        .max(32, '被提及账号非法'),
+    )
+    .max(20, '一条评论最多提及 20 个账号')
+    .optional()
+    .default([]),
 });
 
 export const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {

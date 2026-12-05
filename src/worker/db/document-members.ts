@@ -4,6 +4,7 @@ import type {
   DocumentMember,
   DocumentRole,
   DocumentSummary,
+  PublicUserProfile,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { toIso } from './documents/columns';
@@ -84,6 +85,34 @@ export async function listDocumentMembers(
   }
   items.push(...(result.results ?? []).filter((row) => row.username).map(toMember));
   return items;
+}
+
+export async function listDocumentMentionCandidates(
+  db: D1Queryable,
+  documentId: number,
+  ownerId: number,
+): Promise<PublicUserProfile[]> {
+  const result = await db
+    .prepare(
+      `SELECT u.username, u.display_name, u.avatar_url
+       FROM users u
+       WHERE u.id = ?
+       UNION ALL
+       SELECT u.username, u.display_name, u.avatar_url
+       FROM document_members m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.document_id = ?
+       ORDER BY display_name COLLATE NOCASE`,
+    )
+    .bind(ownerId, documentId)
+    .all<{ username: string | null; display_name: string; avatar_url: string }>();
+  return (result.results ?? [])
+    .filter((row) => row.username)
+    .map((row) => ({
+      username: row.username!,
+      name: row.display_name,
+      avatarUrl: row.avatar_url,
+    }));
 }
 
 async function findMember(

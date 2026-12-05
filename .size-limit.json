@@ -24,6 +24,7 @@
       "!dist/static/js/async/document-attachments.*.mjs",
       "!dist/static/js/async/document-comments.*.mjs",
       "!dist/static/js/async/document-members.*.mjs",
+      "!dist/static/js/async/notification-center.*.mjs",
       "!dist/static/js/async/docs-page.*.mjs",
       "!dist/static/js/async/document-editor.*.mjs",
       "!dist/static/js/async/document-editor-vendor.*.mjs",
@@ -98,6 +99,11 @@
     "name": "document members",
     "path": "dist/static/js/async/document-members.*.mjs",
     "limit": "3 kB"
+  },
+  {
+    "name": "notification center",
+    "path": "dist/static/js/async/notification-center.*.mjs",
+    "limit": "6 kB"
   },
   {
     "name": "share route",

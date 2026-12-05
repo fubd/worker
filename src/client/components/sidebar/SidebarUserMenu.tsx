@@ -29,6 +29,7 @@ function formatBytes(bytes: number): string {
 export function SidebarUserMenu({
   user,
   linkedProviders,
+  notificationUnread,
   onBindProvider,
   onOpenPasswordSettings,
   onSignOut,
@@ -37,6 +38,7 @@ export function SidebarUserMenu({
 }: {
   user: AuthUser;
   linkedProviders: string[];
+  notificationUnread: number;
   onBindProvider: (provider: 'google' | 'github') => void;
   onOpenPasswordSettings: () => void;
   onSignOut: () => void;
@@ -237,6 +239,14 @@ export function SidebarUserMenu({
         aria-label="打开用户菜单"
       >
         <UserAvatar className="swan-sidebar-user-avatar" user={user} size={32} />
+        {notificationUnread > 0 && (
+          <span
+            className="swan-sidebar-user-notification"
+            aria-label={`${notificationUnread} 条未读通知`}
+          >
+            {notificationUnread > 99 ? '99+' : notificationUnread}
+          </span>
+        )}
         <span className="swan-sidebar-user-copy">
           <strong>{user.name}</strong>
           <small>{user.email ?? `@${user.username ?? '未绑定'}`}</small>

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
-import { toDocumentComment } from '../../src/worker/db/comments';
+import { buildCommentBodyJson, toDocumentComment } from '../../src/worker/db/comments';
 import { commentBody } from '../../src/worker/validation';
 
 const COMMENT_ID = 'Abcdefghijklmnopqrstuvwx' as PublicId;
@@ -11,6 +11,7 @@ function row(overrides: Partial<Parameters<typeof toDocumentComment>[0]> = {}) {
     id: 9,
     public_id: COMMENT_ID,
     author_id: 7,
+    body_json: buildCommentBodyJson('需要补充发布步骤'),
     body_text: '需要补充发布步骤',
     status: 'open' as const,
     created_at: '2026-12-05 10:00:00',
@@ -51,6 +52,18 @@ describe('document comments', () => {
     expect(comment.canEdit).toBe(false);
     expect(comment.canDelete).toBe(false);
   });
+
+  test('keeps explicit mention usernames in structured comment content', () => {
+    const comment = toDocumentComment(
+      row({
+        body_json: buildCommentBodyJson('请 @reviewer 看一下', ['reviewer']),
+      }),
+      7,
+      'commenter',
+    );
+
+    expect(comment.mentionUsernames).toEqual(['reviewer']);
+  });
 });
 
 describe('comment validation', () => {
@@ -64,5 +77,18 @@ describe('comment validation', () => {
   test('rejects blank and overlong comments', () => {
     expect(commentBody.safeParse({ bodyText: '   ' }).success).toBe(false);
     expect(commentBody.safeParse({ bodyText: 'x'.repeat(2001) }).success).toBe(false);
+  });
+
+  test('limits structured mentions and defaults to an empty list', () => {
+    const result = commentBody.safeParse({ bodyText: '继续完善' });
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.mentionUsernames).toEqual([]);
+    expect(
+      commentBody.safeParse({
+        bodyText: '继续完善',
+        mentionUsernames: Array.from({ length: 21 }, (_, index) => `user${index}`),
+      }).success,
+    ).toBe(false);
   });
 });

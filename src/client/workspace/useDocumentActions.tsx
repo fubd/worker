@@ -376,7 +376,7 @@ export function useDocumentActions() {
     }
 
     if (key === 'comments') {
-      ws.patch({ commentsOpen: true });
+      ws.patch({ commentsOpen: true, commentsFocusId: null });
       return;
     }
 

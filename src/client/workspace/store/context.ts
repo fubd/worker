@@ -67,6 +67,7 @@ export function initialData(
     importOpen: false,
     attachmentsOpen: false,
     commentsOpen: false,
+    commentsFocusId: null,
     membersOpen: false,
     presentationOpen: false,
     folderDialog: null,

@@ -20,11 +20,14 @@ import type {
   DocumentListResponse,
   DocumentMember,
   DocumentMemberListResponse,
+  DocumentMentionCandidateListResponse,
   DocumentRecord,
   DocumentVersionListResponse,
   DocumentVersionRecord,
   FolderListResponse,
   FolderSummary,
+  NotificationListResponse,
+  NotificationUnreadCountResponse,
   SharedDocument,
   UserLookupResponse,
   WorkspaceBootstrapResponse,
@@ -274,19 +277,28 @@ export const api = {
     );
   },
 
-  createDocumentComment: (documentId: PublicId, bodyText: string) =>
+  createDocumentComment: (
+    documentId: PublicId,
+    bodyText: string,
+    mentionUsernames: string[] = [],
+  ) =>
     unwrap<DocumentComment>(
       rpc.api.documents[':id'].comments.$post({
         param: { id: documentId },
-        json: { bodyText },
+        json: { bodyText, mentionUsernames },
       } as never),
     ),
 
-  updateDocumentComment: (documentId: PublicId, commentId: PublicId, bodyText: string) =>
+  updateDocumentComment: (
+    documentId: PublicId,
+    commentId: PublicId,
+    bodyText: string,
+    mentionUsernames: string[] = [],
+  ) =>
     unwrap<DocumentComment>(
       rpc.api.documents[':id'].comments[':commentId'].$patch({
         param: { id: documentId, commentId },
-        json: { bodyText },
+        json: { bodyText, mentionUsernames },
       } as never),
     ),
 
@@ -322,6 +334,14 @@ export const api = {
       ),
     ),
 
+  listDocumentMentionCandidates: (documentId: PublicId, options: { signal?: AbortSignal } = {}) =>
+    unwrap<DocumentMentionCandidateListResponse>(
+      rpc.api.documents[':id'].mentions.$get(
+        { param: { id: documentId } },
+        { init: { cache: 'no-store', signal: options.signal } },
+      ),
+    ),
+
   addDocumentMember: (
     documentId: PublicId,
     input: { username: string; role: 'editor' | 'commenter' | 'viewer' },
@@ -351,6 +371,37 @@ export const api = {
         param: { id: documentId, username },
       }),
     ),
+
+  listNotifications: (
+    options: { cursor?: string; limit?: number; unreadOnly?: boolean; signal?: AbortSignal } = {},
+  ) => {
+    const query: Record<string, string> = {};
+    if (options.cursor) query.cursor = options.cursor;
+    if (options.limit) query.limit = String(options.limit);
+    if (options.unreadOnly) query.unread = '1';
+    return unwrap<NotificationListResponse>(
+      rpc.api.notifications.$get({
+        query,
+        init: { cache: 'no-store', signal: options.signal },
+      }),
+    );
+  },
+
+  getUnreadNotificationCount: (options: { signal?: AbortSignal } = {}) =>
+    unwrap<NotificationUnreadCountResponse>(
+      rpc.api.notifications['unread-count'].$get(
+        {},
+        { init: { cache: 'no-store', signal: options.signal } },
+      ),
+    ),
+
+  markNotificationRead: (id: PublicId) =>
+    unwrap<{ ok: boolean; id: PublicId }>(
+      rpc.api.notifications[':id'].read.$patch({ param: { id } }),
+    ),
+
+  markAllNotificationsRead: () =>
+    unwrap<{ ok: boolean; updatedCount: number }>(rpc.api.notifications['read-all'].$post()),
 
   uploadAttachment: (documentId: PublicId, file: File) => {
     const body = new FormData();

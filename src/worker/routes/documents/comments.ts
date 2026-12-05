@@ -3,6 +3,7 @@ import { wrapTime } from 'hono/timing';
 
 import { authorizeDocument } from '../../authz/documents';
 import * as comments from '../../db/comments';
+import * as notifications from '../../db/notifications';
 import { commentBody, firstIssue } from '../../validation';
 import type { AppEnv } from '../../types';
 import { parsePublicId } from './helpers';
@@ -49,8 +50,21 @@ export const commentRoutes = new Hono<AppEnv>()
         c.get('user').id,
         access.role,
         parsed.data.bodyText,
+        parsed.data.mentionUsernames,
       ),
     );
+    try {
+      await notifications.createCommentNotifications(c.get('db'), {
+        documentId: access.id,
+        ownerId: access.ownerId,
+        actorUserId: c.get('user').id,
+        commentPublicId: comment.id,
+        bodyText: parsed.data.bodyText,
+        mentionUsernames: comment.mentionUsernames,
+      });
+    } catch (error) {
+      console.error(`[comments] failed to create notifications for ${comment.id}:`, error);
+    }
     return c.json(comment, 201);
   })
   .patch('/:id/comments/:commentId', async (c) => {
@@ -74,6 +88,7 @@ export const commentRoutes = new Hono<AppEnv>()
         c.get('user').id,
         access.role,
         parsed.data.bodyText,
+        parsed.data.mentionUsernames,
       ),
     );
     if (!comment) return c.json({ error: '评论不存在或不能编辑' }, 404);
