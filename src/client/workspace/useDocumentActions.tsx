@@ -326,7 +326,7 @@ export function useDocumentActions({
   ];
 
   const runDocumentAction = async (key: string) => {
-    if (!activeDocument || !editor) return;
+    if (!activeDocument) return;
 
     if (key === 'copy-link') {
       const url = new URL(window.location.href);
@@ -359,6 +359,10 @@ export function useDocumentActions({
     }
 
     if (key === 'copy-markdown' || key === 'export-markdown') {
+      if (!editor) {
+        message.warning('编辑器仍在加载，请稍后再试');
+        return;
+      }
       const hideLoading = message.loading('正在生成 Markdown...', 0);
       try {
         const title = displayTitle(editorTitle, activeDocument.title);
@@ -378,6 +382,10 @@ export function useDocumentActions({
     }
 
     if (key === 'export-html') {
+      if (!editor) {
+        message.warning('编辑器仍在加载，请稍后再试');
+        return;
+      }
       const title = displayTitle(editorTitle, activeDocument.title);
       downloadHtml(editor, title);
       message.success('HTML 已下载');
@@ -385,6 +393,10 @@ export function useDocumentActions({
     }
 
     if (key === 'export-json') {
+      if (!editor) {
+        message.warning('编辑器仍在加载，请稍后再试');
+        return;
+      }
       const title = displayTitle(editorTitle, activeDocument.title);
       downloadJson(editor, title);
       message.success('JSON 已下载');
