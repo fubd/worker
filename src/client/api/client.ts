@@ -30,6 +30,8 @@ import type {
   FolderListResponse,
   FolderSummary,
   NotificationListResponse,
+  NotificationPreferences,
+  NotificationTypeFilter,
   NotificationUnreadCountResponse,
   SharedFolderListResponse,
   SharedDocument,
@@ -384,12 +386,19 @@ export const api = {
     ),
 
   listNotifications: (
-    options: { cursor?: string; limit?: number; unreadOnly?: boolean; signal?: AbortSignal } = {},
+    options: {
+      cursor?: string;
+      limit?: number;
+      unreadOnly?: boolean;
+      type?: NotificationTypeFilter;
+      signal?: AbortSignal;
+    } = {},
   ) => {
     const query: Record<string, string> = {};
     if (options.cursor) query.cursor = options.cursor;
     if (options.limit) query.limit = String(options.limit);
     if (options.unreadOnly) query.unread = '1';
+    if (options.type && options.type !== 'all') query.type = options.type;
     return unwrap<NotificationListResponse>(
       rpc.api.notifications.$get({
         query,
@@ -404,6 +413,19 @@ export const api = {
         {},
         { init: { cache: 'no-store', signal: options.signal } },
       ),
+    ),
+
+  getNotificationPreferences: (options: { signal?: AbortSignal } = {}) =>
+    unwrap<NotificationPreferences>(
+      rpc.api.notifications.preferences.$get(
+        {},
+        { init: { cache: 'no-store', signal: options.signal } },
+      ),
+    ),
+
+  updateNotificationPreferences: (preferences: NotificationPreferences) =>
+    unwrap<NotificationPreferences>(
+      rpc.api.notifications.preferences.$patch({ json: preferences }),
     ),
 
   markNotificationRead: (id: PublicId) =>

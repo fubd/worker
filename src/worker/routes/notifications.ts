@@ -2,9 +2,16 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
 import { isPublicId } from '../../shared/ids';
+import type { NotificationTypeFilter } from '../../shared/types';
 import { requireAuth } from '../auth/session';
 import * as notifications from '../db/notifications';
 import type { AppEnv } from '../types';
+import { firstIssue, notificationPreferencesBody } from '../validation';
+
+function parseTypeFilter(value: string | undefined): NotificationTypeFilter {
+  if (value === 'membership' || value === 'comments' || value === 'mentions') return value;
+  return 'all';
+}
 
 export const notificationRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
@@ -12,6 +19,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 20) || 20, 1), 100);
     const offset = Math.max(Number(c.req.query('cursor') ?? 0) || 0, 0);
     const unreadOnly = c.req.query('unread') === '1';
+    const type = parseTypeFilter(c.req.query('type'));
     const result = await wrapTime(
       c,
       'db',
@@ -19,9 +27,29 @@ export const notificationRoutes = new Hono<AppEnv>()
         limit,
         offset,
         unreadOnly,
+        type,
       }),
     );
     return c.json(result);
+  })
+  .get('/preferences', async (c) => {
+    const preferences = await wrapTime(
+      c,
+      'db',
+      notifications.getNotificationPreferences(c.get('db'), c.get('user').id),
+    );
+    return c.json(preferences);
+  })
+  .patch('/preferences', async (c) => {
+    const rawBody = (await c.req.json().catch(() => null)) as unknown;
+    const parsed = notificationPreferencesBody.safeParse(rawBody);
+    if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+    const preferences = await wrapTime(
+      c,
+      'db',
+      notifications.updateNotificationPreferences(c.get('db'), c.get('user').id, parsed.data),
+    );
+    return c.json(preferences);
   })
   .get('/unread-count', async (c) => {
     const unreadCount = await wrapTime(

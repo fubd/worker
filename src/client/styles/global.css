@@ -6456,6 +6456,17 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   font-size: 10px;
 }
 
+.swan-notification-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.swan-notification-head-actions .ant-btn:last-child {
+  width: 28px;
+  padding-inline: 0;
+}
+
 .swan-notification-filters {
   display: flex;
   gap: 4px;
@@ -6483,6 +6494,55 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   background: var(--swan-icon-blue-bg);
   color: var(--swan-icon-blue-deep);
   font-weight: 650;
+}
+
+.swan-notification-type-filters {
+  flex-wrap: wrap;
+  padding-top: 0;
+}
+
+.swan-notification-preferences {
+  display: grid;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.swan-notification-preferences > p {
+  margin: 0 0 8px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.swan-notification-preference-row {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(44, 58, 74, 0.08);
+}
+
+.swan-notification-preference-row:last-child {
+  border-bottom: 0;
+}
+
+.swan-notification-preference-row > span {
+  display: grid;
+  gap: 3px;
+}
+
+.swan-notification-preference-row strong {
+  color: var(--swan-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.swan-notification-preference-row small {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .swan-notification-list {

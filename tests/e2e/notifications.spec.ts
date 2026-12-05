@@ -260,3 +260,139 @@ test('creates folder member notifications and navigates to the shared folder', a
     await collaborator.context.close();
   }
 });
+
+test('filters notifications and persists notification preferences', async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const firstDocumentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '通知偏好文档一', folderId: null },
+  });
+  expect(firstDocumentResponse.status()).toBe(201);
+  const firstDocument = (await firstDocumentResponse.json()) as { id: string };
+
+  const collaborator = await createIsolatedPage(browser, baseURL);
+  try {
+    const member = await registerByApi(collaborator.page);
+    const invited = await page
+      .context()
+      .request.post(`/api/documents/${firstDocument.id}/members`, {
+        data: { username: member.username, role: 'viewer' },
+      });
+    expect(invited.status()).toBe(201);
+    const changed = await page
+      .context()
+      .request.patch(
+        `/api/documents/${firstDocument.id}/members/${encodeURIComponent(member.username)}`,
+        { data: { role: 'commenter' } },
+      );
+    expect(changed.status()).toBe(200);
+    const mention = await page
+      .context()
+      .request.post(`/api/documents/${firstDocument.id}/comments`, {
+        data: {
+          bodyText: `请 @${member.username} 查看`,
+          mentionUsernames: [member.username],
+        },
+      });
+    expect(mention.status()).toBe(201);
+
+    const membership = (await (
+      await collaborator.page.context().request.get('/api/notifications?type=membership')
+    ).json()) as { items: Array<{ type: string }> };
+    expect(membership.items.map((item) => item.type)).toEqual(['role_changed', 'invite']);
+
+    const mentions = (await (
+      await collaborator.page.context().request.get('/api/notifications?type=mentions&unread=1')
+    ).json()) as { items: Array<{ type: string }> };
+    expect(mentions.items.map((item) => item.type)).toEqual(['mention']);
+
+    const savedPreferences = await collaborator.page
+      .context()
+      .request.patch('/api/notifications/preferences', {
+        data: {
+          comments: true,
+          mentions: false,
+          memberChanges: false,
+        },
+      });
+    expect(savedPreferences.status()).toBe(200);
+
+    await page
+      .context()
+      .request.patch(
+        `/api/documents/${firstDocument.id}/members/${encodeURIComponent(member.username)}`,
+        { data: { role: 'editor' } },
+      );
+    await page.context().request.post(`/api/documents/${firstDocument.id}/comments`, {
+      data: {
+        bodyText: `再次 @${member.username}`,
+        mentionUsernames: [member.username],
+      },
+    });
+    const secondDocumentResponse = await page.context().request.post('/api/documents', {
+      data: { title: '通知偏好文档二', folderId: null },
+    });
+    expect(secondDocumentResponse.status()).toBe(201);
+    const secondDocument = (await secondDocumentResponse.json()) as { id: string };
+    await page.context().request.post(`/api/documents/${secondDocument.id}/members`, {
+      data: { username: member.username, role: 'viewer' },
+    });
+
+    const afterPreferences = (await (
+      await collaborator.page.context().request.get('/api/notifications?type=membership')
+    ).json()) as {
+      items: Array<{
+        type: string;
+        target: { document: { id: string } };
+      }>;
+    };
+    expect(
+      afterPreferences.items.filter((item) => item.target.document.id === firstDocument.id),
+    ).toHaveLength(2);
+    expect(
+      afterPreferences.items.filter(
+        (item) => item.target.document.id === secondDocument.id && item.type === 'invite',
+      ),
+    ).toHaveLength(1);
+
+    const ownerPreferences = await page.context().request.patch('/api/notifications/preferences', {
+      data: {
+        comments: false,
+        mentions: true,
+        memberChanges: true,
+      },
+    });
+    expect(ownerPreferences.status()).toBe(200);
+    await collaborator.page.context().request.post(`/api/documents/${firstDocument.id}/comments`, {
+      data: { bodyText: '普通评论不应通知所有者' },
+    });
+    const ownerUnread = (await (
+      await page.context().request.get('/api/notifications/unread-count')
+    ).json()) as { unreadCount: number };
+    expect(ownerUnread.unreadCount).toBe(0);
+
+    await collaborator.page.goto('/docs?view=shared');
+    await collaborator.page.getByRole('button', { name: /通知，\d+ 条未读/ }).click();
+    await collaborator.page.getByRole('button', { name: '通知设置' }).click();
+    const settings = collaborator.page.getByRole('dialog');
+    await expect(settings.getByText('通知设置', { exact: true })).toBeVisible();
+    await expect(settings.getByLabel('成员与权限变化')).not.toBeChecked();
+    await expect(settings.getByLabel('@提醒')).not.toBeChecked();
+    await settings.getByLabel('成员与权限变化').click();
+    await expect(settings.getByLabel('成员与权限变化')).toBeChecked();
+    const persisted = (await (
+      await collaborator.page.context().request.get('/api/notifications/preferences')
+    ).json()) as { comments: boolean; mentions: boolean; memberChanges: boolean };
+    expect(persisted).toEqual({
+      comments: true,
+      mentions: false,
+      memberChanges: true,
+    });
+  } finally {
+    await collaborator.context.close();
+  }
+});

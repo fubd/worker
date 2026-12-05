@@ -3,7 +3,9 @@ import type {
   AssignableDocumentRole,
   DocumentRole,
   NotificationItem,
+  NotificationPreferences,
   NotificationType,
+  NotificationTypeFilter,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { createPublicId } from './public-ids';
@@ -49,6 +51,89 @@ function accessRole(value: string | null): DocumentRole | null {
   return value === 'owner' || value === 'editor' || value === 'commenter' || value === 'viewer'
     ? value
     : null;
+}
+
+export async function getNotificationPreferences(
+  db: D1Queryable,
+  userId: number,
+): Promise<NotificationPreferences> {
+  const row = await db
+    .prepare(
+      `SELECT comments_enabled, mentions_enabled, member_changes_enabled
+       FROM notification_preferences
+       WHERE user_id = ?`,
+    )
+    .bind(userId)
+    .first<{
+      comments_enabled: number;
+      mentions_enabled: number;
+      member_changes_enabled: number;
+    }>();
+  return {
+    comments: row ? row.comments_enabled === 1 : true,
+    mentions: row ? row.mentions_enabled === 1 : true,
+    memberChanges: row ? row.member_changes_enabled === 1 : true,
+  };
+}
+
+async function getNotificationPreferencesMap(
+  db: D1Queryable,
+  userIds: number[],
+): Promise<Map<number, NotificationPreferences>> {
+  const uniqueIds = [...new Set(userIds)];
+  if (uniqueIds.length === 0) return new Map();
+  const placeholders = uniqueIds.map(() => '?').join(', ');
+  const result = await db
+    .prepare(
+      `SELECT user_id, comments_enabled, mentions_enabled, member_changes_enabled
+       FROM notification_preferences
+       WHERE user_id IN (${placeholders})`,
+    )
+    .bind(...uniqueIds)
+    .all<{
+      user_id: number;
+      comments_enabled: number;
+      mentions_enabled: number;
+      member_changes_enabled: number;
+    }>();
+  const preferences = new Map<number, NotificationPreferences>();
+  for (const id of uniqueIds) {
+    preferences.set(id, { comments: true, mentions: true, memberChanges: true });
+  }
+  for (const row of result.results ?? []) {
+    preferences.set(row.user_id, {
+      comments: row.comments_enabled === 1,
+      mentions: row.mentions_enabled === 1,
+      memberChanges: row.member_changes_enabled === 1,
+    });
+  }
+  return preferences;
+}
+
+export async function updateNotificationPreferences(
+  db: D1Queryable,
+  userId: number,
+  preferences: NotificationPreferences,
+): Promise<NotificationPreferences> {
+  await db
+    .prepare(
+      `INSERT INTO notification_preferences
+         (user_id, comments_enabled, mentions_enabled, member_changes_enabled, updated_at)
+       VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+       ON CONFLICT (user_id) DO UPDATE SET
+         comments_enabled = excluded.comments_enabled,
+         mentions_enabled = excluded.mentions_enabled,
+         member_changes_enabled = excluded.member_changes_enabled,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(
+      userId,
+      preferences.comments ? 1 : 0,
+      preferences.mentions ? 1 : 0,
+      preferences.memberChanges ? 1 : 0,
+    )
+    .run();
+  return preferences;
 }
 
 function toNotification(
@@ -150,12 +235,20 @@ async function resolveFolderRoles(
 export async function listNotifications(
   db: D1Queryable,
   recipientUserId: number,
-  options: { limit?: number; offset?: number; unreadOnly?: boolean } = {},
+  options: {
+    limit?: number;
+    offset?: number;
+    unreadOnly?: boolean;
+    type?: NotificationTypeFilter;
+  } = {},
 ): Promise<{ items: NotificationItem[]; nextCursor: string | null; unreadCount: number }> {
   const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
   const conditions = ['n.recipient_user_id = ?'];
   if (options.unreadOnly) conditions.push('n.read_at IS NULL');
+  if (options.type === 'membership') conditions.push(`n.type IN ('invite', 'role_changed')`);
+  if (options.type === 'comments') conditions.push(`n.type = 'comment'`);
+  if (options.type === 'mentions') conditions.push(`n.type = 'mention'`);
 
   const [result, unread] = await Promise.all([
     db
@@ -320,6 +413,12 @@ export async function createMemberNotification(
     .bind(input.documentId, input.username, input.ownerId)
     .first<{ id: number; title: string }>();
   if (!target || target.id === input.actorUserId) return;
+  if (
+    input.type === 'role_changed' &&
+    !(await getNotificationPreferences(db, target.id)).memberChanges
+  ) {
+    return;
+  }
   const eventId = createPublicId();
   await insertNotification(db, {
     recipientUserId: target.id,
@@ -352,6 +451,12 @@ export async function createFolderMemberNotification(
     .bind(input.folderId, input.username)
     .first<{ id: number; name: string }>();
   if (!target || target.id === input.actorUserId) return;
+  if (
+    input.type === 'role_changed' &&
+    !(await getNotificationPreferences(db, target.id)).memberChanges
+  ) {
+    return;
+  }
   const eventId = createPublicId();
   await insertNotification(db, {
     recipientUserId: target.id,
@@ -414,9 +519,22 @@ export async function createCommentNotifications(
   }
 
   const mentionedIds = new Set(mentioned.map((user) => user.id));
+  const preferenceMap = await getNotificationPreferencesMap(db, [
+    input.ownerId,
+    ...mentioned.map((user) => user.id),
+  ]);
+  const ownerPreferences = preferenceMap.get(input.ownerId) ?? {
+    comments: true,
+    mentions: true,
+    memberChanges: true,
+  };
   const excerpt = input.bodyText.trim().slice(0, 180);
   const statements = [];
-  if (input.ownerId !== input.actorUserId && !mentionedIds.has(input.ownerId)) {
+  if (
+    input.ownerId !== input.actorUserId &&
+    (!mentionedIds.has(input.ownerId) || !ownerPreferences.mentions) &&
+    ownerPreferences.comments
+  ) {
     statements.push(
       insertNotification(db, {
         recipientUserId: input.ownerId,
@@ -431,6 +549,8 @@ export async function createCommentNotifications(
   }
   for (const user of mentioned) {
     if (user.id === input.actorUserId) continue;
+    const preferences = preferenceMap.get(user.id);
+    if (!preferences?.mentions) continue;
     statements.push(
       insertNotification(db, {
         recipientUserId: user.id,

@@ -153,6 +153,21 @@ export const documentMemberRoleBody = z.object({
   role: documentMemberRole,
 });
 
+export const notificationPreferencesBody = z.object({
+  comments: z.boolean({
+    required_error: 'comments 必须是布尔值',
+    invalid_type_error: 'comments 必须是布尔值',
+  }),
+  mentions: z.boolean({
+    required_error: 'mentions 必须是布尔值',
+    invalid_type_error: 'mentions 必须是布尔值',
+  }),
+  memberChanges: z.boolean({
+    required_error: 'memberChanges 必须是布尔值',
+    invalid_type_error: 'memberChanges 必须是布尔值',
+  }),
+});
+
 export function firstIssue(result: z.SafeParseError<unknown>): string {
   return result.error.issues[0]?.message ?? '请求参数不合法';
 }

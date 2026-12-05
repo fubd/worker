@@ -137,6 +137,13 @@ export interface UserLookupResponse {
 }
 
 export type NotificationType = 'invite' | 'role_changed' | 'comment' | 'mention';
+export type NotificationTypeFilter = 'all' | 'membership' | 'comments' | 'mentions';
+
+export interface NotificationPreferences {
+  comments: boolean;
+  mentions: boolean;
+  memberChanges: boolean;
+}
 
 export interface NotificationItem {
   id: PublicId;
