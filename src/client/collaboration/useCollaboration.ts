@@ -33,6 +33,7 @@ const USER_COLORS = [
   '#be5b20',
   '#3976a8',
 ] as const;
+const CONNECTION_TIMEOUT_MS = 12_000;
 const SYNC_TIMEOUT_MS = 6_000;
 
 function collaborationHost(): string {
@@ -110,14 +111,33 @@ export function useCollaboration(
         error: error instanceof Error ? error.message : '实时协作连接失败',
       });
     };
-    const timeout = window.setTimeout(
+    let connectionTimeout: number | null = window.setTimeout(
       () => fallback(new Error('实时协作连接超时')),
-      SYNC_TIMEOUT_MS,
+      CONNECTION_TIMEOUT_MS,
     );
+    let syncTimeout: number | null = null;
+    const clearTimeouts = () => {
+      if (connectionTimeout !== null) window.clearTimeout(connectionTimeout);
+      if (syncTimeout !== null) window.clearTimeout(syncTimeout);
+      connectionTimeout = null;
+      syncTimeout = null;
+    };
+    const handleStatus = ({ status }: { status?: string }) => {
+      if (status !== 'connected' || disposed || initialSyncSettled) return;
+      if (connectionTimeout !== null) {
+        window.clearTimeout(connectionTimeout);
+        connectionTimeout = null;
+      }
+      if (syncTimeout !== null) return;
+      syncTimeout = window.setTimeout(
+        () => fallback(new Error('实时协作同步超时')),
+        SYNC_TIMEOUT_MS,
+      );
+    };
     const handleSync = (synced: boolean) => {
       if (!synced || disposed || initialSyncSettled) return;
       initialSyncSettled = true;
-      window.clearTimeout(timeout);
+      clearTimeouts();
       setSession({ status: 'active', provider, document, user, error: null });
     };
     const handleCustomMessage = (message: string) => {
@@ -138,6 +158,7 @@ export function useCollaboration(
       }
     };
 
+    provider.on('status', handleStatus);
     provider.on('sync', handleSync);
     provider.on('custom-message', handleCustomMessage);
     provider.on('connection-close', handleConnectionClose);
@@ -146,7 +167,8 @@ export function useCollaboration(
 
     return () => {
       disposed = true;
-      window.clearTimeout(timeout);
+      clearTimeouts();
+      provider.off('status', handleStatus);
       provider.off('sync', handleSync);
       provider.off('custom-message', handleCustomMessage);
       provider.off('connection-close', handleConnectionClose);
