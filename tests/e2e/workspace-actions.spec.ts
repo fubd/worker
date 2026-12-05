@@ -70,6 +70,20 @@ test('separates frequent document actions from the more menu', async ({ page }) 
   await menu.getByRole('menuitem', { name: '导出' }).hover();
   await expect(page.getByRole('menuitem', { name: '复制 Markdown' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: '导出 HTML' })).toBeVisible();
+  const submenuAlignment = await menu
+    .locator('.ant-dropdown-menu-submenu-title')
+    .filter({ hasText: '导出' })
+    .evaluate((title) => {
+      const label = title.querySelector('.ant-dropdown-menu-title-content');
+      const arrow = title.querySelector('.ant-dropdown-menu-submenu-expand-icon');
+      if (!label || !arrow) return Number.POSITIVE_INFINITY;
+      const labelRect = label.getBoundingClientRect();
+      const arrowRect = arrow.getBoundingClientRect();
+      return Math.abs(
+        labelRect.top + labelRect.height / 2 - (arrowRect.top + arrowRect.height / 2),
+      );
+    });
+  expect(submenuAlignment).toBeLessThanOrEqual(1);
   await expect(menu.getByRole('menuitem', { name: '移入回收站' })).toBeVisible();
 });
 
