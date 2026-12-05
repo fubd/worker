@@ -92,6 +92,14 @@ export interface DocumentMentionCandidateListResponse {
 export type DocumentRole = 'owner' | 'editor' | 'commenter' | 'viewer';
 export type AssignableDocumentRole = Exclude<DocumentRole, 'owner'>;
 
+export interface CollaborationTicketResponse {
+  token: string;
+  expiresAt: string;
+  documentId: PublicId;
+  role: 'owner' | 'editor';
+  websocketPath: string;
+}
+
 export interface PublicUserProfile {
   username: string;
   name: string;

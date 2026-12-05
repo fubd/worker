@@ -63,6 +63,7 @@ export interface AttachmentRow {
 export type {
   AuthSessionResponse,
   AuthUser,
+  CollaborationTicketResponse,
   DocumentAttachment,
   DocumentAttachmentListResponse,
   DocumentComment,
