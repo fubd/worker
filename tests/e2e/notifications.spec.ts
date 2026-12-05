@@ -70,7 +70,10 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
         id: string;
         type: string;
         actor: { username: string };
-        document: { id: string; accessRole: string };
+        target: {
+          kind: string;
+          document: { id: string; accessRole: string };
+        };
       }>;
       unreadCount: number;
     };
@@ -79,9 +82,12 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
         expect.objectContaining({
           type: 'mention',
           actor: expect.objectContaining({ username: member.username }),
-          document: expect.objectContaining({
-            id: document.id,
-            accessRole: 'owner',
+          target: expect.objectContaining({
+            kind: 'document',
+            document: expect.objectContaining({
+              id: document.id,
+              accessRole: 'owner',
+            }),
           }),
         }),
       ],
@@ -137,6 +143,119 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
         .locator('.swan-comments-drawer .swan-comment-body')
         .getByText(`请 @${member.username} 确认`),
     ).toBeVisible();
+  } finally {
+    await collaborator.context.close();
+  }
+});
+
+test('creates folder member notifications and navigates to the shared folder', async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '通知分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folder = (await folderResponse.json()) as { id: string };
+
+  const collaborator = await createIsolatedPage(browser, baseURL);
+  try {
+    const member = await registerByApi(collaborator.page);
+    const invited = await page.context().request.post(`/api/folders/${folder.id}/members`, {
+      data: { username: member.username, role: 'viewer' },
+    });
+    expect(invited.status()).toBe(201);
+
+    const inviteList = (await (
+      await collaborator.page.context().request.get('/api/notifications')
+    ).json()) as {
+      items: Array<{
+        type: string;
+        payload: { role?: string; removed?: boolean };
+        target: {
+          kind: string;
+          folder: { id: string; name: string | null; accessRole: string | null };
+        };
+      }>;
+    };
+    expect(inviteList.items).toEqual([
+      expect.objectContaining({
+        type: 'invite',
+        payload: expect.objectContaining({ role: 'viewer' }),
+        target: expect.objectContaining({
+          kind: 'folder',
+          folder: expect.objectContaining({
+            id: folder.id,
+            name: '通知分组',
+            accessRole: 'viewer',
+          }),
+        }),
+      }),
+    ]);
+
+    await collaborator.page.goto('/docs?view=shared');
+    await collaborator.page.getByRole('button', { name: /通知，1 条未读/ }).click();
+    const inviteNotification = collaborator.page
+      .locator('.swan-notification-item')
+      .filter({ hasText: '邀请你仅查看分组「通知分组」' });
+    await expect(inviteNotification).toBeVisible();
+    await inviteNotification.click();
+    await expect(collaborator.page).toHaveURL(
+      new RegExp(`/docs\\?view=shared&folder=${folder.id}$`),
+    );
+
+    const changed = await page
+      .context()
+      .request.patch(`/api/folders/${folder.id}/members/${encodeURIComponent(member.username)}`, {
+        data: { role: 'editor' },
+      });
+    expect(changed.status()).toBe(200);
+
+    await collaborator.page.goto('/docs?view=shared');
+    await collaborator.page.getByRole('button', { name: /通知，1 条未读/ }).click();
+    const roleNotification = collaborator.page
+      .locator('.swan-notification-item')
+      .filter({ hasText: '将你的分组权限改为可编辑' });
+    await expect(roleNotification).toBeVisible();
+    await roleNotification.click();
+    await expect(collaborator.page).toHaveURL(
+      new RegExp(`/docs\\?view=shared&folder=${folder.id}$`),
+    );
+
+    const removed = await page
+      .context()
+      .request.delete(`/api/folders/${folder.id}/members/${encodeURIComponent(member.username)}`);
+    expect(removed.status()).toBe(200);
+
+    const removedList = (await (
+      await collaborator.page.context().request.get('/api/notifications')
+    ).json()) as {
+      items: Array<{
+        type: string;
+        payload: { removed?: boolean };
+        target: {
+          kind: string;
+          folder: { id: string; name: string | null; accessRole: string | null };
+        };
+      }>;
+    };
+    expect(removedList.items[0]).toEqual(
+      expect.objectContaining({
+        type: 'role_changed',
+        payload: expect.objectContaining({ removed: true }),
+        target: expect.objectContaining({
+          kind: 'folder',
+          folder: {
+            id: folder.id,
+            name: null,
+            accessRole: null,
+          },
+        }),
+      }),
+    );
   } finally {
     await collaborator.context.close();
   }

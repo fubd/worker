@@ -17,15 +17,30 @@ import { documentRoleLabel } from '../workspace-utils';
 const PAGE_SIZE = 20;
 
 function notificationText(item: NotificationItem): string {
+  if (item.target.kind === 'folder') {
+    const name = item.target.folder.name ? `「${item.target.folder.name}」` : '';
+    switch (item.type) {
+      case 'invite':
+        return `邀请你${documentRoleLabel(item.payload.role)}分组${name}`;
+      case 'role_changed':
+        return item.payload.removed
+          ? `将你移出了分组${name}`
+          : `将你的分组权限改为${documentRoleLabel(item.payload.role)}`;
+      case 'comment':
+      case 'mention':
+        return '更新了分组协作状态';
+    }
+  }
+  const title = item.target.document.title;
   switch (item.type) {
     case 'invite':
-      return `邀请你${documentRoleLabel(item.payload.role)}「${item.document.title}」`;
+      return `邀请你${documentRoleLabel(item.payload.role)}「${title}」`;
     case 'role_changed':
       return `将你的权限改为${documentRoleLabel(item.payload.role)}`;
     case 'comment':
-      return `评论了「${item.document.title}」`;
+      return `评论了「${title}」`;
     case 'mention':
-      return `在「${item.document.title}」的评论中提到了你`;
+      return `在「${title}」的评论中提到了你`;
   }
 }
 
@@ -142,8 +157,16 @@ export function NotificationCenter({
   };
 
   const openNotification = async (item: NotificationItem) => {
-    if (!item.document.accessRole) {
-      message.warning('你已经没有这篇文档的访问权限');
+    const accessRole =
+      item.target.kind === 'folder'
+        ? item.target.folder.accessRole
+        : item.target.document.accessRole;
+    if (!accessRole) {
+      message.warning(
+        item.target.kind === 'folder'
+          ? '你已经没有这个分组的访问权限'
+          : '你已经没有这篇文档的访问权限',
+      );
       return;
     }
     if (!item.readAt) {
@@ -162,12 +185,20 @@ export function NotificationCenter({
       }
     }
 
+    if (item.target.kind === 'folder') {
+      const query = new URLSearchParams();
+      query.set('view', 'shared');
+      query.set('folder', item.target.folder.id);
+      setOpen(false);
+      navigate(`/docs?${query.toString()}`);
+      return;
+    }
     const query = new URLSearchParams();
-    if (item.document.accessRole !== 'owner') query.set('view', 'shared');
-    if (item.commentId) query.set('comment', item.commentId);
+    if (item.target.document.accessRole !== 'owner') query.set('view', 'shared');
+    if (item.target.commentId) query.set('comment', item.target.commentId);
     const search = query.toString();
     setOpen(false);
-    navigate(`/docs/${item.document.id}${search ? `?${search}` : ''}`);
+    navigate(`/docs/${item.target.document.id}${search ? `?${search}` : ''}`);
   };
 
   const readAll = async () => {

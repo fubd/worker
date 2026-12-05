@@ -142,15 +142,28 @@ export interface NotificationItem {
   id: PublicId;
   type: NotificationType;
   actor: PublicUserProfile;
-  document: {
-    id: PublicId;
-    title: string;
-    accessRole: DocumentRole | null;
-  };
-  commentId: PublicId | null;
+  target:
+    | {
+        kind: 'document';
+        document: {
+          id: PublicId;
+          title: string;
+          accessRole: DocumentRole | null;
+        };
+        commentId: PublicId | null;
+      }
+    | {
+        kind: 'folder';
+        folder: {
+          id: PublicId;
+          name: string | null;
+          accessRole: DocumentRole | null;
+        };
+      };
   payload: {
     role?: AssignableDocumentRole;
     excerpt?: string;
+    removed?: boolean;
   };
   readAt: string | null;
   createdAt: string;
