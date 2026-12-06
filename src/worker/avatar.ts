@@ -1,3 +1,9 @@
+import {
+  AVATAR_VARIANT_SIZES,
+  DEFAULT_AVATAR_VARIANT_SIZE,
+  type AvatarVariantSize,
+} from '../shared/avatar';
+
 export const MAX_AVATAR_FILE_SIZE = 512 * 1024;
 
 export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
@@ -16,4 +22,18 @@ export function detectAvatarContentType(bytes: Uint8Array): AvatarContentType | 
     return 'image/webp';
   }
   return null;
+}
+
+export function avatarObjectKey(avatarId: string, size: AvatarVariantSize): string {
+  const canonicalKey = `avatars/${avatarId}`;
+  return size === DEFAULT_AVATAR_VARIANT_SIZE ? canonicalKey : `${canonicalKey}.${size}`;
+}
+
+export function avatarObjectKeys(avatarId: string): string[] {
+  return AVATAR_VARIANT_SIZES.map((size) => avatarObjectKey(avatarId, size));
+}
+
+export function avatarObjectKeysFromCanonicalKey(objectKey: string): string[] {
+  const match = /^avatars\/([A-Za-z0-9]{24})$/.exec(objectKey);
+  return match?.[1] ? avatarObjectKeys(match[1]) : [objectKey];
 }

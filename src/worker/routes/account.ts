@@ -2,13 +2,38 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
 import { requireAuth } from '../auth/session';
-import { detectAvatarContentType, MAX_AVATAR_FILE_SIZE } from '../avatar';
+import {
+  avatarObjectKey,
+  avatarObjectKeys,
+  avatarObjectKeysFromCanonicalKey,
+  detectAvatarContentType,
+  MAX_AVATAR_FILE_SIZE,
+} from '../avatar';
 import { getAccountUsage } from '../db/account';
 import { resetUserCustomAvatar, updateUserCustomAvatar, updateUserDisplayName } from '../db/auth';
 import { createPublicId } from '../db/public-ids';
 import { apiWriteRateLimit, avatarUploadRateLimit } from '../rate-limit';
-import type { AppEnv } from '../types';
+import type { AppEnv, Env } from '../types';
 import { accountProfileBody, firstIssue } from '../validation';
+import { AVATAR_VARIANT_SIZES, type AvatarVariantSize } from '../../shared/avatar';
+
+interface PreparedAvatarVariant {
+  size: AvatarVariantSize;
+  bytes: Uint8Array;
+  contentType: string;
+  objectKey: string;
+}
+
+type PreparedAvatarVariantResult =
+  | { ok: true; variant: PreparedAvatarVariant }
+  | { ok: false; status: 400 | 413 | 415; error: string };
+
+async function deleteAvatarObjects(
+  bucket: Env['ATTACHMENTS'],
+  canonicalObjectKey: string,
+): Promise<void> {
+  await bucket.delete(avatarObjectKeysFromCanonicalKey(canonicalObjectKey));
+}
 
 export const accountRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
@@ -20,26 +45,69 @@ export const accountRoutes = new Hono<AppEnv>()
   })
   .post('/avatar', avatarUploadRateLimit, async (c) => {
     const form = await c.req.raw.formData().catch(() => null);
-    const file = form?.get('file');
-    if (!(file instanceof File)) return c.json({ error: '请选择头像图片' }, 400);
-    if (file.size === 0) return c.json({ error: '头像图片不能为空' }, 400);
-    if (file.size > MAX_AVATAR_FILE_SIZE) {
-      return c.json({ error: '头像图片不能超过 512 KB' }, 413);
-    }
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const contentType = detectAvatarContentType(bytes);
-    if (!contentType) return c.json({ error: '头像仅支持 JPG、PNG 或 WebP' }, 415);
-
     const avatarId = createPublicId();
-    const objectKey = `avatars/${avatarId}`;
-    await c.env.ATTACHMENTS.put(objectKey, bytes, {
-      httpMetadata: { contentType },
-      customMetadata: {
-        userId: String(c.get('user').id),
-        avatarId,
-      },
-    });
+    const variants = await Promise.all(
+      AVATAR_VARIANT_SIZES.map(async (size): Promise<PreparedAvatarVariantResult | null> => {
+        const file = form?.get(`avatar-${size}`) ?? (size === 256 ? form?.get('file') : null);
+        if (!(file instanceof File)) return null;
+        if (file.size === 0) {
+          return { ok: false, status: 400, error: `头像 ${size}px 变体不能为空` };
+        }
+        if (file.size > MAX_AVATAR_FILE_SIZE) {
+          return { ok: false, status: 413, error: '头像图片不能超过 512 KB' };
+        }
+
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const contentType = detectAvatarContentType(bytes);
+        if (!contentType) {
+          return { ok: false, status: 415, error: '头像仅支持 JPG、PNG 或 WebP' };
+        }
+        return {
+          ok: true,
+          variant: {
+            size,
+            bytes,
+            contentType,
+            objectKey: avatarObjectKey(avatarId, size),
+          },
+        };
+      }),
+    );
+    const invalidVariant = variants.find(
+      (variant): variant is Extract<PreparedAvatarVariantResult, { ok: false }> =>
+        variant !== null && !variant.ok,
+    );
+    if (invalidVariant) {
+      return c.json({ error: invalidVariant.error }, invalidVariant.status);
+    }
+    const prepared = variants
+      .filter(
+        (variant): variant is Extract<PreparedAvatarVariantResult, { ok: true }> =>
+          variant !== null && variant.ok,
+      )
+      .map((result) => result.variant);
+    const canonicalVariant = prepared.find((variant) => variant.size === 256);
+    if (!canonicalVariant) return c.json({ error: '请选择头像图片' }, 400);
+
+    const uploadResults = await Promise.allSettled(
+      prepared.map((variant) =>
+        c.env.ATTACHMENTS.put(variant.objectKey, variant.bytes, {
+          httpMetadata: { contentType: variant.contentType },
+          customMetadata: {
+            userId: String(c.get('user').id),
+            avatarId,
+            variantSize: String(variant.size),
+          },
+        }),
+      ),
+    );
+    const failedUpload = uploadResults.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    if (failedUpload) {
+      await c.env.ATTACHMENTS.delete(avatarObjectKeys(avatarId)).catch(() => undefined);
+      throw failedUpload.reason;
+    }
 
     let result;
     try {
@@ -50,26 +118,28 @@ export const accountRoutes = new Hono<AppEnv>()
           c.get('db'),
           c.get('user').id,
           `/api/avatars/${avatarId}`,
-          objectKey,
+          canonicalVariant.objectKey,
         ),
       );
     } catch (error) {
-      await c.env.ATTACHMENTS.delete(objectKey).catch(() => undefined);
+      await c.env.ATTACHMENTS.delete(avatarObjectKeys(avatarId)).catch(() => undefined);
       throw error;
     }
 
     if (!result) {
-      await c.env.ATTACHMENTS.delete(objectKey).catch(() => undefined);
+      await c.env.ATTACHMENTS.delete(avatarObjectKeys(avatarId)).catch(() => undefined);
       return c.json({ error: '账号不存在' }, 404);
     }
 
-    if (result.previousObjectKey && result.previousObjectKey !== objectKey) {
-      await c.env.ATTACHMENTS.delete(result.previousObjectKey).catch((error: unknown) => {
-        console.error(
-          `[account] failed to delete previous avatar ${result.previousObjectKey}`,
-          error,
-        );
-      });
+    if (result.previousObjectKey && result.previousObjectKey !== canonicalVariant.objectKey) {
+      await deleteAvatarObjects(c.env.ATTACHMENTS, result.previousObjectKey).catch(
+        (error: unknown) => {
+          console.error(
+            `[account] failed to delete previous avatar ${result.previousObjectKey}`,
+            error,
+          );
+        },
+      );
     }
     return c.json({ user: result.user });
   })
@@ -78,12 +148,14 @@ export const accountRoutes = new Hono<AppEnv>()
     if (!result) return c.json({ error: '账号不存在' }, 404);
 
     if (result.previousObjectKey) {
-      await c.env.ATTACHMENTS.delete(result.previousObjectKey).catch((error: unknown) => {
-        console.error(
-          `[account] failed to delete previous avatar ${result.previousObjectKey}`,
-          error,
-        );
-      });
+      await deleteAvatarObjects(c.env.ATTACHMENTS, result.previousObjectKey).catch(
+        (error: unknown) => {
+          console.error(
+            `[account] failed to delete previous avatar ${result.previousObjectKey}`,
+            error,
+          );
+        },
+      );
     }
     return c.json({ user: result.user });
   })

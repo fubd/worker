@@ -5,53 +5,7 @@ import Cropper, { type Area } from 'react-easy-crop';
 
 import type { AuthUser } from '@/shared/types';
 import { api } from '../api/client';
-
-const OUTPUT_SIZE = 256;
-const MAX_OUTPUT_SIZE = 512 * 1024;
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('无法读取这张图片'));
-    image.src = src;
-  });
-}
-
-function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('头像暂时无法处理，请换一张图片再试'));
-      },
-      type,
-      quality,
-    );
-  });
-}
-
-async function createAvatarFile(imageSrc: string, crop: Area): Promise<File> {
-  const image = await loadImage(imageSrc);
-  const canvas = document.createElement('canvas');
-  canvas.width = OUTPUT_SIZE;
-  canvas.height = OUTPUT_SIZE;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('这张图片暂时无法处理，请换一张再试');
-
-  context.imageSmoothingEnabled = true;
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
-
-  let blob = await canvasToBlob(canvas, 'image/webp', 0.84);
-  let extension = 'webp';
-  if (blob.type !== 'image/webp') {
-    blob = await canvasToBlob(canvas, 'image/jpeg', 0.86);
-    extension = 'jpg';
-  }
-  if (blob.size > MAX_OUTPUT_SIZE) throw new Error('头像文件仍然过大，请换一张图片再试');
-  return new File([blob], `avatar.${extension}`, { type: blob.type });
-}
+import { createAvatarVariantFiles } from '../image-variants';
 
 export default function AvatarSettingsModal({
   file,
@@ -80,8 +34,8 @@ export default function AvatarSettingsModal({
     setSaving(true);
     setError(null);
     try {
-      const avatarFile = await createAvatarFile(imageSrc, croppedArea);
-      const response = await api.uploadAccountAvatar(avatarFile);
+      const avatarVariants = await createAvatarVariantFiles(imageSrc, croppedArea);
+      const response = await api.uploadAccountAvatar(avatarVariants);
       onUpdated(response.user);
       message.success('头像已更新');
     } catch (uploadError) {

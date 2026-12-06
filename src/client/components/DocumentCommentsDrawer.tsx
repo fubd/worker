@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Avatar, Button, Drawer, Dropdown, Input, type MenuProps } from 'antd';
+import { App, Button, Drawer, Dropdown, Input, type MenuProps } from 'antd';
 import {
   Check,
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
 import type { PublicId } from '@/shared/ids';
 import type { DocumentComment, PublicUserProfile } from '@/shared/types';
 import { api } from '../api/client';
+import { UserAvatar } from './UserAvatar';
 
 const { TextArea } = Input;
 const PAGE_SIZE = 30;
@@ -209,9 +210,7 @@ export default function DocumentCommentsDrawer({
             key: user.username,
             label: (
               <span className="swan-comment-mention-option">
-                <Avatar src={user.avatarUrl || undefined} size={22}>
-                  {user.name.slice(0, 1)}
-                </Avatar>
+                <UserAvatar user={user} size={22} />
                 <span>
                   <strong>{user.name}</strong>
                   <small>@{user.username}</small>
@@ -274,9 +273,7 @@ export default function DocumentCommentsDrawer({
                     .join(' ')}
                   key={comment.id}
                 >
-                  <Avatar src={comment.author.avatarUrl || undefined} size={32}>
-                    {comment.author.name.slice(0, 1)}
-                  </Avatar>
+                  <UserAvatar user={comment.author} size={32} />
                   <div className="swan-comment-main">
                     <header className="swan-comment-head">
                       <div>

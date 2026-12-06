@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Avatar, Button, Input, Modal, Select } from 'antd';
+import { App, Button, Input, Modal, Select } from 'antd';
 import { Search, Trash2, UserPlus, UsersRound } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
@@ -10,6 +10,7 @@ import type {
   PublicUserProfile,
 } from '@/shared/types';
 import { api } from '../api/client';
+import { UserAvatar } from './UserAvatar';
 
 const ROLE_OPTIONS: Array<{ value: AssignableDocumentRole; label: string }> = [
   { value: 'editor', label: '可编辑' },
@@ -205,9 +206,7 @@ export default function DocumentMembersModal({
           </div>
           {lookup && (
             <div className="swan-members-lookup">
-              <Avatar src={lookup.avatarUrl || undefined} size={28}>
-                {lookup.name.slice(0, 1)}
-              </Avatar>
+              <UserAvatar user={lookup} size={28} />
               <span>
                 <strong>{lookup.name}</strong>
                 <small>@{lookup.username}</small>
@@ -224,9 +223,7 @@ export default function DocumentMembersModal({
               const owner = member.role === 'owner';
               return (
                 <div className="swan-member-row" key={member.user.username}>
-                  <Avatar src={member.user.avatarUrl || undefined} size={34}>
-                    {member.user.name.slice(0, 1)}
-                  </Avatar>
+                  <UserAvatar user={member.user} size={34} />
                   <span className="swan-member-copy">
                     <strong>{member.user.name}</strong>
                     <small>@{member.user.username}</small>

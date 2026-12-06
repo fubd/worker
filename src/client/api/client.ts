@@ -185,9 +185,11 @@ export const api = {
   updateAccountProfile: (input: AccountProfileUpdateInput) =>
     unwrap<AccountProfileUpdateResponse>(rpc.api.account.$patch({ json: input })),
 
-  uploadAccountAvatar: (file: File) => {
+  uploadAccountAvatar: (variants: readonly { size: number; file: File }[]) => {
     const body = new FormData();
-    body.set('file', file);
+    for (const variant of variants) {
+      body.set(`avatar-${variant.size}`, variant.file);
+    }
     return requestMultipart<AccountAvatarUpdateResponse>('/account/avatar', body);
   },
 

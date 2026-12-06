@@ -121,6 +121,13 @@ test('uploads, persists, and resets a custom avatar', async ({ page }) => {
 
   const avatarImage = page.locator('.swan-account-avatar img');
   await expect(avatarImage).toHaveAttribute('src', /\/api\/avatars\/[A-Za-z0-9]{24}$/);
+  await expect(avatarImage).toHaveAttribute(
+    'srcset',
+    /size=32 32w[\s\S]*size=64 64w[\s\S]*size=128 128w[\s\S]*size=256 256w/,
+  );
+  await expect
+    .poll(() => avatarImage.evaluate((image) => (image as HTMLImageElement).currentSrc))
+    .toContain('?size=');
   const avatarUrl = await avatarImage.getAttribute('src');
   await page.reload();
   await expect(page.locator('.swan-account-avatar img')).toHaveAttribute('src', avatarUrl ?? '');
@@ -149,12 +156,15 @@ test('shows the avatar initial until the image finishes loading', async ({ page 
   });
   expect(uploaded.status()).toBe(200);
   const avatarUrl = ((await uploaded.json()) as { user: { avatarUrl: string } }).user.avatarUrl;
+  const legacyVariantResponse = await page.context().request.get(`${avatarUrl}?size=32`);
+  expect(legacyVariantResponse.status()).toBe(200);
+  expect(legacyVariantResponse.headers()['content-type']).toBe('image/png');
 
   let releaseAvatar = () => {};
   const avatarGate = new Promise<void>((resolve) => {
     releaseAvatar = resolve;
   });
-  await page.route(`**${avatarUrl}`, async (route) => {
+  await page.route(`**${avatarUrl}*`, async (route) => {
     await avatarGate;
     await route.continue();
   });
