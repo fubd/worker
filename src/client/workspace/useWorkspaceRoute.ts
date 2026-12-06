@@ -38,6 +38,7 @@ export function useWorkspaceRoute() {
     navigate,
   };
   workspaceRuntime.userId = user?.id ?? null;
+  workspaceRuntime.currentUser = user ?? loaderData?.user ?? null;
   workspaceRuntime.feedback = feedback;
   workspaceRuntime.markUnauthenticated = markUnauthenticated;
 

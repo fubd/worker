@@ -7,7 +7,7 @@
   {
     "name": "docs page",
     "path": "dist/static/js/async/docs-page.*.mjs",
-    "limit": "32 kB"
+    "limit": "33 kB"
   },
   {
     "name": "other async chunks",

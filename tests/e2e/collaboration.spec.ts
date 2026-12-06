@@ -2,6 +2,222 @@ import { expect, test } from '@playwright/test';
 
 import { createIsolatedPage, isolateClient, registerByApi } from './workspace-helpers';
 
+function documentContent(text: string) {
+  return {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  };
+}
+
+test('shows REST content and preserves scroll while collaboration connects', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const initial = await page.context().request.post('/api/documents', {
+    data: { title: '已有文档', folderId: null },
+  });
+  expect(initial.status()).toBe(201);
+
+  const created = await page.context().request.post('/api/documents', {
+    data: { title: '协作连接前的预览', folderId: null },
+  });
+  expect(created.status()).toBe(201);
+  const document = (await created.json()) as { id: string; version: number };
+  const paragraphs = Array.from({ length: 80 }, (_, index) => `第 ${index + 1} 段预览内容`);
+  const contentText = paragraphs.join('\n');
+  const content = {
+    type: 'doc',
+    content: paragraphs.map((text) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text }],
+    })),
+  };
+  const updated = await page.context().request.patch(`/api/documents/${document.id}`, {
+    data: {
+      version: document.version,
+      title: '协作连接前的预览',
+      content,
+      contentHtml: paragraphs.map((text) => `<p>${text}</p>`).join(''),
+      contentText,
+    },
+  });
+  expect(updated.status()).toBe(200);
+
+  await page.goto('/docs');
+  await expect(page.getByRole('heading', { name: '已有文档' })).toBeVisible();
+
+  let releaseTicket: (() => void) | undefined;
+  const ticketHeld = new Promise<void>((resolve) => {
+    releaseTicket = resolve;
+  });
+  let ticketStarted: (() => void) | undefined;
+  const ticketRequested = new Promise<void>((resolve) => {
+    ticketStarted = resolve;
+  });
+  await page.route(`**/api/documents/${document.id}/collaboration-ticket`, async (route) => {
+    ticketStarted?.();
+    await ticketHeld;
+    await route.continue();
+  });
+
+  await page
+    .locator('.swan-sidebar-doc-item')
+    .filter({ hasText: '协作连接前的预览' })
+    .locator('.swan-sidebar-doc')
+    .click();
+  await ticketRequested;
+
+  await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
+  await expect(page.getByText('第 1 段预览内容', { exact: true })).toBeVisible();
+  await expect(page.getByText('正在开启实时协作', { exact: true })).toBeVisible();
+  await expect(page.locator('.swan-editor-canvas')).toHaveAttribute(
+    'data-collaboration-state',
+    'connecting',
+  );
+  const editor = page.getByRole('textbox', { name: '文档正文' });
+  await expect(editor).toHaveAttribute('aria-readonly', 'true');
+  const editButton = page.getByRole('button', { name: '编辑', exact: true });
+  await expect(editButton).toBeDisabled();
+
+  const canvas = page.locator('.swan-editor-canvas');
+  const scrollTop = await canvas.evaluate((element) => {
+    element.scrollTop = 600;
+    return element.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(300);
+  await page.waitForTimeout(50);
+
+  releaseTicket?.();
+  await expect(editButton).toBeEnabled();
+  await expect(canvas).toHaveAttribute('data-collaboration-state', 'active');
+  await expect
+    .poll(() =>
+      canvas.evaluate(
+        (element, expectedScrollTop) => Math.abs(element.scrollTop - expectedScrollTop),
+        scrollTop,
+      ),
+    )
+    .toBeLessThanOrEqual(2);
+
+  await editButton.click();
+  await expect(page.getByRole('button', { name: '完成', exact: true })).toBeVisible();
+  await expect(editor).toHaveAttribute('aria-readonly', 'false');
+  await expect(editor).toContainText('第 1 段预览内容');
+
+  const timing = await page.evaluate((documentId) => {
+    const entries = performance
+      .getEntriesByType('mark')
+      .filter(
+        (entry) =>
+          (entry as PerformanceMark).detail &&
+          (entry as PerformanceMark).detail.documentId === documentId,
+      );
+    return {
+      prepare: entries.find((entry) => entry.name === 'swan:collaboration.prepare.start')
+        ?.startTime,
+      documentApi: entries.find((entry) => entry.name === 'swan:workspace.document-api.end')
+        ?.startTime,
+      preview: entries.find((entry) => entry.name === 'swan:editor.preview-ready')?.startTime,
+      collaborative: entries.find((entry) => entry.name === 'swan:editor.collaborative-ready')
+        ?.startTime,
+    };
+  }, document.id);
+  expect(typeof timing.prepare).toBe('number');
+  expect(typeof timing.documentApi).toBe('number');
+  expect(typeof timing.preview).toBe('number');
+  expect(typeof timing.collaborative).toBe('number');
+  expect(timing.prepare!).toBeLessThan(timing.documentApi!);
+  expect(timing.preview!).toBeLessThan(timing.collaborative!);
+});
+
+test('keeps the newest document selected when an older request finishes late', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const initial = await page.context().request.post('/api/documents', {
+    data: { title: '初始文档', folderId: null },
+  });
+  expect(initial.status()).toBe(201);
+  const first = await page.context().request.post('/api/documents', {
+    data: { title: '迟到的文档', folderId: null },
+  });
+  expect(first.status()).toBe(201);
+  const firstDocument = (await first.json()) as {
+    id: string;
+    version: number;
+    title: string;
+  };
+  const firstContent = '这篇旧文档的响应不应覆盖当前页面。';
+  const firstUpdate = await page.context().request.patch(`/api/documents/${firstDocument.id}`, {
+    data: {
+      version: firstDocument.version,
+      title: firstDocument.title,
+      content: documentContent(firstContent),
+      contentHtml: `<p>${firstContent}</p>`,
+      contentText: firstContent,
+    },
+  });
+  expect(firstUpdate.status()).toBe(200);
+  const firstRecord = (await firstUpdate.json()) as Record<string, unknown>;
+
+  const second = await page.context().request.post('/api/documents', {
+    data: { title: '最新文档', folderId: null },
+  });
+  expect(second.status()).toBe(201);
+  const secondDocument = (await second.json()) as { id: string };
+
+  await page.goto('/docs');
+  await expect(page.getByRole('heading', { name: '初始文档' })).toBeVisible();
+
+  let releaseFirst: (() => void) | undefined;
+  const firstHeld = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let markFirstStarted: (() => void) | undefined;
+  const firstStarted = new Promise<void>((resolve) => {
+    markFirstStarted = resolve;
+  });
+  await page.route(`**/api/documents/${firstDocument.id}`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    markFirstStarted?.();
+    await firstHeld;
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(firstRecord),
+      });
+    } catch {
+      // 浏览器已经取消旧请求时，迟到的响应会被丢弃。
+    }
+  });
+
+  await page
+    .locator('.swan-sidebar-doc-item')
+    .filter({ hasText: '迟到的文档' })
+    .locator('.swan-sidebar-doc')
+    .click();
+  await firstStarted;
+  await page
+    .locator('.swan-sidebar-doc-item')
+    .filter({ hasText: '最新文档' })
+    .locator('.swan-sidebar-doc')
+    .click();
+
+  await expect(page).toHaveURL(new RegExp(`/docs/${secondDocument.id}$`));
+  await expect(page.getByRole('heading', { name: '最新文档', exact: true })).toBeVisible();
+  releaseFirst?.();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(new RegExp(`/docs/${secondDocument.id}$`));
+  await expect(page.getByRole('heading', { name: '最新文档', exact: true })).toBeVisible();
+  await expect(
+    page.locator('.swan-editor-page').getByText(firstContent, { exact: true }),
+  ).toHaveCount(0);
+});
+
 test('two editors receive live document updates and presence', async ({
   browser,
   baseURL,

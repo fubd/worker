@@ -5,9 +5,11 @@ import { EMPTY_CONTENT, EDITOR_MODE_STORAGE_KEY } from './context';
 import { docsRoute, isUnauthorized, errorMessage } from '../document-utils';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
+import { markPerformance } from '../../performance';
+import { canEditDocument } from '../../workspace-utils';
 import { isPublicId } from '@/shared/ids';
 
-import type { DocumentRecord } from '@/shared/types';
+import type { AuthUser, DocumentRecord, DocumentSummary } from '@/shared/types';
 import type { WorkspaceState } from './types';
 
 export function createDocumentsSlice(
@@ -33,6 +35,46 @@ export function createDocumentsSlice(
     patchDocumentSummaries,
     loadDocumentChildren,
   } = ctx.helpers;
+  let collaborationIntent = 0;
+
+  const documentSummary = (id: string): DocumentSummary | null => {
+    const state = get();
+    if (state.activeDocument?.id === id) return state.activeDocument;
+    if (state.hydratedDocument?.id === id) return state.hydratedDocument.data;
+    const listed = state.documents.find((document) => document.id === id);
+    if (listed) return listed;
+    for (const items of Object.values(state.documentChildren)) {
+      const child = items.find((document) => document.id === id);
+      if (child) return child;
+    }
+    return null;
+  };
+
+  const prepareDocumentCollaboration = (id: string, accessRole: DocumentSummary['accessRole']) => {
+    const intent = ++collaborationIntent;
+    const enabled = canEditDocument(accessRole);
+    const currentUser: AuthUser | null = runtime.currentUser;
+    void import('../../collaboration/session')
+      .then(({ prepareCollaborationSession }) => {
+        if (intent === collaborationIntent) {
+          prepareCollaborationSession(id, enabled, currentUser);
+        }
+      })
+      .catch(() => {
+        // 协作模块加载失败时保留 REST 文档，不影响阅读和普通保存。
+      });
+  };
+
+  const cancelDocumentCollaboration = (id?: string) => {
+    const intent = ++collaborationIntent;
+    void import('../../collaboration/session')
+      .then(({ cancelCollaborationSession }) => {
+        if (intent === collaborationIntent) cancelCollaborationSession(id);
+      })
+      .catch(() => {
+        // 页面已经离开，协作模块是否加载完成都不应阻塞其他流程。
+      });
+  };
 
   return {
     applyLoaderData: (data) => {
@@ -60,6 +102,7 @@ export function createDocumentsSlice(
 
     leaveActiveDocument: (clearModes) => {
       clearSaveTimer();
+      cancelDocumentCollaboration();
       if (clearModes && typeof window !== 'undefined') {
         window.sessionStorage.removeItem(EDITOR_MODE_STORAGE_KEY);
       }
@@ -76,6 +119,8 @@ export function createDocumentsSlice(
         savedRevision: 0,
         saveState: 'idle',
         pendingContent: null,
+        collaborationStatus: null,
+        collaborationStatusDocumentId: null,
       }));
       const editor = get().editor;
       if (editor && !editor.storage?.collaboration) {
@@ -92,6 +137,7 @@ export function createDocumentsSlice(
         return;
       }
       if (state.activeId !== document.id) return;
+      prepareDocumentCollaboration(document.id, document.accessRole);
       const unsaved = state.activeDocument?.id === document.id && hasUnsavedChanges(state);
       if (unsaved && requestId !== undefined) return;
       if (
@@ -122,6 +168,8 @@ export function createDocumentsSlice(
     },
 
     loadActiveDocument: async (id) => {
+      markPerformance('workspace.document-select.start', id);
+      prepareDocumentCollaboration(id, documentSummary(id)?.accessRole);
       const identity = listIdentity();
       const requestId = get().requestId;
       const running = runtime.loader;
@@ -138,12 +186,14 @@ export function createDocumentsSlice(
           if (controller.signal.aborted || get().activeId !== id || requestId !== get().requestId) {
             return null;
           }
+          markPerformance('workspace.document-api.end', id);
           get().applyDocument(document, requestId);
           if (runtime.route.view !== 'recent') invalidateDocsRouteCache('recent');
           return document;
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return null;
+          if (get().activeId === id) cancelDocumentCollaboration(id);
           throw error;
         })
         .finally(() => {
@@ -158,6 +208,7 @@ export function createDocumentsSlice(
 
     selectDocument: async (id) => {
       if (get().activeId === id) return;
+      markPerformance('workspace.document-select.start', id);
       if (get().saveState === 'conflict') {
         feedback().message.error('请先重新加载最新内容，再继续操作');
         return;
@@ -191,6 +242,7 @@ export function createDocumentsSlice(
           return;
         }
         if (get().requestId === requestId) {
+          cancelDocumentCollaboration(id);
           set({ activeId: null, activeDocument: null, editorLoading: false });
           feedback().message.error(errorMessage(error, '文档加载失败'));
         }

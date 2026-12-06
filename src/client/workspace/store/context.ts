@@ -48,6 +48,8 @@ export function initialData(
     loadingDocumentId: null,
     editor: null,
     editorLoading: false,
+    collaborationStatus: null,
+    collaborationStatusDocumentId: null,
 
     documents: initial?.documents ?? [],
     documentChildren: initial?.documentChildren ?? {},

@@ -6,6 +6,7 @@ import type { DocsRouteData } from '../../docs-loader';
 import type { DocumentView, FolderScope, SaveState } from '../../workspace-utils';
 import type { PublicId } from '@/shared/ids';
 import type {
+  AuthUser,
   DocumentImportInput,
   DocumentRecord,
   DocumentSummary,
@@ -34,6 +35,7 @@ export interface WorkspaceRoute {
 export interface WorkspaceRuntime {
   route: WorkspaceRoute;
   userId: number | null;
+  currentUser: AuthUser | null;
   feedback: Feedback | null;
   markUnauthenticated: () => void;
   editorRuntimeId: symbol | null;
@@ -63,6 +65,8 @@ export interface WorkspaceData {
   loadingDocumentId: PublicId | null;
   editor: Editor | null;
   editorLoading: boolean;
+  collaborationStatus: 'connecting' | 'active' | 'fallback' | 'disabled' | null;
+  collaborationStatusDocumentId: PublicId | null;
 
   documents: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;

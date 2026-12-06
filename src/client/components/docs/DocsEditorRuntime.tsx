@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Dropdown } from 'antd';
 import {
   Bold,
@@ -31,8 +31,10 @@ import StarterKit from '@tiptap/starter-kit';
 
 import type { AuthUser, DocumentRecord } from '@/shared/types';
 import { useCollaboration, type CollaborationSession } from '../../collaboration/useCollaboration';
+import { markPerformance } from '../../performance';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { canEditDocument } from '../../workspace-utils';
+import { useWorkspaceStore } from '../../workspace/store';
 import { DocumentLoading } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
 import { DocumentTitleInput } from './DocsEditor';
@@ -78,10 +80,20 @@ export default function DocsEditorRuntime({
     canEditDocument(activeDocument.accessRole),
     currentUser,
   );
+  const patch = useWorkspaceStore((state) => state.patch);
 
-  if (collaboration.status === 'connecting') {
-    return <DocumentLoading label="正在加载文档" />;
-  }
+  useEffect(() => {
+    patch({
+      collaborationStatus: collaboration.status,
+      collaborationStatusDocumentId: activeDocument.id,
+    });
+    return () => {
+      const state = useWorkspaceStore.getState();
+      if (state.collaborationStatusDocumentId === activeDocument.id) {
+        state.patch({ collaborationStatus: null, collaborationStatusDocumentId: null });
+      }
+    };
+  }, [activeDocument.id, collaboration.status, patch]);
 
   return (
     <DocsEditorSurface
@@ -121,10 +133,105 @@ function DocsEditorSurface({
   onTitleChange,
   onUpdate,
 }: DocsEditorSurfaceProps) {
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const scrollTopRef = useRef(0);
+  const restoreScrollRef = useRef(false);
+  const lifecycle =
+    collaboration.status === 'connecting'
+      ? 'preview'
+      : collaboration.status === 'active'
+        ? 'collaborative'
+        : 'standard';
+  const previousLifecycleRef = useRef(lifecycle);
+  const effectiveDocumentMode = lifecycle === 'preview' ? 'read' : documentMode;
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (previousLifecycleRef.current !== lifecycle) {
+      restoreScrollRef.current = true;
+    }
+    previousLifecycleRef.current = lifecycle;
+  }, [lifecycle]);
+
+  useEffect(() => {
+    if (!restoreScrollRef.current) return;
+    let innerFrame = 0;
+    const outerFrame = window.requestAnimationFrame(() => {
+      innerFrame = window.requestAnimationFrame(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        canvas.scrollTop = scrollTopRef.current;
+        restoreScrollRef.current = false;
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outerFrame);
+      window.cancelAnimationFrame(innerFrame);
+    };
+  }, [lifecycle]);
+
+  return (
+    <div
+      ref={canvasRef}
+      className={
+        documentPending || reloadingActiveDocument
+          ? 'swan-editor-canvas is-document-switching'
+          : 'swan-editor-canvas'
+      }
+      data-collaboration-state={collaboration.status}
+      aria-busy={documentPending || reloadingActiveDocument || undefined}
+      onScroll={(event) => {
+        scrollTopRef.current = event.currentTarget.scrollTop;
+      }}
+    >
+      <EditorStage
+        key={lifecycle}
+        activeDocument={activeDocument}
+        activeFolderName={activeFolderName}
+        autoFocusTitle={autoFocusTitle}
+        collaboration={collaboration}
+        content={content}
+        documentMode={effectiveDocumentMode}
+        editorTitle={editorTitle}
+        lifecycle={lifecycle}
+        onEditorReady={onEditorReady}
+        onOpenAttachments={onOpenAttachments}
+        onTitleChange={onTitleChange}
+        onUpdate={onUpdate}
+      />
+    </div>
+  );
+}
+
+type EditorLifecycle = 'preview' | 'collaborative' | 'standard';
+
+type EditorStageProps = Omit<
+  DocsEditorSurfaceProps,
+  'documentPending' | 'reloadingActiveDocument'
+> & {
+  lifecycle: EditorLifecycle;
+};
+
+function EditorStage({
+  activeDocument,
+  activeFolderName,
+  autoFocusTitle,
+  collaboration,
+  content,
+  documentMode,
+  editorTitle,
+  lifecycle,
+  onEditorReady,
+  onOpenAttachments,
+  onTitleChange,
+  onUpdate,
+}: EditorStageProps) {
   const runtimeIdRef = useRef(Symbol('docs-editor-runtime'));
   const onEditorReadyRef = useRef(onEditorReady);
   const onUpdateRef = useRef(onUpdate);
   const collaborative = collaboration.status === 'active';
+  const preview = lifecycle === 'preview';
 
   useEffect(() => {
     onEditorReadyRef.current = onEditorReady;
@@ -172,10 +279,18 @@ function DocsEditorSurface({
       },
     },
     onUpdate: ({ transaction }) => {
-      if (collaborative) return;
+      if (collaborative || preview) return;
       onUpdateRef.current();
     },
   });
+
+  useLayoutEffect(() => {
+    if (!editor) return;
+    markPerformance(
+      preview ? 'editor.preview-ready' : 'editor.collaborative-ready',
+      activeDocument.id,
+    );
+  }, [activeDocument.id, editor, preview]);
 
   useEffect(() => {
     if (!editor) return;
@@ -186,63 +301,54 @@ function DocsEditorSurface({
   if (!editor) return <DocumentLoading label="正在准备编辑器" />;
 
   return (
-    <div
-      className={
-        documentPending || reloadingActiveDocument
-          ? 'swan-editor-canvas is-document-switching'
-          : 'swan-editor-canvas'
-      }
-      aria-busy={documentPending || reloadingActiveDocument || undefined}
-    >
-      <div className="swan-editor-stage">
-        <aside className="swan-editor-margin">
-          <span>DOCUMENT</span>
-          <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
-          <span>第 {activeDocument.version} 版</span>
+    <div className="swan-editor-stage">
+      <aside className="swan-editor-margin">
+        <span>DOCUMENT</span>
+        <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
+        <span>第 {activeDocument.version} 版</span>
+        <span>
+          <EditorCharacterCount editor={editor} /> 字
+        </span>
+      </aside>
+
+      <article className={`swan-editor-page is-${documentMode}-mode`}>
+        <span className="swan-editor-kicker">私人笔记 · 写作</span>
+        <DocumentTitleInput
+          value={editorTitle}
+          mode={documentMode}
+          autoFocus={autoFocusTitle}
+          onChange={onTitleChange}
+        />
+        <div className="swan-editor-submeta">
+          <span>{documentMode === 'edit' ? '更改会自动保存' : '最近更新'}</span>
+          <span>
+            {documentMode === 'edit' ? '最近保存 ' : ''}
+            {formatUpdatedAt(activeDocument.updatedAt)}
+          </span>
+          <span className="swan-doc-folder">
+            <Folder aria-hidden="true" size={13} strokeWidth={1.8} />
+            <span className="swan-doc-folder-value">
+              <OverflowText text={activeFolderName} className="swan-doc-folder-label" />
+            </span>
+          </span>
+          <CollaborationPresence collaboration={collaboration} />
+        </div>
+
+        {documentMode === 'edit' && (
+          <EditorToolbar editor={editor} onOpenAttachments={onOpenAttachments} />
+        )}
+        <div className="swan-tiptap">
+          <EditorContent editor={editor} />
+        </div>
+        <div className="swan-editor-meta">
           <span>
             <EditorCharacterCount editor={editor} /> 字
           </span>
-        </aside>
+          <span>第 {activeDocument.version} 版</span>
+        </div>
+      </article>
 
-        <article className={`swan-editor-page is-${documentMode}-mode`}>
-          <span className="swan-editor-kicker">私人笔记 · 写作</span>
-          <DocumentTitleInput
-            value={editorTitle}
-            mode={documentMode}
-            autoFocus={autoFocusTitle}
-            onChange={onTitleChange}
-          />
-          <div className="swan-editor-submeta">
-            <span>{documentMode === 'edit' ? '更改会自动保存' : '最近更新'}</span>
-            <span>
-              {documentMode === 'edit' ? '最近保存 ' : ''}
-              {formatUpdatedAt(activeDocument.updatedAt)}
-            </span>
-            <span className="swan-doc-folder">
-              <Folder aria-hidden="true" size={13} strokeWidth={1.8} />
-              <span className="swan-doc-folder-value">
-                <OverflowText text={activeFolderName} className="swan-doc-folder-label" />
-              </span>
-            </span>
-            <CollaborationPresence collaboration={collaboration} />
-          </div>
-
-          {documentMode === 'edit' && (
-            <EditorToolbar editor={editor} onOpenAttachments={onOpenAttachments} />
-          )}
-          <div className="swan-tiptap">
-            <EditorContent editor={editor} />
-          </div>
-          <div className="swan-editor-meta">
-            <span>
-              <EditorCharacterCount editor={editor} /> 字
-            </span>
-            <span>第 {activeDocument.version} 版</span>
-          </div>
-        </article>
-
-        <DocumentOutline editor={editor} />
-      </div>
+      <DocumentOutline editor={editor} />
     </div>
   );
 }

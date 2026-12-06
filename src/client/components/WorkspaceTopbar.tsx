@@ -62,8 +62,18 @@ export function WorkspaceTopbar({
   const saveState = useWorkspaceStore((state) => state.saveState);
   const documentMode = useWorkspaceStore(selectDocumentMode);
   const presentationOpen = useWorkspaceStore((state) => state.presentationOpen);
+  const collaborationStatus = useWorkspaceStore((state) => state.collaborationStatus);
+  const collaborationStatusDocumentId = useWorkspaceStore(
+    (state) => state.collaborationStatusDocumentId,
+  );
   const owner = canManageDocumentMembers(activeDocument?.accessRole);
   const editable = canEditDocument(activeDocument?.accessRole);
+  const collaborationConnecting =
+    editable &&
+    (collaborationStatusDocumentId !== activeDocument?.id ||
+      collaborationStatus === null ||
+      collaborationStatus === 'connecting');
+  const displayedDocumentMode = collaborationConnecting ? 'read' : documentMode;
   const commentable = canCommentOnDocument(activeDocument?.accessRole);
   const {
     enterEditMode,
@@ -330,22 +340,25 @@ export function WorkspaceTopbar({
           {editable && (
             <Button
               className={
-                documentMode === 'edit'
+                displayedDocumentMode === 'edit'
                   ? 'swan-document-mode-button is-completing'
                   : 'swan-document-mode-button'
               }
               type="text"
-              disabled={actionsBusy}
+              disabled={actionsBusy || collaborationConnecting}
+              title={collaborationConnecting ? '正在准备实时编辑' : undefined}
               icon={
-                documentMode === 'edit' ? (
+                displayedDocumentMode === 'edit' ? (
                   <Check aria-hidden="true" size={15} strokeWidth={2} />
                 ) : (
                   <PencilLine aria-hidden="true" size={15} strokeWidth={1.8} />
                 )
               }
-              onClick={() => (documentMode === 'edit' ? void finishEditing() : enterEditMode())}
+              onClick={() =>
+                displayedDocumentMode === 'edit' ? void finishEditing() : enterEditMode()
+              }
             >
-              {documentMode === 'edit' ? '完成' : '编辑'}
+              {displayedDocumentMode === 'edit' ? '完成' : '编辑'}
             </Button>
           )}
           <Dropdown
