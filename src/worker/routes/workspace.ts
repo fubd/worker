@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { wrapTime } from 'hono/timing';
 
 import { isPublicId, type PublicId } from '../../shared/ids';
 import type { DocumentListSort, DocumentSummary } from '../../shared/types';
@@ -61,17 +62,21 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     sort,
   };
 
-  const [folderResult, documentResult, requestedDocument, firstDocument] = await Promise.all([
-    folders.listFolders(c.get('db'), ownerId),
-    trash
-      ? documents.listDeletedDocuments(c.get('db'), ownerId)
-      : documents.listDocuments(c.get('db'), ownerId, {
-          limit: INITIAL_DOCUMENT_LIMIT,
-          ...listOptions,
-        }),
-    activeId && !trash ? documents.getDocument(c.get('db'), ownerId, activeId) : null,
-    !activeId && !trash ? documents.getFirstDocument(c.get('db'), ownerId, listOptions) : null,
-  ]);
+  const [folderResult, documentResult, requestedDocument, firstDocument] = await wrapTime(
+    c,
+    'workspace-read',
+    Promise.all([
+      folders.listFolders(c.get('db'), ownerId),
+      trash
+        ? documents.listDeletedDocuments(c.get('db'), ownerId)
+        : documents.listDocuments(c.get('db'), ownerId, {
+            limit: INITIAL_DOCUMENT_LIMIT,
+            ...listOptions,
+          }),
+      activeId && !trash ? documents.getDocument(c.get('db'), ownerId, activeId) : null,
+      !activeId && !trash ? documents.getFirstDocument(c.get('db'), ownerId, listOptions) : null,
+    ]),
+  );
 
   const activeDocument = requestedDocument ?? firstDocument;
 
@@ -81,7 +86,11 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
 
   let documentChildren = buildDocumentChildren(documentResult.items);
   if (!trash && activeDocument && activeDocument.childCount > 0) {
-    const tree = await documents.listDescendantDocuments(c.get('db'), ownerId, activeDocument.id);
+    const tree = await wrapTime(
+      c,
+      'workspace-tree',
+      documents.listDescendantDocuments(c.get('db'), ownerId, activeDocument.id),
+    );
     if (tree) {
       documentChildren = {
         ...documentChildren,
