@@ -85,10 +85,12 @@ export function createDocumentsSlice(
             merged[parentId] = items;
           }
         }
+        const nextActiveId = state.activeId ?? data.document?.id ?? null;
         return {
           hydratedDocument: data.document
             ? { id: data.document.id, data: data.document }
             : state.hydratedDocument,
+          activeId: nextActiveId,
           folders: data.folders,
           documentChildren: merged,
           documents: data.documents,

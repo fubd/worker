@@ -47,10 +47,13 @@ function forRequest(data: DocsRouteData, request: Request): DocsRouteData {
   const url = new URL(request.url);
   const view = parseDocumentView(url.searchParams.get('view'));
   const activeId = parseActiveId(url.pathname, view);
+  const requestedDocument = data.document?.id === activeId ? data.document : null;
+  const firstDocument =
+    activeId === null && data.document?.id === data.documents[0]?.id ? data.document : null;
   return {
     ...data,
     activeId,
-    document: data.document?.id === activeId ? data.document : null,
+    document: requestedDocument ?? firstDocument,
     reuseStore: false,
     view,
   };

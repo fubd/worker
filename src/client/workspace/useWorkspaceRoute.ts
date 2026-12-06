@@ -195,17 +195,26 @@ export function useWorkspaceRoute() {
     });
   }, [focusedCommentId, storeActiveId]);
 
-  // 没有打开任何文档且列表非空时，自动打开列表第一篇
+  // 服务端返回首篇文档时直接使用它，只同步地址栏，不重复请求正文。
   useEffect(() => {
-    if (storeActiveId || view === 'trash') return;
+    if (view === 'trash' || listLoading) return;
     const store = useWorkspaceStore;
     if (store.getState().selectingDocument) return;
-    const firstDocument = store.getState().documents[0];
-    if (!firstDocument) return;
+    const nextActiveId = store.getState().activeId ?? store.getState().documents[0]?.id ?? null;
+    if (!nextActiveId || nextActiveId === urlActiveId) return;
     const next = new URLSearchParams(searchParams);
     next.delete('id');
-    navigate(docsRoute(firstDocument.id, next), { replace: true });
-  }, [storeActiveId, navigate, searchParams, searchQuery, view, documents]);
+    navigate(docsRoute(nextActiveId, next), { replace: true });
+  }, [
+    storeActiveId,
+    urlActiveId,
+    navigate,
+    searchParams,
+    searchQuery,
+    view,
+    documents,
+    listLoading,
+  ]);
 
   useEffect(() => {
     if (!editor || !pendingContent) return;

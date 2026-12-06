@@ -98,11 +98,13 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
   let workspaceRequests = 0;
   let sessionRequests = 0;
   let activeDocumentRequests = 0;
+  let unreadCountRequests = 0;
   page.on('request', (request) => {
     if (request.method() !== 'GET') return;
     const pathname = new URL(request.url()).pathname;
     if (pathname === '/api/workspace') workspaceRequests += 1;
     if (pathname === '/api/auth/me') sessionRequests += 1;
+    if (pathname === '/api/notifications/unread-count') unreadCountRequests += 1;
     if (/^\/api\/documents\/[A-Za-z0-9]{24}$/.test(pathname)) activeDocumentRequests += 1;
   });
 
@@ -113,16 +115,19 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
   expect(workspaceRequests).toBe(1);
   expect(sessionRequests).toBe(0);
   expect(activeDocumentRequests).toBe(0);
+  await expect.poll(() => unreadCountRequests).toBe(1);
 
   workspaceRequests = 0;
   sessionRequests = 0;
   activeDocumentRequests = 0;
+  unreadCountRequests = 0;
   await page.reload();
   await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
   await expectWorkspaceHydratedInPlace(page);
   expect(workspaceRequests).toBe(1);
   expect(sessionRequests).toBe(0);
   expect(activeDocumentRequests).toBe(0);
+  await expect.poll(() => unreadCountRequests).toBe(1);
 });
 
 test('unauthenticated home resolves to its final login action', async ({ browser }) => {

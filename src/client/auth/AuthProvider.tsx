@@ -39,7 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
   const routeOwnsSessionBootstrap =
-    typeof window !== 'undefined' && /^\/(?:docs|trash)(?:\/|$)/.test(window.location.pathname);
+    typeof window !== 'undefined' &&
+    /^\/(?:docs|trash|account)(?:\/|$)/.test(window.location.pathname);
 
   const refresh = useCallback(async () => {
     setStatus((current) => (current === 'authenticated' ? current : 'loading'));

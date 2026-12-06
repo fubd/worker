@@ -12,7 +12,11 @@ async function expectNoSkeleton(page: Page) {
 test('account entry keeps a stable shell while auth resolves', async ({ page }) => {
   await isolateClient(page);
   const { username } = await registerByApi(page);
-  await page.route('**/api/auth/me', async (route) => {
+  let sessionRequests = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/me') sessionRequests += 1;
+  });
+  await page.route('**/api/account', async (route) => {
     await delay(1_000);
     await route.continue();
   });
@@ -21,6 +25,7 @@ test('account entry keeps a stable shell while auth resolves', async ({ page }) 
   await expect(page.getByRole('heading', { name: '账号设置' })).toBeVisible();
   await expectNoSkeleton(page);
   await expect(page.getByRole('heading', { name: username })).toBeVisible();
+  expect(sessionRequests).toBe(0);
 });
 
 test('docs entry shows stable navigation while workspace data resolves', async ({ page }) => {

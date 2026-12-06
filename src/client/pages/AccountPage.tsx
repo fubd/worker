@@ -21,7 +21,7 @@ import { Link, useOutletContext } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
 import type { AccountUsage, AuthUser } from '@/shared/types';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
@@ -146,7 +146,7 @@ export default function AccountPage() {
 
 function AccountPageContent() {
   const { message } = App.useApp();
-  const { status, user, hydrateUser } = useAuth();
+  const { status, user, hydrateUser, markUnauthenticated, refresh } = useAuth();
   const { openPasswordSettings, bindProvider, signOut } =
     useOutletContext<WorkspaceOutletContext>();
   const [usage, setUsage] = useState<AccountUsage | null>(null);
@@ -158,7 +158,6 @@ function AccountPageContent() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!user) return;
     let cancelled = false;
     setSummaryLoading(true);
     setSummaryError(null);
@@ -171,7 +170,12 @@ function AccountPageContent() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        if (error instanceof ApiError && error.status === 401) {
+          markUnauthenticated();
+          return;
+        }
         setSummaryError(error instanceof Error ? error.message : '使用情况加载失败');
+        void refresh();
       })
       .finally(() => {
         if (!cancelled) setSummaryLoading(false);
@@ -179,7 +183,7 @@ function AccountPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [hydrateUser, user?.id]);
+  }, [hydrateUser, markUnauthenticated, refresh]);
 
   useEffect(() => {
     if (status === 'authenticated' && user) restoreLocationHash();

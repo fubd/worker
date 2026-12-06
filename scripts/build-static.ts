@@ -136,7 +136,6 @@ function injectPageBootstrap(html: string, path: string): string {
   } else if (path === '/account') {
     body = `
       ${shared}
-      start('session', '/api/auth/me');
       start('account', '/api/account');`;
   } else if (path === '/login') {
     body = `

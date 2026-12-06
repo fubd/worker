@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import type { NotificationItem, NotificationType, NotificationTypeFilter } from '@/shared/types';
 import { api } from '../api/client';
@@ -76,7 +76,6 @@ export function NotificationCenter({
 }) {
   const { message } = App.useApp();
   const navigate = useNavigate();
-  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -108,10 +107,6 @@ export function NotificationCenter({
       window.removeEventListener('swan:notifications-changed', handleChanged);
     };
   }, [refreshUnread]);
-
-  useEffect(() => {
-    void refreshUnread();
-  }, [location.pathname, location.search, refreshUnread]);
 
   const load = useCallback(
     async (filterUnread = unreadOnly, filterType = typeFilter) => {
