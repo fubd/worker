@@ -133,7 +133,11 @@ test('two editors receive live document updates and presence', async ({
             details:
               index % 2 === 0
                 ? { role: 'owner' }
-                : { code: 1006, clean: false, reason: 'network disconnected' },
+                : {
+                    code: 1006,
+                    clean: false,
+                    reason: 'WebSocket disconnected without sending Close frame.',
+                  },
             createdAt: new Date(Date.now() - index * 60_000).toISOString(),
           })),
         }),
@@ -144,7 +148,8 @@ test('two editors receive live document updates and presence', async ({
     await expect(diagnosticsDialog.getByText('实时协作状态', { exact: true })).toBeVisible();
     await expect(diagnosticsDialog.getByText('开启次数', { exact: true })).toBeVisible();
     await expect(diagnosticsDialog.getByText('文档同步', { exact: true })).toBeVisible();
-    await expect(diagnosticsDialog.getByText(/网络连接中断/).first()).toBeVisible();
+    await expect(diagnosticsDialog.getByText(/结束方式：网络连接中断/).first()).toBeVisible();
+    await expect(diagnosticsDialog).not.toContainText('WebSocket');
     await expect(diagnosticsDialog.getByText('正文投影', { exact: true })).toHaveCount(0);
     await expect(diagnosticsDialog.getByText('票据', { exact: true })).toHaveCount(0);
     const dialogBox = await diagnosticsDialog.boundingBox();

@@ -24,7 +24,7 @@ const EVENT_LABELS: Record<CollaborationEventType, string> = {
 };
 
 const DETAIL_LABELS: Record<string, string> = {
-  code: '原因',
+  code: '结束方式',
   reason: '原因',
   role: '权限',
   attempts: '重试次数',
@@ -54,6 +54,7 @@ const REASON_LABELS: Record<string, string> = {
   invalid_or_expired_ticket: '协作权限已过期',
   permission_revoked: '编辑权限已被移除',
   'network disconnected': '网络连接中断',
+  'websocket disconnected without sending close frame.': '网络连接中断',
 };
 
 function isAbnormalClose(event: CollaborationDiagnosticEvent): boolean {
@@ -94,6 +95,7 @@ function formatTime(value: string): string {
 }
 
 function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
+  const seenValues = new Set<string>();
   const detailEntries = Object.entries(event.details)
     .filter(([key, value]) => {
       if (key === 'clean' || key === 'error') return false;
@@ -103,19 +105,22 @@ function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
         typeof value === 'boolean'
       );
     })
-    .map(([key, value]) => {
+    .flatMap(([key, value]) => {
       let displayValue = String(value);
       if (key === 'role' && typeof value === 'string') {
         displayValue = ROLE_LABELS[value] ?? '未知权限';
       } else if (key === 'reason' && typeof value === 'string') {
+        const normalizedReason = value.trim().toLowerCase();
         displayValue =
-          REASON_LABELS[value] ?? (/^[\x00-\x7f]*$/.test(value) ? '连接已结束' : value);
+          REASON_LABELS[normalizedReason] ?? (/^[\x00-\x7f]*$/.test(value) ? '连接已结束' : value);
       } else if (key === 'code' && typeof value === 'number') {
         displayValue = CLOSE_CODE_LABELS[value] ?? '连接已结束';
       } else if (typeof value === 'boolean') {
         displayValue = value ? '是' : '否';
       }
-      return `${DETAIL_LABELS[key] ?? key}：${displayValue}`;
+      if (seenValues.has(displayValue)) return [];
+      seenValues.add(displayValue);
+      return [`${DETAIL_LABELS[key] ?? key}：${displayValue}`];
     });
   const actorLabel =
     event.actor === 'system' ? '系统' : (event.actorName ?? event.actorUsername ?? '成员');
