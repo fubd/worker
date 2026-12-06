@@ -15,7 +15,7 @@ import { syncHomeSession } from '../public-shell';
 import type { AuthSessionResponse, AuthUser } from '@/shared/types';
 import { setWorkspaceSessionUserId } from './workspace-session';
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 type LoginProvider = 'google' | 'github';
 
 interface AuthContextValue {
