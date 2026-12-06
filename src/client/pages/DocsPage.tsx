@@ -12,7 +12,7 @@ import {
   Star,
   UsersRound,
 } from 'lucide-react';
-import { Navigate, useOutletContext, type LoaderFunction } from 'react-router';
+import { Link, Navigate, useLocation, useOutletContext, type LoaderFunction } from 'react-router';
 
 import FolderDialog from '../components/FolderDialog';
 import { BrandMark } from '../components/BrandMark';
@@ -150,7 +150,10 @@ export const loader: HydratingLoader = async ({ request }) => {
   void loadDocsEditorRuntime().catch((error: unknown) => {
     console.error('[docs] editor runtime preload failed', error);
   });
-  return loadDocsRouteData(request, { cache: true });
+  void loadDocsRouteData(request, { cache: true }).catch((error: unknown) => {
+    console.error('[docs] workspace data preload failed', error);
+  });
+  return emptyDocsRouteData(request);
 };
 loader.hydrate = true;
 
@@ -173,6 +176,17 @@ export function shouldRevalidate({
 }
 
 export function HydrateFallback() {
+  const location = useLocation();
+  const view = parseDocumentView(new URLSearchParams(location.search).get('view'));
+  const viewLabel =
+    view === 'favorites'
+      ? '收藏'
+      : view === 'recent'
+        ? '最近浏览'
+        : view === 'shared'
+          ? '共享给我'
+          : '全部文档';
+
   return (
     <div className="swan-workspace swan-workspace-is-loading">
       <aside className="swan-sidebar swan-sidebar-bootstrap">
@@ -192,22 +206,46 @@ export function HydrateFallback() {
             </span>
           </span>
           <nav className="swan-sidebar-nav" aria-label="文档视图">
-            <a className="is-selected" href="/docs" aria-label="全部文档">
+            <Link
+              className={view === 'documents' ? 'is-selected' : undefined}
+              to="/docs"
+              replace
+              aria-current={view === 'documents' ? 'page' : undefined}
+              aria-label="全部文档"
+            >
               <FileText className="swan-nav-icon is-documents" aria-hidden="true" size={18} />
               <span>全部文档</span>
-            </a>
-            <a href="/docs?view=recent" aria-label="最近浏览">
+            </Link>
+            <Link
+              className={view === 'recent' ? 'is-selected' : undefined}
+              to="/docs?view=recent"
+              replace
+              aria-current={view === 'recent' ? 'page' : undefined}
+              aria-label="最近浏览"
+            >
               <Clock3 className="swan-nav-icon is-recent" aria-hidden="true" size={18} />
               <span>最近浏览</span>
-            </a>
-            <a href="/docs?view=favorites" aria-label="收藏">
+            </Link>
+            <Link
+              className={view === 'favorites' ? 'is-selected' : undefined}
+              to="/docs?view=favorites"
+              replace
+              aria-current={view === 'favorites' ? 'page' : undefined}
+              aria-label="收藏"
+            >
               <Star className="swan-nav-icon is-favorites" aria-hidden="true" size={18} />
               <span>收藏</span>
-            </a>
-            <a href="/docs?view=shared" aria-label="共享给我">
+            </Link>
+            <Link
+              className={view === 'shared' ? 'is-selected' : undefined}
+              to="/docs?view=shared"
+              replace
+              aria-current={view === 'shared' ? 'page' : undefined}
+              aria-label="共享给我"
+            >
               <UsersRound className="swan-nav-icon is-shared" aria-hidden="true" size={18} />
               <span>共享给我</span>
-            </a>
+            </Link>
           </nav>
           <div className="swan-navigation-rail-spacer" />
           <div className="swan-sidebar-footer">
@@ -229,7 +267,7 @@ export function HydrateFallback() {
       <main className="swan-workspace-main">
         <header className="swan-workspace-topbar">
           <div className="swan-workspace-location">
-            <strong>全部文档</strong>
+            <strong>{viewLabel}</strong>
           </div>
         </header>
         <DocumentLoading label="正在打开文档" />

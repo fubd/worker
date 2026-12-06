@@ -3,7 +3,7 @@ import { App } from 'antd';
 import { useLoaderData, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { useAuth } from '../auth/AuthProvider';
-import type { DocsRouteData } from '../docs-loader';
+import { loadDocsRouteData, type DocsRouteData } from '../docs-loader';
 import { parseDocumentView, type DocumentView } from '../workspace-utils';
 import {
   docsRoute,
@@ -64,6 +64,8 @@ export function useWorkspaceRoute() {
   const editor = useWorkspaceStore((state) => state.editor);
   const pendingContent = useWorkspaceStore((state) => state.pendingContent);
   const documents = useWorkspaceStore((state) => state.documents);
+  const listLoading = useWorkspaceStore((state) => state.listLoading);
+  const hydratedDocumentId = useWorkspaceStore((state) => state.hydratedDocument?.id ?? null);
 
   // 地址栏是当前文档的最终事实：前进 / 后退、外部链接进入时以它为准
   useEffect(() => {
@@ -78,6 +80,44 @@ export function useWorkspaceRoute() {
     if (loaderData.unauthorized) return;
     useWorkspaceStore.getState().applyLoaderData(loaderData);
   }, [loaderData]);
+
+  useEffect(() => {
+    if (!loaderData?.initialPlaceholder) return;
+    let cancelled = false;
+    useWorkspaceStore.setState({
+      documents: [],
+      folders: [],
+      nextCursor: null,
+      listLoading: true,
+      loadError: null,
+    });
+
+    void loadDocsRouteData(new Request(window.location.href), { cache: true })
+      .then((data) => {
+        if (cancelled) return;
+        if (data.unauthorized) {
+          markUnauthenticated();
+          return;
+        }
+        if (data.user) hydrateUser(data.user);
+        if (data.error) void refresh();
+        const store = useWorkspaceStore.getState();
+        store.applyLoaderData(data);
+        if (data.document?.id === store.activeId) store.applyDocument(data.document);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        useWorkspaceStore.setState({
+          listLoading: false,
+          loadError: errorMessage(error, '文档列表加载失败'),
+        });
+        void refresh();
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateUser, loaderData, markUnauthenticated, refresh]);
 
   useEffect(() => {
     const store = useWorkspaceStore;
@@ -114,7 +154,7 @@ export function useWorkspaceRoute() {
     if (!storeActiveId || view === 'trash') return;
     const store = useWorkspaceStore;
     if (store.getState().selectingDocument) return;
-    if (loaderData?.initialPlaceholder) return;
+    if (listLoading) return;
 
     const state = store.getState();
     const hydrated = state.hydratedDocument;
@@ -138,7 +178,7 @@ export function useWorkspaceRoute() {
     return () => {
       cancelled = true;
     };
-  }, [storeActiveId, listIdentity, loaderData, view]);
+  }, [storeActiveId, listIdentity, loaderData, view, listLoading, hydratedDocumentId]);
 
   useEffect(() => {
     if (!storeActiveId) return;

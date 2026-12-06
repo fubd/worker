@@ -144,7 +144,7 @@ function injectPageBootstrap(html: string, path: string): string {
       if (search) query.set('q', search);
       if (view === 'favorites') query.set('favorite', '1');
       if (view === 'recent') query.set('recent', '1');
-      query.set('sort', view === 'recent' ? 'activity' : 'edited');
+      query.set('sort', view === 'recent' ? 'activity' : 'manual');
       if (view === 'trash') query.set('trash', '1');
       start('workspace', '/api/workspace?' + query.toString());`;
   } else if (path === '/trash') {
