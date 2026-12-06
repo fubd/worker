@@ -17,6 +17,7 @@ import { Link, Navigate, useLocation, useOutletContext, type LoaderFunction } fr
 import FolderDialog from '../components/FolderDialog';
 import { BrandMark } from '../components/BrandMark';
 import { DocumentInfoModal } from '../components/DocumentInfoModal';
+import DocsDocumentView from '../components/docs/DocsDocumentView';
 import { DocumentLoading, SidebarListSkeleton } from '../components/LoadingSkeletons';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { WorkspaceTopbar } from '../components/WorkspaceTopbar';
@@ -79,15 +80,6 @@ const CommandPalette = lazy(() =>
     }),
   ),
 );
-type DocsEditorRuntimeComponent =
-  (typeof import('../components/docs/DocsEditorRuntime'))['default'];
-let docsEditorRuntimePromise: Promise<{ default: DocsEditorRuntimeComponent }> | null = null;
-const loadDocsEditorRuntime = () =>
-  (docsEditorRuntimePromise ??= import(
-    /* webpackChunkName: "document-editor" */ '../components/docs/DocsEditorRuntime'
-  ));
-const EditorRuntime = lazy(loadDocsEditorRuntime);
-
 type HydratingLoader = LoaderFunction & { hydrate?: boolean };
 
 function workspaceSnapshot(request: Request): DocsRouteData | null {
@@ -147,9 +139,6 @@ export const loader: HydratingLoader = async ({ request }) => {
     return snapshot;
   }
 
-  void loadDocsEditorRuntime().catch((error: unknown) => {
-    console.error('[docs] editor runtime preload failed', error);
-  });
   void loadDocsRouteData(request, { cache: true }).catch((error: unknown) => {
     console.error('[docs] workspace data preload failed', error);
   });
@@ -650,24 +639,22 @@ function DocsPageContent() {
             </div>
           </div>
         ) : (
-          <Suspense fallback={<DocumentLoading label="正在准备编辑器" />}>
-            <EditorRuntime
-              key={activeDocument.id}
-              activeDocument={activeDocument}
-              activeFolderName={activeFolderName}
-              autoFocusTitle={ws.createdDocumentId === activeDocument.id}
-              content={pendingContent?.content ?? null}
-              currentUser={user}
-              documentMode={presentationOpen ? 'read' : documentMode}
-              documentPending={documentPending}
-              editorTitle={editorTitle}
-              reloadingActiveDocument={reloadingActiveDocument}
-              onEditorReady={ws.setEditor}
-              onOpenAttachments={() => ws.patch({ attachmentsOpen: true })}
-              onTitleChange={ws.changeTitle}
-              onUpdate={ws.markDirty}
-            />
-          </Suspense>
+          <DocsDocumentView
+            key={activeDocument.id}
+            activeDocument={activeDocument}
+            activeFolderName={activeFolderName}
+            autoFocusTitle={ws.createdDocumentId === activeDocument.id}
+            content={pendingContent?.content ?? null}
+            currentUser={user}
+            documentMode={presentationOpen ? 'read' : documentMode}
+            documentPending={documentPending}
+            editorTitle={editorTitle}
+            reloadingActiveDocument={reloadingActiveDocument}
+            onEditorReady={ws.setEditor}
+            onOpenAttachments={() => ws.patch({ attachmentsOpen: true })}
+            onTitleChange={ws.changeTitle}
+            onUpdate={ws.markDirty}
+          />
         )}
       </main>
 

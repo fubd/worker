@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Button, Dropdown } from 'antd';
 import {
   Bold,
-  ChevronRight,
   CodeXml,
   Folder,
   Heading1,
@@ -29,15 +28,15 @@ import {
 } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 
-import type { AuthUser, DocumentRecord } from '@/shared/types';
-import { useCollaboration, type CollaborationSession } from '../../collaboration/useCollaboration';
+import type { DocumentRecord } from '@/shared/types';
+import type { CollaborationSession } from '../../collaboration/useCollaboration';
 import { markPerformance } from '../../performance';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
-import { canEditDocument } from '../../workspace-utils';
-import { useWorkspaceStore } from '../../workspace/store';
 import { DocumentLoading } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
+import { CollaborationPresence } from './CollaborationPresence';
 import { DocumentTitleInput } from './DocsEditor';
+import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
 
 const EMPTY_CONTENT: JSONContent = {
   type: 'doc',
@@ -48,12 +47,10 @@ type DocsEditorRuntimeProps = {
   activeDocument: DocumentRecord;
   activeFolderName: string;
   autoFocusTitle: boolean;
+  collaboration: CollaborationSession;
   content: JSONContent | null;
-  currentUser: AuthUser | null;
   documentMode: DocumentMode;
-  documentPending: boolean;
   editorTitle: string;
-  reloadingActiveDocument: boolean;
   onEditorReady: (editor: Editor | null, runtimeId: symbol) => void;
   onOpenAttachments: () => void;
   onTitleChange: (value: string) => void;
@@ -64,174 +61,19 @@ export default function DocsEditorRuntime({
   activeDocument,
   activeFolderName,
   autoFocusTitle,
+  collaboration,
   content,
-  currentUser,
   documentMode,
-  documentPending,
   editorTitle,
-  reloadingActiveDocument,
   onEditorReady,
   onOpenAttachments,
   onTitleChange,
   onUpdate,
 }: DocsEditorRuntimeProps) {
-  const collaboration = useCollaboration(
-    activeDocument.id,
-    canEditDocument(activeDocument.accessRole),
-    currentUser,
-  );
-  const patch = useWorkspaceStore((state) => state.patch);
-
-  useEffect(() => {
-    patch({
-      collaborationStatus: collaboration.status,
-      collaborationStatusDocumentId: activeDocument.id,
-    });
-    return () => {
-      const state = useWorkspaceStore.getState();
-      if (state.collaborationStatusDocumentId === activeDocument.id) {
-        state.patch({ collaborationStatus: null, collaborationStatusDocumentId: null });
-      }
-    };
-  }, [activeDocument.id, collaboration.status, patch]);
-
-  return (
-    <DocsEditorSurface
-      activeDocument={activeDocument}
-      activeFolderName={activeFolderName}
-      autoFocusTitle={autoFocusTitle}
-      collaboration={collaboration}
-      content={content}
-      documentMode={documentMode}
-      documentPending={documentPending}
-      editorTitle={editorTitle}
-      reloadingActiveDocument={reloadingActiveDocument}
-      onEditorReady={onEditorReady}
-      onOpenAttachments={onOpenAttachments}
-      onTitleChange={onTitleChange}
-      onUpdate={onUpdate}
-    />
-  );
-}
-
-type DocsEditorSurfaceProps = Omit<DocsEditorRuntimeProps, 'currentUser'> & {
-  collaboration: CollaborationSession;
-};
-
-function DocsEditorSurface({
-  activeDocument,
-  activeFolderName,
-  autoFocusTitle,
-  collaboration,
-  content,
-  documentMode,
-  documentPending,
-  editorTitle,
-  reloadingActiveDocument,
-  onEditorReady,
-  onOpenAttachments,
-  onTitleChange,
-  onUpdate,
-}: DocsEditorSurfaceProps) {
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const scrollTopRef = useRef(0);
-  const restoreScrollRef = useRef(false);
-  const lifecycle =
-    collaboration.status === 'connecting'
-      ? 'preview'
-      : collaboration.status === 'active'
-        ? 'collaborative'
-        : 'standard';
-  const previousLifecycleRef = useRef(lifecycle);
-  const effectiveDocumentMode = lifecycle === 'preview' ? 'read' : documentMode;
-
-  useLayoutEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    if (previousLifecycleRef.current !== lifecycle) {
-      restoreScrollRef.current = true;
-    }
-    previousLifecycleRef.current = lifecycle;
-  }, [lifecycle]);
-
-  useEffect(() => {
-    if (!restoreScrollRef.current) return;
-    let innerFrame = 0;
-    const outerFrame = window.requestAnimationFrame(() => {
-      innerFrame = window.requestAnimationFrame(() => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        canvas.scrollTop = scrollTopRef.current;
-        restoreScrollRef.current = false;
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(outerFrame);
-      window.cancelAnimationFrame(innerFrame);
-    };
-  }, [lifecycle]);
-
-  return (
-    <div
-      ref={canvasRef}
-      className={
-        documentPending || reloadingActiveDocument
-          ? 'swan-editor-canvas is-document-switching'
-          : 'swan-editor-canvas'
-      }
-      data-collaboration-state={collaboration.status}
-      aria-busy={documentPending || reloadingActiveDocument || undefined}
-      onScroll={(event) => {
-        scrollTopRef.current = event.currentTarget.scrollTop;
-      }}
-    >
-      <EditorStage
-        key={lifecycle}
-        activeDocument={activeDocument}
-        activeFolderName={activeFolderName}
-        autoFocusTitle={autoFocusTitle}
-        collaboration={collaboration}
-        content={content}
-        documentMode={effectiveDocumentMode}
-        editorTitle={editorTitle}
-        lifecycle={lifecycle}
-        onEditorReady={onEditorReady}
-        onOpenAttachments={onOpenAttachments}
-        onTitleChange={onTitleChange}
-        onUpdate={onUpdate}
-      />
-    </div>
-  );
-}
-
-type EditorLifecycle = 'preview' | 'collaborative' | 'standard';
-
-type EditorStageProps = Omit<
-  DocsEditorSurfaceProps,
-  'documentPending' | 'reloadingActiveDocument'
-> & {
-  lifecycle: EditorLifecycle;
-};
-
-function EditorStage({
-  activeDocument,
-  activeFolderName,
-  autoFocusTitle,
-  collaboration,
-  content,
-  documentMode,
-  editorTitle,
-  lifecycle,
-  onEditorReady,
-  onOpenAttachments,
-  onTitleChange,
-  onUpdate,
-}: EditorStageProps) {
   const runtimeIdRef = useRef(Symbol('docs-editor-runtime'));
   const onEditorReadyRef = useRef(onEditorReady);
   const onUpdateRef = useRef(onUpdate);
   const collaborative = collaboration.status === 'active';
-  const preview = lifecycle === 'preview';
 
   useEffect(() => {
     onEditorReadyRef.current = onEditorReady;
@@ -279,18 +121,15 @@ function EditorStage({
       },
     },
     onUpdate: ({ transaction }) => {
-      if (collaborative || preview) return;
+      if (collaborative) return;
       onUpdateRef.current();
     },
   });
 
   useLayoutEffect(() => {
     if (!editor) return;
-    markPerformance(
-      preview ? 'editor.preview-ready' : 'editor.collaborative-ready',
-      activeDocument.id,
-    );
-  }, [activeDocument.id, editor, preview]);
+    if (collaborative) markPerformance('editor.collaborative-ready', activeDocument.id);
+  }, [activeDocument.id, collaborative, editor]);
 
   useEffect(() => {
     if (!editor) return;
@@ -348,55 +187,8 @@ function EditorStage({
         </div>
       </article>
 
-      <DocumentOutline editor={editor} />
+      <EditorOutline editor={editor} />
     </div>
-  );
-}
-
-function CollaborationPresence({ collaboration }: { collaboration: CollaborationSession }) {
-  const [onlineCount, setOnlineCount] = useState(1);
-
-  useEffect(() => {
-    const awareness = collaboration.provider?.awareness;
-    if (!awareness) return;
-    const update = () => {
-      const users = new Set<string>();
-      for (const state of awareness.getStates().values()) {
-        const user = state.user as { id?: unknown; name?: unknown } | undefined;
-        const key =
-          typeof user?.id === 'number'
-            ? String(user.id)
-            : typeof user?.name === 'string'
-              ? user.name
-              : null;
-        if (key) users.add(key);
-      }
-      setOnlineCount(Math.max(users.size, 1));
-    };
-    awareness.on('change', update);
-    update();
-    return () => awareness.off('change', update);
-  }, [collaboration.provider]);
-
-  if (collaboration.status === 'disabled') return null;
-  const label =
-    collaboration.status === 'active'
-      ? onlineCount > 1
-        ? `实时协作 · ${onlineCount} 人在线`
-        : '实时协作 · 仅你在线'
-      : collaboration.status === 'connecting'
-        ? '正在开启实时协作'
-        : '实时协作暂不可用 · 内容仍会保存';
-
-  return (
-    <span
-      className={`swan-collaboration-state is-${collaboration.status}`}
-      title={collaboration.error ?? label}
-      aria-live="polite"
-    >
-      <span className="swan-collaboration-dot" aria-hidden="true" />
-      {label}
-    </span>
   );
 }
 
@@ -407,12 +199,11 @@ function EditorCharacterCount({ editor }: { editor: Editor }) {
   });
 }
 
-function DocumentOutline({ editor }: { editor: Editor }) {
-  const [collapsed, setCollapsed] = useState(false);
+function EditorOutline({ editor }: { editor: Editor }) {
   const headings = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
-      const items: Array<{ level: number; pos: number; text: string }> = [];
+      const items: Array<DocumentOutlineHeading & { pos: number }> = [];
       currentEditor.state.doc.descendants((node, pos) => {
         if (node.type.name !== 'heading') return;
         const level = Number(node.attrs.level);
@@ -425,11 +216,10 @@ function DocumentOutline({ editor }: { editor: Editor }) {
     },
   });
 
-  if (headings.length === 0) {
-    return <aside className="swan-editor-margin is-right" aria-hidden="true" />;
-  }
-
-  const jumpToHeading = (pos: number) => {
+  const jumpToHeading = (index: number) => {
+    const heading = headings[index];
+    if (!heading) return;
+    const { pos } = heading;
     const node = editor.view.nodeDOM(pos);
     if (!(node instanceof HTMLElement)) return;
 
@@ -443,41 +233,7 @@ function DocumentOutline({ editor }: { editor: Editor }) {
     }
   };
 
-  return (
-    <aside className="swan-editor-margin is-right swan-document-outline" aria-label="文档大纲">
-      <div className="swan-document-outline-head">
-        {!collapsed && <span>大纲</span>}
-        <button
-          type="button"
-          aria-label={collapsed ? '展开文档大纲' : '收起文档大纲'}
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed((value) => !value)}
-        >
-          <ChevronRight
-            className={collapsed ? 'swan-icon-tone-slate' : 'is-expanded swan-icon-tone-slate'}
-            aria-hidden="true"
-            size={14}
-            strokeWidth={1.8}
-          />
-        </button>
-      </div>
-      {!collapsed && (
-        <nav className="swan-document-outline-list">
-          {headings.map((heading) => (
-            <button
-              type="button"
-              className={`swan-document-outline-item is-h${heading.level}`}
-              key={`${heading.pos}-${heading.text}`}
-              title={heading.text}
-              onClick={() => jumpToHeading(heading.pos)}
-            >
-              {heading.text}
-            </button>
-          ))}
-        </nav>
-      )}
-    </aside>
-  );
+  return <DocumentOutline headings={headings} onJump={jumpToHeading} />;
 }
 
 function EditorToolbar({

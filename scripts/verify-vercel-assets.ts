@@ -88,11 +88,10 @@ if (
   throw new Error('/docs is missing its pre-hydration sidebar layout bootstrap');
 }
 if (
-  !/document-editor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
-  !/document-editor-vendor\.[a-z0-9]+\.mjs/.test(docsHtml) ||
-  !docsHtml.includes('rel="prefetch"')
+  /document-editor(?:-vendor)?\.[a-z0-9]+\.mjs/.test(docsHtml) ||
+  /rel=["']prefetch["'][^>]*document-editor/.test(docsHtml)
 ) {
-  throw new Error('/docs is missing editor runtime prefetch hints');
+  throw new Error('/docs must not prefetch or bundle the editor runtime');
 }
 
 const config = JSON.parse(readFileSync(`${OUT}/vercel.json`, 'utf8')) as {

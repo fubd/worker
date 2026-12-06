@@ -521,7 +521,7 @@ test('keeps order while editing and switching @smoke', async ({ page }) => {
   await page.goto(`/docs/${initialDocumentId}`);
   const rows = page.locator('.swan-sidebar-root-documents .swan-sidebar-doc');
   await expect(rows).toHaveCount(3);
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toBeVisible();
+  await expect(page.getByRole('document', { name: '文档正文' })).toBeVisible();
   await expect(page.getByRole('heading', { name: initialDocument.title })).toBeVisible();
   const order = async () =>
     rows.evaluateAll((items) =>

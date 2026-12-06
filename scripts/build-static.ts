@@ -2,7 +2,7 @@
  * Render public and private entry shells through the same React Router table
  * used by the browser. Authentication and document data load after hydration.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -54,25 +54,6 @@ function injectRender(template: string, render: StaticRender): string {
     `${render.styles}\n  <script>window.__staticRouterHydrationData = ${hydrationJson};</script>\n  </head>`,
   );
   return withStyles.replace('<div id="root"></div>', `<div id="root">${render.html}</div>`);
-}
-
-function injectEditorPrefetch(html: string): string {
-  const asyncDir = `${DIST}/static/js/async`;
-  const files = readdirSync(asyncDir);
-  const editorFiles = files.filter((file) =>
-    /^document-editor(?:-vendor)?\.[a-z0-9]+\.mjs$/.test(file),
-  );
-  if (editorFiles.length !== 2) {
-    throw new Error(`expected editor and vendor chunks, found ${editorFiles.join(', ')}`);
-  }
-  const links = editorFiles
-    .sort((left, right) => Number(right.includes('-vendor')) - Number(left.includes('-vendor')))
-    .map(
-      (file) =>
-        `  <link rel="prefetch" href="/static/js/async/${file}" as="script" fetchpriority="low">`,
-    )
-    .join('\n');
-  return html.replace('</head>', `${links}\n</head>`);
 }
 
 function injectPageBootstrap(html: string, path: string): string {
@@ -229,10 +210,7 @@ for (const page of pages) {
   } else {
     const html = injectRender(template, await server.renderStaticRoute({ path: page.path }));
     const bootstrapped = injectPageBootstrap(html, page.path);
-    writeFileSync(
-      output,
-      page.path === '/docs' ? injectEditorPrefetch(bootstrapped) : bootstrapped,
-    );
+    writeFileSync(output, bootstrapped);
   }
   console.log(`[static] wrote dist/${page.output} (${statSync(output).size} bytes)`);
 }

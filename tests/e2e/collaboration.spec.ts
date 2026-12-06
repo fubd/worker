@@ -45,6 +45,12 @@ test('shows REST content and preserves scroll while collaboration connects', asy
 
   await page.goto('/docs');
   await expect(page.getByRole('heading', { name: '已有文档' })).toBeVisible();
+  const editorChunkRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/document-editor(?:-vendor)?\.[a-z0-9]+\.mjs/.test(request.url())) {
+      editorChunkRequests.push(request.url());
+    }
+  });
 
   let releaseTicket: (() => void) | undefined;
   const ticketHeld = new Promise<void>((resolve) => {
@@ -74,8 +80,10 @@ test('shows REST content and preserves scroll while collaboration connects', asy
     'data-collaboration-state',
     'connecting',
   );
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await expect(editor).toHaveAttribute('aria-readonly', 'true');
+  const reader = page.getByRole('document', { name: '文档正文' });
+  await expect(reader).toContainText('第 1 段预览内容');
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveCount(0);
+  expect(editorChunkRequests).toHaveLength(0);
   const editButton = page.getByRole('button', { name: '编辑', exact: true });
   await expect(editButton).toBeDisabled();
 
@@ -90,6 +98,11 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   releaseTicket?.();
   await expect(editButton).toBeEnabled();
   await expect(canvas).toHaveAttribute('data-collaboration-state', 'active');
+  await editButton.click();
+  await expect.poll(() => editorChunkRequests.length).toBeGreaterThan(0);
+  const editor = page.getByRole('textbox', { name: '文档正文' });
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute('aria-readonly', 'false');
   await expect
     .poll(() =>
       canvas.evaluate(
@@ -99,9 +112,7 @@ test('shows REST content and preserves scroll while collaboration connects', asy
     )
     .toBeLessThanOrEqual(2);
 
-  await editButton.click();
   await expect(page.getByRole('button', { name: '完成', exact: true })).toBeVisible();
-  await expect(editor).toHaveAttribute('aria-readonly', 'false');
   await expect(editor).toContainText('第 1 段预览内容');
 
   const timing = await page.evaluate((documentId) => {
@@ -117,17 +128,17 @@ test('shows REST content and preserves scroll while collaboration connects', asy
         ?.startTime,
       documentApi: entries.find((entry) => entry.name === 'swan:workspace.document-api.end')
         ?.startTime,
-      preview: entries.find((entry) => entry.name === 'swan:editor.preview-ready')?.startTime,
+      reader: entries.find((entry) => entry.name === 'swan:document.reader-ready')?.startTime,
       collaborative: entries.find((entry) => entry.name === 'swan:editor.collaborative-ready')
         ?.startTime,
     };
   }, document.id);
   expect(typeof timing.prepare).toBe('number');
   expect(typeof timing.documentApi).toBe('number');
-  expect(typeof timing.preview).toBe('number');
+  expect(typeof timing.reader).toBe('number');
   expect(typeof timing.collaborative).toBe('number');
   expect(timing.prepare!).toBeLessThan(timing.documentApi!);
-  expect(timing.preview!).toBeLessThan(timing.collaborative!);
+  expect(timing.reader!).toBeLessThan(timing.collaborative!);
 });
 
 test('keeps the newest document selected when an older request finishes late', async ({ page }) => {

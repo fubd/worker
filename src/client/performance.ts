@@ -5,7 +5,7 @@ export type PerformanceStage =
   | 'collaboration.ticket.end'
   | 'collaboration.connected'
   | 'collaboration.synced'
-  | 'editor.preview-ready'
+  | 'document.reader-ready'
   | 'editor.collaborative-ready';
 
 export function markPerformance(stage: PerformanceStage, documentId?: string): void {

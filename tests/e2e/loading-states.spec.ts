@@ -50,97 +50,42 @@ test('docs entry shows stable navigation while workspace data resolves', async (
   expect(workspaceRequests).toBe(1);
 });
 
-test('docs skeleton waits for the editor @smoke', async ({ page }) => {
+test('docs reader does not load the editor runtime @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
   const title = `快速加载 ${Date.now()}`;
+  const contentText = '静态阅读模式不应等待编辑器。';
   const created = await page.context().request.post('/api/documents', {
     data: { title, folderId: null },
   });
   expect(created.ok()).toBe(true);
-  const documentId = ((await created.json()) as { id: string }).id;
+  const document = (await created.json()) as { id: string; version: number };
+  const updated = await page.context().request.patch(`/api/documents/${document.id}`, {
+    data: {
+      version: document.version,
+      title,
+      content: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: contentText }] }],
+      },
+      contentHtml: `<p>${contentText}</p>`,
+      contentText,
+    },
+  });
+  expect(updated.ok()).toBe(true);
 
-  await page.addInitScript(() => {
-    const state = {
-      blankMainSeen: false,
-      blankCanvasSeen: false,
-      emptyStateSeen: false,
-      skeletonSeen: false,
-      done: false,
-    };
-    Object.assign(window, { __docsLoadingState: state });
-    let editorFrames = 0;
-    let frames = 0;
-    const record = () => {
-      const root = document.getElementById('root');
-      if (!root || root.childElementCount === 0) return false;
-
-      const skeleton = root.querySelector(
-        '.swan-document-loading, .swan-document-skeleton, .swan-skeleton-bar',
-      );
-      const empty = root.querySelector('.swan-workspace-empty');
-      const editor = root.querySelector('.swan-editor-page:not(.swan-document-skeleton)');
-      const main = root.querySelector('.swan-workspace-main');
-      const canvases = [...root.querySelectorAll('.swan-editor-canvas')];
-      const blankCanvas = canvases.some(
-        (canvas) =>
-          !canvas.classList.contains('swan-document-loading') &&
-          canvas.querySelector('.swan-editor-page') === null,
-      );
-
-      if (skeleton) state.skeletonSeen = true;
-      if (empty) state.emptyStateSeen = true;
-      if (blankCanvas) state.blankCanvasSeen = true;
-      if (
-        main &&
-        !main.querySelector('.swan-document-loading, .swan-workspace-empty, .swan-editor-page')
-      ) {
-        state.blankMainSeen = true;
-      }
-      return editor !== null;
-    };
-    const tick = () => {
-      editorFrames = record() ? editorFrames + 1 : 0;
-      frames += 1;
-      if (editorFrames >= 3 || frames >= 900) {
-        state.done = true;
-        return;
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+  const editorChunkRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/document-editor(?:-vendor)?\.[a-z0-9]+\.mjs/.test(request.url())) {
+      editorChunkRequests.push(request.url());
+    }
   });
 
-  await page.route('**/static/js/async/document-editor*.mjs', async (route) => {
-    await delay(700);
-    await route.continue();
-  });
-
-  await page.goto(`/docs/${documentId}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText(title).first()).toBeVisible();
-  await page.waitForFunction(
-    () => (window as { __docsLoadingState?: { done: boolean } }).__docsLoadingState?.done,
-  );
-  expect(
-    await page.evaluate(
-      () =>
-        (
-          window as {
-            __docsLoadingState?: {
-              blankMainSeen: boolean;
-              blankCanvasSeen: boolean;
-              emptyStateSeen: boolean;
-              skeletonSeen: boolean;
-            };
-          }
-        ).__docsLoadingState,
-    ),
-  ).toMatchObject({
-    blankMainSeen: false,
-    blankCanvasSeen: false,
-    emptyStateSeen: false,
-    skeletonSeen: true,
-  });
+  await page.goto(`/docs/${document.id}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(page.getByRole('document', { name: '文档正文' })).toContainText(contentText);
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveCount(0);
+  expect(editorChunkRequests).toHaveLength(0);
   await expectNoSkeleton(page);
 });
 

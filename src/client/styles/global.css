@@ -3393,13 +3393,15 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   flex: 1;
 }
 
-.swan-tiptap {
+.swan-tiptap,
+.swan-reader-body {
   width: 100%;
   min-height: 360px;
   padding: 30px 0 48px;
 }
 
-.swan-editor-page.is-read-mode .swan-tiptap {
+.swan-editor-page.is-read-mode .swan-tiptap,
+.swan-editor-page.is-read-mode .swan-reader-body {
   padding-top: 38px;
 }
 
@@ -3446,6 +3448,14 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
 .swan-editor-page.is-read-mode .swan-prosemirror {
   cursor: default;
+}
+
+.swan-reader-empty {
+  margin: 0;
+  color: var(--swan-text-muted);
+  font-family: var(--swan-serif);
+  font-size: 18px;
+  line-height: 2.05;
 }
 
 .swan-prosemirror > *:first-child {
@@ -6096,11 +6106,13 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
     display: inline-flex;
   }
 
-  .swan-tiptap {
+  .swan-tiptap,
+  .swan-reader-body {
     padding-top: 24px;
   }
 
-  .swan-editor-page.is-read-mode .swan-tiptap {
+  .swan-editor-page.is-read-mode .swan-tiptap,
+  .swan-editor-page.is-read-mode .swan-reader-body {
     padding-top: 30px;
   }
 

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import DOMPurify from 'dompurify';
 import { ArrowLeft, ArrowRight, CalendarDays, Eye, Link2Off, LoaderCircle } from 'lucide-react';
 import { useParams } from 'react-router';
 
@@ -8,6 +7,7 @@ import { isPublicId } from '@/shared/ids';
 import type { SharedDocument } from '@/shared/types';
 import { api } from '../api/client';
 import { BrandMark } from '../components/BrandMark';
+import { sanitizeDocumentHtml } from '../document-html';
 
 function formatShareDate(value: string): string {
   const date = new Date(value);
@@ -59,12 +59,7 @@ export default function SharePage() {
   }, [shareId]);
 
   const sanitizedHtml = useMemo(
-    () =>
-      document
-        ? DOMPurify.sanitize(document.contentHtml, {
-            USE_PROFILES: { html: true },
-          })
-        : '',
+    () => (document ? sanitizeDocumentHtml(document.contentHtml) : ''),
     [document],
   );
 
