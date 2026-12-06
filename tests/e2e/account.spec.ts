@@ -16,6 +16,7 @@ test('opens the account center, updates the display name, and persists it', asyn
   await expect(page.getByRole('link', { name: '账号设置' })).toBeVisible();
   const accountPanel = page.locator('.swan-account-panel');
   await expect(accountPanel.getByRole('link', { name: '回收站' })).toBeVisible();
+  await expect(accountPanel.getByRole('button', { name: '通知设置' })).toBeVisible();
   await expect(accountPanel.getByText('登录与安全')).toBeVisible();
   await expect(accountPanel.locator('.swan-account-panel-method')).toHaveCount(1);
   await expect(accountPanel.getByText('1 种方式')).toHaveCount(0);

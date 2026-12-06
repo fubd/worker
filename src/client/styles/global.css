@@ -2021,6 +2021,41 @@ input {
   height: 20px;
 }
 
+.swan-notification-settings-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 4px 13px;
+}
+
+.swan-notification-settings-panel-head .ant-btn {
+  width: 30px;
+  flex: none;
+  padding-inline: 0;
+  color: var(--swan-text-soft);
+}
+
+.swan-notification-settings-panel-head .ant-btn:hover {
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-notification-settings-panel-head > span {
+  display: grid;
+  gap: 2px;
+}
+
+.swan-notification-settings-panel-head strong {
+  color: var(--swan-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.swan-notification-settings-panel-head small {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
 .swan-account-panel-session {
   margin-top: 8px;
   padding-top: 8px;
@@ -6471,10 +6506,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   width: min(370px, calc(100vw - 34px));
 }
 
-.swan-notification-view {
-  animation: swan-notification-view-in 160ms ease both;
-}
-
 .swan-notification-head {
   display: flex;
   align-items: center;
@@ -6508,34 +6539,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 .swan-notification-head-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
-}
-
-.swan-notification-head-actions .ant-btn:last-child {
-  width: 28px;
-  padding-inline: 0;
-}
-
-.swan-notification-settings-title {
-  display: flex !important;
-  align-items: center;
-  gap: 8px;
-}
-
-.swan-notification-settings-title .ant-btn {
-  width: 30px;
-  flex: none;
-  padding-inline: 0;
-  color: var(--swan-text-soft);
-}
-
-.swan-notification-settings-title .ant-btn:hover {
-  background: var(--swan-icon-blue-bg);
-  color: var(--swan-icon-blue-deep);
-}
-
-.swan-notification-settings-copy {
-  display: grid;
   gap: 2px;
 }
 
@@ -6576,7 +6579,7 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 .swan-notification-preferences {
   display: grid;
   gap: 4px;
-  padding: 4px 17px 18px;
+  padding: 2px;
 }
 
 .swan-notification-preferences > p {
@@ -6615,18 +6618,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   color: var(--swan-text-muted);
   font-size: 11px;
   line-height: 1.5;
-}
-
-@keyframes swan-notification-view-in {
-  from {
-    opacity: 0;
-    transform: translateX(5px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .swan-notification-list {
@@ -7017,7 +7008,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   .swan-sidebar-user-action,
   .swan-sidebar-user-chevron,
   .swan-skeleton-bar,
-  .swan-notification-view,
   .swan-workspace.is-presenting .swan-editor-stage {
     animation: none;
     transition: none;

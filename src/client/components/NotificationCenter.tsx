@@ -1,23 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { App, Badge, Button, Popover, Switch } from 'antd';
+import { App, Badge, Button, Popover } from 'antd';
 import {
-  ArrowLeft,
   Bell,
   CheckCheck,
   ChevronDown,
   MessageSquareText,
-  Settings2,
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
 
-import type {
-  NotificationItem,
-  NotificationPreferences,
-  NotificationType,
-  NotificationTypeFilter,
-} from '@/shared/types';
+import type { NotificationItem, NotificationType, NotificationTypeFilter } from '@/shared/types';
 import { api } from '../api/client';
 import { documentRoleLabel } from '../workspace-utils';
 
@@ -93,14 +86,6 @@ export function NotificationCenter({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [readingAll, setReadingAll] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [preferencesLoading, setPreferencesLoading] = useState(false);
-  const [preferencesSaving, setPreferencesSaving] = useState(false);
-  const [preferences, setPreferences] = useState<NotificationPreferences>({
-    comments: true,
-    mentions: true,
-    memberChanges: true,
-  });
 
   const refreshUnread = useCallback(async () => {
     try {
@@ -152,7 +137,6 @@ export function NotificationCenter({
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (!nextOpen) setSettingsOpen(false);
     if (nextOpen) void load();
   };
 
@@ -179,33 +163,6 @@ export function NotificationCenter({
     setUnreadOnly(nextUnreadOnly);
     setTypeFilter(nextType);
     void load(nextUnreadOnly, nextType);
-  };
-
-  const openSettings = useCallback(async () => {
-    setSettingsOpen(true);
-    setPreferencesLoading(true);
-    try {
-      setPreferences(await api.getNotificationPreferences());
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '通知设置加载失败');
-    } finally {
-      setPreferencesLoading(false);
-    }
-  }, [message]);
-
-  const savePreferences = async (next: NotificationPreferences) => {
-    if (preferencesSaving) return;
-    const previous = preferences;
-    setPreferences(next);
-    setPreferencesSaving(true);
-    try {
-      setPreferences(await api.updateNotificationPreferences(next));
-    } catch (error) {
-      setPreferences(previous);
-      message.error(error instanceof Error ? error.message : '通知设置保存失败');
-    } finally {
-      setPreferencesSaving(false);
-    }
   };
 
   const openNotification = async (item: NotificationItem) => {
@@ -273,184 +230,108 @@ export function NotificationCenter({
   const content = useMemo(
     () => (
       <div className="swan-notification-panel">
-        {settingsOpen ? (
-          <div
-            className="swan-notification-view swan-notification-settings"
-            role="region"
-            aria-label="通知设置"
-          >
-            <div className="swan-notification-head">
-              <div className="swan-notification-settings-title">
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label="返回通知列表"
-                  icon={<ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />}
-                  onClick={() => setSettingsOpen(false)}
-                />
-                <div className="swan-notification-settings-copy">
-                  <strong>通知设置</strong>
-                  <span>{preferencesSaving ? '正在保存…' : '设置会同步到你的账号'}</span>
-                </div>
-              </div>
-            </div>
-            <div
-              className="swan-notification-preferences"
-              aria-busy={preferencesLoading || undefined}
+        <div className="swan-notification-head">
+          <div>
+            <strong>通知</strong>
+            <span>{unreadCount > 0 ? `${unreadCount} 条未读` : '没有未读通知'}</span>
+          </div>
+          <div className="swan-notification-head-actions">
+            <Button
+              type="text"
+              size="small"
+              loading={readingAll}
+              disabled={unreadCount === 0}
+              icon={<CheckCheck aria-hidden="true" size={15} strokeWidth={1.8} />}
+              onClick={() => void readAll()}
             >
-              <p>邀请始终会送达。其他通知可以按需要关闭。</p>
-              {(
-                [
-                  {
-                    key: 'memberChanges',
-                    title: '成员与权限变化',
-                    description: '协作者角色变化或被移出共享内容时提醒。',
-                  },
-                  {
-                    key: 'comments',
-                    title: '评论',
-                    description: '有人评论你拥有的文档时提醒。',
-                  },
-                  {
-                    key: 'mentions',
-                    title: '@提醒',
-                    description: '有人在评论中明确提到你时提醒。',
-                  },
-                ] as const
-              ).map((item) => (
-                <div className="swan-notification-preference-row" key={item.key}>
+              全部已读
+            </Button>
+          </div>
+        </div>
+        <div className="swan-notification-filters">
+          <button
+            type="button"
+            className={!unreadOnly ? 'is-selected' : undefined}
+            onClick={() => changeFilter(false)}
+          >
+            全部
+          </button>
+          <button
+            type="button"
+            className={unreadOnly ? 'is-selected' : undefined}
+            onClick={() => changeFilter(true)}
+          >
+            未读
+          </button>
+        </div>
+        <div className="swan-notification-filters swan-notification-type-filters">
+          <button
+            type="button"
+            className={typeFilter === 'all' ? 'is-selected' : undefined}
+            onClick={() => changeFilter(unreadOnly, 'all')}
+          >
+            全部类型
+          </button>
+          <button
+            type="button"
+            className={typeFilter === 'membership' ? 'is-selected' : undefined}
+            onClick={() => changeFilter(unreadOnly, 'membership')}
+          >
+            成员与权限
+          </button>
+          <button
+            type="button"
+            className={typeFilter === 'comments' ? 'is-selected' : undefined}
+            onClick={() => changeFilter(unreadOnly, 'comments')}
+          >
+            评论
+          </button>
+          <button
+            type="button"
+            className={typeFilter === 'mentions' ? 'is-selected' : undefined}
+            onClick={() => changeFilter(unreadOnly, 'mentions')}
+          >
+            @提醒
+          </button>
+        </div>
+        <div className="swan-notification-list" aria-busy={loading || undefined}>
+          {loading ? (
+            <div className="swan-notification-state">正在加载通知…</div>
+          ) : items.length === 0 ? (
+            <div className="swan-notification-state">
+              <Bell aria-hidden="true" size={21} strokeWidth={1.7} />
+              <strong>{unreadOnly ? '没有未读通知' : '还没有通知'}</strong>
+            </div>
+          ) : (
+            items.map((item) => (
+              <button
+                type="button"
+                className={
+                  item.readAt ? 'swan-notification-item' : 'swan-notification-item is-unread'
+                }
+                key={item.id}
+                onClick={() => void openNotification(item)}
+              >
+                <span className="swan-notification-icon">{notificationIcon(item.type)}</span>
+                <span className="swan-notification-copy">
                   <span>
-                    <strong>{item.title}</strong>
-                    <small>{item.description}</small>
+                    <strong>{item.actor.name}</strong>
+                    {notificationText(item)}
                   </span>
-                  <Switch
-                    checked={preferences[item.key]}
-                    disabled={preferencesLoading || preferencesSaving}
-                    aria-label={item.title}
-                    onChange={(checked) =>
-                      void savePreferences({
-                        ...preferences,
-                        [item.key]: checked,
-                      })
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="swan-notification-view">
-            <div className="swan-notification-head">
-              <div>
-                <strong>通知</strong>
-                <span>{unreadCount > 0 ? `${unreadCount} 条未读` : '没有未读通知'}</span>
-              </div>
-              <div className="swan-notification-head-actions">
-                <Button
-                  type="text"
-                  size="small"
-                  loading={readingAll}
-                  disabled={unreadCount === 0}
-                  icon={<CheckCheck aria-hidden="true" size={15} strokeWidth={1.8} />}
-                  onClick={() => void readAll()}
-                >
-                  全部已读
-                </Button>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label="通知设置"
-                  icon={<Settings2 aria-hidden="true" size={15} strokeWidth={1.8} />}
-                  onClick={() => void openSettings()}
-                />
-              </div>
-            </div>
-            <div className="swan-notification-filters">
-              <button
-                type="button"
-                className={!unreadOnly ? 'is-selected' : undefined}
-                onClick={() => changeFilter(false)}
-              >
-                全部
+                  {item.payload.excerpt && <small>{item.payload.excerpt}</small>}
+                  <time>{formatNotificationTime(item.createdAt)}</time>
+                </span>
+                {!item.readAt && <i aria-label="未读" />}
               </button>
-              <button
-                type="button"
-                className={unreadOnly ? 'is-selected' : undefined}
-                onClick={() => changeFilter(true)}
-              >
-                未读
-              </button>
-            </div>
-            <div className="swan-notification-filters swan-notification-type-filters">
-              <button
-                type="button"
-                className={typeFilter === 'all' ? 'is-selected' : undefined}
-                onClick={() => changeFilter(unreadOnly, 'all')}
-              >
-                全部类型
-              </button>
-              <button
-                type="button"
-                className={typeFilter === 'membership' ? 'is-selected' : undefined}
-                onClick={() => changeFilter(unreadOnly, 'membership')}
-              >
-                成员与权限
-              </button>
-              <button
-                type="button"
-                className={typeFilter === 'comments' ? 'is-selected' : undefined}
-                onClick={() => changeFilter(unreadOnly, 'comments')}
-              >
-                评论
-              </button>
-              <button
-                type="button"
-                className={typeFilter === 'mentions' ? 'is-selected' : undefined}
-                onClick={() => changeFilter(unreadOnly, 'mentions')}
-              >
-                @提醒
-              </button>
-            </div>
-            <div className="swan-notification-list" aria-busy={loading || undefined}>
-              {loading ? (
-                <div className="swan-notification-state">正在加载通知…</div>
-              ) : items.length === 0 ? (
-                <div className="swan-notification-state">
-                  <Bell aria-hidden="true" size={21} strokeWidth={1.7} />
-                  <strong>{unreadOnly ? '没有未读通知' : '还没有通知'}</strong>
-                </div>
-              ) : (
-                items.map((item) => (
-                  <button
-                    type="button"
-                    className={
-                      item.readAt ? 'swan-notification-item' : 'swan-notification-item is-unread'
-                    }
-                    key={item.id}
-                    onClick={() => void openNotification(item)}
-                  >
-                    <span className="swan-notification-icon">{notificationIcon(item.type)}</span>
-                    <span className="swan-notification-copy">
-                      <span>
-                        <strong>{item.actor.name}</strong>
-                        {notificationText(item)}
-                      </span>
-                      {item.payload.excerpt && <small>{item.payload.excerpt}</small>}
-                      <time>{formatNotificationTime(item.createdAt)}</time>
-                    </span>
-                    {!item.readAt && <i aria-label="未读" />}
-                  </button>
-                ))
-              )}
-              {nextCursor && (
-                <Button type="text" block loading={loadingMore} onClick={() => void loadMore()}>
-                  <ChevronDown aria-hidden="true" size={14} strokeWidth={1.8} />
-                  加载更多
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
+            ))
+          )}
+          {nextCursor && (
+            <Button type="text" block loading={loadingMore} onClick={() => void loadMore()}>
+              <ChevronDown aria-hidden="true" size={14} strokeWidth={1.8} />
+              加载更多
+            </Button>
+          )}
+        </div>
       </div>
     ),
     [
@@ -458,14 +339,8 @@ export function NotificationCenter({
       loading,
       loadingMore,
       nextCursor,
-      openSettings,
-      preferences,
-      preferencesLoading,
-      preferencesSaving,
       readAll,
       readingAll,
-      savePreferences,
-      settingsOpen,
       typeFilter,
       unreadCount,
       unreadOnly,

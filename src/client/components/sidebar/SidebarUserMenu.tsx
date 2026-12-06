@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Popover } from 'antd';
 import {
+  BellRing,
   ChevronDown,
   ChevronRight,
   CircleHelp,
@@ -19,6 +20,7 @@ import type { AccountUsage, AuthUser } from '@/shared/types';
 import { api } from '../../api/client';
 import { GithubIcon, GoogleIcon } from '../BrandIcons';
 import { UserAvatar } from '../UserAvatar';
+import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
@@ -49,6 +51,7 @@ export function SidebarUserMenu({
   const [usage, setUsage] = useState<AccountUsage | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
+  const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false);
 
   const loadUsage = async () => {
     if (usageLoading || usage) return;
@@ -66,13 +69,16 @@ export function SidebarUserMenu({
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
+    if (!nextOpen) setNotificationSettingsOpen(false);
     if (nextOpen) void loadUsage();
   };
 
   const closePanel = () => setOpen(false);
   const documentUsed = usage ? usage.documents.active + usage.documents.trash : null;
 
-  const panel = (
+  const panel = notificationSettingsOpen ? (
+    <NotificationSettingsPanel onBack={() => setNotificationSettingsOpen(false)} />
+  ) : (
     <div className="swan-account-panel">
       <div className="swan-account-panel-identity">
         <UserAvatar user={user} size={42} />
@@ -157,6 +163,11 @@ export function SidebarUserMenu({
           <span>账号设置</span>
           <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
         </Link>
+        <button type="button" onClick={() => setNotificationSettingsOpen(true)}>
+          <BellRing className="swan-icon-tone-blue" size={16} strokeWidth={1.8} />
+          <span>通知设置</span>
+          <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
+        </button>
         <button
           type="button"
           onClick={() => {
