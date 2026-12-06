@@ -77,7 +77,7 @@ export function createBatchSlice(
         await navigator.clipboard.writeText(url.toString());
         feedback().message.success('只读分享链接已复制');
       } catch {
-        feedback().message.error('复制分享链接失败，请检查浏览器权限');
+        feedback().message.error('复制分享链接失败，请稍后重试');
       }
     },
 

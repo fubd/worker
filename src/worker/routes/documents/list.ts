@@ -15,7 +15,9 @@ export const listRoutes = new Hono<AppEnv>()
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
     const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
     const folderId = parseFolderFilter(c.req.query('folder'));
-    if (folderId === INVALID_PUBLIC_ID) return c.json({ error: 'folder 非法' }, 400);
+    if (folderId === INVALID_PUBLIC_ID) {
+      return c.json({ error: '分组不存在或链接已失效' }, 400);
+    }
     const query = (c.req.query('q') ?? '').trim();
     if (query.length > MAX_SEARCH_LENGTH) {
       return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);
@@ -25,7 +27,9 @@ export const listRoutes = new Hono<AppEnv>()
     const sort: DocumentListSort = c.req.query('sort') === 'edited' ? 'edited' : 'activity';
     const cursorValue = c.req.query('cursor');
     const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
-    if (cursorValue && !cursor) return c.json({ error: 'cursor 非法' }, 400);
+    if (cursorValue && !cursor) {
+      return c.json({ error: '列表已更新，请重新加载' }, 400);
+    }
     const ownerId = c.get('user').id;
     const result = await wrapTime(
       c,
@@ -48,7 +52,9 @@ export const listRoutes = new Hono<AppEnv>()
     const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
     const cursorValue = c.req.query('cursor');
     const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
-    if (cursorValue && !cursor) return c.json({ error: 'cursor 非法' }, 400);
+    if (cursorValue && !cursor) {
+      return c.json({ error: '列表已更新，请重新加载' }, 400);
+    }
     const ownerId = c.get('user').id;
     const result = await wrapTime(
       c,
@@ -77,7 +83,7 @@ export const listRoutes = new Hono<AppEnv>()
   })
   .get('/:id/children', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
     const children = await wrapTime(
@@ -91,7 +97,7 @@ export const listRoutes = new Hono<AppEnv>()
   })
   .get('/:id', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
 
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
@@ -104,7 +110,7 @@ export const listRoutes = new Hono<AppEnv>()
   })
   .get('/:id/tree', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
     const children = await wrapTime(

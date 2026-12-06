@@ -58,7 +58,7 @@ export function SidebarUserMenu({
       const summary = await api.getAccountSummary();
       setUsage(summary.usage);
     } catch (error) {
-      setUsageError(error instanceof Error ? error.message : '用量加载失败');
+      setUsageError(error instanceof Error ? error.message : '使用情况加载失败');
     } finally {
       setUsageLoading(false);
     }
@@ -109,7 +109,7 @@ export function SidebarUserMenu({
       <div className="swan-account-panel-usage">
         <span>
           <Database className="swan-icon-tone-blue" size={16} strokeWidth={1.8} />
-          当前用量
+          当前使用情况
         </span>
         {usageError ? (
           <small>{usageError}</small>

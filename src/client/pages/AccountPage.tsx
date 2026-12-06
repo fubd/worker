@@ -37,7 +37,7 @@ const AVATAR_INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ACCOUNT_SECTIONS = [
   { id: 'profile', label: '个人资料' },
   { id: 'security', label: '登录与安全' },
-  { id: 'usage', label: '数据与用量' },
+  { id: 'usage', label: '存储与使用情况' },
   { id: 'recovery', label: '账号恢复' },
 ] as const;
 
@@ -124,12 +124,10 @@ function AccountLoadingShell() {
                 </span>
                 <div>
                   <h2>个人资料</h2>
-                  <p>显示名称会出现在工作区和后续的协作场景中。</p>
+                  <p>显示名称会显示在文档、评论和协作成员列表中。</p>
                 </div>
               </div>
-              {showStatus && (
-                <p className="swan-account-static-status">正在确认登录状态并读取账号资料…</p>
-              )}
+              {showStatus && <p className="swan-account-static-status">正在读取账号资料…</p>}
             </section>
           </div>
         </div>
@@ -173,7 +171,7 @@ function AccountPageContent() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setSummaryError(error instanceof Error ? error.message : '用量加载失败');
+        setSummaryError(error instanceof Error ? error.message : '使用情况加载失败');
       })
       .finally(() => {
         if (!cancelled) setSummaryLoading(false);
@@ -218,7 +216,7 @@ function AccountPageContent() {
       return;
     }
     if (file.size > MAX_AVATAR_INPUT_SIZE) {
-      message.error('原始图片不能超过 8 MB');
+      message.error('图片不能超过 8 MB');
       return;
     }
     setAvatarFile(file);
@@ -308,7 +306,7 @@ function AccountPageContent() {
                 </span>
                 <div>
                   <h2>个人资料</h2>
-                  <p>显示名称会出现在工作区和后续的协作场景中。</p>
+                  <p>显示名称会显示在文档、评论和协作成员列表中。</p>
                 </div>
               </div>
 
@@ -330,7 +328,7 @@ function AccountPageContent() {
                   <Input maxLength={30} showCount prefix={<AtSign size={15} strokeWidth={1.8} />} />
                 </Form.Item>
                 <div className="swan-account-profile-actions">
-                  <span>账号名和邮箱是登录身份，当前版本暂不支持修改。</span>
+                  <span>账号名和邮箱用于登录，当前版本暂不支持修改。</span>
                   <Button
                     type="primary"
                     htmlType="submit"
@@ -361,7 +359,7 @@ function AccountPageContent() {
                 </span>
                 <div>
                   <h2>登录与安全</h2>
-                  <p>三种方式进入同一个雨燕账号，文档不会分裂到不同身份。</p>
+                  <p>三种登录方式都会进入同一个雨燕账号，文档不会分散。</p>
                 </div>
               </div>
 
@@ -435,8 +433,8 @@ function AccountPageContent() {
                   <Database aria-hidden="true" size={18} strokeWidth={1.8} />
                 </span>
                 <div>
-                  <h2>数据与用量</h2>
-                  <p>回收站中的文档仍占用文档配额，永久删除后才会释放。</p>
+                  <h2>存储与使用情况</h2>
+                  <p>回收站中的文档仍计入文档数量上限，永久删除后才会释放。</p>
                 </div>
               </div>
 
@@ -464,7 +462,7 @@ function AccountPageContent() {
                     {usage
                       ? `${usage.documents.active} 篇使用中，${usage.documents.trash} 篇在回收站`
                       : summaryLoading
-                        ? '正在读取用量'
+                        ? '正在读取使用情况'
                         : '暂时无法读取'}
                   </p>
                 </div>
@@ -488,7 +486,7 @@ function AccountPageContent() {
                     {usage
                       ? `${usage.attachments.count} 个文件，单个文件最大 10 MB`
                       : summaryLoading
-                        ? '正在读取用量'
+                        ? '正在读取使用情况'
                         : '暂时无法读取'}
                   </p>
                 </div>
@@ -501,22 +499,22 @@ function AccountPageContent() {
                   <LockKeyhole aria-hidden="true" size={18} strokeWidth={1.8} />
                 </span>
                 <div>
-                  <h2>账号恢复边界</h2>
-                  <p>雨燕不会为了免费注册引入可能产生账单的邮件发送服务。</p>
+                  <h2>账号恢复</h2>
+                  <p>目前暂不支持通过邮件重置密码，建议绑定 Google 或 GitHub 作为备用登录方式。</p>
                 </div>
               </div>
               <div className="swan-account-recovery">
                 <p>
                   <Mail aria-hidden="true" size={16} strokeWidth={1.8} />
-                  账号名和密码没有邮件验证码或邮件重置入口。
+                  账号名和密码目前不支持通过邮件验证码或邮件重置。
                 </p>
                 <p>
                   <Cloud aria-hidden="true" size={16} strokeWidth={1.8} />
-                  绑定 Google 或 GitHub 后，可通过可信服务商重新登录。
+                  绑定 Google 或 GitHub 后，可以用对应账号重新登录。
                 </p>
                 <p>
                   <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.8} />
-                  未绑定可信身份且忘记密码时，无法自动证明账号所有权。
+                  如果忘记密码且没有绑定 Google 或 GitHub，雨燕无法确认账号归属，可能无法恢复登录。
                 </p>
               </div>
             </section>

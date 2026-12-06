@@ -92,13 +92,13 @@ test('two editors receive live document updates and presence', async ({
         return record.title ?? '';
       })
       .toBe('实时协作测试（已改名）');
-    await expect(page.getByText('版本冲突')).toHaveCount(0);
+    await expect(page.getByText('内容已在别处更新')).toHaveCount(0);
 
     const removed = await page
       .context()
       .request.delete(`/api/documents/${document.id}/members/${member.username}`);
     expect(removed.status()).toBe(200);
-    await expect(collaborator.page.getByText('协作暂不可用 · 已切换本地保存')).toBeVisible();
+    await expect(collaborator.page.getByText('实时协作暂不可用 · 内容仍会保存')).toBeVisible();
     await expect
       .poll(async () => {
         const response = await page
@@ -139,11 +139,14 @@ test('two editors receive live document updates and presence', async ({
         }),
       });
     });
-    await page.getByText('协作诊断', { exact: true }).click();
+    await page.getByText('实时协作状态', { exact: true }).click();
     const diagnosticsDialog = page.getByRole('dialog');
-    await expect(diagnosticsDialog.getByText('协作诊断', { exact: true })).toBeVisible();
-    await expect(diagnosticsDialog.getByText('建立连接', { exact: true })).toBeVisible();
-    await expect(diagnosticsDialog.getByText('正文投影', { exact: true })).toBeVisible();
+    await expect(diagnosticsDialog.getByText('实时协作状态', { exact: true })).toBeVisible();
+    await expect(diagnosticsDialog.getByText('开启次数', { exact: true })).toBeVisible();
+    await expect(diagnosticsDialog.getByText('文档同步', { exact: true })).toBeVisible();
+    await expect(diagnosticsDialog.getByText(/网络连接中断/).first()).toBeVisible();
+    await expect(diagnosticsDialog.getByText('正文投影', { exact: true })).toHaveCount(0);
+    await expect(diagnosticsDialog.getByText('票据', { exact: true })).toHaveCount(0);
     const dialogBox = await diagnosticsDialog.boundingBox();
     const viewport = page.viewportSize();
     expect(dialogBox).not.toBeNull();

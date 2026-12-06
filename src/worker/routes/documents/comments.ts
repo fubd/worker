@@ -15,7 +15,7 @@ function parseStatus(value: unknown): 'open' | 'resolved' | null {
 export const commentRoutes = new Hono<AppEnv>()
   .get('/:id/comments', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
 
@@ -33,7 +33,7 @@ export const commentRoutes = new Hono<AppEnv>()
   })
   .post('/:id/comments', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'commenter');
     if (access instanceof Response) return access;
 
@@ -70,7 +70,7 @@ export const commentRoutes = new Hono<AppEnv>()
   .patch('/:id/comments/:commentId', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     const commentId = parsePublicId(c.req.param('commentId'));
-    if (!id || !commentId) return c.json({ error: '评论 ID 非法' }, 400);
+    if (!id || !commentId) return c.json({ error: '评论不存在或已被删除' }, 400);
     const access = await authorizeDocument(c, id, 'commenter');
     if (access instanceof Response) return access;
 
@@ -97,13 +97,13 @@ export const commentRoutes = new Hono<AppEnv>()
   .patch('/:id/comments/:commentId/status', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     const commentId = parsePublicId(c.req.param('commentId'));
-    if (!id || !commentId) return c.json({ error: '评论 ID 非法' }, 400);
+    if (!id || !commentId) return c.json({ error: '评论不存在或已被删除' }, 400);
     const access = await authorizeDocument(c, id, 'editor');
     if (access instanceof Response) return access;
 
     const rawBody = (await c.req.json().catch(() => null)) as { status?: unknown } | null;
     const status = parseStatus(rawBody?.status);
-    if (!status) return c.json({ error: 'status 必须是 open 或 resolved' }, 400);
+    if (!status) return c.json({ error: '评论状态无效，请刷新后重试' }, 400);
 
     const comment = await wrapTime(
       c,
@@ -123,7 +123,7 @@ export const commentRoutes = new Hono<AppEnv>()
   .delete('/:id/comments/:commentId', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     const commentId = parsePublicId(c.req.param('commentId'));
-    if (!id || !commentId) return c.json({ error: '评论 ID 非法' }, 400);
+    if (!id || !commentId) return c.json({ error: '评论不存在或已被删除' }, 400);
     const access = await authorizeDocument(c, id, 'commenter');
     if (access instanceof Response) return access;
 

@@ -11,7 +11,7 @@ import { parsePublicId } from './helpers';
 export const removeRoutes = new Hono<AppEnv>()
   .delete('/:id', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
@@ -22,7 +22,7 @@ export const removeRoutes = new Hono<AppEnv>()
   })
   .delete('/:id/permanent', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner', { includeDeleted: true });
     if (access instanceof Response) return access;
 
@@ -47,7 +47,7 @@ export const removeRoutes = new Hono<AppEnv>()
   })
   .post('/:id/restore', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner', { includeDeleted: true });
     if (access instanceof Response) return access;
 

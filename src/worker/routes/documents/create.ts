@@ -24,7 +24,7 @@ import { parsePublicId } from './helpers';
 export const createRoutes = new Hono<AppEnv>()
   .post('/import', documentCreateRateLimit, async (c) => {
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
-    if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
+    if (!rawBody) return c.json({ error: '提交的数据格式不正确，请刷新页面后重试' }, 400);
     const parsed = importDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { title, content, contentHtml, contentText } = parsed.data;
@@ -60,14 +60,14 @@ export const createRoutes = new Hono<AppEnv>()
   })
   .post('/batch', async (c) => {
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
-    if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
+    if (!rawBody) return c.json({ error: '提交的数据格式不正确，请刷新页面后重试' }, 400);
     const parsed = batchDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const body = parsed.data;
 
     const ids = [...new Set(body.ids)];
     if (ids.length > MAX_BATCH_DOCUMENTS) {
-      return c.json({ error: `一次最多操作 ${MAX_BATCH_DOCUMENTS} 篇文档，且 ID 必须合法` }, 400);
+      return c.json({ error: `一次最多操作 ${MAX_BATCH_DOCUMENTS} 篇文档` }, 400);
     }
     for (const id of ids) {
       const access = await authorizeDocument(c, id, 'owner', {
@@ -84,7 +84,7 @@ export const createRoutes = new Hono<AppEnv>()
 
     if (body.action === 'move') {
       if (!Object.hasOwn(body, 'folderId')) {
-        return c.json({ error: '请求体必须包含 folderId' }, 400);
+        return c.json({ error: '请选择文档要保存到的分组' }, 400);
       }
       const folderId = body.folderId ?? null;
       if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
@@ -93,13 +93,13 @@ export const createRoutes = new Hono<AppEnv>()
       action = { kind: 'move', folderId };
     } else if (body.action === 'favorite') {
       if (body.favorite === undefined) {
-        return c.json({ error: 'favorite 必须是布尔值' }, 400);
+        return c.json({ error: '收藏设置无效，请刷新后重试' }, 400);
       }
       action = { kind: 'favorite', favorite: body.favorite };
     } else if (body.action === 'delete' || body.action === 'restore') {
       action = { kind: body.action };
     } else {
-      return c.json({ error: '不支持的批量操作' }, 400);
+      return c.json({ error: '无法执行这项批量操作' }, 400);
     }
 
     if (action.kind === 'move') {
@@ -132,7 +132,7 @@ export const createRoutes = new Hono<AppEnv>()
   })
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
@@ -187,7 +187,7 @@ export const createRoutes = new Hono<AppEnv>()
       const folderAccess = await authorizeFolder(c, folderId, 'editor');
       if (folderAccess instanceof Response) return folderAccess;
       if (parentId !== null && folderAccess.ownerId !== ownerId) {
-        return c.json({ error: '父文档与分组不属于同一所有者' }, 400);
+        return c.json({ error: '父文档和分组不在同一个账号下' }, 400);
       }
       ownerId = folderAccess.ownerId;
       accessRole = folderAccess.role === 'owner' ? 'owner' : 'editor';

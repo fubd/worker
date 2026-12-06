@@ -89,7 +89,7 @@ export const accountRoutes = new Hono<AppEnv>()
   })
   .patch('/', async (c) => {
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
-    if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
+    if (!rawBody) return c.json({ error: '提交的资料格式不正确，请刷新页面后重试' }, 400);
     const parsed = accountProfileBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
 

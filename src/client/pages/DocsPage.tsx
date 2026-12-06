@@ -232,7 +232,7 @@ export function HydrateFallback() {
             <strong>全部文档</strong>
           </div>
         </header>
-        <DocumentLoading label="正在打开工作区" />
+        <DocumentLoading label="正在打开文档" />
       </main>
     </div>
   );
@@ -529,7 +529,7 @@ function DocsPageContent() {
                 type="warning"
                 showIcon
                 title="这篇文档已在其他页面更新"
-                description="当前编辑内容仍保留在页面上。重新加载会使用服务器上的最新版本。"
+                description="当前编辑内容仍保留在页面上。重新加载会使用云端最新版本。"
                 action={
                   <Button
                     size="small"

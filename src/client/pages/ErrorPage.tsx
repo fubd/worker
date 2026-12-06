@@ -1,4 +1,4 @@
-import { Button, Result, Typography } from 'antd';
+import { Button, Result } from 'antd';
 import { House, RefreshCw } from 'lucide-react';
 import { isRouteErrorResponse, useNavigate, useRouteError } from 'react-router';
 
@@ -11,8 +11,11 @@ export default function ErrorPage() {
 
   const isResponse = isRouteErrorResponse(error);
   const status = isResponse ? error.status : 500;
-  const title = isResponse ? `${error.status} ${error.statusText}` : '页面出错了';
-  const detail = isResponse ? error.data : error instanceof Error ? error.message : '未知错误';
+  const title = status === 404 ? '页面不存在' : status >= 500 ? '页面暂时无法打开' : '请求没有完成';
+  const subTitle =
+    status === 404
+      ? '这个页面不存在，或者已经被移动到别处了。'
+      : '刷新页面可以重试。如果问题持续，请稍后再来。';
 
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
@@ -20,7 +23,7 @@ export default function ErrorPage() {
         <Result
           status={status === 404 ? '404' : 'error'}
           title={title}
-          subTitle="刷新页面可以重试；如果一直出现，请查看 Worker 日志。"
+          subTitle={subTitle}
           extra={[
             <Button
               key="reload"
@@ -39,13 +42,6 @@ export default function ErrorPage() {
             </Button>,
           ]}
         />
-        <Typography.Paragraph
-          type="secondary"
-          className="swan-mono"
-          style={{ textAlign: 'center', marginTop: -8, wordBreak: 'break-word' }}
-        >
-          {String(detail)}
-        </Typography.Paragraph>
       </div>
     </div>
   );

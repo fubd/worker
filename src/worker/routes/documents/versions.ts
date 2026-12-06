@@ -11,7 +11,7 @@ import { parsePublicId, parseVersion } from './helpers';
 export const versionsRoutes = new Hono<AppEnv>()
   .get('/:id/versions', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
 
@@ -27,9 +27,9 @@ export const versionsRoutes = new Hono<AppEnv>()
   })
   .get('/:id/versions/:version', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const version = parseVersion(c.req.param('version'));
-    if (!version) return c.json({ error: 'version 必须是正整数' }, 400);
+    if (!version) return c.json({ error: '文档版本无效，请刷新后重试' }, 400);
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
 
@@ -43,7 +43,7 @@ export const versionsRoutes = new Hono<AppEnv>()
   })
   .post('/:id/versions', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'editor');
     if (access instanceof Response) return access;
 
@@ -57,9 +57,9 @@ export const versionsRoutes = new Hono<AppEnv>()
   })
   .post('/:id/versions/:version/restore', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const version = parseVersion(c.req.param('version'));
-    if (!version) return c.json({ error: 'version 必须是正整数' }, 400);
+    if (!version) return c.json({ error: '文档版本无效，请刷新后重试' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
@@ -68,7 +68,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     } | null;
     const expectedVersion = Number(body?.expectedVersion);
     if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
-      return c.json({ error: 'expectedVersion 必须是正整数' }, 400);
+      return c.json({ error: '当前文档版本无效，请刷新后重试' }, 400);
     }
 
     const result = await wrapTime(

@@ -38,7 +38,7 @@ test('opens the account center, updates the display name, and persists it', asyn
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: username })).toBeVisible();
   await expect(page.getByRole('heading', { name: '登录与安全' })).toBeVisible();
-  await expect(page.getByText('账号恢复边界')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '账号恢复' })).toBeVisible();
 
   await page.getByLabel('显示名称').fill(displayName);
   await page.getByRole('button', { name: '保存资料' }).click();

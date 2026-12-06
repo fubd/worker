@@ -13,12 +13,12 @@ import { parsePublicId } from './helpers';
 export const updateRoutes = new Hono<AppEnv>()
   .patch('/:id', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'editor');
     if (access instanceof Response) return access;
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
-    if (!rawBody) return c.json({ error: '请求体必须是合法 JSON' }, 400);
+    if (!rawBody) return c.json({ error: '提交的数据格式不正确，请刷新页面后重试' }, 400);
     const parsed = updateDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { version, title, content, contentHtml, contentText, collaboration } = parsed.data;
@@ -26,7 +26,7 @@ export const updateRoutes = new Hono<AppEnv>()
       collaboration &&
       (content !== undefined || contentHtml !== undefined || contentText !== undefined)
     ) {
-      return c.json({ error: '协作保存只能更新标题' }, 400);
+      return c.json({ error: '当前保存方式只能更新标题，请刷新页面后重试' }, 400);
     }
 
     const input: repo.UpdateDocumentInput = {
@@ -56,13 +56,13 @@ export const updateRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/folder', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'folderId')) {
-      return c.json({ error: '请求体必须包含 folderId' }, 400);
+      return c.json({ error: '请选择文档要保存到的分组' }, 400);
     }
     const parsed = moveDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
@@ -94,13 +94,13 @@ export const updateRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/favorite', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const body = (await c.req.json().catch(() => null)) as { favorite?: unknown } | null;
     if (!body || typeof body.favorite !== 'boolean') {
-      return c.json({ error: 'favorite 必须是布尔值' }, 400);
+      return c.json({ error: '收藏设置无效，请刷新后重试' }, 400);
     }
 
     const document = await wrapTime(
@@ -113,13 +113,13 @@ export const updateRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/pin', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const body = (await c.req.json().catch(() => null)) as { pinned?: unknown } | null;
     if (!body || typeof body.pinned !== 'boolean') {
-      return c.json({ error: 'pinned 必须是布尔值' }, 400);
+      return c.json({ error: '置顶设置无效，请刷新后重试' }, 400);
     }
 
     const document = await wrapTime(

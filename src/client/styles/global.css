@@ -6786,9 +6786,19 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   font-size: 10px;
 }
 
-.swan-diagnostics-projection code {
-  color: var(--swan-icon-blue-deep);
+.swan-diagnostics-projection-state {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(104, 116, 132, 0.08);
+  color: var(--swan-text-muted);
   font-size: 10px;
+  font-weight: 650;
+}
+
+.swan-diagnostics-projection-state.is-synced {
+  background: rgba(15, 159, 143, 0.1);
+  color: #177b70;
 }
 
 .swan-diagnostics-events {

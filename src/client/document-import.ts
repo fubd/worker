@@ -35,12 +35,12 @@ function parseJsonImport(source: string, fallbackTitle: string): DocumentImportI
   const document = parsed.document ?? parsed;
   const content = document.content;
   if (!content || typeof content !== 'object' || Array.isArray(content)) {
-    throw new Error('JSON 中没有可识别的文档正文');
+    throw new Error('这个文件里没有找到可导入的文档内容');
   }
 
   const json = content as Record<string, unknown>;
   if (json.type !== 'doc') {
-    throw new Error('JSON 正文不是 Tiptap 文档格式');
+    throw new Error('这个雨燕文档文件无法识别，请重新导出后再试');
   }
 
   const contentHtml =

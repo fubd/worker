@@ -92,7 +92,7 @@ export function createStoreHelpers(
   runtime: WorkspaceRuntime,
 ): StoreHelpers {
   const feedback = (): Feedback => {
-    if (!runtime.feedback) throw new Error('工作区尚未挂载，无法提示用户');
+    if (!runtime.feedback) throw new Error('页面尚未准备好，请稍后重试');
     return runtime.feedback;
   };
   const listIdentity = () =>
@@ -211,7 +211,7 @@ export function createStoreHelpers(
 
   const savePendingForCommandPalette = async (): Promise<boolean> => {
     if (get().saveState === 'conflict') {
-      feedback().message.error('请先处理当前文档的保存冲突');
+      feedback().message.error('请先重新加载最新内容，再继续操作');
       return false;
     }
     if (get().revision > get().savedRevision || runtime.savePromise) {

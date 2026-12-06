@@ -47,7 +47,7 @@ export function DocumentInfoModal({
               size={14}
               strokeWidth={1.8}
             />
-            文档 ID
+            文档编号
           </dt>
           <dd>
             <code>{activeDocument.id}</code>

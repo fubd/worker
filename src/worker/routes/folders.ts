@@ -41,7 +41,7 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .get('/:id/members', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
     const items = await wrapTime(
@@ -53,7 +53,7 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .post('/:id/members', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
 
@@ -61,7 +61,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const parsed = documentMemberBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const username = memberUsername(parsed.data.username);
-    if (!username) return c.json({ error: '账号名非法' }, 400);
+    if (!username) return c.json({ error: '账号名格式不正确' }, 400);
 
     const result = await wrapTime(
       c,
@@ -91,12 +91,12 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/members/:username', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const username = memberUsername(c.req.param('username'));
-    if (!username) return c.json({ error: '账号名非法' }, 400);
+    if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     const parsed = documentMemberRoleBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
@@ -120,12 +120,12 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .delete('/:id/members/:username', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const username = memberUsername(c.req.param('username'));
-    if (!username) return c.json({ error: '账号名非法' }, 400);
+    if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const removed = await wrapTime(
       c,
       'db',
@@ -168,7 +168,7 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .patch('/:id', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
     const rawBody = (await c.req.json().catch(() => ({}))) as unknown;
     const parsed = folderNameBody.safeParse(rawBody);
@@ -186,11 +186,11 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/move', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'parentId')) {
-      return c.json({ error: '请求体必须包含 parentId' }, 400);
+      return c.json({ error: '请选择上级分组' }, 400);
     }
     const parsed = moveFolderBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
@@ -214,7 +214,7 @@ export const folderRoutes = new Hono<AppEnv>()
   })
   .delete('/:id', async (c) => {
     const id = parseId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
     const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
     const result = await wrapTime(c, 'db', repo.deleteFolder(c.get('db'), c.get('user').id, id));

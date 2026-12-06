@@ -217,7 +217,7 @@ async function loadDocsRouteDataFromNetwork(
       document: null,
       documentChildren: {},
       documents: [],
-      error: error instanceof Error ? error.message : '工作区加载失败',
+      error: error instanceof Error ? error.message : '文档列表加载失败',
       folders: [],
       nextCursor: null,
       unauthorized: false,

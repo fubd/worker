@@ -34,7 +34,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
   .use('*', apiWriteRateLimit)
   .get('/:id/attachments', async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
-    if (!documentId) return c.json({ error: 'id 非法' }, 400);
+    if (!documentId) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, documentId, 'viewer');
     if (access instanceof Response) return access;
 
@@ -51,7 +51,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
 
   .post('/:id/attachments', attachmentUploadRateLimit, async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
-    if (!documentId) return c.json({ error: 'id 非法' }, 400);
+    if (!documentId) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, documentId, 'editor');
     if (access instanceof Response) return access;
 
@@ -124,7 +124,9 @@ export const attachmentRoutes = new Hono<AppEnv>()
   .get('/:id/attachments/:attachmentId/download', async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
     const attachmentId = parsePublicId(c.req.param('attachmentId'));
-    if (!documentId || !attachmentId) return c.json({ error: '附件 ID 非法' }, 400);
+    if (!documentId || !attachmentId) {
+      return c.json({ error: '附件不存在或已被删除' }, 400);
+    }
     const access = await authorizeDocument(c, documentId, 'viewer');
     if (access instanceof Response) return access;
 
@@ -151,7 +153,9 @@ export const attachmentRoutes = new Hono<AppEnv>()
   .delete('/:id/attachments/:attachmentId', async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
     const attachmentId = parsePublicId(c.req.param('attachmentId'));
-    if (!documentId || !attachmentId) return c.json({ error: '附件 ID 非法' }, 400);
+    if (!documentId || !attachmentId) {
+      return c.json({ error: '附件不存在或已被删除' }, 400);
+    }
     const access = await authorizeDocument(c, documentId, 'editor');
     if (access instanceof Response) return access;
 

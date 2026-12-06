@@ -10,11 +10,11 @@ import { parsePublicId } from './documents/helpers';
 
 export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) => {
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') {
-    return c.json({ error: '需要 WebSocket 升级请求' }, 426);
+    return c.json({ error: '无法建立实时协作连接' }, 426);
   }
 
   const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
+  if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
   const token = c.req.query('ticket');
   if (!token) {
     await recordCollaborationEvent(c.get('db'), {
@@ -22,7 +22,7 @@ export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) =
       type: 'ticket_rejected',
       details: { reason: 'missing_ticket' },
     });
-    return c.json({ error: '缺少协作票据' }, 401);
+    return c.json({ error: '实时协作验证已失效，请刷新页面后重试' }, 401);
   }
 
   const ticket = await consumeCollaborationTicket(c.env.DB, token, id);
@@ -32,7 +32,7 @@ export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) =
       type: 'ticket_rejected',
       details: { reason: 'invalid_or_expired_ticket' },
     });
-    return c.json({ error: '协作票据无效或已过期' }, 401);
+    return c.json({ error: '实时协作验证已失效，请刷新页面后重试' }, 401);
   }
   if (!canUseCollaboration(c.env, ticket.userId)) {
     await recordCollaborationEvent(c.get('db'), {

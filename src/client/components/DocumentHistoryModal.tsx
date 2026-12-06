@@ -191,7 +191,7 @@ export function DocumentHistoryModal({
               <span className="swan-history-empty-icon is-history">
                 <Clock3 aria-hidden="true" size={20} strokeWidth={1.7} />
               </span>
-              <span>还没有历史版本。保存当前版本，或等待编辑后的自动检查点。</span>
+              <span>还没有历史版本。保存当前版本，或等待编辑后的自动保存记录。</span>
             </div>
           ) : (
             items.map((item) => (

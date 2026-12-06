@@ -26,7 +26,9 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   const trash = c.req.query('trash') === '1';
   const activeIdValue = c.req.query('activeId');
   const activeId = activeIdValue && isPublicId(activeIdValue) ? activeIdValue : null;
-  if (activeIdValue && !activeId) return c.json({ error: 'activeId 非法' }, 400);
+  if (activeIdValue && !activeId) {
+    return c.json({ error: '当前文档不存在或链接已失效' }, 400);
+  }
 
   const folderValue = c.req.query('folder');
   const folderId =
@@ -37,7 +39,9 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
         : isPublicId(folderValue)
           ? folderValue
           : undefined;
-  if (folderValue && folderId === undefined) return c.json({ error: 'folder 非法' }, 400);
+  if (folderValue && folderId === undefined) {
+    return c.json({ error: '分组不存在或链接已失效' }, 400);
+  }
 
   const query = (c.req.query('q') ?? '').trim();
   if (query.length > MAX_SEARCH_LENGTH) {

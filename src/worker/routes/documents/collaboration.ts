@@ -16,7 +16,7 @@ import { parsePublicId } from './helpers';
 export const collaborationRoutes = new Hono<AppEnv>()
   .get('/:id/collaboration-diagnostics', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
     const windowHours = Math.min(Math.max(Number(c.req.query('hours') ?? 24) || 24, 1), 24 * 7);
@@ -24,7 +24,7 @@ export const collaborationRoutes = new Hono<AppEnv>()
   })
   .post('/:id/collaboration-ticket', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
 
     const access = await authorizeDocument(c, id, 'editor');
     if (access instanceof Response) {

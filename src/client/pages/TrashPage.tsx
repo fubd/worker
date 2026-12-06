@@ -68,7 +68,7 @@ function TrashHeader({ user }: { user: TrashRouteData['user'] }) {
         </Link>
         <span className="swan-trash-header-divider" aria-hidden="true" />
         <nav className="swan-trash-breadcrumb" aria-label="当前位置">
-          <Link to="/docs">工作区</Link>
+          <Link to="/docs">全部文档</Link>
           <span aria-hidden="true">/</span>
           <strong>回收站</strong>
         </nav>
@@ -514,8 +514,8 @@ function TrashPageContent() {
                     <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
                   </span>
                   <div>
-                    <strong>仍占用文档配额</strong>
-                    <p>只有永久删除后，才会释放对应的文档数量。</p>
+                    <strong>仍计入文档数量</strong>
+                    <p>永久删除后，才会从文档数量中扣除。</p>
                   </div>
                 </div>
               </section>
@@ -523,7 +523,7 @@ function TrashPageContent() {
               <section className="swan-trash-side-card">
                 <h2>
                   <FileText className="swan-icon-tone-teal" aria-hidden="true" size={16} />
-                  文档配额
+                  文档数量
                 </h2>
                 <p>当前账号共有 {totalCount} 篇文档在回收站中。</p>
                 <div className="swan-trash-quota">

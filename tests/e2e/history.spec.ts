@@ -35,7 +35,7 @@ test('account sections replace hash entries and direct links still scroll', asyn
 
   for (const [label, hash] of [
     ['登录与安全', 'security'],
-    ['数据与用量', 'usage'],
+    ['存储与使用情况', 'usage'],
     ['账号恢复', 'recovery'],
     ['个人资料', 'profile'],
   ] as const) {
@@ -45,7 +45,7 @@ test('account sections replace hash entries and direct links still scroll', asyn
   }
 
   await page.goto('/account#recovery');
-  await expect(page.getByRole('heading', { name: '账号恢复边界' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: '账号恢复' })).toBeInViewport();
 });
 
 test('switching documents stays in one history entry', async ({ page }) => {

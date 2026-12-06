@@ -183,7 +183,7 @@ export function createSaveSlice(
 
     enterEditMode: () => {
       if (get().saveState === 'conflict') {
-        feedback().message.error('请先处理当前文档的保存冲突');
+        feedback().message.error('请先重新加载最新内容，再继续操作');
         return;
       }
       const document = get().activeDocument;
@@ -193,7 +193,7 @@ export function createSaveSlice(
 
     finishEditing: async () => {
       if (get().saveState === 'conflict') {
-        feedback().message.error('请先处理当前文档的保存冲突');
+        feedback().message.error('请先重新加载最新内容，再继续操作');
         return;
       }
       const saved = await get().savePendingChanges();

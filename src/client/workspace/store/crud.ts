@@ -182,7 +182,7 @@ export function createCrudSlice(
       if (get().deletingDocumentId !== null) return;
       const isActive = get().activeDocument?.id === document.id;
       if (isActive && get().saveState === 'conflict') {
-        feedback().message.error('请先处理当前文档的保存冲突');
+        feedback().message.error('请先重新加载最新内容，再继续操作');
         return;
       }
 

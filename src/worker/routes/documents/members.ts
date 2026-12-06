@@ -18,7 +18,7 @@ function memberUsername(value: string): string | null {
 export const memberRoutes = new Hono<AppEnv>()
   .get('/:id/mentions', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
 
@@ -31,7 +31,7 @@ export const memberRoutes = new Hono<AppEnv>()
   })
   .get('/:id/members', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
@@ -44,7 +44,7 @@ export const memberRoutes = new Hono<AppEnv>()
   })
   .post('/:id/members', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
@@ -52,7 +52,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const parsed = documentMemberBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const username = memberUsername(parsed.data.username);
-    if (!username) return c.json({ error: '账号名非法' }, 400);
+    if (!username) return c.json({ error: '账号名格式不正确' }, 400);
 
     const result = await wrapTime(
       c,
@@ -86,12 +86,12 @@ export const memberRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/members/:username', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const username = memberUsername(c.req.param('username'));
-    if (!username) return c.json({ error: '账号名非法' }, 400);
+    if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     const parsed = documentMemberRoleBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
@@ -119,12 +119,12 @@ export const memberRoutes = new Hono<AppEnv>()
   })
   .delete('/:id/members/:username', async (c) => {
     const id = parsePublicId(c.req.param('id'));
-    if (!id) return c.json({ error: 'id 非法' }, 400);
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const username = memberUsername(c.req.param('username'));
-    if (!username) return c.json({ error: '账号名非法' }, 400);
+    if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const removed = await wrapTime(
       c,
       'db',

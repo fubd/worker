@@ -80,7 +80,7 @@ export default function DocsEditorRuntime({
   );
 
   if (collaboration.status === 'connecting') {
-    return <DocumentLoading label="正在同步协作内容" />;
+    return <DocumentLoading label="正在加载文档" />;
   }
 
   return (
@@ -237,7 +237,7 @@ function DocsEditorSurface({
             <span>
               <EditorCharacterCount editor={editor} /> 字
             </span>
-            <span>V{activeDocument.version}</span>
+            <span>第 {activeDocument.version} 版</span>
           </div>
         </article>
 
@@ -279,8 +279,8 @@ function CollaborationPresence({ collaboration }: { collaboration: Collaboration
         ? `实时协作 · ${onlineCount} 人在线`
         : '实时协作 · 仅你在线'
       : collaboration.status === 'connecting'
-        ? '正在连接协作'
-        : '协作暂不可用 · 已切换本地保存';
+        ? '正在开启实时协作'
+        : '实时协作暂不可用 · 内容仍会保存';
 
   return (
     <span

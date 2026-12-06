@@ -108,11 +108,11 @@ export function useCollaboration(
         provider: null,
         document: null,
         user,
-        error: error instanceof Error ? error.message : '实时协作连接失败',
+        error: error instanceof Error ? error.message : '实时协作暂时不可用',
       });
     };
     let connectionTimeout: number | null = window.setTimeout(
-      () => fallback(new Error('实时协作连接超时')),
+      () => fallback(new Error('实时协作响应超时，内容仍会保存')),
       CONNECTION_TIMEOUT_MS,
     );
     let syncTimeout: number | null = null;
@@ -130,7 +130,7 @@ export function useCollaboration(
       }
       if (syncTimeout !== null) return;
       syncTimeout = window.setTimeout(
-        () => fallback(new Error('实时协作同步超时')),
+        () => fallback(new Error('实时协作同步超时，内容仍会保存')),
         SYNC_TIMEOUT_MS,
       );
     };

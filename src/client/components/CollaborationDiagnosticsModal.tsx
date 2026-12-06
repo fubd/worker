@@ -11,22 +11,23 @@ import type {
 import { api } from '../api/client';
 
 const EVENT_LABELS: Record<CollaborationEventType, string> = {
-  ticket_issued: '签发协作票据',
-  ticket_rejected: '拒绝协作票据',
-  connection_open: '建立实时连接',
-  connection_close: '关闭实时连接',
-  access_revoked: '权限撤销并断开',
-  access_check_failed: '权限复查失败',
-  projection_failed: '正文投影失败',
-  projection_recovered: '正文投影恢复',
-  snapshot_incomplete: '协作快照不完整',
-  seed_failed: '初始化协作正文失败',
+  ticket_issued: '完成权限验证',
+  ticket_rejected: '权限验证未通过',
+  connection_open: '开启实时协作',
+  connection_close: '结束实时协作',
+  access_revoked: '协作权限已失效',
+  access_check_failed: '权限复查未通过',
+  projection_failed: '文档同步失败',
+  projection_recovered: '文档同步已恢复',
+  snapshot_incomplete: '文档内容加载不完整',
+  seed_failed: '文档内容准备失败',
 };
 
 const DETAIL_LABELS: Record<string, string> = {
-  code: '关闭代码',
+  code: '原因',
   reason: '原因',
-  role: '角色',
+  role: '权限',
+  attempts: '重试次数',
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -37,12 +38,22 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const CLOSE_CODE_LABELS: Record<number, string> = {
-  1000: '正常结束',
+  1000: '协作正常结束',
   1001: '页面已离开',
-  1006: '网络异常断开',
-  1011: '服务端异常',
-  1012: '服务重启',
+  1006: '网络连接中断',
+  1011: '雨燕暂时不可用',
+  1012: '实时协作服务正在重启',
   1013: '稍后重连',
+};
+
+const REASON_LABELS: Record<string, string> = {
+  forbidden: '没有编辑权限',
+  role_not_editable: '当前权限不支持编辑',
+  collaboration_disabled: '实时协作暂未开放',
+  missing_ticket: '协作权限已失效',
+  invalid_or_expired_ticket: '协作权限已过期',
+  permission_revoked: '编辑权限已被移除',
+  'network disconnected': '网络连接中断',
 };
 
 function isAbnormalClose(event: CollaborationDiagnosticEvent): boolean {
@@ -85,7 +96,7 @@ function formatTime(value: string): string {
 function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
   const detailEntries = Object.entries(event.details)
     .filter(([key, value]) => {
-      if (key === 'clean') return false;
+      if (key === 'clean' || key === 'error') return false;
       return (
         (typeof value === 'string' && value.length > 0) ||
         typeof value === 'number' ||
@@ -95,10 +106,12 @@ function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
     .map(([key, value]) => {
       let displayValue = String(value);
       if (key === 'role' && typeof value === 'string') {
-        displayValue = ROLE_LABELS[value] ?? value;
+        displayValue = ROLE_LABELS[value] ?? '未知权限';
+      } else if (key === 'reason' && typeof value === 'string') {
+        displayValue =
+          REASON_LABELS[value] ?? (/^[\x00-\x7f]*$/.test(value) ? '连接已结束' : value);
       } else if (key === 'code' && typeof value === 'number') {
-        const label = CLOSE_CODE_LABELS[value];
-        displayValue = label ? `${value}（${label}）` : String(value);
+        displayValue = CLOSE_CODE_LABELS[value] ?? '连接已结束';
       } else if (typeof value === 'boolean') {
         displayValue = value ? '是' : '否';
       }
@@ -149,7 +162,7 @@ export function CollaborationDiagnosticsModal({
       .then(setData)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          message.error(error instanceof Error ? error.message : '协作诊断加载失败');
+          message.error(error instanceof Error ? error.message : '实时协作状态加载失败');
         }
       })
       .finally(() => {
@@ -164,7 +177,7 @@ export function CollaborationDiagnosticsModal({
       title={
         <span className="swan-diagnostics-title">
           <Activity className="swan-icon-tone-teal" aria-hidden="true" size={18} />
-          协作诊断
+          实时协作状态
         </span>
       }
       width={720}
@@ -178,19 +191,19 @@ export function CollaborationDiagnosticsModal({
         {loading || !data ? (
           <div className="swan-diagnostics-state is-loading">
             <RefreshCw aria-hidden="true" size={18} />
-            正在读取最近 24 小时记录…
+            正在读取最近 24 小时的协作记录…
           </div>
         ) : (
           <>
             <div className="swan-diagnostics-summary">
               <div>
                 <Cable aria-hidden="true" size={16} />
-                <span>建立连接</span>
+                <span>开启次数</span>
                 <strong>{data.summary.connectionOpens}</strong>
               </div>
               <div>
                 <Unplug aria-hidden="true" size={16} />
-                <span>关闭连接</span>
+                <span>断开次数</span>
                 <strong>{data.summary.connectionCloses}</strong>
               </div>
               <div>
@@ -200,37 +213,43 @@ export function CollaborationDiagnosticsModal({
               </div>
               <div className={data.summary.failures > 0 ? 'is-alert' : undefined}>
                 <CircleAlert aria-hidden="true" size={16} />
-                <span>异常</span>
+                <span>异常次数</span>
                 <strong>{data.summary.failures}</strong>
               </div>
             </div>
 
             <div className="swan-diagnostics-projection">
               <span>
-                <strong>正文投影</strong>
+                <strong>文档同步</strong>
                 <small>
                   {data.projection
-                    ? `版本 V${data.projection.projectedVersion} · ${formatTime(data.projection.projectedAt)}`
-                    : '尚未产生协作正文投影'}
+                    ? `已同步至第 ${data.projection.projectedVersion} 版 · ${formatTime(data.projection.projectedAt)}`
+                    : '尚未完成第一次同步'}
                 </small>
               </span>
-              <code>
-                {data.projection ? data.projection.contentHash.slice(0, 12) : '无投影记录'}
-              </code>
+              <span
+                className={
+                  data.projection
+                    ? 'swan-diagnostics-projection-state is-synced'
+                    : 'swan-diagnostics-projection-state'
+                }
+              >
+                {data.projection ? '已同步' : '等待同步'}
+              </span>
             </div>
 
             <div className="swan-diagnostics-events">
               <div className="swan-diagnostics-events-head">
-                <strong>最近 24 小时事件</strong>
+                <strong>最近 24 小时记录</strong>
                 <span>
-                  票据 {data.summary.ticketIssued} 次 · 拒绝 {data.summary.ticketRejected} 次
+                  权限验证 {data.summary.ticketIssued} 次 · 未通过 {data.summary.ticketRejected} 次
                 </span>
               </div>
               <div className="swan-diagnostics-events-list">
                 {data.events.length === 0 ? (
                   <div className="swan-diagnostics-state">
                     <Activity aria-hidden="true" size={18} />
-                    最近 24 小时没有协作事件
+                    最近 24 小时没有协作记录
                   </div>
                 ) : (
                   data.events.map((event) => <EventRow event={event} key={event.id} />)

@@ -30,7 +30,7 @@ export function SaveStatus({ state, updatedAt }: { state: SaveState; updatedAt: 
     state === 'error'
       ? '保存失败'
       : state === 'conflict'
-        ? '版本冲突'
+        ? '内容已在别处更新'
         : syncing
           ? '正在保存...'
           : state === 'saved'

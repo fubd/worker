@@ -5,7 +5,7 @@ import type { AppEnv } from '../types';
 
 export const avatarRoutes = new Hono<AppEnv>().get('/:id', async (c) => {
   const avatarId = c.req.param('id');
-  if (!isPublicId(avatarId)) return c.json({ error: '头像 ID 非法' }, 400);
+  if (!isPublicId(avatarId)) return c.json({ error: '头像不存在，请重新选择' }, 400);
 
   const object = await c.env.ATTACHMENTS.get(`avatars/${avatarId}`);
   if (!object) return c.json({ error: '头像不存在' }, 404);

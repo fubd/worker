@@ -77,17 +77,36 @@ interface ApiResponseLike {
   text(): Promise<string>;
 }
 
+const TECHNICAL_ERROR_PATTERN =
+  /(?:Internal Server Error|Not Found|Network Error|WebSocket|Tiptap|HTTP \d|JSON|id 非法|folder 非法|cursor 非法|activeId 非法|请求体必须|必须是布尔值|必须是非空数组)/i;
+
+function fallbackHttpMessage(status: number): string {
+  if (status === 401) return '登录已失效，请重新登录';
+  if (status === 403) return '没有权限执行此操作';
+  if (status === 404) return '内容不存在或已被删除';
+  if (status === 409) return '内容已经更新，请刷新后重试';
+  if (status === 413) return '上传的内容过大';
+  if (status === 429) return '操作过于频繁，请稍后再试';
+  if (status >= 500) return '雨燕暂时不可用，请稍后重试';
+  return '请求没有完成，请刷新后重试';
+}
+
+function serverErrorMessage(data: unknown, status: number): string {
+  const message = (data as { error?: unknown } | null)?.error;
+  if (typeof message === 'string' && message.trim() && !TECHNICAL_ERROR_PATTERN.test(message)) {
+    return message;
+  }
+  return fallbackHttpMessage(status);
+}
+
 async function unwrap<T>(
   responseOrPromise: ApiResponseLike | Promise<ApiResponseLike>,
 ): Promise<T> {
   let response: ApiResponseLike;
   try {
     response = await responseOrPromise;
-  } catch (error) {
-    throw new ApiError(
-      error instanceof Error ? `网络请求失败：${error.message}` : '网络请求失败',
-      0,
-    );
+  } catch {
+    throw new ApiError('网络连接失败，请检查网络后重试', 0);
   }
 
   rememberBookmark(response);
@@ -95,11 +114,8 @@ async function unwrap<T>(
   let text: string;
   try {
     text = await response.text();
-  } catch (error) {
-    throw new ApiError(
-      error instanceof Error ? `网络请求失败：${error.message}` : '网络请求失败',
-      0,
-    );
+  } catch {
+    throw new ApiError('网络连接中断，请稍后重试', 0);
   }
 
   // 服务端异常时可能返回 HTML（例如边缘层直接吐错误页），不能无脑 JSON.parse
@@ -108,15 +124,13 @@ async function unwrap<T>(
     try {
       data = JSON.parse(text);
     } catch {
-      data = { error: text.slice(0, 200) };
+      data = null;
     }
   }
 
   if (!response.ok) {
-    const message =
-      (data as { error?: string } | null)?.error ?? `请求失败（HTTP ${response.status}）`;
     throw new ApiError(
-      message,
+      serverErrorMessage(data, response.status),
       response.status,
       (data as { currentVersion?: unknown } | null)?.currentVersion as number | undefined,
     );

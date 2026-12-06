@@ -182,7 +182,7 @@ export function useDocumentActions({
     },
     {
       key: 'export-json',
-      label: '导出 JSON',
+      label: '导出雨燕文档文件',
       icon: (
         <Braces className="swan-icon-tone-amber" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
@@ -273,7 +273,7 @@ export function useDocumentActions({
       ? [
           {
             key: 'collaboration-diagnostics',
-            label: '协作诊断',
+            label: '实时协作状态',
             icon: (
               <Activity
                 className="swan-icon-tone-teal"
@@ -351,7 +351,7 @@ export function useDocumentActions({
         await navigator.clipboard.writeText(documentWebUrl(activeDocument.id));
         message.success('文档链接已复制');
       } catch {
-        message.error('复制链接失败，请检查浏览器权限');
+        message.error('复制链接失败，请稍后重试');
       }
       return;
     }
@@ -412,7 +412,7 @@ export function useDocumentActions({
       }
       const title = displayTitle(editorTitle, activeDocument.title);
       downloadJson(editor, title);
-      message.success('JSON 已下载');
+      message.success('雨燕文档文件已下载');
       return;
     }
 

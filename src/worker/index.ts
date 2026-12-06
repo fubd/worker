@@ -28,7 +28,7 @@ export { CollaborationRoom } from './collaboration/room';
  */
 const jsonBodyLimit = bodyLimit({
   maxSize: 8 * 1024 * 1024,
-  onError: (c) => c.json({ error: '请求体过大' }, 413),
+  onError: (c) => c.json({ error: '上传的内容过大' }, 413),
 });
 
 const app = new Hono<AppEnv>()
@@ -92,13 +92,10 @@ app.onError((err, c) => {
   const rayId = c.req.header('cf-ray') ?? 'local';
   console.error(`[worker] unhandled error (ray=${rayId}):`, err);
 
-  return c.json({ error: 'Internal Server Error', traceId: rayId }, 500);
+  return c.json({ error: '雨燕暂时不可用，请稍后重试', traceId: rayId }, 500);
 });
 
-app.notFound((c) => {
-  const { pathname } = new URL(c.req.url);
-  return c.json({ error: 'Not Found', path: pathname }, 404);
-});
+app.notFound((c) => c.json({ error: '页面不存在' }, 404));
 
 export type AppType = typeof app;
 

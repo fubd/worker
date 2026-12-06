@@ -23,7 +23,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        else reject(new Error('头像处理失败'));
+        else reject(new Error('头像暂时无法处理，请换一张图片再试'));
       },
       type,
       quality,
@@ -37,7 +37,7 @@ async function createAvatarFile(imageSrc: string, crop: Area): Promise<File> {
   canvas.width = OUTPUT_SIZE;
   canvas.height = OUTPUT_SIZE;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('当前浏览器不支持头像处理');
+  if (!context) throw new Error('这张图片暂时无法处理，请换一张再试');
 
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
@@ -49,7 +49,7 @@ async function createAvatarFile(imageSrc: string, crop: Area): Promise<File> {
     blob = await canvasToBlob(canvas, 'image/jpeg', 0.86);
     extension = 'jpg';
   }
-  if (blob.size > MAX_OUTPUT_SIZE) throw new Error('处理后的头像仍超过 512 KB');
+  if (blob.size > MAX_OUTPUT_SIZE) throw new Error('头像文件仍然过大，请换一张图片再试');
   return new File([blob], `avatar.${extension}`, { type: blob.type });
 }
 

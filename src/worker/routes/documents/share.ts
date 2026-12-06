@@ -9,13 +9,13 @@ import { parsePublicId } from './helpers';
 
 export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const id = parsePublicId(c.req.param('id'));
-  if (!id) return c.json({ error: 'id 非法' }, 400);
+  if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
   const access = await authorizeDocument(c, id, 'owner');
   if (access instanceof Response) return access;
 
   const body = (await c.req.json().catch(() => null)) as { shared?: unknown } | null;
   if (!body || typeof body.shared !== 'boolean') {
-    return c.json({ error: 'shared 必须是布尔值' }, 400);
+    return c.json({ error: '分享设置无效，请刷新后重试' }, 400);
   }
 
   const document = await wrapTime(

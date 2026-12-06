@@ -7,11 +7,12 @@ export const MAX_CONTENT_LENGTH = 1_000_000;
 export const MAX_BATCH_DOCUMENTS = 200;
 export const MAX_COMMENT_LENGTH = 2_000;
 
-const titleMessage = `title 长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 之间`;
+const titleMessage = `标题长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 个字符之间`;
 const folderNameMessage = '分组名称需在 1~30 个字符之间';
 const displayNameMessage = `显示名称需在 1~${DISPLAY_NAME_MAX_LENGTH} 个字符之间`;
 
-const publicIdOf = (field: string) => z.string().refine(isPublicId, `${field} 非法`);
+const publicIdOf = (_field: string) =>
+  z.string().refine(isPublicId, '选择的内容不存在或链接已失效');
 const optionalPublicIdOf = (field: string) => publicIdOf(field).nullable().optional();
 const documentTitle = z
   .string()
@@ -20,20 +21,17 @@ const documentTitle = z
   .max(DOCUMENT_TITLE_MAX_LENGTH, titleMessage);
 const documentContent = z.custom<Record<string, unknown>>(
   (value) => !!value && typeof value === 'object' && !Array.isArray(value),
-  'content 必须是 JSON 对象',
+  '文档内容格式不正确',
 );
-const tiptapContent = documentContent.refine(
-  (value) => value.type === 'doc',
-  'content 必须是有效的 Tiptap 文档',
-);
+const tiptapContent = documentContent.refine((value) => value.type === 'doc', '文档内容格式不正确');
 const requiredText = (message: string) =>
   z
     .string({ required_error: message, invalid_type_error: message })
     .max(MAX_CONTENT_LENGTH, message);
 const optionalText = (field: string) =>
   z
-    .string({ invalid_type_error: `${field} 非法或过长` })
-    .max(MAX_CONTENT_LENGTH, `${field} 非法或过长`)
+    .string({ invalid_type_error: '文档内容格式不正确或过长' })
+    .max(MAX_CONTENT_LENGTH, '文档内容格式不正确或过长')
     .optional();
 
 export const createDocumentBody = z.object({
@@ -54,9 +52,9 @@ export const updateDocumentBody = z.object({
   version: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),
     z
-      .number({ invalid_type_error: 'version 必须是正整数' })
-      .int('version 必须是正整数')
-      .min(1, 'version 必须是正整数'),
+      .number({ invalid_type_error: '文档版本无效，请刷新后重试' })
+      .int('文档版本无效，请刷新后重试')
+      .min(1, '文档版本无效，请刷新后重试'),
   ),
   title: documentTitle.optional(),
   content: documentContent.optional(),
@@ -73,21 +71,21 @@ export const moveDocumentBody = z.object({
 export const batchDocumentBody = z.object({
   ids: z
     .array(publicIdOf('ID'), {
-      required_error: 'ids 必须是非空数组',
-      invalid_type_error: 'ids 必须是非空数组',
+      required_error: '请选择要操作的文档',
+      invalid_type_error: '请选择要操作的文档',
     })
-    .min(1, 'ids 必须是非空数组'),
+    .min(1, '请选择要操作的文档'),
   action: z
     .string()
     .refine(
       (value) => ['move', 'favorite', 'delete', 'restore'].includes(value),
-      '不支持的批量操作',
+      '无法执行这项批量操作',
     ),
   folderId: optionalPublicIdOf('folderId'),
   favorite: z
     .boolean({
-      required_error: 'favorite 必须是布尔值',
-      invalid_type_error: 'favorite 必须是布尔值',
+      required_error: '收藏设置无效，请刷新后重试',
+      invalid_type_error: '收藏设置无效，请刷新后重试',
     })
     .optional(),
 });
@@ -126,10 +124,10 @@ export const commentBody = z.object({
   mentionUsernames: z
     .array(
       z
-        .string({ invalid_type_error: '被提及账号非法' })
+        .string({ invalid_type_error: '被提及的账号无效' })
         .trim()
-        .min(1, '被提及账号非法')
-        .max(32, '被提及账号非法'),
+        .min(1, '被提及的账号无效')
+        .max(32, '被提及的账号无效'),
     )
     .max(20, '一条评论最多提及 20 个账号')
     .optional()
@@ -138,12 +136,12 @@ export const commentBody = z.object({
 
 export const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {
   required_error: '请选择成员权限',
-  invalid_type_error: '成员权限非法',
+  invalid_type_error: '请选择有效的成员权限',
 });
 
 export const documentMemberBody = z.object({
   username: z
-    .string({ required_error: '请输入账号名', invalid_type_error: '账号名非法' })
+    .string({ required_error: '请输入账号名', invalid_type_error: '账号名格式不正确' })
     .trim()
     .min(1, '请输入账号名'),
   role: documentMemberRole,
@@ -155,19 +153,19 @@ export const documentMemberRoleBody = z.object({
 
 export const notificationPreferencesBody = z.object({
   comments: z.boolean({
-    required_error: 'comments 必须是布尔值',
-    invalid_type_error: 'comments 必须是布尔值',
+    required_error: '通知设置无效，请刷新后重试',
+    invalid_type_error: '通知设置无效，请刷新后重试',
   }),
   mentions: z.boolean({
-    required_error: 'mentions 必须是布尔值',
-    invalid_type_error: 'mentions 必须是布尔值',
+    required_error: '通知设置无效，请刷新后重试',
+    invalid_type_error: '通知设置无效，请刷新后重试',
   }),
   memberChanges: z.boolean({
-    required_error: 'memberChanges 必须是布尔值',
-    invalid_type_error: 'memberChanges 必须是布尔值',
+    required_error: '通知设置无效，请刷新后重试',
+    invalid_type_error: '通知设置无效，请刷新后重试',
   }),
 });
 
 export function firstIssue(result: z.SafeParseError<unknown>): string {
-  return result.error.issues[0]?.message ?? '请求参数不合法';
+  return result.error.issues[0]?.message ?? '提交的信息不完整，请检查后重试';
 }

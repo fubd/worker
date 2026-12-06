@@ -34,7 +34,9 @@ function notificationText(item: NotificationItem): string {
           : `将你的分组权限改为${documentRoleLabel(item.payload.role)}`;
       case 'comment':
       case 'mention':
-        return '更新了分组协作状态';
+        return item.type === 'mention'
+          ? `在分组${name}的评论中提到了你`
+          : `在分组${name}中评论了文档`;
     }
   }
   const title = item.target.document.title;
@@ -183,7 +185,7 @@ export function NotificationCenter({
     try {
       setPreferences(await api.getNotificationPreferences());
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '通知偏好加载失败');
+      message.error(error instanceof Error ? error.message : '通知设置加载失败');
     } finally {
       setPreferencesLoading(false);
     }
@@ -198,7 +200,7 @@ export function NotificationCenter({
       setPreferences(await api.updateNotificationPreferences(next));
     } catch (error) {
       setPreferences(previous);
-      message.error(error instanceof Error ? error.message : '通知偏好保存失败');
+      message.error(error instanceof Error ? error.message : '通知设置保存失败');
     } finally {
       setPreferencesSaving(false);
     }

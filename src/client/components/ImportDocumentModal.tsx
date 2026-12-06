@@ -56,7 +56,7 @@ export default function ImportDocumentModal({
     if (!selected) return;
     if (!SUPPORTED_EXTENSIONS.has(fileExtension(selected.name))) {
       setFile(null);
-      setError('仅支持 Markdown、HTML、JSON 和纯文本文件');
+      setError('仅支持 Markdown、HTML、雨燕文档文件和纯文本文件');
       return;
     }
     if (selected.size > MAX_IMPORT_BYTES) {

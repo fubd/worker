@@ -69,7 +69,7 @@ export const notificationRoutes = new Hono<AppEnv>()
   })
   .patch('/:id/read', async (c) => {
     const id = c.req.param('id');
-    if (!isPublicId(id)) return c.json({ error: '通知 ID 非法' }, 400);
+    if (!isPublicId(id)) return c.json({ error: '通知不存在或已被删除' }, 400);
     const updated = await wrapTime(
       c,
       'db',

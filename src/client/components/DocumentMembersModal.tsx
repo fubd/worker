@@ -121,7 +121,7 @@ export default function DocumentMembersModal({
       title: `移除 ${member.user.name}？`,
       content:
         target.kind === 'folder'
-          ? '移除后，对方会立即失去这个分组及其后代内容的访问权限。'
+          ? '移除后，对方会立即失去这个分组及其中所有内容的访问权限。'
           : '移除后，对方会立即失去这篇文档的访问权限。',
       okText: '移除成员',
       cancelText: '取消',
@@ -169,7 +169,7 @@ export default function DocumentMembersModal({
             <strong>添加已注册账号</strong>
             <span>
               {target.kind === 'folder'
-                ? `成员会继承「${target.name}」及其后代内容的访问权限。`
+                ? `成员可以访问「${target.name}」及其中的全部内容。`
                 : '成员会立即获得访问权限，不会发送邮件邀请。'}
             </span>
           </div>

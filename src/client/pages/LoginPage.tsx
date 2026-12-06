@@ -27,7 +27,7 @@ const enableSpeedInsights = import.meta.env.PROD;
 function authErrorMessage(value: string | null): string | null {
   if (value === 'denied') return '未能确认这个账号的已验证邮箱，请换一种登录方式。';
   if (value === 'cancelled') return '登录已取消，你可以重新尝试。';
-  if (value === 'unavailable') return '登录服务还没有配置完成，请稍后重试。';
+  if (value === 'unavailable') return '这种登录方式暂时不可用，请稍后重试。';
   if (value === 'identity_in_use') return '这个登录方式已经绑定了其他雨燕账号。';
   if (value === 'bind_required') return '请先登录，再绑定新的登录方式。';
   return null;
@@ -290,8 +290,8 @@ export default function LoginPage() {
             </div>
             <p className="swan-login-hint">
               <ShieldCheck aria-hidden="true" size={14} strokeWidth={1.8} />
-              账号名和密码没有邮件找回入口。请绑定 Google 或
-              GitHub；未绑定可信身份且忘记密码的账号无法自动恢复。
+              账号名和密码目前不支持邮件找回。请绑定 Google 或 GitHub；未绑定 Google 或 GitHub
+              且忘记密码时，可能无法恢复登录。
             </p>
           </div>
         </section>
