@@ -4,12 +4,8 @@
  * upstream origin, especially when no Vercel server is available.
  */
 export const API_UPSTREAM_ORIGIN = 'https://api.deephos.com';
-export const API_PREFIX = '/api';
+const API_PREFIX = '/api';
 
 export function apiPath(path: string): string {
   return `${API_PREFIX}${path.startsWith('/') ? path : `/${path}`}`;
-}
-
-export function upstreamApiUrl(path: string): string {
-  return `${API_UPSTREAM_ORIGIN}${apiPath(path)}`;
 }

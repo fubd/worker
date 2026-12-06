@@ -7,7 +7,7 @@ import { api, ApiError } from '../api/client';
 import { errorMessage } from '../errors';
 import { markPerformance } from '../performance';
 
-export type CollaborationStatus = 'connecting' | 'active' | 'fallback' | 'disabled';
+type CollaborationStatus = 'connecting' | 'active' | 'fallback' | 'disabled';
 
 export interface CollaborationSession {
   status: CollaborationStatus;
@@ -17,7 +17,7 @@ export interface CollaborationSession {
   error: string | null;
 }
 
-export interface CollaborationUser {
+interface CollaborationUser {
   id: number;
   name: string;
   username: string;
@@ -61,7 +61,7 @@ function collaborationHost(): string {
   return new URL(API_UPSTREAM_ORIGIN).host;
 }
 
-export function collaborationUser(user: AuthUser): CollaborationUser {
+function collaborationUser(user: AuthUser): CollaborationUser {
   const seed = [...user.name].reduce((total, character) => total + character.codePointAt(0)!, 0);
   return {
     id: user.id,

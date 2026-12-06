@@ -1,27 +1,28 @@
 import type { PublicId } from '../../../shared/ids';
-import type { D1Queryable, DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
+import type { DocumentRecord, DocumentSummary } from '../../../shared/types';
+import type { D1Queryable, DocumentRow } from '../../types';
 
 export const LIST_COLUMNS = `
-  d.id, d.public_id, d.owner_id, d.title, substr(d.content_text, 1, 140) AS content_text,
-  d.folder_id, f.public_id AS folder_public_id,
-  d.parent_document_id, parent.public_id AS parent_document_public_id,
+  d.id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
+  f.public_id AS folder_public_id,
+  parent.public_id AS parent_document_public_id,
   (SELECT COUNT(id) FROM documents child
    WHERE child.owner_id = d.owner_id
      AND child.parent_document_id = d.id
      AND child.deleted_at IS NULL) AS child_count,
-  d.is_favorite, d.is_pinned, d.sort_order, d.last_viewed_at, d.share_id, d.shared_at,
+  d.is_favorite, d.is_pinned, d.sort_order, d.last_viewed_at, d.share_id,
   d.version, d.created_at, d.updated_at, d.deleted_at
 `;
 
 export const FULL_COLUMNS = `
-  d.id, d.public_id, d.owner_id, d.title, d.content_json, d.content_html, d.content_text,
-  d.folder_id, f.public_id AS folder_public_id,
-  d.parent_document_id, parent.public_id AS parent_document_public_id,
+  d.id, d.public_id, d.title, d.content_json, d.content_html, d.content_text,
+  f.public_id AS folder_public_id,
+  parent.public_id AS parent_document_public_id,
   (SELECT COUNT(id) FROM documents child
    WHERE child.owner_id = d.owner_id
      AND child.parent_document_id = d.id
      AND child.deleted_at IS NULL) AS child_count,
-  d.is_favorite, d.is_pinned, d.sort_order, d.last_viewed_at, d.share_id, d.shared_at,
+  d.is_favorite, d.is_pinned, d.sort_order, d.last_viewed_at, d.share_id,
   d.version, d.created_at, d.updated_at, d.deleted_at
 `;
 
@@ -47,7 +48,7 @@ export function toIso(value: string): string {
   return /\.\d{3}$/.test(value) ? `${value.replace(' ', 'T')}Z` : `${value.replace(' ', 'T')}.000Z`;
 }
 
-export function parseContent(value: string): Record<string, unknown> {
+function parseContent(value: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(value) as unknown;
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
@@ -70,7 +71,6 @@ export function toSummary(row: DocumentRow): DocumentSummary {
     pinned: row.is_pinned === 1,
     lastViewedAt: row.last_viewed_at ? toIso(row.last_viewed_at) : null,
     shareId: row.share_id,
-    sharedAt: row.shared_at ? toIso(row.shared_at) : null,
     version: row.version,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),

@@ -1,3 +1,7 @@
+/**
+ * 工作区的展示模型和权限规则。这里不是通用工具集合；
+ * 只有被多个工作区模块共用的规则才放在这里。
+ */
 import type { PublicId } from '@/shared/ids';
 import type { DocumentRole } from '@/shared/types';
 import { formatDate, formatElapsedTime } from './format';
@@ -15,7 +19,7 @@ export function parseDocumentView(value: string | null): DocumentView {
   return 'documents';
 }
 
-export function documentAccessRole(role: DocumentRole | undefined): DocumentRole {
+function documentAccessRole(role: DocumentRole | undefined): DocumentRole {
   return role ?? 'owner';
 }
 

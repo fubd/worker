@@ -1,25 +1,18 @@
 import type { PublicId } from '../../shared/ids';
 import type { AssignableDocumentRole, FolderMember, FolderSummary } from '../../shared/types';
 import type { D1Queryable } from '../types';
-import { toIso } from './documents/columns';
 
 interface FolderMemberRow {
-  user_id: number;
   username: string | null;
   display_name: string;
   avatar_url: string;
   role: AssignableDocumentRole;
-  created_at: string;
-  updated_at: string;
 }
 
 interface FolderOwnerRow {
-  user_id: number;
   username: string | null;
   display_name: string;
   avatar_url: string;
-  created_at: string;
-  updated_at: string;
 }
 
 interface SharedFolderRow {
@@ -28,8 +21,6 @@ interface SharedFolderRow {
   name: string;
   document_count: number;
   role: AssignableDocumentRole;
-  created_at: string;
-  updated_at: string;
 }
 
 function toMember(row: FolderMemberRow): FolderMember {
@@ -40,8 +31,6 @@ function toMember(row: FolderMemberRow): FolderMember {
       avatarUrl: row.avatar_url,
     },
     role: row.role,
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
   };
 }
 
@@ -112,8 +101,7 @@ export async function listFolderMembers(
   const [owner, result] = await Promise.all([
     db
       .prepare(
-        `SELECT f.owner_id AS user_id, u.username, u.display_name, u.avatar_url,
-                f.created_at, f.updated_at
+        `SELECT u.username, u.display_name, u.avatar_url
          FROM folders f
          JOIN users u ON u.id = f.owner_id
          WHERE f.id = ? AND f.owner_id = ?`,
@@ -122,8 +110,7 @@ export async function listFolderMembers(
       .first<FolderOwnerRow>(),
     db
       .prepare(
-        `SELECT m.user_id, u.username, u.display_name, u.avatar_url,
-                m.role, m.created_at, m.updated_at
+        `SELECT u.username, u.display_name, u.avatar_url, m.role
          FROM folder_members m
          JOIN users u ON u.id = m.user_id
          WHERE m.folder_id = ?
@@ -142,8 +129,6 @@ export async function listFolderMembers(
         avatarUrl: owner.avatar_url,
       },
       role: 'owner',
-      createdAt: toIso(owner.created_at),
-      updatedAt: toIso(owner.updated_at),
     });
   }
   items.push(...(result.results ?? []).filter((row) => row.username).map(toMember));
@@ -186,8 +171,7 @@ export async function addFolderMember(
 
   const member = await db
     .prepare(
-      `SELECT m.user_id, u.username, u.display_name, u.avatar_url,
-              m.role, m.created_at, m.updated_at
+      `SELECT u.username, u.display_name, u.avatar_url, m.role
        FROM folder_members m
        JOIN users u ON u.id = m.user_id
        WHERE m.folder_id = ? AND u.username = ? COLLATE NOCASE`,
@@ -219,8 +203,7 @@ export async function updateFolderMemberRole(
 
   const member = await db
     .prepare(
-      `SELECT m.user_id, u.username, u.display_name, u.avatar_url,
-              m.role, m.created_at, m.updated_at
+      `SELECT u.username, u.display_name, u.avatar_url, m.role
        FROM folder_members m
        JOIN users u ON u.id = m.user_id
        WHERE m.folder_id = ? AND m.user_id = ?`,
@@ -305,8 +288,6 @@ export async function listSharedFolders(db: D1Queryable, userId: number): Promis
               END AS parent_public_id,
               f.name,
               effective.role,
-              f.created_at,
-              f.updated_at,
               (
                 SELECT COUNT(id)
                 FROM documents d
@@ -329,7 +310,5 @@ export async function listSharedFolders(db: D1Queryable, userId: number): Promis
     name: row.name,
     documentCount: Number(row.document_count ?? 0),
     accessRole: row.role,
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
   }));
 }

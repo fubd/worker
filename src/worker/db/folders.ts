@@ -1,13 +1,9 @@
-import type { D1Queryable, FolderRow, FolderSummary } from '../types';
 import type { PublicId } from '../../shared/ids';
+import type { FolderSummary } from '../../shared/types';
+import type { D1Queryable, FolderRow } from '../types';
 import { createPublicId } from './public-ids';
 
 export const MAX_FOLDER_DEPTH = 5;
-
-function toIso(value: string): string {
-  if (value.includes('T')) return value;
-  return `${value.replace(' ', 'T')}Z`;
-}
 
 function toFolder(row: FolderRow): FolderSummary {
   return {
@@ -15,8 +11,6 @@ function toFolder(row: FolderRow): FolderSummary {
     parentId: row.parent_public_id,
     name: row.name,
     documentCount: Number(row.document_count ?? 0),
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
     accessRole: 'owner',
   };
 }
@@ -122,14 +116,9 @@ async function getFolderSummary(
   const row = await db
     .prepare(
       `SELECT
-         f.id,
          f.public_id,
-         f.owner_id,
-         f.parent_id,
          p.public_id AS parent_public_id,
          f.name,
-         f.created_at,
-         f.updated_at,
          (
            SELECT COUNT(id)
            FROM documents d
@@ -151,14 +140,9 @@ export async function listFolders(db: D1Queryable, ownerId: number) {
   const result = await db
     .prepare(
       `SELECT
-         f.id,
          f.public_id,
-         f.owner_id,
-         f.parent_id,
          p.public_id AS parent_public_id,
          f.name,
-         f.created_at,
-         f.updated_at,
          (
            SELECT COUNT(id)
            FROM documents d
@@ -213,14 +197,9 @@ export async function createFolder(
        VALUES (?, ?, ?, ?)
        ON CONFLICT (owner_id, COALESCE(parent_id, 0), name) DO NOTHING
        RETURNING
-         id,
          public_id,
-         owner_id,
-         parent_id,
          ? AS parent_public_id,
          name,
-         created_at,
-         updated_at,
          0 AS document_count`,
     )
     .bind(publicId, ownerId, parent?.id ?? null, name, parentId)

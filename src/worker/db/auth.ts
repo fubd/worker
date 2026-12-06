@@ -191,7 +191,7 @@ export async function findUserByUsername(
   return row ? toAuthUser(row) : null;
 }
 
-export async function findUserById(db: D1Queryable, userId: number): Promise<AuthUser | null> {
+async function findUserById(db: D1Queryable, userId: number): Promise<AuthUser | null> {
   const row = await db.prepare(`${USER_SELECT} WHERE u.id = ?`).bind(userId).first<UserRow>();
   return row ? toAuthUser(row) : null;
 }

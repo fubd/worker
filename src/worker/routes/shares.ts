@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
-import { getSharedDocument } from '../db/documents';
+import { getSharedDocument } from '../db/documents/sharing';
 import { publicShareRateLimit } from '../rate-limit';
 import { isPublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';

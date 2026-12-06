@@ -3,8 +3,6 @@ import { useEffect, useState } from 'react';
 import type { AuthUser } from '@/shared/types';
 import type { CollaborationSession } from './session';
 
-export type { CollaborationSession, CollaborationStatus, CollaborationUser } from './session';
-
 function initialSession(enabled: boolean, currentUser: AuthUser | null): CollaborationSession {
   if (!enabled || !currentUser) {
     return {

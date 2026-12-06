@@ -11,22 +11,16 @@ import { toIso } from './documents/columns';
 import { buildDocumentSearchClause } from './documents/search';
 
 interface MemberRow {
-  user_id: number;
   username: string | null;
   display_name: string;
   avatar_url: string;
   role: DocumentRole;
-  created_at: string;
-  updated_at: string;
 }
 
 interface OwnerRow {
-  user_id: number;
   username: string | null;
   display_name: string;
   avatar_url: string;
-  created_at: string;
-  updated_at: string;
 }
 
 function toMember(row: MemberRow): DocumentMember {
@@ -37,8 +31,6 @@ function toMember(row: MemberRow): DocumentMember {
       avatarUrl: row.avatar_url,
     },
     role: row.role,
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
   };
 }
 
@@ -50,8 +42,7 @@ export async function listDocumentMembers(
   const [owner, result] = await Promise.all([
     db
       .prepare(
-        `SELECT d.owner_id AS user_id, u.username, u.display_name, u.avatar_url,
-                d.created_at, d.updated_at
+        `SELECT u.username, u.display_name, u.avatar_url
          FROM documents d
          JOIN users u ON u.id = d.owner_id
          WHERE d.id = ? AND d.owner_id = ?`,
@@ -60,8 +51,7 @@ export async function listDocumentMembers(
       .first<OwnerRow>(),
     db
       .prepare(
-        `SELECT m.user_id, u.username, u.display_name, u.avatar_url,
-                m.role, m.created_at, m.updated_at
+        `SELECT u.username, u.display_name, u.avatar_url, m.role
          FROM document_members m
          JOIN users u ON u.id = m.user_id
          WHERE m.document_id = ?
@@ -80,8 +70,6 @@ export async function listDocumentMembers(
         avatarUrl: owner.avatar_url,
       },
       role: 'owner',
-      createdAt: toIso(owner.created_at),
-      updatedAt: toIso(owner.updated_at),
     });
   }
   items.push(...(result.results ?? []).filter((row) => row.username).map(toMember));
@@ -123,8 +111,7 @@ async function findMember(
 ): Promise<MemberRow | null> {
   return db
     .prepare(
-      `SELECT m.user_id, u.username, u.display_name, u.avatar_url,
-              m.role, m.created_at, m.updated_at
+      `SELECT u.username, u.display_name, u.avatar_url, m.role
        FROM document_members m
        JOIN users u ON u.id = m.user_id
        WHERE m.document_id = ? AND u.username = ? COLLATE NOCASE`,
@@ -361,7 +348,6 @@ export async function listSharedDocuments(
       pinned: false,
       lastViewedAt: null,
       shareId: null,
-      sharedAt: null,
       version: row.version,
       createdAt: toIso(row.created_at),
       updatedAt: toIso(row.updated_at),

@@ -4,7 +4,14 @@ import { wrapTime } from 'hono/timing';
 import { isPublicId, type PublicId } from '../../shared/ids';
 import type { DocumentListSort, DocumentSummary } from '../../shared/types';
 import { requireAuth } from '../auth/session';
-import * as documents from '../db/documents';
+import {
+  getDocument,
+  getFirstDocument,
+  listDeletedDocuments,
+  listDescendantDocuments,
+  listDocuments,
+  markDocumentViewed,
+} from '../db/documents/queries';
 import * as folders from '../db/folders';
 import { enqueueOrRun } from '../queues/dispatch';
 import type { AppEnv } from '../types';
@@ -69,13 +76,13 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     Promise.all([
       folders.listFolders(c.get('db'), ownerId),
       trash
-        ? documents.listDeletedDocuments(c.get('db'), ownerId)
-        : documents.listDocuments(c.get('db'), ownerId, {
+        ? listDeletedDocuments(c.get('db'), ownerId)
+        : listDocuments(c.get('db'), ownerId, {
             limit: INITIAL_DOCUMENT_LIMIT,
             ...listOptions,
           }),
-      activeId && !trash ? documents.getDocument(c.get('db'), ownerId, activeId) : null,
-      !activeId && !trash ? documents.getFirstDocument(c.get('db'), ownerId, listOptions) : null,
+      activeId && !trash ? getDocument(c.get('db'), ownerId, activeId) : null,
+      !activeId && !trash ? getFirstDocument(c.get('db'), ownerId, listOptions) : null,
     ]),
   );
 
@@ -94,7 +101,7 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
         },
         async (job) => {
           if (job.kind !== 'index.recent') return;
-          await documents.markDocumentViewed(c.get('db'), ownerId, activeDocument.id, job.viewedAt);
+          await markDocumentViewed(c.get('db'), ownerId, activeDocument.id, job.viewedAt);
         },
       ),
     );
@@ -105,7 +112,7 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     const tree = await wrapTime(
       c,
       'workspace-tree',
-      documents.listDescendantDocuments(c.get('db'), ownerId, activeDocument.id),
+      listDescendantDocuments(c.get('db'), ownerId, activeDocument.id),
     );
     if (tree) {
       documentChildren = {

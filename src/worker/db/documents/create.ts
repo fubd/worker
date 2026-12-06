@@ -1,4 +1,5 @@
-import type { D1Queryable, DocumentImportInput, DocumentRecord } from '../../types';
+import type { DocumentImportInput, DocumentRecord } from '../../../shared/types';
+import type { D1Queryable } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { createPublicId } from '../public-ids';
 import { EMPTY_CONTENT_JSON } from './columns';

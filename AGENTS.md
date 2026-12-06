@@ -106,6 +106,19 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 样式写在 `global.css`，用 `swan-` 前缀的类名；先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `x-real-ip` / `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
 
+## 架构与 LLM 可维护性
+
+这份代码主要由 AI 助手持续修改。结构的目标是让调用链可以直接从 import 看出来，避免为了“分层完整”增加空转发。
+
+- 后端保持两段式调用链：`routes/*` 负责参数解析、鉴权、事务编排和响应；`db/*` 负责具体 SQL 与数据映射。不要新增 service/repository 包装层，除非同一业务规则确实有多个入口复用。
+- 前端保持：页面/路由 → loader 或 workspace store → `api/client.ts`。API 调用集中在 `api/client.ts`，共享状态集中在 `workspace/store/`；不要在组件里再包一层通用请求器。
+- `src/shared/types.ts` 是前后端 API 契约的唯一来源。`src/worker/types.ts` 只放 Worker 运行时和数据库行类型，不再转发共享类型。
+- 内部依赖使用具名 import，并指向实际负责的领域文件；不要在内部使用 `import * as repo`，也不要为已经按领域拆分的目录再增加 `index.ts` 转发。
+- 只有跨文件使用的符号才 `export`。同文件辅助函数保持私有，避免把实现细节变成事实上的公共 API。
+- 抽象至少要有两个真实消费者。只有一个调用方时，优先直接写在该领域文件里；不要预先创建 `helpers`、`services`、`adapters`。
+- API 字段必须同时有生产端和消费端。没有客户端读取、测试断言或明确外部契约的字段不要继续放在 DTO 中。
+- 文件按职责拆分，不按行数机械拆分。路由、SQL、状态变更和复杂 UI 出现明显不同职责时才拆文件。
+
 ## 测试与验证策略
 
 本地验证的目标是尽快发现本次改动自身的错误，完整质量门禁由 CI 承担。不要在本地重复执行 CI 已经覆盖的全量单测、Smoke、构建矩阵、体积预算或完整 Regression。

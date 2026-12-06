@@ -72,7 +72,7 @@ export function primeDocsRouteCache(request: Request, data: DocsRouteData): void
   }
 }
 
-export function readDocsRouteCache(request: Request): DocsRouteData | null {
+function readDocsRouteCache(request: Request): DocsRouteData | null {
   const key = routeCacheKey(request);
   const entry = routeCache.get(key);
   if (!entry) return null;

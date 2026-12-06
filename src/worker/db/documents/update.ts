@@ -1,9 +1,22 @@
-import type { D1Queryable, DocumentRecord } from '../../types';
 import type { PublicId } from '../../../shared/ids';
+import type { DocumentRecord } from '../../../shared/types';
 import { captureVersion, captureVersionIfDue, getDocumentVersion } from '../document-versions';
+import type { D1Queryable } from '../../types';
 import { getVersionSource } from './columns';
 import { getDocument } from './queries';
-import type { UpdateDocumentInput, UpdateDocumentResult } from './sharing';
+
+export interface UpdateDocumentInput {
+  title?: string;
+  content?: Record<string, unknown>;
+  contentHtml?: string;
+  contentText?: string;
+  skipVersionCheck?: boolean;
+}
+
+export type UpdateDocumentResult =
+  | { kind: 'updated'; document: DocumentRecord }
+  | { kind: 'not_found' }
+  | { kind: 'conflict'; currentVersion: number };
 
 export async function updateDocument(
   db: D1Queryable,

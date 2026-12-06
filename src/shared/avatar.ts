@@ -4,7 +4,7 @@ export type AvatarVariantSize = (typeof AVATAR_VARIANT_SIZES)[number];
 
 export const DEFAULT_AVATAR_VARIANT_SIZE: AvatarVariantSize = 256;
 
-export function isAvatarVariantSize(value: number): value is AvatarVariantSize {
+function isAvatarVariantSize(value: number): value is AvatarVariantSize {
   return AVATAR_VARIANT_SIZES.includes(value as AvatarVariantSize);
 }
 

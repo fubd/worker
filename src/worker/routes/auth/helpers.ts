@@ -20,7 +20,7 @@ import {
 import { normalizeEmail, PASSWORD_ITERATIONS } from '../../auth/password';
 import type { AppEnv } from '../../types';
 
-export const OAUTH_COOKIE_MAX_AGE = 10 * 60;
+const OAUTH_COOKIE_MAX_AGE = 10 * 60;
 export const PASSWORD_RATE_LIMIT = {
   maxAttempts: 5,
   windowMs: 15 * 60 * 1000,
@@ -66,11 +66,11 @@ export const githubAuthorizationServer: oauth.AuthorizationServer = {
 
 export type LoginProvider = 'google' | 'github';
 
-export function publicOrigin(c: Context<AppEnv>): string {
+function publicOrigin(c: Context<AppEnv>): string {
   return (c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, '');
 }
 
-export function authDomain(c: Context<AppEnv>): string | null {
+function authDomain(c: Context<AppEnv>): string | null {
   const origin = new URL(publicOrigin(c));
   const reserved = ['deephos.com', 'deephos-home.vercel.app', 'deephos-cn-test.vercel.app'];
   return origin.protocol === 'https:' && !reserved.includes(origin.hostname)
@@ -82,7 +82,7 @@ export function clientIp(c: Context<AppEnv>): string {
   return clientIpFromHeaders(c.req.raw.headers);
 }
 
-export function oauthCookieOptions(c: Context<AppEnv>) {
+function oauthCookieOptions(c: Context<AppEnv>) {
   const domain = authDomain(c);
   return {
     httpOnly: true,
@@ -110,7 +110,7 @@ export function clearOAuthCookies(c: Context<AppEnv>, provider: LoginProvider): 
   deleteCookie(c, cookies.bind, { path, secure });
 }
 
-export function redirectToDocs(c: Context<AppEnv>): Response {
+function redirectToDocs(c: Context<AppEnv>): Response {
   return c.redirect(new URL('/docs', publicOrigin(c)).toString());
 }
 

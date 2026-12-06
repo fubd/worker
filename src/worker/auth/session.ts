@@ -5,7 +5,7 @@ import { deleteOtherSessions, deleteSession, getUserBySession } from '../db/auth
 import type { AppEnv } from '../types';
 
 export const SESSION_COOKIE = 'yuyan_session';
-export const SESSION_HINT_COOKIE = 'yuyan_has_session';
+const SESSION_HINT_COOKIE = 'yuyan_has_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -33,10 +33,7 @@ export function sessionExpiresAt(): string {
   return new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
 }
 
-export function readSessionToken(
-  c: Context<AppEnv>,
-  cookieName: string = SESSION_COOKIE,
-): string | null {
+function readSessionToken(c: Context<AppEnv>, cookieName: string = SESSION_COOKIE): string | null {
   return getCookie(c, cookieName) ?? null;
 }
 

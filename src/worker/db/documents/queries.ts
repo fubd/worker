@@ -1,10 +1,5 @@
-import type {
-  D1Queryable,
-  DocumentListSort,
-  DocumentRecord,
-  DocumentRow,
-  DocumentSummary,
-} from '../../types';
+import type { DocumentListSort, DocumentRecord, DocumentSummary } from '../../../shared/types';
+import type { D1Queryable, DocumentRow } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { encodeDocumentListCursor } from '../../../shared/pagination';
 import type { DocumentListCursor } from '../../../shared/pagination';

@@ -2,7 +2,11 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
-import * as repo from '../../db/documents';
+import {
+  deleteDocument,
+  permanentlyDeleteDocument,
+  restoreDocument,
+} from '../../db/documents/lifecycle';
 import { enqueueOrRun } from '../../queues/dispatch';
 
 import type { AppEnv } from '../../types';
@@ -16,7 +20,7 @@ export const removeRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
-    const ok = await wrapTime(c, 'db', repo.deleteDocument(c.get('db'), access.ownerId, id));
+    const ok = await wrapTime(c, 'db', deleteDocument(c.get('db'), access.ownerId, id));
     if (!ok) return c.json({ error: '文档不存在' }, 404);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json({ ok: true, id });
@@ -30,7 +34,7 @@ export const removeRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.permanentlyDeleteDocument(c.get('db'), access.ownerId, id),
+      permanentlyDeleteDocument(c.get('db'), access.ownerId, id),
     );
     if (!result) return c.json({ error: '回收站中没有这篇文档' }, 404);
 
@@ -64,7 +68,7 @@ export const removeRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'owner', { includeDeleted: true });
     if (access instanceof Response) return access;
 
-    const document = await wrapTime(c, 'db', repo.restoreDocument(c.get('db'), access.ownerId, id));
+    const document = await wrapTime(c, 'db', restoreDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '回收站中没有这篇文档' }, 404);
     return c.json(document);
   });

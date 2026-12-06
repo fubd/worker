@@ -57,7 +57,7 @@ export interface SidebarRowContext {
   onTogglePinned: (document: DocumentSummary) => void;
 }
 
-export function SidebarDocumentRow({
+function SidebarDocumentRow({
   document,
   depth,
   ctx,

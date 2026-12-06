@@ -129,7 +129,6 @@ export async function getCollaborationDiagnostics(
   }));
   return {
     documentId,
-    windowHours,
     summary: {
       ticketIssued: byType.get('ticket_issued') ?? 0,
       ticketRejected: byType.get('ticket_rejected') ?? 0,

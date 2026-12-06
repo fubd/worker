@@ -13,7 +13,6 @@ export interface DocumentSummary {
   pinned: boolean;
   lastViewedAt: string | null;
   shareId: PublicId | null;
-  sharedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -51,7 +50,6 @@ export interface DocumentChildrenResponse {
 export interface DocumentAttachment {
   id: PublicId;
   fileName: string;
-  contentType: string;
   size: number;
   createdAt: string;
 }
@@ -95,10 +93,8 @@ export type AssignableDocumentRole = Exclude<DocumentRole, 'owner'>;
 
 export interface CollaborationTicketResponse {
   token: string;
-  expiresAt: string;
   documentId: PublicId;
   role: 'owner' | 'editor';
-  websocketPath: string;
 }
 
 export type CollaborationEventType =
@@ -125,7 +121,6 @@ export interface CollaborationDiagnosticEvent {
 
 export interface CollaborationDiagnostics {
   documentId: PublicId;
-  windowHours: number;
   summary: {
     ticketIssued: number;
     ticketRejected: number;
@@ -151,8 +146,6 @@ export interface PublicUserProfile {
 export interface DocumentMember {
   user: PublicUserProfile;
   role: DocumentRole;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface DocumentMemberListResponse {
@@ -162,8 +155,6 @@ export interface DocumentMemberListResponse {
 export interface FolderMember {
   user: PublicUserProfile;
   role: DocumentRole;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface FolderMemberListResponse {
@@ -260,8 +251,6 @@ export interface FolderSummary {
   parentId: PublicId | null;
   name: string;
   documentCount: number;
-  createdAt: string;
-  updatedAt: string;
   accessRole?: DocumentRole;
 }
 

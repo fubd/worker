@@ -5,8 +5,6 @@ import type { DocumentRecord, DocumentRole, PublicUserProfile } from '../../shar
 import { resolveDocumentFolderRole } from '../db/folder-members';
 import type { AppEnv, D1Queryable } from '../types';
 
-export type { DocumentRole } from '../../shared/types';
-
 const ROLE_RANK: Record<DocumentRole, number> = {
   viewer: 1,
   commenter: 2,

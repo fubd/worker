@@ -1,4 +1,4 @@
-import { markDocumentViewed } from '../db/documents';
+import { markDocumentViewed } from '../db/documents/queries';
 import * as notifications from '../db/notifications';
 import type { Env } from '../types';
 import { parseTaskJob, type TaskJob } from './tasks';
@@ -37,7 +37,7 @@ export async function processTask(env: Env, rawJob: unknown): Promise<void> {
   }
 }
 
-export async function consumeTaskBatch(batch: MessageBatch<TaskJob>, env: Env): Promise<void> {
+async function consumeTaskBatch(batch: MessageBatch<TaskJob>, env: Env): Promise<void> {
   await Promise.all(
     batch.messages.map(async (message) => {
       try {

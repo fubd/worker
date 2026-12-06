@@ -12,14 +12,6 @@ import { createFoldersSlice } from './store/folders';
 import { createSaveSlice } from './store/save';
 import type { WorkspaceData, WorkspaceRuntime, WorkspaceState } from './store/types';
 
-export type {
-  PendingContent,
-  WorkspaceData,
-  WorkspaceRoute,
-  WorkspaceRuntime,
-  WorkspaceState,
-} from './store/types';
-
 function createMemoryStorage(): Storage {
   const values = new Map<string, string>();
   return {

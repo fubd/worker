@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Folder } from 'lucide-react';
 
 import type { DocumentRecord } from '@/shared/types';
-import type { CollaborationSession } from '../../collaboration/useCollaboration';
+import type { CollaborationSession } from '../../collaboration/session';
 import { sanitizeDocumentHtml } from '../../document-html';
 import { markPerformance } from '../../performance';
 import { formatUpdatedAt } from '../../workspace-utils';
@@ -21,7 +21,7 @@ function nodeText(node: Record<string, unknown>): string {
     .join('');
 }
 
-export function extractDocumentOutline(content: Record<string, unknown>): DocumentOutlineHeading[] {
+function extractDocumentOutline(content: Record<string, unknown>): DocumentOutlineHeading[] {
   const headings: DocumentOutlineHeading[] = [];
   const visit = (node: Record<string, unknown>) => {
     if (node.type === 'heading' && node.attrs && typeof node.attrs === 'object') {

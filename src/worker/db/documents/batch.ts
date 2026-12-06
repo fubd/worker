@@ -1,4 +1,5 @@
-import type { D1Queryable, DocumentRecord, DocumentRow, DocumentSummary } from '../../types';
+import type { DocumentRecord, DocumentSummary } from '../../../shared/types';
+import type { D1Queryable, DocumentRow } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { LIST_COLUMNS, toSummary, DOCUMENT_JOINS } from './columns';
 import { getDocument } from './queries';

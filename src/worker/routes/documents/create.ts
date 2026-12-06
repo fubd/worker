@@ -3,7 +3,13 @@ import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import { authorizeFolder } from '../../authz/folders';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
-import * as repo from '../../db/documents';
+import { batchUpdateDocuments, moveDocumentsToFolder } from '../../db/documents/batch';
+import {
+  createDocument,
+  createImportedDocument,
+  duplicateDocument,
+} from '../../db/documents/create';
+import { getDocument, markDocumentViewed } from '../../db/documents/queries';
 import { folderExists } from '../../db/folders';
 import { enqueueOrRun } from '../../queues/dispatch';
 
@@ -49,7 +55,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.createImportedDocument(c.get('db'), ownerId, {
+      createImportedDocument(c.get('db'), ownerId, {
         title,
         content,
         contentHtml,
@@ -69,7 +75,7 @@ export const createRoutes = new Hono<AppEnv>()
         },
         async (job) => {
           if (job.kind !== 'import.completed') return;
-          await repo.markDocumentViewed(c.get('db'), ownerId, document.id, job.viewedAt);
+          await markDocumentViewed(c.get('db'), ownerId, document.id, job.viewedAt);
         },
       ),
     );
@@ -123,12 +129,7 @@ export const createRoutes = new Hono<AppEnv>()
       const movedIds = await wrapTime(
         c,
         'db',
-        repo.moveDocumentsToFolder(
-          c.get('db'),
-          c.get('user').id,
-          ids as PublicId[],
-          action.folderId,
-        ),
+        moveDocumentsToFolder(c.get('db'), c.get('user').id, ids as PublicId[], action.folderId),
       );
       c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, movedIds));
       return c.json({
@@ -140,7 +141,7 @@ export const createRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.batchUpdateDocuments(c.get('db'), c.get('user').id, ids as PublicId[], action),
+      batchUpdateDocuments(c.get('db'), c.get('user').id, ids as PublicId[], action),
     );
     if (action.kind === 'delete') {
       c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, ids as PublicId[]));
@@ -165,11 +166,7 @@ export const createRoutes = new Hono<AppEnv>()
       );
     }
 
-    const document = await wrapTime(
-      c,
-      'db',
-      repo.duplicateDocument(c.get('db'), access.ownerId, id),
-    );
+    const document = await wrapTime(c, 'db', duplicateDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document, 201);
   })
@@ -188,7 +185,7 @@ export const createRoutes = new Hono<AppEnv>()
       const parent = await wrapTime(
         c,
         'db',
-        repo.getDocument(c.get('db'), parentAccess.ownerId, parentId),
+        getDocument(c.get('db'), parentAccess.ownerId, parentId),
       );
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
       if (parent.folderId !== folderId) {
@@ -225,7 +222,7 @@ export const createRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.createDocument(c.get('db'), ownerId, title, folderId, parentId),
+      createDocument(c.get('db'), ownerId, title, folderId, parentId),
     );
     return c.json({ ...document, accessRole }, 201);
   });

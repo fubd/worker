@@ -24,7 +24,6 @@ function document(
     pinned: false,
     lastViewedAt,
     shareId: null,
-    sharedAt: null,
     version: 1,
     createdAt: older,
     updatedAt,

@@ -29,7 +29,7 @@ import {
 import StarterKit from '@tiptap/starter-kit';
 
 import type { DocumentRecord } from '@/shared/types';
-import type { CollaborationSession } from '../../collaboration/useCollaboration';
+import type { CollaborationSession } from '../../collaboration/session';
 import { markPerformance } from '../../performance';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { DocumentLoading } from '../LoadingSkeletons';

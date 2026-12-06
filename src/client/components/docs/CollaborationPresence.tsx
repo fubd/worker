@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { CollaborationSession } from '../../collaboration/useCollaboration';
+import type { CollaborationSession } from '../../collaboration/session';
 
 export function CollaborationPresence({ collaboration }: { collaboration: CollaborationSession }) {
   const [onlineCount, setOnlineCount] = useState(1);

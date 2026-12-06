@@ -1,5 +1,6 @@
-import type { D1Queryable, DocumentRecord } from '../../types';
 import type { PublicId } from '../../../shared/ids';
+import type { DocumentRecord } from '../../../shared/types';
+import type { D1Queryable } from '../../types';
 import { getDocument } from './queries';
 
 export async function deleteDocument(

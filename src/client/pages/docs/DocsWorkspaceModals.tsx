@@ -5,7 +5,7 @@ import type { DocumentRecord } from '@/shared/types';
 import { DocumentInfoModal } from '../../components/DocumentInfoModal';
 import FolderDialog from '../../components/FolderDialog';
 import { canEditDocument, canManageDocumentMembers } from '../../workspace-utils';
-import type { WorkspaceState } from '../../workspace/store';
+import type { WorkspaceState } from '../../workspace/store/types';
 
 const ImportDocumentModal = lazy(
   () => import(/* webpackChunkName: "document-import" */ '../../components/ImportDocumentModal'),

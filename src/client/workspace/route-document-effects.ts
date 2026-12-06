@@ -8,7 +8,7 @@ import { errorMessage, isUnauthorized } from '../errors';
 import type { DocumentView } from '../workspace-utils';
 import { docsRoute } from './document-utils';
 import { useWorkspaceStore, workspaceRuntime } from './store';
-import type { PendingContent } from './store';
+import type { PendingContent } from './store/types';
 
 interface WorkspaceDocumentEffectsOptions {
   authUnavailable: boolean;

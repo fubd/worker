@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { isPublicId } from '../shared/ids';
 import { DISPLAY_NAME_MAX_LENGTH, DOCUMENT_TITLE_MAX_LENGTH } from '../shared/limits';
 
-export const MAX_CONTENT_LENGTH = 1_000_000;
+const MAX_CONTENT_LENGTH = 1_000_000;
 export const MAX_BATCH_DOCUMENTS = 200;
-export const MAX_COMMENT_LENGTH = 2_000;
+const MAX_COMMENT_LENGTH = 2_000;
 
 const titleMessage = `标题长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 个字符之间`;
 const folderNameMessage = '分组名称需在 1~30 个字符之间';
@@ -142,7 +142,7 @@ export const commentBody = z.object({
     .default([]),
 });
 
-export const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {
+const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {
   required_error: '请选择成员权限',
   invalid_type_error: '请选择有效的成员权限',
 });

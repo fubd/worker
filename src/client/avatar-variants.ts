@@ -8,7 +8,7 @@ function isCustomAvatarUrl(avatarUrl: string): boolean {
   return /^\/api\/avatars\/[A-Za-z0-9]{24}$/.test(avatarUrl);
 }
 
-export function avatarVariantUrl(
+function avatarVariantUrl(
   avatarUrl: string,
   size: AvatarVariantSize = DEFAULT_AVATAR_VARIANT_SIZE,
 ): string {

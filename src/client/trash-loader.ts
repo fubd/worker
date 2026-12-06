@@ -13,7 +13,7 @@ export interface TrashRouteData {
   user: AuthUser | null;
 }
 
-export function emptyTrashRouteData(): TrashRouteData {
+function emptyTrashRouteData(): TrashRouteData {
   return {
     error: null,
     folders: [],

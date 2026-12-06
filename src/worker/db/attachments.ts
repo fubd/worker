@@ -1,5 +1,6 @@
 import type { PublicId } from '../../shared/ids';
-import type { AttachmentRow, D1Queryable, DocumentAttachment } from '../types';
+import type { DocumentAttachment } from '../../shared/types';
+import type { AttachmentRow, D1Queryable } from '../types';
 
 function toIso(value: string): string {
   return /Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value.replace(' ', 'T')}Z`;
@@ -9,19 +10,18 @@ function toAttachment(row: AttachmentRow): DocumentAttachment {
   return {
     id: row.public_id,
     fileName: row.file_name,
-    contentType: row.content_type,
     size: row.size,
     createdAt: toIso(row.created_at),
   };
 }
 
 const ATTACHMENT_COLUMNS = `
-  a.id, a.public_id, a.owner_id, a.document_id, a.object_key,
+  a.public_id, a.object_key,
   a.file_name, a.content_type, a.size, a.created_at
 `;
 
 const RETURNING_ATTACHMENT_COLUMNS = `
-  id, public_id, owner_id, document_id, object_key,
+  public_id, object_key,
   file_name, content_type, size, created_at
 `;
 

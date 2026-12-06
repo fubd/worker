@@ -23,7 +23,7 @@ type ActiveDocumentLoader = {
   promise: Promise<DocumentRecord | null>;
 };
 
-export interface WorkspaceRoute {
+interface WorkspaceRoute {
   view: DocumentView;
   folderScope: FolderScope;
   searchQuery: string;

@@ -49,7 +49,6 @@ function summary(char: string, title: string, overrides: Partial<DocumentSummary
     pinned: false,
     lastViewedAt: null,
     shareId: null,
-    sharedAt: null,
     version: 1,
     createdAt: NOW,
     updatedAt: NOW,

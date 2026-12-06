@@ -10,7 +10,7 @@ import { hashRateLimitKey } from './auth/password';
 import { clientIpFromHeaders } from './client-ip';
 import type { AppEnv, D1Queryable } from './types';
 
-export interface RateLimitPolicy {
+interface RateLimitPolicy {
   key: string;
   limit: number;
   windowMs: number;
@@ -23,7 +23,7 @@ interface RateLimitRow {
   blocked_until: number;
 }
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean;
   retryAfterSeconds: number;
 }

@@ -16,8 +16,6 @@ function folder(id: string, name: string, parentId: string | null = null): Folde
     parentId: parentId as PublicId | null,
     name,
     documentCount: 0,
-    createdAt: '2026-11-24T00:00:00.000Z',
-    updatedAt: '2026-11-24T00:00:00.000Z',
   };
 }
 

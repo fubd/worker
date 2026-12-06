@@ -4,7 +4,7 @@ import { Folder, FolderPlus, Pencil, Pin, Plus, Star, Trash2, UsersRound } from 
 import { getFolderPathLabel, isFolderInSubtree } from '../../folder-utils';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 
-export function folderMoveTargets(folders: FolderSummary[], folder: FolderSummary) {
+function folderMoveTargets(folders: FolderSummary[], folder: FolderSummary) {
   if (folder.parentId === null) return [];
   return folders
     .filter(
@@ -89,7 +89,7 @@ export function folderMenuItems(
   ];
 }
 
-export function documentMoveTargets(
+function documentMoveTargets(
   folders: FolderSummary[],
   documents: DocumentSummary[],
   allChildDocuments: DocumentSummary[],

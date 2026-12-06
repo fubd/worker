@@ -25,7 +25,7 @@ export interface FolderAccess {
   owner: PublicUserProfile;
 }
 
-export async function resolveFolderRole(
+async function resolveFolderRole(
   db: D1Queryable,
   userId: number,
   publicId: PublicId,

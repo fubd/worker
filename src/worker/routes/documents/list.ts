@@ -3,8 +3,15 @@ import { decodeDocumentListCursor } from '../../../shared/pagination';
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
-import * as repo from '../../db/documents';
-import * as members from '../../db/document-members';
+import { listSharedDocuments } from '../../db/document-members';
+import {
+  getDocument,
+  listDeletedDocuments,
+  listDescendantDocuments,
+  listDocumentChildren,
+  listDocuments,
+  markDocumentViewed,
+} from '../../db/documents/queries';
 import { enqueueOrRun } from '../../queues/dispatch';
 
 import type { AppEnv } from '../../types';
@@ -44,7 +51,7 @@ export const listRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.listDocuments(c.get('db'), ownerId, {
+      listDocuments(c.get('db'), ownerId, {
         limit,
         offset,
         folderId,
@@ -69,7 +76,7 @@ export const listRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.listDeletedDocuments(c.get('db'), ownerId, { limit, offset, cursor }),
+      listDeletedDocuments(c.get('db'), ownerId, { limit, offset, cursor }),
     );
     return c.json(result);
   })
@@ -83,7 +90,7 @@ export const listRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      members.listSharedDocuments(c.get('db'), c.get('user').id, {
+      listSharedDocuments(c.get('db'), c.get('user').id, {
         limit,
         offset,
         query,
@@ -96,11 +103,7 @@ export const listRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
-    const children = await wrapTime(
-      c,
-      'db',
-      repo.listDocumentChildren(c.get('db'), access.ownerId, id),
-    );
+    const children = await wrapTime(c, 'db', listDocumentChildren(c.get('db'), access.ownerId, id));
     if (!children) return c.json({ error: '文档不存在' }, 404);
     const items = children.items;
     return c.json({ items });
@@ -111,7 +114,7 @@ export const listRoutes = new Hono<AppEnv>()
 
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
-    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), access.ownerId, id));
+    const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
     if (access.role === 'owner') {
       const viewedAt = new Date().toISOString();
@@ -126,7 +129,7 @@ export const listRoutes = new Hono<AppEnv>()
           },
           async (job) => {
             if (job.kind !== 'index.recent') return;
-            await repo.markDocumentViewed(c.get('db'), access.ownerId, id, job.viewedAt);
+            await markDocumentViewed(c.get('db'), access.ownerId, id, job.viewedAt);
           },
         ),
       );
@@ -141,7 +144,7 @@ export const listRoutes = new Hono<AppEnv>()
     const children = await wrapTime(
       c,
       'db',
-      repo.listDescendantDocuments(c.get('db'), access.ownerId, id),
+      listDescendantDocuments(c.get('db'), access.ownerId, id),
     );
     if (!children) return c.json({ error: '文档不存在' }, 404);
     return c.json({ items: children.items });

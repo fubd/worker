@@ -2,7 +2,11 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
-import * as repo from '../../db/documents';
+import { moveDocument, setDocumentFavorite } from '../../db/documents/batch';
+import { reorderDocument } from '../../db/documents/ordering';
+import { getDocument } from '../../db/documents/queries';
+import { setDocumentPinned } from '../../db/documents/sharing';
+import { updateDocument, type UpdateDocumentInput } from '../../db/documents/update';
 import { folderExists } from '../../db/folders';
 
 import type { AppEnv } from '../../types';
@@ -34,7 +38,7 @@ export const updateRoutes = new Hono<AppEnv>()
       return c.json({ error: '当前保存方式只能更新标题，请刷新页面后重试' }, 400);
     }
 
-    const input: repo.UpdateDocumentInput = {
+    const input: UpdateDocumentInput = {
       skipVersionCheck: collaboration === true,
     };
     if (title !== undefined) input.title = title;
@@ -45,7 +49,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.updateDocument(c.get('db'), access.ownerId, id, version, input),
+      updateDocument(c.get('db'), access.ownerId, id, version, input),
     );
     if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
     if (result.kind === 'conflict') {
@@ -77,11 +81,7 @@ export const updateRoutes = new Hono<AppEnv>()
       return c.json({ error: '分组不存在' }, 404);
     }
     if (parentId !== null) {
-      const parent = await wrapTime(
-        c,
-        'db',
-        repo.getDocument(c.get('db'), access.ownerId, parentId),
-      );
+      const parent = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, parentId));
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
       if (parent.folderId !== folderId) {
         return c.json({ error: '子文档必须和父文档位于同一分组' }, 400);
@@ -91,7 +91,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.moveDocument(c.get('db'), access.ownerId, id, folderId, parentId),
+      moveDocument(c.get('db'), access.ownerId, id, folderId, parentId),
     );
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
@@ -111,13 +111,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const reordered = await wrapTime(
       c,
       'db',
-      repo.reorderDocument(
-        c.get('db'),
-        access.ownerId,
-        id,
-        parsed.data.targetId,
-        parsed.data.placement,
-      ),
+      reorderDocument(c.get('db'), access.ownerId, id, parsed.data.targetId, parsed.data.placement),
     );
     if (!reordered) {
       return c.json({ error: '只能在同一位置范围内调整文档顺序' }, 409);
@@ -138,7 +132,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.setDocumentFavorite(c.get('db'), access.ownerId, id, body.favorite),
+      setDocumentFavorite(c.get('db'), access.ownerId, id, body.favorite),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document);
@@ -157,7 +151,7 @@ export const updateRoutes = new Hono<AppEnv>()
     const document = await wrapTime(
       c,
       'db',
-      repo.setDocumentPinned(c.get('db'), access.ownerId, id, body.pinned),
+      setDocumentPinned(c.get('db'), access.ownerId, id, body.pinned),
     );
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document);

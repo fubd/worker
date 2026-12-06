@@ -1,3 +1,7 @@
+/**
+ * 文档记录、UI 摘要、路由地址和导出之间的轻量转换。
+ * 数据请求和持久化分别属于 api/client 与 workspace/store。
+ */
 import type { Editor } from '@tiptap/react';
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
@@ -25,7 +29,6 @@ export function toSummary(document: DocumentRecord): DocumentSummary {
     pinned: document.pinned,
     lastViewedAt: document.lastViewedAt,
     shareId: document.shareId,
-    sharedAt: document.sharedAt,
     version: document.version,
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
@@ -51,7 +54,7 @@ export function displayTitle(editorTitle: string, fallback: string): string {
   return editorTitle.trim() || fallback;
 }
 
-export function safeExportFilename(title: string, extension: string): string {
+function safeExportFilename(title: string, extension: string): string {
   const filename = title
     .trim()
     .replace(/[\\/:*?"<>|]/g, '-')
@@ -59,11 +62,11 @@ export function safeExportFilename(title: string, extension: string): string {
   return `${filename || '无标题文档'}.${extension}`;
 }
 
-export function downloadFile(content: string, filename: string, type: string): void {
+function downloadFile(content: string, filename: string, type: string): void {
   downloadBlob(content, filename, type);
 }
 
-export function standaloneHtml(title: string, body: string): string {
+function standaloneHtml(title: string, body: string): string {
   const escapedTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return `<!doctype html>
 <html lang="zh-CN">
@@ -87,7 +90,7 @@ export function standaloneHtml(title: string, body: string): string {
 `;
 }
 
-export async function editorMarkdown(editor: Editor, title: string): Promise<string> {
+async function editorMarkdown(editor: Editor, title: string): Promise<string> {
   const { default: TurndownService } = await import(
     /* webpackChunkName: "document-export" */ 'turndown'
   );

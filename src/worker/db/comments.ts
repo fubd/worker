@@ -1,6 +1,5 @@
 import type { PublicId } from '../../shared/ids';
-import type { DocumentComment, DocumentCommentAuthor } from '../../shared/types';
-import type { DocumentRole } from '../authz/documents';
+import type { DocumentComment, DocumentCommentAuthor, DocumentRole } from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { createPublicId } from './public-ids';
 import { toIso } from './documents/columns';

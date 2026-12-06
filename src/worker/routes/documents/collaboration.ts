@@ -70,9 +70,8 @@ export const collaborationRoutes = new Hono<AppEnv>()
     });
 
     return c.json({
-      ...ticket,
+      token: ticket.token,
       documentId: id,
       role: access.role,
-      websocketPath: `/api/collaboration/${id}/ws`,
     });
   });

@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
-import * as repo from '../../db/documents';
 import * as versions from '../../db/document-versions';
+import { getDocument } from '../../db/documents/queries';
+import { createDocumentCheckpoint, restoreDocumentVersion } from '../../db/documents/update';
 
 import type { AppEnv } from '../../types';
 
@@ -15,7 +16,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
 
-    const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), access.ownerId, id));
+    const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
     const items = await wrapTime(
@@ -50,7 +51,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const version = await wrapTime(
       c,
       'db',
-      repo.createDocumentCheckpoint(c.get('db'), access.ownerId, id),
+      createDocumentCheckpoint(c.get('db'), access.ownerId, id),
     );
     if (version === null) return c.json({ error: '文档不存在' }, 404);
     return c.json({ version }, 201);
@@ -74,7 +75,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      repo.restoreDocumentVersion(c.get('db'), access.ownerId, id, version, expectedVersion),
+      restoreDocumentVersion(c.get('db'), access.ownerId, id, version, expectedVersion),
     );
     if (result.kind === 'not_found') return c.json({ error: '文档不存在' }, 404);
     if (result.kind === 'version_not_found') return c.json({ error: '版本不存在' }, 404);

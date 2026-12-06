@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
-import * as repo from '../../db/documents';
+import { setDocumentSharing } from '../../db/documents/sharing';
 
 import type { AppEnv } from '../../types';
 
@@ -21,7 +21,7 @@ export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const document = await wrapTime(
     c,
     'db',
-    repo.setDocumentSharing(c.get('db'), access.ownerId, id, body.shared),
+    setDocumentSharing(c.get('db'), access.ownerId, id, body.shared),
   );
   if (!document) return c.json({ error: '文档不存在' }, 404);
   return c.json(document);

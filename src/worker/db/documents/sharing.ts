@@ -1,4 +1,5 @@
-import type { D1Queryable, DocumentRecord, SharedDocument } from '../../types';
+import type { DocumentRecord, SharedDocument } from '../../../shared/types';
+import type { D1Queryable } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { createPublicId } from '../public-ids';
 import { toIso } from './columns';
@@ -17,15 +18,11 @@ export async function setDocumentSharing(
        SET share_id = CASE
              WHEN ? = 1 THEN COALESCE(share_id, ?)
              ELSE NULL
-           END,
-           shared_at = CASE
-             WHEN ? = 1 THEN COALESCE(shared_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-             ELSE NULL
            END
        WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL
        RETURNING public_id`,
     )
-    .bind(shared ? 1 : 0, shareId, shared ? 1 : 0, id, ownerId)
+    .bind(shared ? 1 : 0, shareId, id, ownerId)
     .first<{ public_id: PublicId }>();
 
   return updated ? getDocument(db, ownerId, updated.public_id) : null;
@@ -76,16 +73,3 @@ export async function getSharedDocument(
     updatedAt: toIso(row.updated_at),
   };
 }
-
-export interface UpdateDocumentInput {
-  title?: string;
-  content?: Record<string, unknown>;
-  contentHtml?: string;
-  contentText?: string;
-  skipVersionCheck?: boolean;
-}
-
-export type UpdateDocumentResult =
-  | { kind: 'updated'; document: DocumentRecord }
-  | { kind: 'not_found' }
-  | { kind: 'conflict'; currentVersion: number };

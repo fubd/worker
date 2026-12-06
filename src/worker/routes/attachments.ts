@@ -3,7 +3,7 @@ import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../authz/documents';
 import { requireAuth } from '../auth/session';
 import * as attachments from '../db/attachments';
-import { getDocument } from '../db/documents';
+import { getDocument } from '../db/documents/queries';
 import { createPublicId } from '../db/public-ids';
 import { checkAttachmentQuota } from '../quota';
 import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
