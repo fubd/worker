@@ -8,6 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Bell,
   Clock3,
@@ -188,7 +189,7 @@ export function WorkspaceSidebar({
   });
 
   const beginDrag = (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => {
-    setDraggingItem(payload);
+    flushSync(() => setDraggingItem(payload));
     beginSidebarDrag(event, payload);
   };
 

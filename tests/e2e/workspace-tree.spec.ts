@@ -172,6 +172,43 @@ test('drags whole rows and expands a collapsed group while hovering', async ({ p
   ).toContainEqual(expect.objectContaining({ id: documentId, folderId: targetFolderId }));
 });
 
+test('accepts a document dropped immediately into a collapsed group', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const documentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '快速拖动文档', folderId: null },
+  });
+  expect(documentResponse.status()).toBe(201);
+  const documentId = ((await documentResponse.json()) as { id: string }).id;
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '快速投放分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folderId = ((await folderResponse.json()) as { id: string }).id;
+
+  await page.goto('/docs');
+  const documentButton = page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc-item')
+    .filter({ hasText: '快速拖动文档' })
+    .locator('.swan-sidebar-doc');
+  const folderRow = page.locator('.swan-folder-row').filter({ hasText: '快速投放分组' });
+  const moveResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${documentId}/folder`,
+  );
+
+  await documentButton.dragTo(folderRow);
+  expect((await moveResponse).status()).toBe(200);
+
+  const folderDocument = await page.context().request.get(`/api/documents?folderId=${folderId}`);
+  expect(folderDocument.status()).toBe(200);
+  expect(
+    ((await folderDocument.json()) as { items: Array<{ id: string; folderId: string }> }).items,
+  ).toContainEqual(expect.objectContaining({ id: documentId, folderId }));
+});
+
 test('creates documents and child groups inside a group', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
