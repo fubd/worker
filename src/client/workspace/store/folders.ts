@@ -23,6 +23,7 @@ export function createFoldersSlice(
   | 'deleteFolder'
   | 'moveFolder'
   | 'moveDocument'
+  | 'reorderDocument'
   | 'changeSearch'
 > {
   const { set, get, runtime } = ctx;
@@ -235,6 +236,44 @@ export function createFoldersSlice(
           return;
         }
         feedback().message.error(errorMessage(error, '移动文档失败'));
+      } finally {
+        set({ moving: false });
+      }
+    },
+
+    reorderDocument: async (document, target, placement) => {
+      if (get().moving || document.id === target.id) return;
+
+      set({ moving: true });
+      try {
+        await api.reorderDocument(document.id, target.id, placement);
+        const moveWithin = <T extends { id: string }>(items: T[]) => {
+          const sourceIndex = items.findIndex((item) => item.id === document.id);
+          const targetIndex = items.findIndex((item) => item.id === target.id);
+          if (sourceIndex < 0 || targetIndex < 0) return items;
+          const next = [...items];
+          const [source] = next.splice(sourceIndex, 1);
+          const nextTargetIndex = next.findIndex((item) => item.id === target.id);
+          next.splice(nextTargetIndex + (placement === 'after' ? 1 : 0), 0, source);
+          return next;
+        };
+        set((state) => ({
+          documents: moveWithin(state.documents),
+          documentChildren: Object.fromEntries(
+            Object.entries(state.documentChildren).map(([parentId, items]) => [
+              parentId,
+              moveWithin(items),
+            ]),
+          ),
+          listRevision: state.listRevision + 1,
+        }));
+        void refreshWorkspace();
+      } catch (error) {
+        if (isUnauthorized(error)) {
+          runtime.markUnauthenticated();
+          return;
+        }
+        feedback().message.error(errorMessage(error, '调整文档顺序失败'));
       } finally {
         set({ moving: false });
       }

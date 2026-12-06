@@ -24,6 +24,17 @@ describe('document list cursor', () => {
     expect(decodeDocumentListCursor(encodeDocumentListCursor(cursor, 'updatedAt'))).toEqual(cursor);
   });
 
+  test('supports pagination by manual document order', () => {
+    const cursor = {
+      pinned: false,
+      favorite: true,
+      activityAt: '2026-11-24T12:34:56.789Z',
+      id: 42,
+      sortOrder: 2048.5,
+    };
+    expect(decodeDocumentListCursor(encodeDocumentListCursor(cursor, 'sortOrder'))).toEqual(cursor);
+  });
+
   test('rejects malformed cursors', () => {
     expect(decodeDocumentListCursor('not-base64')).toBeNull();
     expect(decodeDocumentListCursor(btoa('[]'))).toBeNull();

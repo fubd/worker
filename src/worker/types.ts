@@ -35,6 +35,7 @@ export interface DocumentRow {
   child_count: number;
   is_favorite: number;
   is_pinned: number;
+  sort_order: number;
   last_viewed_at: string | null;
   share_id: import('../shared/ids').PublicId | null;
   shared_at: string | null;

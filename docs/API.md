@@ -104,14 +104,15 @@
 
 查询参数：
 
-| 参数         | 说明                              |
-| ------------ | --------------------------------- |
-| `folder`     | 分组公开 ID；`unfiled` 表示未归档 |
-| `q`          | 标题和正文搜索，最多 100 个字符   |
-| `favorite=1` | 只返回收藏                        |
-| `recent=1`   | 只返回最近浏览                    |
-| `limit`      | 每页数量，默认 50，最大 100       |
-| `cursor`     | 上一页返回的 `nextCursor`         |
+| 参数         | 说明                                   |
+| ------------ | -------------------------------------- |
+| `folder`     | 分组公开 ID；`unfiled` 表示未归档      |
+| `q`          | 标题和正文搜索，最多 100 个字符        |
+| `favorite=1` | 只返回收藏                             |
+| `recent=1`   | 只返回最近浏览                         |
+| `sort`       | `manual`（默认）、`activity`、`edited` |
+| `limit`      | 每页数量，默认 50，最大 100            |
+| `cursor`     | 上一页返回的 `nextCursor`              |
 
 响应：
 
@@ -148,6 +149,7 @@
 | `POST`   | `/api/documents/:id/duplicate` | 创建副本                       |
 | `GET`    | `/api/documents/:id/children`  | 读取直属子文档                 |
 | `PATCH`  | `/api/documents/:id/folder`    | 移动文档                       |
+| `PATCH`  | `/api/documents/:id/order`     | 调整同级文档顺序               |
 | `PATCH`  | `/api/documents/:id/favorite`  | 设置收藏                       |
 | `PATCH`  | `/api/documents/:id/pin`       | 设置置顶                       |
 | `PATCH`  | `/api/documents/:id/share`     | 创建或停止只读分享             |
@@ -191,6 +193,18 @@
 `PATCH /api/documents/:id/folder` 同时接受 `folderId` 和 `parentId`，`parentId: null`
 表示移动到该分组的当前层级。子文档必须与父文档位于同一分组；移动到自身或自己的子文档会返回
 `409`。
+
+同级排序请求：
+
+```json
+{
+  "targetId": "目标文档公开 ID",
+  "placement": "before"
+}
+```
+
+`placement` 可为 `before` 或 `after`。源文档和目标文档必须属于同一分组、同一父文档，
+并具有相同的置顶和收藏状态。
 
 ## 附件
 

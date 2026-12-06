@@ -220,7 +220,7 @@ export function createDocumentsSlice(
                   query: searchQuery,
                   favoriteOnly: view === 'favorites',
                   recentOnly: view === 'recent',
-                  sort: view === 'recent' ? 'activity' : 'edited',
+                  sort: view === 'recent' ? 'activity' : 'manual',
                   cursor: nextCursor,
                 });
 

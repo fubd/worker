@@ -466,6 +466,9 @@ function DocsPageContent() {
           void ws.moveDocument(document, folderId, parentId)
         }
         onMoveFolder={(folder, parentId) => void ws.moveFolder(folder, parentId)}
+        onReorderDocument={(document, target, placement) =>
+          void ws.reorderDocument(document, target, placement)
+        }
         onNavigate={closeSidebar}
         onOpenPasswordSettings={openPasswordSettings}
         onPermanentlyDelete={requestPermanentDelete}

@@ -179,7 +179,7 @@ async function loadDocsRouteDataFromNetwork(
       favoriteOnly: routeView === 'favorites',
       recentOnly: routeView === 'recent',
       signal,
-      sort: routeView === 'recent' ? 'activity' : 'edited',
+      sort: routeView === 'recent' ? 'activity' : 'manual',
       trash: routeView === 'trash',
     });
     const data: DocsRouteData = {

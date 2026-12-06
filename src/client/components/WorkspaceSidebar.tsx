@@ -24,7 +24,7 @@ import { Link, useFetcher } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
 import { isPublicId, type PublicId } from '@/shared/ids';
-import type { AuthUser, DocumentSummary, FolderSummary } from '@/shared/types';
+import type { AuthUser, DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
 import { BrandMark } from './BrandMark';
 import { buildFolderTree, isFolderInSubtree } from '../folder-utils';
 
@@ -92,6 +92,11 @@ interface WorkspaceSidebarProps {
     parentId: PublicId | null,
   ) => void;
   onMoveFolder: (folder: FolderSummary, parentId: PublicId | null) => void;
+  onReorderDocument: (
+    document: DocumentSummary,
+    target: DocumentSummary,
+    placement: DocumentPlacement,
+  ) => void;
   onNavigate: () => void;
   onOpenPasswordSettings: () => void;
   onPermanentlyDelete: (document: DocumentSummary) => void;
@@ -149,6 +154,7 @@ export function WorkspaceSidebar({
   onMoveDocument,
   onMoveDocumentToParent,
   onMoveFolder,
+  onReorderDocument,
   onNavigate,
   onOpenPasswordSettings,
   onPermanentlyDelete,
@@ -172,6 +178,10 @@ export function WorkspaceSidebar({
   const viewPrefetcher = useFetcher();
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [documentDropTarget, setDocumentDropTarget] = useState<{
+    documentId: PublicId;
+    placement: DocumentPlacement;
+  } | null>(null);
   const [notificationUnread, setNotificationUnread] = useState(0);
   const sidebarResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -196,6 +206,7 @@ export function WorkspaceSidebar({
   const resetDrag = () => {
     setDraggingItem(null);
     setDropTargetId(null);
+    setDocumentDropTarget(null);
   };
   const resizeSidebar = (width: number) => {
     onSidebarWidthChange(clampSidebarWidth(width, window.innerWidth));
@@ -300,11 +311,45 @@ export function WorkspaceSidebar({
   };
 
   const handleDragOverTarget = (targetId: string) => {
+    setDocumentDropTarget(null);
     if (dropTargetId !== targetId) setDropTargetId(targetId);
   };
 
   const handleDragLeaveTarget = (targetId: string) => {
     setDropTargetId((current) => (current === targetId ? null : current));
+  };
+  const handleDocumentDragOver = (documentId: PublicId, placement: DocumentPlacement) => {
+    setDropTargetId(null);
+    setDocumentDropTarget((current) =>
+      current?.documentId === documentId && current.placement === placement
+        ? current
+        : { documentId, placement },
+    );
+  };
+  const handleDocumentDragLeave = (documentId: PublicId) => {
+    setDocumentDropTarget((current) => (current?.documentId === documentId ? null : current));
+  };
+  const finishDocumentDrop = (
+    event: ReactDragEvent<HTMLElement>,
+    target: DocumentSummary,
+    placement: DocumentPlacement,
+  ) => {
+    const drag = readSidebarDrag(event) ?? draggingItem;
+    resetDrag();
+    if (drag?.kind !== 'document' || drag.id === target.id) return;
+    const source = [...documents, ...Object.values(initialDocumentChildren).flat()].find(
+      (document) => document.id === drag.id,
+    );
+    if (
+      !source ||
+      source.folderId !== target.folderId ||
+      source.parentId !== target.parentId ||
+      source.pinned !== target.pinned ||
+      source.favorite !== target.favorite
+    ) {
+      return;
+    }
+    onReorderDocument(source, target, placement);
   };
 
   const sectionTitle =
@@ -398,12 +443,17 @@ export function WorkspaceSidebar({
     restoringId,
     purgingId,
     draggingItem,
+    documentDropTarget,
+    allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
     documents,
     allChildDocuments,
     documentChildren: initialDocumentChildren,
     getDocumentMenuItems: (document) =>
       documentMenuItems(folders, documents, allChildDocuments, document),
     onBeginDrag: beginDrag,
+    onDocumentDragLeave: handleDocumentDragLeave,
+    onDocumentDragOver: handleDocumentDragOver,
+    onDropDocument: finishDocumentDrop,
     onDragEnd: resetDrag,
     onDeleteDocument,
     onCreateChildDocument,

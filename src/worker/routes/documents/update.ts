@@ -7,7 +7,12 @@ import { folderExists } from '../../db/folders';
 
 import type { AppEnv } from '../../types';
 
-import { firstIssue, moveDocumentBody, updateDocumentBody } from '../../validation';
+import {
+  firstIssue,
+  moveDocumentBody,
+  reorderDocumentBody,
+  updateDocumentBody,
+} from '../../validation';
 import { parsePublicId } from './helpers';
 
 export const updateRoutes = new Hono<AppEnv>()
@@ -91,6 +96,33 @@ export const updateRoutes = new Hono<AppEnv>()
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(document);
+  })
+  .patch('/:id/order', async (c) => {
+    const id = parsePublicId(c.req.param('id'));
+    if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
+    const access = await authorizeDocument(c, id, 'owner');
+    if (access instanceof Response) return access;
+
+    const rawBody = (await c.req.json().catch(() => null)) as unknown;
+    if (!rawBody) return c.json({ error: '提交的数据格式不正确，请刷新页面后重试' }, 400);
+    const parsed = reorderDocumentBody.safeParse(rawBody);
+    if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
+
+    const reordered = await wrapTime(
+      c,
+      'db',
+      repo.reorderDocument(
+        c.get('db'),
+        access.ownerId,
+        id,
+        parsed.data.targetId,
+        parsed.data.placement,
+      ),
+    );
+    if (!reordered) {
+      return c.json({ error: '只能在同一位置范围内调整文档顺序' }, 409);
+    }
+    return c.json({ ok: true });
   })
   .patch('/:id/favorite', async (c) => {
     const id = parsePublicId(c.req.param('id'));

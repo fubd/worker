@@ -145,6 +145,11 @@ export interface WorkspaceState extends WorkspaceData {
     folderId: PublicId | null,
     parentId?: PublicId | null,
   ) => Promise<void>;
+  reorderDocument: (
+    document: Pick<DocumentSummary, 'id'>,
+    target: Pick<DocumentSummary, 'id'>,
+    placement: import('@/shared/types').DocumentPlacement,
+  ) => Promise<void>;
   toggleFavorite: (document: Pick<DocumentSummary, 'id' | 'favorite'>) => Promise<void>;
   togglePinned: (document: Pick<DocumentSummary, 'id' | 'pinned'>) => Promise<void>;
   changeTitle: (value: string) => void;

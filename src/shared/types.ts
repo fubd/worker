@@ -22,7 +22,8 @@ export interface DocumentSummary {
   owner?: PublicUserProfile;
 }
 
-export type DocumentListSort = 'activity' | 'edited';
+export type DocumentListSort = 'manual' | 'activity' | 'edited';
+export type DocumentPlacement = 'before' | 'after';
 
 export interface DocumentRecord extends DocumentSummary {
   content: Record<string, unknown>;

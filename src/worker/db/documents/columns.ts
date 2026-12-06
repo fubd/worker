@@ -9,7 +9,7 @@ export const LIST_COLUMNS = `
    WHERE child.owner_id = d.owner_id
      AND child.parent_document_id = d.id
      AND child.deleted_at IS NULL) AS child_count,
-  d.is_favorite, d.is_pinned, d.last_viewed_at, d.share_id, d.shared_at,
+  d.is_favorite, d.is_pinned, d.sort_order, d.last_viewed_at, d.share_id, d.shared_at,
   d.version, d.created_at, d.updated_at, d.deleted_at
 `;
 
@@ -21,7 +21,7 @@ export const FULL_COLUMNS = `
    WHERE child.owner_id = d.owner_id
      AND child.parent_document_id = d.id
      AND child.deleted_at IS NULL) AS child_count,
-  d.is_favorite, d.is_pinned, d.last_viewed_at, d.share_id, d.shared_at,
+  d.is_favorite, d.is_pinned, d.sort_order, d.last_viewed_at, d.share_id, d.shared_at,
   d.version, d.created_at, d.updated_at, d.deleted_at
 `;
 

@@ -1127,6 +1127,28 @@ input {
   opacity: 0.48;
 }
 
+.swan-sidebar-doc-item.is-drop-before::before,
+.swan-sidebar-doc-item.is-drop-after::after {
+  position: absolute;
+  right: 6px;
+  left: 6px;
+  z-index: 3;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--swan-brand);
+  box-shadow: 0 0 0 2px var(--swan-panel);
+  content: '';
+  pointer-events: none;
+}
+
+.swan-sidebar-doc-item.is-drop-before::before {
+  top: -2px;
+}
+
+.swan-sidebar-doc-item.is-drop-after::after {
+  bottom: -2px;
+}
+
 .swan-document-toggle {
   position: absolute;
   top: 8px;

@@ -68,6 +68,14 @@ export const moveDocumentBody = z.object({
   parentId: optionalPublicIdOf('parentId'),
 });
 
+export const reorderDocumentBody = z.object({
+  targetId: publicIdOf('targetId'),
+  placement: z.enum(['before', 'after'], {
+    required_error: '请选择文档的新位置',
+    invalid_type_error: '请选择文档的新位置',
+  }),
+});
+
 export const batchDocumentBody = z.object({
   ids: z
     .array(publicIdOf('ID'), {

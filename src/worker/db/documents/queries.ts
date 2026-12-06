@@ -43,24 +43,45 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
     conditions.push('d.last_viewed_at IS NOT NULL');
   }
 
-  const editedOrder = options.sort === 'edited';
+  const order = options.sort ?? 'manual';
+  const editedOrder = order === 'edited';
+  const manualOrder = order === 'manual';
   if (options.cursor) {
-    conditions.push(
-      editedOrder
-        ? '(d.is_pinned, d.is_favorite, d.updated_at, d.id) < (?, ?, ?, ?)'
-        : `(
-             d.is_pinned,
-             d.is_favorite,
-             COALESCE(d.last_viewed_at, d.updated_at),
-             d.id
-           ) < (?, ?, ?, ?)`,
-    );
-    params.push(
-      options.cursor.pinned ? 1 : 0,
-      options.cursor.favorite ? 1 : 0,
-      options.cursor.activityAt,
-      options.cursor.id,
-    );
+    if (manualOrder) {
+      conditions.push(
+        `(
+           d.is_pinned,
+           d.is_favorite,
+           d.sort_order,
+           d.updated_at,
+           d.id
+         ) > (?, ?, ?, ?, ?)`,
+      );
+      params.push(
+        options.cursor.pinned ? 1 : 0,
+        options.cursor.favorite ? 1 : 0,
+        options.cursor.sortOrder ?? 0,
+        options.cursor.activityAt,
+        options.cursor.id,
+      );
+    } else {
+      conditions.push(
+        editedOrder
+          ? '(d.is_pinned, d.is_favorite, d.updated_at, d.id) < (?, ?, ?, ?)'
+          : `(
+               d.is_pinned,
+               d.is_favorite,
+               COALESCE(d.last_viewed_at, d.updated_at),
+               d.id
+             ) < (?, ?, ?, ?)`,
+      );
+      params.push(
+        options.cursor.pinned ? 1 : 0,
+        options.cursor.favorite ? 1 : 0,
+        options.cursor.activityAt,
+        options.cursor.id,
+      );
+    }
   }
 
   const query = options.query?.trim();
@@ -71,13 +92,20 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
     params.push(query, query);
   }
 
-  return { conditions, params, editedOrder };
+  return { conditions, params, order };
 }
 
-function documentListOrder(editedOrder: boolean): string {
+function documentListOrder(order: DocumentListSort): string {
+  if (order === 'manual') {
+    return `d.is_pinned DESC,
+      d.is_favorite DESC,
+      d.sort_order ASC,
+      d.updated_at DESC,
+      d.id DESC`;
+  }
   return `d.is_pinned DESC,
     d.is_favorite DESC,
-    ${editedOrder ? 'd.updated_at DESC' : 'COALESCE(d.last_viewed_at, d.updated_at) DESC'},
+    ${order === 'edited' ? 'd.updated_at DESC' : 'COALESCE(d.last_viewed_at, d.updated_at) DESC'},
     d.id DESC`;
 }
 
@@ -88,14 +116,14 @@ export async function listDocuments(
 ) {
   const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
   const offset = Math.max(options.offset ?? 0, 0);
-  const { conditions, params, editedOrder } = buildDocumentListQuery(ownerId, options);
+  const { conditions, params, order } = buildDocumentListQuery(ownerId, options);
   const result = await db
     .prepare(
       `SELECT ${LIST_COLUMNS}
        FROM documents d
        ${DOCUMENT_JOINS}
        WHERE ${conditions.join(' AND ')}
-       ORDER BY ${documentListOrder(editedOrder)}
+       ORDER BY ${documentListOrder(order)}
        LIMIT ? OFFSET ?`,
     )
     .bind(...params, limit + 1, offset)
@@ -112,10 +140,12 @@ export async function listDocuments(
             {
               pinned: last.is_pinned === 1,
               favorite: last.is_favorite === 1,
-              activityAt: editedOrder ? last.updated_at : (last.last_viewed_at ?? last.updated_at),
+              activityAt:
+                order === 'activity' ? (last.last_viewed_at ?? last.updated_at) : last.updated_at,
               id: last.id,
+              ...(order === 'manual' ? { sortOrder: last.sort_order } : {}),
             },
-            editedOrder ? 'updatedAt' : 'activityAt',
+            order === 'manual' ? 'sortOrder' : order === 'edited' ? 'updatedAt' : 'activityAt',
           )
         : null,
   };
@@ -126,14 +156,14 @@ export async function getFirstDocument(
   ownerId: number,
   options: DocumentListOptions = {},
 ): Promise<DocumentRecord | null> {
-  const { conditions, params, editedOrder } = buildDocumentListQuery(ownerId, options);
+  const { conditions, params, order } = buildDocumentListQuery(ownerId, options);
   const row = await db
     .prepare(
       `SELECT ${FULL_COLUMNS}
        FROM documents d
        ${DOCUMENT_JOINS}
        WHERE ${conditions.join(' AND ')}
-       ORDER BY ${documentListOrder(editedOrder)}
+       ORDER BY ${documentListOrder(order)}
        LIMIT 1`,
     )
     .bind(...params)
@@ -241,7 +271,11 @@ export async function listDocumentChildren(
        ${DOCUMENT_JOINS}
        WHERE d.owner_id = ? AND d.deleted_at IS NULL
          AND d.parent_document_id = ?
-       ORDER BY d.is_pinned DESC, d.is_favorite DESC, d.updated_at DESC, d.id DESC`,
+       ORDER BY d.is_pinned DESC,
+                d.is_favorite DESC,
+                d.sort_order ASC,
+                d.updated_at DESC,
+                d.id DESC`,
     )
     .bind(ownerId, parent.id)
     .all<DocumentRow>();
@@ -278,7 +312,11 @@ export async function listDescendantDocuments(
        ${DOCUMENT_JOINS}
        WHERE d.owner_id = ? AND d.deleted_at IS NULL
          AND d.id IN (SELECT id FROM document_tree)
-       ORDER BY d.is_pinned DESC, d.is_favorite DESC, d.updated_at DESC, d.id DESC`,
+       ORDER BY d.is_pinned DESC,
+                d.is_favorite DESC,
+                d.sort_order ASC,
+                d.updated_at DESC,
+                d.id DESC`,
     )
     .bind(ownerId, root.id, ownerId, ownerId)
     .all<DocumentRow>();

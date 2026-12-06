@@ -3,7 +3,7 @@ import { Button, Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, RotateCcw, Star, Trash2 } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
-import type { DocumentSummary } from '@/shared/types';
+import type { DocumentPlacement, DocumentSummary } from '@/shared/types';
 import {
   documentRoleLabel,
   formatUpdatedAt,
@@ -23,11 +23,23 @@ export interface SidebarRowContext {
   restoringId: PublicId | null;
   purgingId: PublicId | null;
   draggingItem: SidebarDragPayload | null;
+  documentDropTarget: {
+    documentId: PublicId;
+    placement: DocumentPlacement;
+  } | null;
+  allowDocumentReorder: boolean;
   documents: DocumentSummary[];
   allChildDocuments: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;
   getDocumentMenuItems: (document: DocumentSummary) => MenuProps['items'];
   onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
+  onDocumentDragLeave: (documentId: PublicId) => void;
+  onDocumentDragOver: (documentId: PublicId, placement: DocumentPlacement) => void;
+  onDropDocument: (
+    event: ReactDragEvent<HTMLElement>,
+    target: DocumentSummary,
+    placement: DocumentPlacement,
+  ) => void;
   onDragEnd: () => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
@@ -63,11 +75,16 @@ export function SidebarDocumentRow({
     restoringId,
     purgingId,
     draggingItem,
+    documentDropTarget,
+    allowDocumentReorder,
     documents,
     allChildDocuments,
     documentChildren: initialDocumentChildren,
     getDocumentMenuItems,
     onBeginDrag: beginDrag,
+    onDocumentDragLeave,
+    onDocumentDragOver,
+    onDropDocument,
     onDragEnd: resetDrag,
     onDeleteDocument,
     onCreateChildDocument,
@@ -82,6 +99,20 @@ export function SidebarDocumentRow({
   } = ctx;
   const shared = isSharedDocument(document.accessRole);
   const dragging = draggingItem?.kind === 'document' && draggingItem.id === document.id;
+  const dragSource =
+    draggingItem?.kind === 'document'
+      ? [...documents, ...allChildDocuments].find((item) => item.id === draggingItem.id)
+      : null;
+  const canReorder =
+    allowDocumentReorder &&
+    Boolean(dragSource) &&
+    dragSource?.id !== document.id &&
+    dragSource?.folderId === document.folderId &&
+    dragSource?.parentId === document.parentId &&
+    dragSource?.pinned === document.pinned &&
+    dragSource?.favorite === document.favorite;
+  const dropPlacement =
+    documentDropTarget?.documentId === document.id ? documentDropTarget.placement : null;
   const dragBlocked = useRef(false);
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
 
@@ -141,6 +172,8 @@ export function SidebarDocumentRow({
         document.childCount > 0 ? 'has-children' : '',
         expandedDocumentIds.has(document.id) ? 'is-expanded' : '',
         dragging ? 'is-dragging' : '',
+        dropPlacement === 'before' ? 'is-drop-before' : '',
+        dropPlacement === 'after' ? 'is-drop-after' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -167,6 +200,31 @@ export function SidebarDocumentRow({
         beginDrag(event, { kind: 'document', id: document.id, label: document.title });
       }}
       onDragEnd={resetDrag}
+      onDragOver={(event) => {
+        if (!canReorder) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = 'move';
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const placement: DocumentPlacement =
+          event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+        onDocumentDragOver(document.id, placement);
+      }}
+      onDragLeave={(event) => {
+        if (!canReorder) return;
+        const next = event.relatedTarget;
+        if (next instanceof Node && event.currentTarget.contains(next)) return;
+        onDocumentDragLeave(document.id);
+      }}
+      onDrop={(event) => {
+        if (!canReorder) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const placement: DocumentPlacement =
+          event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+        onDropDocument(event, document, placement);
+      }}
     >
       {document.childCount > 0 && (
         <button

@@ -19,6 +19,7 @@ import type {
   DocumentCommentListResponse,
   DocumentImportInput,
   DocumentListSort,
+  DocumentPlacement,
   DocumentListResponse,
   DocumentMember,
   DocumentMemberListResponse,
@@ -506,6 +507,14 @@ export const api = {
       rpc.api.documents[':id'].folder.$patch({
         param: { id },
         json: { folderId, parentId },
+      } as never),
+    ),
+
+  reorderDocument: (id: PublicId, targetId: PublicId, placement: DocumentPlacement) =>
+    unwrap<{ ok: true }>(
+      rpc.api.documents[':id'].order.$patch({
+        param: { id },
+        json: { targetId, placement },
       } as never),
     ),
 

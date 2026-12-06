@@ -209,6 +209,107 @@ test('accepts a document dropped immediately into a collapsed group', async ({ p
   ).toContainEqual(expect.objectContaining({ id: documentId, folderId }));
 });
 
+test('reorders sibling documents before and after targets and persists the order', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const created: Array<{ id: string; title: string }> = [];
+  for (const title of ['顺序文档 A', '顺序文档 B', '顺序文档 C']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    created.push({ id: ((await response.json()) as { id: string }).id, title });
+  }
+
+  await page.goto('/docs');
+  const rows = page.locator('.swan-sidebar-root-documents .swan-sidebar-doc-item');
+  await expect(rows).toHaveCount(3);
+  const rowTitles = async () =>
+    await rows.evaluateAll((items) =>
+      items.map((item) => item.querySelector('.swan-sidebar-doc-title')?.textContent?.trim() ?? ''),
+    );
+  expect(await rowTitles()).toEqual(created.map((document) => document.title));
+
+  const source = rows.filter({ hasText: '顺序文档 C' });
+  const target = rows.filter({ hasText: '顺序文档 A' });
+  const sourceBox = await source.locator('.swan-sidebar-doc').boundingBox();
+  const targetBox = await target.locator('.swan-sidebar-doc').boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  if (!sourceBox || !targetBox) return;
+
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.25, {
+    steps: 12,
+  });
+  await expect(target).toHaveClass(/is-drop-before/);
+
+  const reorderResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${created[2].id}/order`,
+  );
+  await page.mouse.up();
+  expect((await reorderResponse).status()).toBe(200);
+
+  const expectedOrder = ['顺序文档 C', '顺序文档 A', '顺序文档 B'];
+  await expect.poll(rowTitles).toEqual(expectedOrder);
+
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+  await expect.poll(rowTitles).toEqual(expectedOrder);
+
+  const afterSource = rows.filter({ hasText: '顺序文档 C' });
+  const afterTarget = rows.filter({ hasText: '顺序文档 A' });
+  const afterSourceBox = await afterSource.locator('.swan-sidebar-doc').boundingBox();
+  const afterTargetBox = await afterTarget.locator('.swan-sidebar-doc').boundingBox();
+  expect(afterSourceBox).not.toBeNull();
+  expect(afterTargetBox).not.toBeNull();
+  if (!afterSourceBox || !afterTargetBox) return;
+
+  await page.mouse.move(
+    afterSourceBox.x + afterSourceBox.width / 2,
+    afterSourceBox.y + afterSourceBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(afterSourceBox.x + afterSourceBox.width / 2 + 8, afterSourceBox.y + 8, {
+    steps: 3,
+  });
+  await page.mouse.move(
+    afterTargetBox.x + afterTargetBox.width / 2,
+    afterTargetBox.y + afterTargetBox.height * 0.75,
+    { steps: 12 },
+  );
+  await expect(afterTarget).toHaveClass(/is-drop-after/);
+
+  const afterResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${created[2].id}/order`,
+  );
+  await page.mouse.up();
+  expect((await afterResponse).status()).toBe(200);
+
+  const finalOrder = ['顺序文档 A', '顺序文档 C', '顺序文档 B'];
+  await expect.poll(rowTitles).toEqual(finalOrder);
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+  await expect.poll(rowTitles).toEqual(finalOrder);
+
+  const persisted = await page.context().request.get('/api/documents?sort=manual');
+  expect(persisted.status()).toBe(200);
+  expect(
+    ((await persisted.json()) as { items: Array<{ title: string }> }).items.map(
+      (document) => document.title,
+    ),
+  ).toEqual(finalOrder);
+});
+
 test('creates documents and child groups inside a group', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

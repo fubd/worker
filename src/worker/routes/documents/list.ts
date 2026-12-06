@@ -24,10 +24,19 @@ export const listRoutes = new Hono<AppEnv>()
     }
     const favoriteOnly = c.req.query('favorite') === '1';
     const recentOnly = c.req.query('recent') === '1';
-    const sort: DocumentListSort = c.req.query('sort') === 'edited' ? 'edited' : 'activity';
+    const sortValue = c.req.query('sort');
+    const sort: DocumentListSort =
+      sortValue === 'manual' || sortValue === 'edited'
+        ? sortValue
+        : sortValue === 'activity'
+          ? 'activity'
+          : 'manual';
     const cursorValue = c.req.query('cursor');
     const cursor = cursorValue ? decodeDocumentListCursor(cursorValue) : null;
     if (cursorValue && !cursor) {
+      return c.json({ error: '列表已更新，请重新加载' }, 400);
+    }
+    if (sort === 'manual' && cursor && cursor.sortOrder === undefined) {
       return c.json({ error: '列表已更新，请重新加载' }, 400);
     }
     const ownerId = c.get('user').id;

@@ -50,7 +50,9 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
 
   const favoriteOnly = c.req.query('favorite') === '1';
   const recentOnly = c.req.query('recent') === '1';
-  const sort: DocumentListSort = c.req.query('sort') === 'activity' ? 'activity' : 'edited';
+  const sortValue = c.req.query('sort');
+  const sort: DocumentListSort =
+    sortValue === 'activity' || sortValue === 'edited' ? sortValue : 'manual';
   const listOptions = {
     folderId,
     query,
