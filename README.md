@@ -119,8 +119,60 @@ Browser
   ├─ /login              → Vercel 登录页
   ├─ /docs               → Vercel 私有工作区壳（登录后）
   ├─ /account            → Vercel 私有账号中心壳（登录后）
-  └─ /api/*             → Vercel rewrite → api.deephos.com
-                              └─ Cloudflare Worker → D1
+  └─ /api/*              → Vercel rewrite → api.deephos.com
+                               └─ Cloudflare Worker → D1 / R2
+
+Cloudflare DNS
+  ├─ deephos.com         → 两条 Vercel A 记录，DNS only
+  └─ api.deephos.com     → Cloudflare 代理 → Cloudflare Worker
+```
+
+### 网络链路与当前决策
+
+浏览器始终使用 `https://deephos.com/api/*`。这样静态页面、JavaScript、CSS 和 API
+共享同一个 Origin，可以复用现有连接，并让 host-only 的 `yuyan_session` Cookie 自动
+参与请求。`api.deephos.com` 是 Worker 的上游入口，不作为浏览器默认 API 地址。
+
+2026-12-06 使用 Globalping 的上海、北京、广州节点，对新连接做过两轮对比。健康
+接口和 D1 接口各 26 个样本，`/docs` 静态入口各 14 个样本：
+
+| 请求                                                   |        P50 |        P90 |
+| ------------------------------------------------------ | ---------: | ---------: |
+| `deephos.com/api/health` → Vercel → Worker             | **429 ms** | **951 ms** |
+| `api.deephos.com/api/health` → Cloudflare 直连         |     870 ms |   6,027 ms |
+| `deephos.com/api/health/db` → Vercel → Worker → D1     | **356 ms** | **937 ms** |
+| `api.deephos.com/api/health/db` → Cloudflare 直连 → D1 |   1,292 ms |   6,456 ms |
+| `deephos.com/docs` → Vercel                            | **382 ms** | **897 ms** |
+| `api.deephos.com/docs` → Cloudflare Worker             |     777 ms |   2,628 ms |
+
+同源请求大多进入新加坡、香港或东京边缘节点；Cloudflare 直连从大陆更容易落到
+洛杉矶、阿姆斯特丹或伦敦，连接建立和 TLS 握手的尾部延迟明显更长。Vercel CNAME
+返回的另一组 IP 也在三地重复测过，没有稳定优势。因此当前决策是：
+
+- 站点、静态资源和浏览器 API 保持在 `deephos.com`。
+- `/api/*` 继续由 Vercel rewrite 到 Worker，不切换到 `api.deephos.com` 直连。
+- Worker 保留 Smart Placement，D1 继续使用 APAC 主库和 Sessions API。
+- 不为了理论收益把静态资源迁到 R2，也不把 `deephos.com` 改成 Cloudflare 代理。
+- 浏览器切到跨域 Worker 需要共享域 Cookie、CORS credentials 和 Cookie 迁移；只有
+  新的大陆重复测试和真实用户数据证明有明确收益时才重新评估。
+
+这不是说网络层绝对没有优化空间，而是当前免费架构下继续改链路的收益已经很小。
+剩余可观察项主要是真实用户 TTFB、Workspace API 的 P75/P90 尾延迟和 D1 查询计划。
+要推翻上述决策，应先在上海、北京、广州重复测出稳定的 P50/P90 差异，再在预览环境
+做可回退的 A/B；不能依据单次结果、本机网络或 Hobby 计划的聚合分数修改生产链路。
+
+复测命令：
+
+```bash
+dig +short NS deephos.com
+dig +short A deephos.com
+curl -sSI https://deephos.com/api/health \
+  | grep -Ei 'server|x-vercel-id|cf-placement|x-vercel-cache'
+curl -sSI https://api.deephos.com/api/health \
+  | grep -Ei 'server|cf-ray|cf-placement|cache-control'
+
+API_BASE_URL=https://deephos.com bun run perf:api --runs 30
+API_BASE_URL=https://api.deephos.com bun run perf:api --runs 30
 ```
 
 关键文件：
