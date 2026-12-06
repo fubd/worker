@@ -18,10 +18,11 @@ import { userRoutes } from './routes/users';
 import { workspaceRoutes } from './routes/workspace';
 import { resolveHome } from './home';
 import { d1Session } from './db/session';
+import { queue } from './queues/consumer';
 import type { AppEnv } from './types';
 
 export { CollaborationRoom } from './collaboration/room';
-export { queue } from './queues/consumer';
+export { queue };
 
 /**
  * 站点 HTML 与静态资源已由 Vercel 托管（deephos.com）；
@@ -100,4 +101,7 @@ app.notFound((c) => c.json({ error: '页面不存在' }, 404));
 
 export type AppType = typeof app;
 
-export default app;
+export default {
+  fetch: app.fetch,
+  queue,
+};
