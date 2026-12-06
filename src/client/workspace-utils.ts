@@ -1,5 +1,6 @@
 import type { PublicId } from '@/shared/ids';
 import type { DocumentRole } from '@/shared/types';
+import { formatDate, formatElapsedTime } from './format';
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict';
 export type DocumentMode = 'read' | 'edit';
@@ -48,23 +49,14 @@ export function documentRoleLabel(role: DocumentRole | undefined): string {
 }
 
 export function formatUpdatedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('zh-CN', {
+  return formatDate(value, {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(date);
+  });
 }
 
 export function formatLastEditedAt(value: string, now: number): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '未知';
-
-  const elapsed = Math.max(0, now - date.getTime());
-  if (elapsed < 60_000) return '刚刚';
-  if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} 分钟前`;
-  if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} 小时前`;
-  return formatUpdatedAt(value);
+  return (formatElapsedTime(value, now) ?? formatUpdatedAt(value)) || '未知';
 }

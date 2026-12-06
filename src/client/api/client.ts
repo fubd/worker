@@ -78,6 +78,23 @@ interface ApiResponseLike {
   text(): Promise<string>;
 }
 
+interface ApiFetchInit extends Omit<RequestInit, 'headers'> {
+  headers?: Record<string, string>;
+}
+
+function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
+  const { headers, ...requestInit } = init;
+  return fetch(path, {
+    credentials: 'same-origin',
+    ...requestInit,
+    headers: {
+      Accept: 'application/json',
+      ...bookmarkHeaders(),
+      ...headers,
+    },
+  });
+}
+
 const TECHNICAL_ERROR_PATTERN =
   /(?:Internal Server Error|Not Found|Network Error|WebSocket|Tiptap|HTTP \d|JSON|id 非法|folder 非法|cursor 非法|activeId 非法|请求体必须|必须是布尔值|必须是非空数组)/i;
 
@@ -142,11 +159,9 @@ async function unwrap<T>(
 
 async function requestMultipart<T>(path: string, body: FormData): Promise<T> {
   return unwrap<T>(
-    fetch(apiPath(path), {
+    apiFetch(apiPath(path), {
       method: 'POST',
       body,
-      credentials: 'same-origin',
-      headers: bookmarkHeaders(),
     }),
   );
 }
@@ -635,10 +650,8 @@ export const api = {
     const path = workspaceRequestPath(options);
     return unwrap<WorkspaceBootstrapResponse>(
       takePageBootstrap('workspace', path) ??
-        fetch(path, {
+        apiFetch(path, {
           cache: 'no-store',
-          credentials: 'same-origin',
-          headers: { Accept: 'application/json', ...bookmarkHeaders() },
           signal: options.signal,
         }),
     );

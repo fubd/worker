@@ -1,8 +1,9 @@
 import type { StoreContext } from './types';
 
-import { docsRoute, isUnauthorized, errorMessage, toSummary } from '../document-utils';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
+import { errorMessage, isUnauthorized } from '../../errors';
+import { docsRoute, toSummary } from '../document-utils';
 import type { WorkspaceState } from './types';
 
 export function createCrudSlice(

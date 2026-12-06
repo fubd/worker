@@ -17,6 +17,8 @@ import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { UserAvatar } from '../components/UserAvatar';
+import { errorMessage } from '../errors';
+import { formatDate, isSameLocalDay } from '../format';
 import { loadTrashRouteData, type TrashRouteData } from '../trash-loader';
 import { BRAND } from '@/shared/brand';
 import { USER_DOCUMENT_LIMIT } from '@/shared/limits';
@@ -29,33 +31,25 @@ const filterLabels: Record<TrashFilter, string> = {
   earlier: '更早',
 };
 
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
+const TRASH_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'numeric',
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
-});
+};
 
-const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
+const TRASH_TIME_FORMAT: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
-});
-
-function isSameLocalDay(value: string, reference = new Date()): boolean {
-  const date = new Date(value);
-  return (
-    date.getFullYear() === reference.getFullYear() &&
-    date.getMonth() === reference.getMonth() &&
-    date.getDate() === reference.getDate()
-  );
-}
+};
 
 function deletedAtLabel(value: string | null): string {
   if (!value) return '删除时间未知';
-  const date = new Date(value);
-  return isSameLocalDay(value) ? `今天 ${timeFormatter.format(date)}` : dateFormatter.format(date);
+  return isSameLocalDay(value)
+    ? `今天 ${formatDate(value, TRASH_TIME_FORMAT, '时间未知')}`
+    : formatDate(value, TRASH_DATE_FORMAT, '删除时间未知');
 }
 
 function TrashHeader({ user }: { user: TrashRouteData['user'] }) {
@@ -221,7 +215,7 @@ function TrashPageContent() {
         markUnauthenticated();
         return;
       }
-      message.error(error instanceof Error ? error.message : '恢复失败');
+      message.error(errorMessage(error, '恢复失败'));
     } finally {
       setRestoringId(null);
     }
@@ -244,7 +238,7 @@ function TrashPageContent() {
         markUnauthenticated();
         return;
       }
-      message.error(error instanceof Error ? error.message : '永久删除失败');
+      message.error(errorMessage(error, '永久删除失败'));
     } finally {
       setPurgingId(null);
     }
@@ -274,7 +268,7 @@ function TrashPageContent() {
         markUnauthenticated();
         return;
       }
-      message.error(error instanceof Error ? error.message : '加载更多失败');
+      message.error(errorMessage(error, '加载更多失败'));
     } finally {
       setLoadingMore(false);
     }

@@ -12,9 +12,15 @@ import { useNavigate } from 'react-router';
 
 import type { NotificationItem, NotificationType, NotificationTypeFilter } from '@/shared/types';
 import { api } from '../api/client';
+import { errorMessage } from '../errors';
+import { formatDate, formatElapsedTime } from '../format';
 import { documentRoleLabel } from '../workspace-utils';
 
 const PAGE_SIZE = 20;
+const NOTIFICATION_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  month: 'numeric',
+  day: 'numeric',
+};
 
 function notificationText(item: NotificationItem): string {
   if (item.target.kind === 'folder') {
@@ -54,19 +60,6 @@ function notificationIcon(type: NotificationType) {
     return <ShieldCheck className="swan-icon-tone-violet" aria-hidden="true" size={16} />;
   }
   return <MessageSquareText className="swan-icon-tone-teal" aria-hidden="true" size={16} />;
-}
-
-function formatNotificationTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const elapsed = Date.now() - date.getTime();
-  if (elapsed < 60_000) return '刚刚';
-  if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} 分钟前`;
-  if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} 小时前`;
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-  }).format(date);
 }
 
 export function NotificationCenter({
@@ -122,7 +115,7 @@ export function NotificationCenter({
         setUnreadCount(result.unreadCount);
         onUnreadCountChange(result.unreadCount);
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '通知加载失败');
+        message.error(errorMessage(error, '通知加载失败'));
       } finally {
         setLoading(false);
       }
@@ -148,7 +141,7 @@ export function NotificationCenter({
       setItems((current) => [...current, ...result.items]);
       setNextCursor(result.nextCursor);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '更多通知加载失败');
+      message.error(errorMessage(error, '更多通知加载失败'));
     } finally {
       setLoadingMore(false);
     }
@@ -216,7 +209,7 @@ export function NotificationCenter({
       setUnreadCount(0);
       onUnreadCountChange(0);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '全部已读失败');
+      message.error(errorMessage(error, '全部已读失败'));
     } finally {
       setReadingAll(false);
     }
@@ -313,7 +306,10 @@ export function NotificationCenter({
                   {notificationText(item)}
                 </span>
                 {item.payload.excerpt && <small>{item.payload.excerpt}</small>}
-                <time>{formatNotificationTime(item.createdAt)}</time>
+                <time>
+                  {formatElapsedTime(item.createdAt) ??
+                    formatDate(item.createdAt, NOTIFICATION_DATE_FORMAT)}
+                </time>
               </span>
               {!item.readAt && <i aria-label="未读" />}
             </button>

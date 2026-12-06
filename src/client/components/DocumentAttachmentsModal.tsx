@@ -5,18 +5,16 @@ import type { PublicId } from '@/shared/ids';
 import { apiPath } from '@/shared/api-config';
 import type { DocumentAttachment } from '@/shared/types';
 import { api, ApiError } from '../api/client';
+import { downloadUrl } from '../download';
+import { errorMessage } from '../errors';
+import { formatBytes } from '../format';
 
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 413) return '单个附件不能超过 10 MB';
-  return error instanceof Error ? error.message : fallback;
+function attachmentErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.status === 413
+    ? '单个附件不能超过 10 MB'
+    : errorMessage(error, fallback);
 }
 
 export default function DocumentAttachmentsModal({
@@ -42,7 +40,8 @@ export default function DocumentAttachmentsModal({
       .listAttachments(documentId, { signal: controller.signal })
       .then(({ items: next }) => setItems(next))
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) message.error(errorMessage(error, '附件加载失败'));
+        if (!controller.signal.aborted)
+          message.error(attachmentErrorMessage(error, '附件加载失败'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -67,19 +66,17 @@ export default function DocumentAttachmentsModal({
       setItems((current) => [attachment, ...current]);
       message.success('附件已上传');
     } catch (error) {
-      message.error(errorMessage(error, '附件上传失败'));
+      message.error(attachmentErrorMessage(error, '附件上传失败'));
     } finally {
       setUploading(false);
     }
   };
 
   const download = (attachment: DocumentAttachment) => {
-    const anchor = document.createElement('a');
-    anchor.href = apiPath(`/documents/${documentId}/attachments/${attachment.id}/download`);
-    anchor.download = attachment.fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    downloadUrl(
+      apiPath(`/documents/${documentId}/attachments/${attachment.id}/download`),
+      attachment.fileName,
+    );
   };
 
   const remove = (attachment: DocumentAttachment) => {
@@ -97,7 +94,7 @@ export default function DocumentAttachmentsModal({
           setItems((current) => current.filter((item) => item.id !== attachment.id));
           message.success('附件已删除');
         } catch (error) {
-          message.error(errorMessage(error, '附件删除失败'));
+          message.error(attachmentErrorMessage(error, '附件删除失败'));
         } finally {
           setDeletingId(null);
         }
@@ -182,7 +179,7 @@ export default function DocumentAttachmentsModal({
               </span>
               <span className="swan-attachment-copy">
                 <strong title={attachment.fileName}>{attachment.fileName}</strong>
-                <small>{formatSize(attachment.size)}</small>
+                <small>{formatBytes(attachment.size)}</small>
               </span>
               <Button
                 type="text"

@@ -14,22 +14,19 @@ import {
 import type { PublicId } from '@/shared/ids';
 import type { DocumentComment, PublicUserProfile } from '@/shared/types';
 import { api } from '../api/client';
+import { errorMessage } from '../errors';
+import { formatDate } from '../format';
 import { UserAvatar } from './UserAvatar';
 
 const { TextArea } = Input;
 const PAGE_SIZE = 30;
-
-function formatCommentTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '刚刚';
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-}
+const COMMENT_TIME_FORMAT: Intl.DateTimeFormatOptions = {
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+};
 
 export default function DocumentCommentsDrawer({
   documentId,
@@ -73,7 +70,7 @@ export default function DocumentCommentsDrawer({
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          message.error(error instanceof Error ? error.message : '评论加载失败');
+          message.error(errorMessage(error, '评论加载失败'));
         }
       })
       .finally(() => {
@@ -99,7 +96,7 @@ export default function DocumentCommentsDrawer({
       setDraftMentions([]);
       message.success('评论已发布');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论发布失败');
+      message.error(errorMessage(error, '评论发布失败'));
     } finally {
       setPosting(false);
     }
@@ -116,7 +113,7 @@ export default function DocumentCommentsDrawer({
       setItems((current) => [...current, ...result.items]);
       setNextOffset(result.nextOffset);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '更多评论加载失败');
+      message.error(errorMessage(error, '更多评论加载失败'));
     } finally {
       setLoadingMore(false);
     }
@@ -138,7 +135,7 @@ export default function DocumentCommentsDrawer({
       setEditingMentions([]);
       message.success('评论已更新');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论更新失败');
+      message.error(errorMessage(error, '评论更新失败'));
     } finally {
       setBusyId(null);
     }
@@ -170,7 +167,7 @@ export default function DocumentCommentsDrawer({
           );
           message.success('评论已删除');
         } catch (error) {
-          message.error(error instanceof Error ? error.message : '评论删除失败');
+          message.error(errorMessage(error, '评论删除失败'));
         } finally {
           setBusyId(null);
         }
@@ -186,7 +183,7 @@ export default function DocumentCommentsDrawer({
       const updated = await api.setDocumentCommentStatus(documentId, comment.id, status);
       setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论状态更新失败');
+      message.error(errorMessage(error, '评论状态更新失败'));
     } finally {
       setBusyId(null);
     }
@@ -278,7 +275,7 @@ export default function DocumentCommentsDrawer({
                     <header className="swan-comment-head">
                       <div>
                         <strong>{comment.author.name}</strong>
-                        <time>{formatCommentTime(comment.createdAt)}</time>
+                        <time>{formatDate(comment.createdAt, COMMENT_TIME_FORMAT, '刚刚')}</time>
                         {comment.status === 'resolved' && (
                           <span className="swan-comment-status">已解决</span>
                         )}

@@ -18,15 +18,11 @@ import { Link } from 'react-router';
 
 import type { AccountUsage, AuthUser } from '@/shared/types';
 import { api } from '../../api/client';
+import { errorMessage } from '../../errors';
+import { formatBytes } from '../../format';
 import { GithubIcon, GoogleIcon } from '../BrandIcons';
 import { UserAvatar } from '../UserAvatar';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 export function SidebarUserMenu({
   user,
@@ -61,7 +57,7 @@ export function SidebarUserMenu({
       const summary = await api.getAccountSummary();
       setUsage(summary.usage);
     } catch (error) {
-      setUsageError(error instanceof Error ? error.message : '使用情况加载失败');
+      setUsageError(errorMessage(error, '使用情况加载失败'));
     } finally {
       setUsageLoading(false);
     }

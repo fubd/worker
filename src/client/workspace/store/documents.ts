@@ -2,11 +2,12 @@ import type { JSONContent } from '@tiptap/react';
 import type { StoreContext } from './types';
 
 import { EMPTY_CONTENT, EDITOR_MODE_STORAGE_KEY } from './context';
-import { docsRoute, isUnauthorized, errorMessage } from '../document-utils';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
+import { errorMessage, isUnauthorized } from '../../errors';
 import { markPerformance } from '../../performance';
 import { canEditDocument } from '../../workspace-utils';
+import { docsRoute } from '../document-utils';
 import { isPublicId } from '@/shared/ids';
 
 import type { AuthUser, DocumentRecord, DocumentSummary } from '@/shared/types';

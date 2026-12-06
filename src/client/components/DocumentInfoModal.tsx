@@ -1,10 +1,20 @@
 import { Modal } from 'antd';
 import { CalendarClock, CalendarPlus, Folder, GitBranch, Hash, Pilcrow, Type } from 'lucide-react';
 
-import { displayTitle, formatDocumentDate } from '../workspace/document-utils';
+import { formatDate } from '../format';
+import { displayTitle } from '../workspace/document-utils';
 import { useWorkspaceStore } from '../workspace/store';
 import type { Editor } from '@tiptap/react';
 import type { DocumentRecord } from '@/shared/types';
+
+const DOCUMENT_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+};
 
 export function DocumentInfoModal({
   activeDocument,
@@ -75,7 +85,7 @@ export function DocumentInfoModal({
             />
             创建时间
           </dt>
-          <dd>{formatDocumentDate(activeDocument.createdAt)}</dd>
+          <dd>{formatDate(activeDocument.createdAt, DOCUMENT_DATE_FORMAT, '未知')}</dd>
         </div>
         <div>
           <dt>
@@ -87,7 +97,7 @@ export function DocumentInfoModal({
             />
             最后更新
           </dt>
-          <dd>{formatDocumentDate(activeDocument.updatedAt)}</dd>
+          <dd>{formatDate(activeDocument.updatedAt, DOCUMENT_DATE_FORMAT, '未知')}</dd>
         </div>
         <div>
           <dt>

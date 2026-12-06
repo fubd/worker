@@ -1,10 +1,11 @@
 import type { StoreContext } from './types';
 
 import { SEARCH_DELAY_MS } from './context';
-import { docsRoute, isUnauthorized, errorMessage } from '../document-utils';
 import { api } from '../../api/client';
+import { errorMessage, isUnauthorized } from '../../errors';
 import { getFolderSubtreeIds } from '../../folder-utils';
 import { isFolderInSubtree } from '../../folder-utils';
+import { docsRoute } from '../document-utils';
 import type { WorkspaceState } from './types';
 
 export function createFoldersSlice(

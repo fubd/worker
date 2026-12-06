@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { PublicId } from '@/shared/ids';
 import type { AuthStatus } from '../auth/AuthProvider';
 import { loadDocsRouteData, type DocsRouteData } from '../docs-loader';
-import { errorMessage } from './document-utils';
+import { errorMessage } from '../errors';
 import { resetWorkspace, useWorkspaceStore } from './store';
 
 interface WorkspaceLoaderEffectsOptions {

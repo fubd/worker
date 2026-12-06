@@ -1,6 +1,7 @@
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentRecord, DocumentSummary, FolderSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
+import { errorMessage } from './errors';
 import { parseDocumentView, type DocumentView, type FolderScope } from './workspace-utils';
 
 const ROUTE_CACHE_TTL_MS = 30_000;
@@ -220,7 +221,7 @@ async function loadDocsRouteDataFromNetwork(
       document: null,
       documentChildren: {},
       documents: [],
-      error: error instanceof Error ? error.message : '文档列表加载失败',
+      error: errorMessage(error, '文档列表加载失败'),
       folders: [],
       nextCursor: null,
       unauthorized: false,

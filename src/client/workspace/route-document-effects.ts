@@ -4,8 +4,9 @@ import type { NavigateFunction } from 'react-router';
 import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
 import type { DocsRouteData } from '../docs-loader';
+import { errorMessage, isUnauthorized } from '../errors';
 import type { DocumentView } from '../workspace-utils';
-import { docsRoute, errorMessage, isUnauthorized } from './document-utils';
+import { docsRoute } from './document-utils';
 import { useWorkspaceStore, workspaceRuntime } from './store';
 import type { PendingContent } from './store';
 

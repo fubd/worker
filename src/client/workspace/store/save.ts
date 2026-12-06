@@ -2,9 +2,9 @@ import type { JSONContent } from '@tiptap/react';
 import type { StoreContext } from './types';
 
 import { api } from '../../api/client';
-import { errorMessage, isUnauthorized } from '../document-utils';
 import { ApiError } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
+import { errorMessage, isUnauthorized } from '../../errors';
 import type { WorkspaceState } from './types';
 import { canEditDocument } from '../../workspace-utils';
 

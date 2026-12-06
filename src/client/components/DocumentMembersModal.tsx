@@ -10,6 +10,7 @@ import type {
   PublicUserProfile,
 } from '@/shared/types';
 import { api } from '../api/client';
+import { errorMessage } from '../errors';
 import { UserAvatar } from './UserAvatar';
 
 const ROLE_OPTIONS: Array<{ value: AssignableDocumentRole; label: string }> = [
@@ -51,7 +52,7 @@ export default function DocumentMembersModal({
       .then(({ items: nextItems }) => setItems(nextItems))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          message.error(error instanceof Error ? error.message : '成员加载失败');
+          message.error(errorMessage(error, '成员加载失败'));
         }
       })
       .finally(() => {
@@ -70,7 +71,7 @@ export default function DocumentMembersModal({
       if (!result.user) message.warning('没有找到这个账号');
     } catch (error) {
       setLookup(null);
-      message.error(error instanceof Error ? error.message : '账号查询失败');
+      message.error(errorMessage(error, '账号查询失败'));
     } finally {
       setLookingUp(false);
     }
@@ -91,7 +92,7 @@ export default function DocumentMembersModal({
       setRole('viewer');
       message.success('成员已添加');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '成员添加失败');
+      message.error(errorMessage(error, '成员添加失败'));
     } finally {
       setAdding(false);
     }
@@ -110,7 +111,7 @@ export default function DocumentMembersModal({
       );
       message.success('权限已更新');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '权限更新失败');
+      message.error(errorMessage(error, '权限更新失败'));
     } finally {
       setBusyUsername(null);
     }
@@ -140,7 +141,7 @@ export default function DocumentMembersModal({
           );
           message.success('成员已移除');
         } catch (error) {
-          message.error(error instanceof Error ? error.message : '移除成员失败');
+          message.error(errorMessage(error, '移除成员失败'));
         } finally {
           setBusyUsername(null);
         }

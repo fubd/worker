@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import { API_UPSTREAM_ORIGIN } from '@/shared/api-config';
 import type { AuthUser } from '@/shared/types';
 import { api, ApiError } from '../api/client';
+import { errorMessage } from '../errors';
 import { markPerformance } from '../performance';
 
 export type CollaborationStatus = 'connecting' | 'active' | 'fallback' | 'disabled';
@@ -193,7 +194,7 @@ export function prepareCollaborationSession(
       provider: null,
       document: null,
       user,
-      error: error instanceof Error ? error.message : '实时协作暂时不可用',
+      error: errorMessage(error, '实时协作暂时不可用'),
     });
   };
 

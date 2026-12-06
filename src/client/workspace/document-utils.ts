@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react';
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
-import { ApiError } from '../api/client';
+import { downloadBlob } from '../download';
 import type { FolderScope } from '../workspace-utils';
 
 export function parsePublicId(value: string | null | undefined): PublicId | null {
@@ -47,27 +47,6 @@ export function documentWebUrl(id: PublicId): string {
   return new URL(`/docs/${id}`, window.location.origin).toString();
 }
 
-export function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
-export function isUnauthorized(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
-}
-
-export function formatDocumentDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '未知';
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-}
-
 export function displayTitle(editorTitle: string, fallback: string): string {
   return editorTitle.trim() || fallback;
 }
@@ -81,15 +60,7 @@ export function safeExportFilename(title: string, extension: string): string {
 }
 
 export function downloadFile(content: string, filename: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const anchor = document.createElement('a');
-  anchor.style.display = 'none';
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadBlob(content, filename, type);
 }
 
 export function standaloneHtml(title: string, body: string): string {

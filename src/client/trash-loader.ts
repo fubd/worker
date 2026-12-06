@@ -1,5 +1,6 @@
 import type { AccountUsage, AuthUser, DocumentSummary, FolderSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
+import { errorMessage } from './errors';
 
 export interface TrashRouteData {
   error: string | null;
@@ -57,7 +58,7 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
     }
 
     return {
-      error: error instanceof Error ? error.message : '回收站加载失败',
+      error: errorMessage(error, '回收站加载失败'),
       folders: [],
       items: [],
       nextCursor: null,

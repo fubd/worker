@@ -8,6 +8,7 @@ import { BRAND } from '@/shared/brand';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
+import { errorMessage } from '../errors';
 
 interface LoginValues {
   identifier: string;
@@ -86,7 +87,7 @@ export default function LoginPage() {
       await signInWithPassword(values.identifier, values.password);
       navigate('/docs', { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : '登录失败，请稍后重试');
+      setFormError(errorMessage(error, '登录失败，请稍后重试'));
     } finally {
       setSubmitting(false);
     }
@@ -102,7 +103,7 @@ export default function LoginPage() {
       });
       navigate('/docs', { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : '注册失败，请稍后重试');
+      setFormError(errorMessage(error, '注册失败，请稍后重试'));
     } finally {
       setSubmitting(false);
     }

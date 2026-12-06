@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 
 import type { NotificationPreferences } from '@/shared/types';
 import { api } from '../../api/client';
+import { errorMessage } from '../../errors';
 
 export function NotificationSettingsPanel({ onBack }: { onBack: () => void }) {
   const { message } = App.useApp();
@@ -22,7 +23,7 @@ export function NotificationSettingsPanel({ onBack }: { onBack: () => void }) {
       .then(setPreferences)
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        message.error(error instanceof Error ? error.message : '通知设置加载失败');
+        message.error(errorMessage(error, '通知设置加载失败'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -39,7 +40,7 @@ export function NotificationSettingsPanel({ onBack }: { onBack: () => void }) {
       setPreferences(await api.updateNotificationPreferences(next));
     } catch (error) {
       setPreferences(previous);
-      message.error(error instanceof Error ? error.message : '通知设置保存失败');
+      message.error(errorMessage(error, '通知设置保存失败'));
     } finally {
       setSaving(false);
     }

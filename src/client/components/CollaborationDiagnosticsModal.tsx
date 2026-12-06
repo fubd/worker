@@ -9,6 +9,8 @@ import type {
   CollaborationEventType,
 } from '@/shared/types';
 import { api } from '../api/client';
+import { errorMessage } from '../errors';
+import { formatDate } from '../format';
 
 const EVENT_LABELS: Record<CollaborationEventType, string> = {
   ticket_issued: '完成权限验证',
@@ -57,6 +59,15 @@ const REASON_LABELS: Record<string, string> = {
   'websocket disconnected without sending close frame.': '网络连接中断',
 };
 
+const DIAGNOSTIC_TIME_FORMAT: Intl.DateTimeFormatOptions = {
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+};
+
 function isAbnormalClose(event: CollaborationDiagnosticEvent): boolean {
   return (
     event.type === 'connection_close' &&
@@ -79,19 +90,6 @@ function eventTone(
     return 'error';
   }
   return 'default';
-}
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(date);
 }
 
 function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
@@ -139,7 +137,7 @@ function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
           <small title={detailEntries.join(' · ')}>{detailEntries.join(' · ')}</small>
         )}
       </span>
-      <time>{formatTime(event.createdAt)}</time>
+      <time>{formatDate(event.createdAt, DIAGNOSTIC_TIME_FORMAT)}</time>
     </div>
   );
 }
@@ -167,7 +165,7 @@ export function CollaborationDiagnosticsModal({
       .then(setData)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          message.error(error instanceof Error ? error.message : '实时协作状态加载失败');
+          message.error(errorMessage(error, '实时协作状态加载失败'));
         }
       })
       .finally(() => {
@@ -228,7 +226,7 @@ export function CollaborationDiagnosticsModal({
                 <strong>文档同步</strong>
                 <small>
                   {data.projection
-                    ? `已同步至第 ${data.projection.projectedVersion} 版 · ${formatTime(data.projection.projectedAt)}`
+                    ? `已同步至第 ${data.projection.projectedVersion} 版 · ${formatDate(data.projection.projectedAt, DIAGNOSTIC_TIME_FORMAT)}`
                     : '尚未完成第一次同步'}
                 </small>
               </span>

@@ -26,6 +26,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
 import { UserAvatar } from '../components/UserAvatar';
+import { errorMessage } from '../errors';
+import { formatBytes } from '../format';
 import { restoreLocationHash } from '../hash-navigation';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 
@@ -43,14 +45,6 @@ const ACCOUNT_SECTIONS = [
 
 interface ProfileValues {
   displayName: string;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
 function accountLabel(user: AuthUser): string {
@@ -174,7 +168,7 @@ function AccountPageContent() {
           markUnauthenticated();
           return;
         }
-        setSummaryError(error instanceof Error ? error.message : '使用情况加载失败');
+        setSummaryError(errorMessage(error, '使用情况加载失败'));
         void refresh();
       })
       .finally(() => {
@@ -207,7 +201,7 @@ function AccountPageContent() {
       hydrateUser(response.user);
       message.success('显示名称已更新');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '显示名称保存失败');
+      message.error(errorMessage(error, '显示名称保存失败'));
     } finally {
       setSavingProfile(false);
     }
@@ -234,7 +228,7 @@ function AccountPageContent() {
       hydrateUser(response.user);
       message.success('已恢复默认头像');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '恢复默认头像失败');
+      message.error(errorMessage(error, '恢复默认头像失败'));
     } finally {
       setResettingAvatar(false);
     }

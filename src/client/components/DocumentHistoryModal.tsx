@@ -5,6 +5,16 @@ import { Clock3, FileText, LoaderCircle, RotateCcw, Save } from 'lucide-react';
 import type { PublicId } from '@/shared/ids';
 import type { DocumentVersionRecord, DocumentVersionSummary } from '@/shared/types';
 import { api, ApiError } from '../api/client';
+import { errorMessage } from '../errors';
+import { formatDate } from '../format';
+
+const VERSION_TIME_FORMAT: Intl.DateTimeFormatOptions = {
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+};
 
 interface DocumentHistoryModalProps {
   currentVersion: number;
@@ -15,18 +25,6 @@ interface DocumentHistoryModalProps {
   onClose: () => void;
   onCreateCheckpoint: () => Promise<void>;
   onRestore: (version: number) => Promise<void>;
-}
-
-function formatVersionTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '未知时间';
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
 }
 
 export function DocumentHistoryModal({
@@ -60,7 +58,7 @@ export function DocumentHistoryModal({
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        message.error(error instanceof Error ? error.message : '版本历史加载失败');
+        message.error(errorMessage(error, '版本历史加载失败'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -82,7 +80,7 @@ export function DocumentHistoryModal({
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          message.error(error instanceof Error ? error.message : '版本内容加载失败');
+          message.error(errorMessage(error, '版本内容加载失败'));
         }
       })
       .finally(() => {
@@ -105,7 +103,7 @@ export function DocumentHistoryModal({
       await reloadVersions();
       message.success('当前版本已保存');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存版本失败');
+      message.error(errorMessage(error, '保存版本失败'));
     } finally {
       setSaving(false);
     }
@@ -128,7 +126,7 @@ export function DocumentHistoryModal({
           if (error instanceof ApiError && error.status === 409) {
             message.error('文档刚刚在其他页面更新，请关闭后重新加载');
           } else {
-            message.error(error instanceof Error ? error.message : '恢复版本失败');
+            message.error(errorMessage(error, '恢复版本失败'));
           }
         } finally {
           setRestoring(false);
@@ -207,7 +205,7 @@ export function DocumentHistoryModal({
               >
                 <span className="swan-history-item-head">
                   <strong>第 {item.version} 版</strong>
-                  <time>{formatVersionTime(item.createdAt)}</time>
+                  <time>{formatDate(item.createdAt, VERSION_TIME_FORMAT, '未知时间')}</time>
                 </span>
                 <span className="swan-history-item-title">{item.title}</span>
                 <span className="swan-history-item-excerpt">{item.excerpt || '空白文档'}</span>
@@ -238,7 +236,7 @@ export function DocumentHistoryModal({
                       size={13}
                       strokeWidth={1.8}
                     />
-                    {formatVersionTime(preview.createdAt)}
+                    {formatDate(preview.createdAt, VERSION_TIME_FORMAT, '未知时间')}
                   </span>
                 </div>
                 {canRestore && (

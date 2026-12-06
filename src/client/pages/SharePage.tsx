@@ -8,16 +8,13 @@ import type { SharedDocument } from '@/shared/types';
 import { api } from '../api/client';
 import { BrandMark } from '../components/BrandMark';
 import { sanitizeDocumentHtml } from '../document-html';
+import { formatDate } from '../format';
 
-function formatShareDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '未知时间';
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(date);
-}
+const SHARE_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+};
 
 export default function SharePage() {
   const { shareId } = useParams<{ shareId: string }>();
@@ -107,7 +104,7 @@ export default function SharePage() {
               <span>YUYAN / SHARED DOCUMENT</span>
               <time>
                 <CalendarDays aria-hidden="true" size={13} strokeWidth={1.8} />
-                更新于 {formatShareDate(document.updatedAt)}
+                更新于 {formatDate(document.updatedAt, SHARE_DATE_FORMAT, '未知时间')}
               </time>
             </div>
             <h1>{document.title}</h1>
