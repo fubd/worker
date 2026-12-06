@@ -116,8 +116,8 @@ test('drags whole rows and expands a collapsed group while hovering', async ({ p
   const targetFolderRow = targetFolderNode.locator('.swan-folder-row');
   const sourceFolderRow = page.locator('.swan-folder-row').filter({ hasText: '待移动分组' });
 
-  await expect(documentButton).toHaveAttribute('draggable', 'true');
-  await expect(targetFolderRow).toHaveAttribute('draggable', 'true');
+  await expect(documentRow).toHaveAttribute('draggable', 'true');
+  await expect(targetFolderNode.locator('.swan-folder-item')).toHaveAttribute('draggable', 'true');
   await expect(page.locator('.swan-document-drag')).toHaveCount(0);
   await expect(documentRow.locator('.swan-sidebar-doc-more')).toHaveCount(1);
 

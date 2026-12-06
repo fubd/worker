@@ -1,4 +1,4 @@
-import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
+import { useRef, type CSSProperties, type DragEvent as ReactDragEvent } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, RotateCcw, Star, Trash2 } from 'lucide-react';
 
@@ -82,6 +82,7 @@ export function SidebarDocumentRow({
   } = ctx;
   const shared = isSharedDocument(document.accessRole);
   const dragging = draggingItem?.kind === 'document' && draggingItem.id === document.id;
+  const dragBlocked = useRef(false);
 
   if (view === 'trash') {
     return (
@@ -142,7 +143,29 @@ export function SidebarDocumentRow({
       ]
         .filter(Boolean)
         .join(' ')}
+      draggable={!shared}
       style={depth ? ({ '--swan-doc-depth': depth } as CSSProperties) : undefined}
+      onPointerDownCapture={(event) => {
+        const target = event.target;
+        dragBlocked.current =
+          target instanceof Element &&
+          Boolean(target.closest('.swan-document-toggle, .swan-sidebar-doc-actions'));
+      }}
+      onPointerUpCapture={() => {
+        dragBlocked.current = false;
+      }}
+      onPointerCancelCapture={() => {
+        dragBlocked.current = false;
+      }}
+      onDragStart={(event) => {
+        if (shared || dragBlocked.current) {
+          event.preventDefault();
+          return;
+        }
+        event.stopPropagation();
+        beginDrag(event, { kind: 'document', id: document.id, label: document.title });
+      }}
+      onDragEnd={resetDrag}
     >
       {document.childCount > 0 && (
         <button
@@ -167,15 +190,8 @@ export function SidebarDocumentRow({
       <button
         type="button"
         className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
-        draggable={!shared}
         disabled={saveState === 'saving' || deletingDocumentId === document.id}
         onClick={() => onSelect(document.id)}
-        onDragStart={(event) => {
-          if (shared) return;
-          event.stopPropagation();
-          beginDrag(event, { kind: 'document', id: document.id, label: document.title });
-        }}
-        onDragEnd={resetDrag}
       >
         <span className="swan-sidebar-doc-title-row">
           <FileText

@@ -136,6 +136,7 @@ export function FolderTreeItem({
     );
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const autoExpandTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragBlocked = useRef(false);
   const dragging = draggingItem?.kind === 'folder' && draggingItem.id === folder.id;
 
   const clearAutoExpand = () => {
@@ -171,6 +172,29 @@ export function FolderTreeItem({
         ]
           .filter(Boolean)
           .join(' ')}
+        draggable={allowManage}
+        onPointerDownCapture={(event) => {
+          const target = event.target;
+          dragBlocked.current =
+            target instanceof Element &&
+            Boolean(target.closest('.swan-folder-toggle, .swan-folder-add, .swan-folder-edit'));
+        }}
+        onPointerUpCapture={() => {
+          dragBlocked.current = false;
+        }}
+        onPointerCancelCapture={() => {
+          dragBlocked.current = false;
+        }}
+        onDragStart={(event) => {
+          if (!allowManage || dragBlocked.current) {
+            event.preventDefault();
+            return;
+          }
+          event.stopPropagation();
+          clearAutoExpand();
+          onBeginDrag(event, { kind: 'folder', id: folder.id, label: folder.name });
+        }}
+        onDragEnd={onDragEnd}
         onDragEnter={(event) => {
           event.stopPropagation();
           if (canDrop) scheduleAutoExpand();
@@ -222,15 +246,7 @@ export function FolderTreeItem({
             type="button"
             className={rootLevel ? 'swan-folder-row is-root' : 'swan-folder-row'}
             aria-expanded={expanded}
-            draggable={allowManage}
             onClick={() => onSetExpanded(folder.id, !expanded)}
-            onDragStart={(event) => {
-              if (!allowManage) return;
-              event.stopPropagation();
-              clearAutoExpand();
-              onBeginDrag(event, { kind: 'folder', id: folder.id, label: folder.name });
-            }}
-            onDragEnd={onDragEnd}
           >
             <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
             <OverflowText text={folder.name} />
