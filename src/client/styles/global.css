@@ -635,7 +635,8 @@ input {
 
 .swan-sidebar-scroll > .swan-sidebar-section-head.is-drop-target {
   border-radius: 7px;
-  background: rgba(47, 111, 232, 0.08);
+  background: var(--swan-list-hover);
+  box-shadow: inset 0 0 0 1.5px var(--swan-brand);
   color: var(--swan-brand);
 }
 
@@ -831,11 +832,14 @@ input {
   background: var(--swan-list-hover);
 }
 
-.swan-folder-item.is-drop-target,
-.swan-folder-row.is-drop-target {
-  background: rgba(47, 111, 232, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(47, 111, 232, 0.28);
+.swan-folder-item.is-drop-target {
+  background: var(--swan-list-hover);
+  box-shadow: inset 0 0 0 1.5px var(--swan-brand);
   color: var(--swan-brand);
+}
+
+.swan-folder-item.is-dragging {
+  opacity: 0.48;
 }
 
 .swan-folder-toggle {
@@ -886,6 +890,14 @@ input {
   font-weight: 550;
   text-align: left;
   cursor: pointer;
+}
+
+.swan-folder-row[draggable='true'] {
+  cursor: grab;
+}
+
+.swan-folder-row[draggable='true']:active {
+  cursor: grabbing;
 }
 
 .swan-folder-row:hover {
@@ -1111,6 +1123,10 @@ input {
   margin: 1px 0;
 }
 
+.swan-sidebar-doc-item.is-dragging > .swan-sidebar-doc {
+  opacity: 0.48;
+}
+
 .swan-document-toggle {
   position: absolute;
   top: 8px;
@@ -1212,6 +1228,14 @@ input {
   transition:
     background-color 0.16s ease,
     color 0.16s ease;
+}
+
+.swan-sidebar-doc[draggable='true'] {
+  cursor: grab;
+}
+
+.swan-sidebar-doc[draggable='true']:active {
+  cursor: grabbing;
 }
 
 .swan-sidebar-doc:hover {
@@ -1328,42 +1352,14 @@ input {
     color 0.15s ease;
 }
 
-.swan-document-drag {
-  position: absolute;
-  top: 5px;
-  right: 29px;
-  z-index: 1;
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--swan-icon-slate);
-  cursor: grab;
-  opacity: 0;
-  pointer-events: none;
-  touch-action: none;
-  transition:
-    opacity 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
 .swan-sidebar-doc-item:hover .swan-sidebar-doc-more,
-.swan-sidebar-doc-item:focus-within .swan-sidebar-doc-more,
-.swan-sidebar-doc-item:hover .swan-document-drag,
-.swan-sidebar-doc-item:focus-within .swan-document-drag {
+.swan-sidebar-doc-item:focus-within .swan-sidebar-doc-more {
   opacity: 1;
   pointer-events: auto;
 }
 
 .swan-sidebar-doc-more:hover,
-.swan-sidebar-doc-more:focus-visible,
-.swan-document-drag:hover,
-.swan-document-drag:focus-visible {
+.swan-sidebar-doc-more:focus-visible {
   background: var(--swan-icon-blue-bg);
   color: var(--swan-icon-blue-deep);
 }
@@ -1377,10 +1373,6 @@ input {
   cursor: wait;
   opacity: 0;
   pointer-events: none;
-}
-
-.swan-document-drag.is-dragging {
-  opacity: 0.35;
 }
 
 .swan-sidebar-doc-excerpt {

@@ -1,15 +1,6 @@
 import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
-import {
-  ChevronRight,
-  FileText,
-  GripVertical,
-  MoreVertical,
-  Pin,
-  RotateCcw,
-  Star,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight, FileText, MoreVertical, Pin, RotateCcw, Star, Trash2 } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
@@ -22,39 +13,6 @@ import {
 } from '../../workspace-utils';
 import { OverflowText } from '../OverflowText';
 import type { SidebarDragPayload } from '../../sidebar-drag';
-
-function DocumentDragHandle({
-  document,
-  dragging,
-  onBeginDrag,
-  onDragEnd,
-}: {
-  document: DocumentSummary;
-  dragging: boolean;
-  onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
-  onDragEnd: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={dragging ? 'swan-document-drag is-dragging' : 'swan-document-drag'}
-      aria-label={`拖动文档 ${document.title}`}
-      draggable
-      onClick={(event) => event.stopPropagation()}
-      onDragStart={(event) =>
-        onBeginDrag(event, { kind: 'document', id: document.id, label: document.title })
-      }
-      onDragEnd={onDragEnd}
-    >
-      <GripVertical
-        className="swan-icon-tone-slate"
-        aria-hidden="true"
-        size={14}
-        strokeWidth={1.8}
-      />
-    </button>
-  );
-}
 
 export interface SidebarRowContext {
   view: DocumentView;
@@ -123,6 +81,7 @@ export function SidebarDocumentRow({
     onTogglePinned,
   } = ctx;
   const shared = isSharedDocument(document.accessRole);
+  const dragging = draggingItem?.kind === 'document' && draggingItem.id === document.id;
 
   if (view === 'trash') {
     return (
@@ -179,6 +138,7 @@ export function SidebarDocumentRow({
         'swan-sidebar-doc-item',
         document.childCount > 0 ? 'has-children' : '',
         expandedDocumentIds.has(document.id) ? 'is-expanded' : '',
+        dragging ? 'is-dragging' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -204,19 +164,18 @@ export function SidebarDocumentRow({
           />
         </button>
       )}
-      {!shared && (
-        <DocumentDragHandle
-          document={document}
-          dragging={draggingItem?.kind === 'document' && draggingItem.id === document.id}
-          onBeginDrag={beginDrag}
-          onDragEnd={resetDrag}
-        />
-      )}
       <button
         type="button"
         className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
+        draggable={!shared}
         disabled={saveState === 'saving' || deletingDocumentId === document.id}
         onClick={() => onSelect(document.id)}
+        onDragStart={(event) => {
+          if (shared) return;
+          event.stopPropagation();
+          beginDrag(event, { kind: 'document', id: document.id, label: document.title });
+        }}
+        onDragEnd={resetDrag}
       >
         <span className="swan-sidebar-doc-title-row">
           <FileText

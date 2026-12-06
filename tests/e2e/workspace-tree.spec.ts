@@ -85,6 +85,93 @@ test('creating a group preserves the tree', async ({ page }) => {
   await expect(page.locator('.swan-folder-row').filter({ hasText: '项目资料' })).toBeVisible();
 });
 
+test('drags whole rows and expands a collapsed group while hovering', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const documentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '拖动文档', folderId: null },
+  });
+  expect(documentResponse.status()).toBe(201);
+  const documentId = ((await documentResponse.json()) as { id: string }).id;
+  const targetFolderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '目标分组', parentId: null },
+  });
+  expect(targetFolderResponse.status()).toBe(201);
+  const targetFolderId = ((await targetFolderResponse.json()) as { id: string }).id;
+  const sourceFolderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '待移动分组', parentId: null },
+  });
+  expect(sourceFolderResponse.status()).toBe(201);
+  const sourceFolderId = ((await sourceFolderResponse.json()) as { id: string }).id;
+
+  await page.goto('/docs');
+  const documentRow = page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc-item')
+    .filter({ hasText: '拖动文档' });
+  const documentButton = documentRow.locator('.swan-sidebar-doc');
+  const targetFolderNode = page.locator('.swan-folder-tree-node').filter({
+    has: page.locator('.swan-folder-row .swan-overflow-text', { hasText: /^目标分组$/ }),
+  });
+  const targetFolderRow = targetFolderNode.locator('.swan-folder-row');
+  const sourceFolderRow = page.locator('.swan-folder-row').filter({ hasText: '待移动分组' });
+
+  await expect(documentButton).toHaveAttribute('draggable', 'true');
+  await expect(targetFolderRow).toHaveAttribute('draggable', 'true');
+  await expect(page.locator('.swan-document-drag')).toHaveCount(0);
+  await expect(documentRow.locator('.swan-sidebar-doc-more')).toHaveCount(1);
+
+  const dragToTarget = async (
+    source: typeof documentButton,
+    target: typeof targetFolderRow,
+    method: 'PATCH',
+    pathname: string,
+  ) => {
+    const sourceBox = await source.boundingBox();
+    const targetBox = await target.boundingBox();
+    expect(sourceBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    if (!sourceBox || !targetBox) return null;
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
+      steps: 12,
+    });
+    await expect(targetFolderRow).toHaveAttribute('aria-expanded', 'true');
+    const responsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === method && new URL(response.url()).pathname === pathname,
+    );
+    await page.mouse.up();
+    return responsePromise;
+  };
+
+  const movedDocument = await dragToTarget(
+    documentButton,
+    targetFolderRow,
+    'PATCH',
+    `/api/documents/${documentId}/folder`,
+  );
+  expect(movedDocument?.status()).toBe(200);
+
+  const movedFolder = await dragToTarget(
+    sourceFolderRow,
+    targetFolderRow,
+    'PATCH',
+    `/api/folders/${sourceFolderId}/move`,
+  );
+  expect(movedFolder?.status()).toBe(200);
+
+  const folderDocument = await page
+    .context()
+    .request.get(`/api/documents?folderId=${targetFolderId}`);
+  expect(folderDocument.status()).toBe(200);
+  expect(
+    ((await folderDocument.json()) as { items: Array<{ id: string; folderId: string }> }).items,
+  ).toContainEqual(expect.objectContaining({ id: documentId, folderId: targetFolderId }));
+});
+
 test('creates documents and child groups inside a group', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

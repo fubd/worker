@@ -1,4 +1,10 @@
-import { useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type ReactNode,
+} from 'react';
 import { Dropdown, type MenuProps } from 'antd';
 import { Check, ChevronRight, FileText, Folder, MoreHorizontal, Plus, X } from 'lucide-react';
 
@@ -129,6 +135,29 @@ export function FolderTreeItem({
       (draggingItem.id === folder.id || isFolderInSubtree(folders, folder.id, draggingItem.id))
     );
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const autoExpandTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragging = draggingItem?.kind === 'folder' && draggingItem.id === folder.id;
+
+  const clearAutoExpand = () => {
+    if (autoExpandTimer.current === null) return;
+    clearTimeout(autoExpandTimer.current);
+    autoExpandTimer.current = null;
+  };
+
+  const scheduleAutoExpand = () => {
+    if (!canDrop || expanded || autoExpandTimer.current !== null) return;
+    autoExpandTimer.current = setTimeout(() => {
+      autoExpandTimer.current = null;
+      onSetExpanded(folder.id, true);
+    }, 600);
+  };
+
+  useEffect(
+    () => () => {
+      if (autoExpandTimer.current !== null) clearTimeout(autoExpandTimer.current);
+    },
+    [],
+  );
 
   return (
     <div className="swan-folder-tree-node">
@@ -138,9 +167,14 @@ export function FolderTreeItem({
           expanded ? 'is-expanded' : '',
           activeFolderId === folder.id ? 'is-selected' : '',
           isOver ? 'is-drop-target' : '',
+          dragging ? 'is-dragging' : '',
         ]
           .filter(Boolean)
           .join(' ')}
+        onDragEnter={(event) => {
+          event.stopPropagation();
+          if (canDrop) scheduleAutoExpand();
+        }}
         onDragOver={(event) => {
           if (!canDrop) return;
           event.preventDefault();
@@ -150,11 +184,19 @@ export function FolderTreeItem({
         }}
         onDragLeave={(event) => {
           event.stopPropagation();
+          if (
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ) {
+            return;
+          }
+          clearAutoExpand();
           onDragLeaveTarget(targetId);
         }}
         onDrop={(event) => {
           event.preventDefault();
           event.stopPropagation();
+          clearAutoExpand();
           onDragLeaveTarget(targetId);
           onDropTarget(event, folder.id);
         }}
@@ -180,7 +222,15 @@ export function FolderTreeItem({
             type="button"
             className={rootLevel ? 'swan-folder-row is-root' : 'swan-folder-row'}
             aria-expanded={expanded}
+            draggable={allowManage}
             onClick={() => onSetExpanded(folder.id, !expanded)}
+            onDragStart={(event) => {
+              if (!allowManage) return;
+              event.stopPropagation();
+              clearAutoExpand();
+              onBeginDrag(event, { kind: 'folder', id: folder.id, label: folder.name });
+            }}
+            onDragEnd={onDragEnd}
           >
             <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
             <OverflowText text={folder.name} />
