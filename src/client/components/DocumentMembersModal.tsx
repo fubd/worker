@@ -160,6 +160,7 @@ export default function DocumentMembersModal({
       centered
       footer={null}
       destroyOnHidden
+      className="swan-safe-modal swan-members-modal"
       onCancel={onClose}
     >
       <div className="swan-members-shell">

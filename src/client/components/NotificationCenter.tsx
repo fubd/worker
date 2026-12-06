@@ -424,6 +424,7 @@ export function NotificationCenter({
         centered
         footer={null}
         destroyOnHidden
+        className="swan-safe-modal"
         onCancel={() => setSettingsOpen(false)}
       >
         <div className="swan-notification-preferences" aria-busy={preferencesLoading || undefined}>

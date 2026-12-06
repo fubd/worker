@@ -28,7 +28,7 @@ export function DocumentInfoModal({
       width={480}
       centered
       footer={null}
-      className="swan-document-info-modal"
+      className="swan-safe-modal swan-document-info-modal"
       onCancel={() => patch({ documentInfoOpen: false })}
     >
       <dl className="swan-document-info-list">

@@ -114,7 +114,7 @@ export default function AvatarSettingsModal({
       open
       title="设置头像"
       width={480}
-      rootClassName="swan-avatar-modal"
+      rootClassName="swan-avatar-modal swan-safe-modal"
       closable={!busy}
       keyboard={!busy}
       maskClosable={!busy}

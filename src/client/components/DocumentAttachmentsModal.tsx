@@ -113,6 +113,7 @@ export default function DocumentAttachmentsModal({
       centered
       footer={null}
       destroyOnHidden
+      className="swan-safe-modal swan-attachments-modal"
       onCancel={onClose}
     >
       <input

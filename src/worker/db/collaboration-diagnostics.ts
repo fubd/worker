@@ -11,6 +11,8 @@ interface EventRow {
   id: number;
   event_type: CollaborationEventType;
   user_id: number | null;
+  actor_name: string | null;
+  actor_username: string | null;
   details_json: string;
   created_at: string;
 }
@@ -56,7 +58,7 @@ export async function getCollaborationDiagnostics(
   windowHours: number,
 ): Promise<CollaborationDiagnostics> {
   const since = new Date(Date.now() - windowHours * 3_600_000).toISOString();
-  const [counts, recent, projection] = await Promise.all([
+  const [counts, abnormalCloses, recent, projection] = await Promise.all([
     db
       .prepare(
         `SELECT event_type, COUNT(*) AS count
@@ -68,10 +70,32 @@ export async function getCollaborationDiagnostics(
       .all<{ event_type: CollaborationEventType; count: number }>(),
     db
       .prepare(
-        `SELECT id, event_type, user_id, details_json, created_at
+        `SELECT COUNT(*) AS count
          FROM collaboration_events
-         WHERE document_public_id = ? AND created_at >= ?
-         ORDER BY created_at DESC, id DESC
+         WHERE document_public_id = ?
+           AND created_at >= ?
+           AND event_type = 'connection_close'
+           AND (
+             json_extract(details_json, '$.clean') = 0
+             OR json_extract(details_json, '$.code') = 1006
+           )`,
+      )
+      .bind(documentId, since)
+      .first<{ count: number }>(),
+    db
+      .prepare(
+        `SELECT
+           e.id,
+           e.event_type,
+           e.user_id,
+           u.display_name AS actor_name,
+           u.username AS actor_username,
+           e.details_json,
+           e.created_at
+         FROM collaboration_events e
+         LEFT JOIN users u ON u.id = e.user_id
+         WHERE e.document_public_id = ? AND e.created_at >= ?
+         ORDER BY e.created_at DESC, e.id DESC
          LIMIT 50`,
       )
       .bind(documentId, since)
@@ -98,6 +122,8 @@ export async function getCollaborationDiagnostics(
     id: row.id,
     type: row.event_type,
     actor: row.user_id ? 'user' : 'system',
+    actorName: row.actor_name,
+    actorUsername: row.actor_username,
     details: parseDetails(row.details_json),
     createdAt: toIso(row.created_at),
   }));
@@ -114,7 +140,8 @@ export async function getCollaborationDiagnostics(
         (byType.get('access_check_failed') ?? 0) +
         (byType.get('projection_failed') ?? 0) +
         (byType.get('snapshot_incomplete') ?? 0) +
-        (byType.get('seed_failed') ?? 0),
+        (byType.get('seed_failed') ?? 0) +
+        Number(abnormalCloses?.count ?? 0),
     },
     projection: projection
       ? {

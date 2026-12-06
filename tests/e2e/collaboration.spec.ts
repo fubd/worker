@@ -113,11 +113,49 @@ test('two editors receive live document updates and presence', async ({
       .toBeGreaterThanOrEqual(1);
 
     await page.getByRole('button', { name: '文档操作' }).click();
+    await page.route(`**/api/documents/${document.id}/collaboration-diagnostics`, async (route) => {
+      const response = await route.fetch();
+      const diagnostics = (await response.json()) as {
+        events: unknown[];
+        [key: string]: unknown;
+      };
+      await route.fulfill({
+        status: response.status(),
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...diagnostics,
+          events: Array.from({ length: 50 }, (_, index) => ({
+            id: 1000 + index,
+            type: index % 2 === 0 ? 'ticket_issued' : 'connection_close',
+            actor: 'user',
+            actorName: index % 2 === 0 ? '林舟' : '周岚',
+            actorUsername: index % 2 === 0 ? 'linzhou' : 'zhoulan',
+            details:
+              index % 2 === 0
+                ? { role: 'owner' }
+                : { code: 1006, clean: false, reason: 'network disconnected' },
+            createdAt: new Date(Date.now() - index * 60_000).toISOString(),
+          })),
+        }),
+      });
+    });
     await page.getByText('协作诊断', { exact: true }).click();
     const diagnosticsDialog = page.getByRole('dialog');
     await expect(diagnosticsDialog.getByText('协作诊断', { exact: true })).toBeVisible();
     await expect(diagnosticsDialog.getByText('建立连接', { exact: true })).toBeVisible();
     await expect(diagnosticsDialog.getByText('正文投影', { exact: true })).toBeVisible();
+    const dialogBox = await diagnosticsDialog.boundingBox();
+    const viewport = page.viewportSize();
+    expect(dialogBox).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    const eventList = diagnosticsDialog.locator('.swan-diagnostics-events-list');
+    await expect(eventList).toHaveCSS('overflow-y', 'auto');
+    const listMetrics = await eventList.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(dialogBox!.height).toBeLessThanOrEqual(viewport!.height);
+    expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
   } finally {
     await collaborator.context.close();
   }

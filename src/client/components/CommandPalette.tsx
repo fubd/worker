@@ -140,7 +140,7 @@ export function CommandPalette({
       closable={false}
       centered
       width={680}
-      className="swan-command-modal"
+      className="swan-safe-modal swan-command-modal"
       onCancel={onClose}
     >
       <Command

@@ -116,6 +116,8 @@ export interface CollaborationDiagnosticEvent {
   id: number;
   type: CollaborationEventType;
   actor: 'user' | 'system';
+  actorName: string | null;
+  actorUsername: string | null;
   details: Record<string, unknown>;
   createdAt: string;
 }

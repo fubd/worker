@@ -46,7 +46,7 @@ export default function PasswordSettingsModal({
     <Modal
       open
       title={hasPassword ? '修改登录密码' : '设置登录密码'}
-      className="swan-password-modal"
+      className="swan-safe-modal swan-password-modal"
       footer={null}
       maskClosable={!saving}
       onCancel={close}

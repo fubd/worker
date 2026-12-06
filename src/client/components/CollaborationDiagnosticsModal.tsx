@@ -23,14 +23,46 @@ const EVENT_LABELS: Record<CollaborationEventType, string> = {
   seed_failed: '初始化协作正文失败',
 };
 
-function eventTone(type: CollaborationEventType): 'default' | 'success' | 'warning' | 'error' {
-  if (type === 'projection_recovered') return 'success';
-  if (type === 'ticket_rejected' || type === 'access_revoked') return 'warning';
+const DETAIL_LABELS: Record<string, string> = {
+  code: '关闭代码',
+  reason: '原因',
+  role: '角色',
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  owner: '所有者',
+  editor: '可编辑',
+  commenter: '可评论',
+  viewer: '仅查看',
+};
+
+const CLOSE_CODE_LABELS: Record<number, string> = {
+  1000: '正常结束',
+  1001: '页面已离开',
+  1006: '网络异常断开',
+  1011: '服务端异常',
+  1012: '服务重启',
+  1013: '稍后重连',
+};
+
+function isAbnormalClose(event: CollaborationDiagnosticEvent): boolean {
+  return (
+    event.type === 'connection_close' &&
+    (event.details.clean === false || event.details.code === 1006)
+  );
+}
+
+function eventTone(
+  event: CollaborationDiagnosticEvent,
+): 'default' | 'success' | 'warning' | 'error' {
+  if (event.type === 'projection_recovered') return 'success';
+  if (event.type === 'ticket_rejected' || event.type === 'access_revoked') return 'warning';
   if (
-    type === 'access_check_failed' ||
-    type === 'projection_failed' ||
-    type === 'snapshot_incomplete' ||
-    type === 'seed_failed'
+    event.type === 'access_check_failed' ||
+    event.type === 'projection_failed' ||
+    event.type === 'snapshot_incomplete' ||
+    event.type === 'seed_failed' ||
+    isAbnormalClose(event)
   ) {
     return 'error';
   }
@@ -51,21 +83,42 @@ function formatTime(value: string): string {
 }
 
 function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
-  const detailEntries = Object.entries(event.details).filter(
-    ([, value]) => typeof value === 'string' || typeof value === 'number',
-  );
+  const detailEntries = Object.entries(event.details)
+    .filter(([key, value]) => {
+      if (key === 'clean') return false;
+      return (
+        (typeof value === 'string' && value.length > 0) ||
+        typeof value === 'number' ||
+        typeof value === 'boolean'
+      );
+    })
+    .map(([key, value]) => {
+      let displayValue = String(value);
+      if (key === 'role' && typeof value === 'string') {
+        displayValue = ROLE_LABELS[value] ?? value;
+      } else if (key === 'code' && typeof value === 'number') {
+        const label = CLOSE_CODE_LABELS[value];
+        displayValue = label ? `${value}（${label}）` : String(value);
+      } else if (typeof value === 'boolean') {
+        displayValue = value ? '是' : '否';
+      }
+      return `${DETAIL_LABELS[key] ?? key}：${displayValue}`;
+    });
+  const actorLabel =
+    event.actor === 'system' ? '系统' : (event.actorName ?? event.actorUsername ?? '成员');
+
   return (
     <div className="swan-collaboration-event">
-      <span className={`swan-collaboration-event-mark is-${eventTone(event.type)}`} />
+      <span className={`swan-collaboration-event-mark is-${eventTone(event)}`} />
       <span className="swan-collaboration-event-copy">
         <span>
           <strong>{EVENT_LABELS[event.type]}</strong>
-          <Tag bordered={false}>{event.actor === 'user' ? '成员' : '系统'}</Tag>
+          <Tag bordered={false} title={event.actorUsername ? `@${event.actorUsername}` : undefined}>
+            {actorLabel}
+          </Tag>
         </span>
         {detailEntries.length > 0 && (
-          <small>
-            {detailEntries.map(([key, value]) => `${key}: ${String(value)}`).join(' · ')}
-          </small>
+          <small title={detailEntries.join(' · ')}>{detailEntries.join(' · ')}</small>
         )}
       </span>
       <time>{formatTime(event.createdAt)}</time>
@@ -118,6 +171,7 @@ export function CollaborationDiagnosticsModal({
       centered
       footer={null}
       destroyOnHidden
+      className="swan-safe-modal swan-diagnostics-modal"
       onCancel={onClose}
     >
       <div className="swan-diagnostics" aria-busy={loading || undefined}>
@@ -167,19 +221,21 @@ export function CollaborationDiagnosticsModal({
 
             <div className="swan-diagnostics-events">
               <div className="swan-diagnostics-events-head">
-                <strong>最近事件</strong>
+                <strong>最近 24 小时事件</strong>
                 <span>
                   票据 {data.summary.ticketIssued} 次 · 拒绝 {data.summary.ticketRejected} 次
                 </span>
               </div>
-              {data.events.length === 0 ? (
-                <div className="swan-diagnostics-state">
-                  <Activity aria-hidden="true" size={18} />
-                  最近 24 小时没有协作事件
-                </div>
-              ) : (
-                data.events.map((event) => <EventRow event={event} key={event.id} />)
-              )}
+              <div className="swan-diagnostics-events-list">
+                {data.events.length === 0 ? (
+                  <div className="swan-diagnostics-state">
+                    <Activity aria-hidden="true" size={18} />
+                    最近 24 小时没有协作事件
+                  </div>
+                ) : (
+                  data.events.map((event) => <EventRow event={event} key={event.id} />)
+                )}
+              </div>
             </div>
           </>
         )}

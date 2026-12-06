@@ -74,6 +74,7 @@ export default function ImportDocumentModal({
       width={520}
       centered
       destroyOnHidden
+      className="swan-safe-modal"
       onCancel={close}
       footer={[
         <Button

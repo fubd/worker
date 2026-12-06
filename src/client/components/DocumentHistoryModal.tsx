@@ -151,7 +151,7 @@ export function DocumentHistoryModal({
       centered
       footer={null}
       destroyOnHidden
-      className="swan-history-modal"
+      className="swan-safe-modal swan-history-modal"
       onCancel={onClose}
     >
       <div className="swan-history-toolbar">
