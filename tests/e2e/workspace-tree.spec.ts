@@ -355,15 +355,15 @@ test('keeps document order while browsing', async ({ page }) => {
   await page.goto('/docs');
   await page.waitForTimeout(25);
   const rows = page.locator(
-    '.swan-sidebar-root-documents button.swan-sidebar-doc, .swan-sidebar-doc-list button.swan-sidebar-doc',
+    '.swan-sidebar-root-documents .swan-sidebar-doc, .swan-sidebar-doc-list .swan-sidebar-doc',
   );
   await expect(rows).toHaveCount(3);
   const titlesInOrder = async () =>
-    await rows.evaluateAll((items) => items.map((item) => item.textContent));
+    await rows.evaluateAll((items) =>
+      items.map((item) => item.querySelector('.swan-sidebar-doc-title')?.textContent?.trim() ?? ''),
+    );
   const orderBefore = await titlesInOrder();
-  const rowTitles = await rows.evaluateAll((items) =>
-    items.map((item) => item.textContent?.match(/^(.*?)\d{1,2}\/\d{1,2}\s/)?.[1] ?? ''),
-  );
+  const rowTitles = await titlesInOrder();
   expect([...rowTitles].sort()).toEqual([...titles].sort());
 
   for (const index of [0, 2, 1]) {

@@ -83,6 +83,7 @@ export function SidebarDocumentRow({
   const shared = isSharedDocument(document.accessRole);
   const dragging = draggingItem?.kind === 'document' && draggingItem.id === document.id;
   const dragBlocked = useRef(false);
+  const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
 
   if (view === 'trash') {
     return (
@@ -187,11 +188,20 @@ export function SidebarDocumentRow({
           />
         </button>
       )}
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={documentDisabled ? -1 : 0}
+        aria-current={document.id === activeId ? 'page' : undefined}
+        aria-disabled={documentDisabled || undefined}
         className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
-        disabled={saveState === 'saving' || deletingDocumentId === document.id}
-        onClick={() => onSelect(document.id)}
+        onClick={() => {
+          if (!documentDisabled) onSelect(document.id);
+        }}
+        onKeyDown={(event) => {
+          if (documentDisabled || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          onSelect(document.id);
+        }}
       >
         <span className="swan-sidebar-doc-title-row">
           <FileText
@@ -232,7 +242,7 @@ export function SidebarDocumentRow({
         ) : (
           <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
         )}
-      </button>
+      </div>
       {!shared && (
         <div className="swan-sidebar-doc-actions">
           {document.childCount > 0 && <span aria-hidden="true" />}

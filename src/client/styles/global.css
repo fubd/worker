@@ -1225,6 +1225,7 @@ input {
   color: inherit;
   text-align: left;
   cursor: inherit;
+  user-select: none;
   transition:
     background-color 0.16s ease,
     color 0.16s ease;
@@ -1246,7 +1247,7 @@ input {
   background: #e9edef;
 }
 
-.swan-sidebar-doc:disabled {
+.swan-sidebar-doc[aria-disabled='true'] {
   cursor: wait;
   opacity: 0.68;
 }

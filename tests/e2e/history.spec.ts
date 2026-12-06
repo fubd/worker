@@ -70,7 +70,7 @@ test('switching documents stays in one history entry', async ({ page }) => {
 
   for (const document of documents.filter((item) => item.id !== activeId).slice(0, 5)) {
     await page
-      .locator('.swan-sidebar-root-documents button.swan-sidebar-doc')
+      .locator('.swan-sidebar-root-documents .swan-sidebar-doc')
       .filter({ hasText: document.title })
       .click();
     await expect(page).toHaveURL(new RegExp(`/docs/${document.id}$`));
