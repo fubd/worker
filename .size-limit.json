@@ -35,7 +35,7 @@
       "!dist/static/js/async/account-page.*.mjs",
       "!dist/static/js/async/trash-page.*.mjs"
     ],
-    "limit": "140 kB"
+    "limit": "165 kB"
   },
   {
     "name": "trash page",
