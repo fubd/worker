@@ -9,6 +9,7 @@ import type { PublicId } from '../../../shared/ids';
 import { encodeDocumentListCursor } from '../../../shared/pagination';
 import type { DocumentListCursor } from '../../../shared/pagination';
 import { LIST_COLUMNS, FULL_COLUMNS, toSummary, toDocument, DOCUMENT_JOINS } from './columns';
+import { buildDocumentSearchClause } from './search';
 
 interface DocumentListOptions {
   folderId?: PublicId | null;
@@ -84,12 +85,10 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
     }
   }
 
-  const query = options.query?.trim();
-  if (query) {
-    conditions.push(
-      '(instr(lower(d.title), lower(?)) > 0 OR instr(lower(d.content_text), lower(?)) > 0)',
-    );
-    params.push(query, query);
+  const search = buildDocumentSearchClause('d', options.query);
+  if (search) {
+    conditions.push(search.sql);
+    params.push(...search.params);
   }
 
   return { conditions, params, order };

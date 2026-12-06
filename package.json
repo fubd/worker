@@ -15,6 +15,7 @@
     "verify:vercel": "bun scripts/verify-vercel-assets.ts",
     "types": "wrangler types --include-runtime=false",
     "perf:api": "bun scripts/perf-probe.ts",
+    "perf:search": "bun scripts/search-benchmark.ts",
     "perf:workspace": "bun scripts/workspace-probe.ts",
     "prod:smoke": "bun scripts/production-smoke.ts",
     "perf:budget": "size-limit",

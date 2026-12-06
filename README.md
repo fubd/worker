@@ -94,6 +94,7 @@ bun run test:e2e:ui          # Playwright 交互式调试
 bun run perf:budget          # JS 体积预算
 bun run perf:lighthouse      # Lighthouse
 bun run perf:api             # 线上 API 探针
+bun run perf:search          # D1 FTS5 中文搜索基准
 bun run prod:smoke           # 部署后只读生产 Smoke
 bun run db:migrate:local     # 本地迁移
 bun run db:migrate:remote    # 线上迁移
@@ -283,6 +284,7 @@ M2 是“可整理、可找到”，范围如下：
 - 创建、改名、删除分组；删除后文档自动回到未归档。
 - 新建文档继承当前分组，已有文档可从编辑器移动到其他分组。
 - 搜索同时匹配标题和正文，结果沿用当前分组范围。
+- 三字及以上的正文查询使用 D1 FTS5 trigram 索引；两字以内的中文查询保留子串匹配。
 - 搜索、分组和文档 API 全部按 `owner_id` 隔离。
 
 分享、附件、导入导出和实时协作留到后续里程碑。

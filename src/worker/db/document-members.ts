@@ -8,6 +8,7 @@ import type {
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { toIso } from './documents/columns';
+import { buildDocumentSearchClause } from './documents/search';
 
 interface MemberRow {
   user_id: number;
@@ -237,11 +238,9 @@ export async function listSharedDocuments(
 ): Promise<{ items: DocumentSummary[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(options.limit ?? 30, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
-  const query = options.query?.trim();
-  const search = query
-    ? 'AND (instr(lower(d.title), lower(?)) > 0 OR instr(lower(d.content_text), lower(?)) > 0)'
-    : '';
-  const searchParams = query ? [query, query] : [];
+  const searchClause = buildDocumentSearchClause('d', options.query);
+  const search = searchClause ? `AND ${searchClause.sql}` : '';
+  const searchParams = searchClause?.params ?? [];
   const [directResult, inheritedResult] = await Promise.all([
     db
       .prepare(
