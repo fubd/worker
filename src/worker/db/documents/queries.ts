@@ -239,14 +239,15 @@ export function markDocumentViewed(
   db: D1Queryable,
   ownerId: number,
   id: PublicId,
+  viewedAt = new Date().toISOString(),
 ): Promise<D1Result> {
   return db
     .prepare(
       `UPDATE documents
-       SET last_viewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       SET last_viewed_at = ?
        WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
     )
-    .bind(id, ownerId)
+    .bind(viewedAt, id, ownerId)
     .run();
 }
 

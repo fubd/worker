@@ -459,6 +459,7 @@ export async function createMemberNotification(
     username: string;
     type: 'invite' | 'role_changed';
     role: AssignableDocumentRole;
+    eventId?: PublicId;
   },
 ): Promise<void> {
   const target = await db
@@ -479,7 +480,7 @@ export async function createMemberNotification(
   ) {
     return;
   }
-  const eventId = createPublicId();
+  const eventId = input.eventId ?? createPublicId();
   await insertNotification(db, {
     recipientUserId: target.id,
     actorUserId: input.actorUserId,
@@ -499,6 +500,7 @@ export async function createFolderMemberNotification(
     type: 'invite' | 'role_changed';
     role?: AssignableDocumentRole;
     removed?: boolean;
+    eventId?: PublicId;
   },
 ): Promise<void> {
   const target = await db
@@ -517,7 +519,7 @@ export async function createFolderMemberNotification(
   ) {
     return;
   }
-  const eventId = createPublicId();
+  const eventId = input.eventId ?? createPublicId();
   await insertNotification(db, {
     recipientUserId: target.id,
     actorUserId: input.actorUserId,

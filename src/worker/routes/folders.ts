@@ -8,6 +8,7 @@ import { apiWriteRateLimit } from '../rate-limit';
 import * as members from '../db/folder-members';
 import * as notifications from '../db/notifications';
 import * as repo from '../db/folders';
+import { enqueueOrRun } from '../queues/dispatch';
 import { isPublicId, type PublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
 import {
@@ -78,13 +79,28 @@ export const folderRoutes = new Hono<AppEnv>()
     if (result.kind === 'user_not_found') return c.json({ error: '账号不存在' }, 404);
     if (result.kind === 'owner') return c.json({ error: '分组所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是分组成员' }, 409);
-    await notifications.createFolderMemberNotification(c.get('db'), {
-      folderId: access.id,
-      actorUserId: c.get('user').id,
-      username: result.member.user.username,
-      type: 'invite',
-      role: parsed.data.role,
-    });
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'notification.folder-member',
+          input: {
+            folderId: access.id,
+            actorUserId: c.get('user').id,
+            username: result.member.user.username,
+            type: 'invite',
+            role: parsed.data.role,
+          },
+        },
+        (job) =>
+          job.kind === 'notification.folder-member'
+            ? notifications.createFolderMemberNotification(c.get('db'), {
+                ...job.input,
+                eventId: job.eventId,
+              })
+            : Promise.resolve(),
+      ),
+    );
     const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.member, 201);
@@ -107,13 +123,28 @@ export const folderRoutes = new Hono<AppEnv>()
       members.updateFolderMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
-    await notifications.createFolderMemberNotification(c.get('db'), {
-      folderId: access.id,
-      actorUserId: c.get('user').id,
-      username: member.user.username,
-      type: 'role_changed',
-      role: parsed.data.role,
-    });
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'notification.folder-member',
+          input: {
+            folderId: access.id,
+            actorUserId: c.get('user').id,
+            username: member.user.username,
+            type: 'role_changed',
+            role: parsed.data.role,
+          },
+        },
+        (job) =>
+          job.kind === 'notification.folder-member'
+            ? notifications.createFolderMemberNotification(c.get('db'), {
+                ...job.input,
+                eventId: job.eventId,
+              })
+            : Promise.resolve(),
+      ),
+    );
     const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(member);
@@ -132,13 +163,28 @@ export const folderRoutes = new Hono<AppEnv>()
       members.removeFolderMember(c.get('db'), access.id, username),
     );
     if (!removed) return c.json({ error: '成员不存在' }, 404);
-    await notifications.createFolderMemberNotification(c.get('db'), {
-      folderId: access.id,
-      actorUserId: c.get('user').id,
-      username,
-      type: 'role_changed',
-      removed: true,
-    });
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'notification.folder-member',
+          input: {
+            folderId: access.id,
+            actorUserId: c.get('user').id,
+            username,
+            type: 'role_changed',
+            removed: true,
+          },
+        },
+        (job) =>
+          job.kind === 'notification.folder-member'
+            ? notifications.createFolderMemberNotification(c.get('db'), {
+                ...job.input,
+                eventId: job.eventId,
+              })
+            : Promise.resolve(),
+      ),
+    );
     const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, username });

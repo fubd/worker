@@ -3,6 +3,7 @@ import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as repo from '../../db/documents';
+import { enqueueOrRun } from '../../queues/dispatch';
 
 import type { AppEnv } from '../../types';
 
@@ -34,9 +35,21 @@ export const removeRoutes = new Hono<AppEnv>()
     if (!result) return c.json({ error: '回收站中没有这篇文档' }, 404);
 
     if (result.objectKeys.length > 0) {
-      await c.env.ATTACHMENTS.delete(result.objectKeys).catch((error: unknown) => {
-        console.error(`[documents] failed to delete attachments for ${id}`, error);
-      });
+      c.executionCtx.waitUntil(
+        enqueueOrRun(
+          c.env,
+          {
+            kind: 'cleanup.attachments',
+            objectKeys: result.objectKeys,
+          },
+          async (job) => {
+            if (job.kind !== 'cleanup.attachments') return;
+            for (let offset = 0; offset < job.objectKeys.length; offset += 500) {
+              await c.env.ATTACHMENTS.delete(job.objectKeys.slice(offset, offset + 500));
+            }
+          },
+        ),
+      );
     }
 
     return c.json({

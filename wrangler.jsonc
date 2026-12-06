@@ -59,6 +59,24 @@
     },
   ],
 
+  "queues": {
+    "producers": [
+      {
+        "binding": "TASKS_QUEUE",
+        "queue": "swan-tasks",
+      },
+    ],
+    "consumers": [
+      {
+        "queue": "swan-tasks",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+        "dead_letter_queue": "swan-tasks-dlq",
+      },
+    ],
+  },
+
   "durable_objects": {
     "bindings": [
       {

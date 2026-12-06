@@ -6,6 +6,7 @@ import { authorizeDocument } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as members from '../../db/document-members';
 import * as notifications from '../../db/notifications';
+import { enqueueOrRun } from '../../queues/dispatch';
 import { documentMemberBody, documentMemberRoleBody, firstIssue } from '../../validation';
 import type { AppEnv } from '../../types';
 import { parsePublicId } from './helpers';
@@ -69,18 +70,29 @@ export const memberRoutes = new Hono<AppEnv>()
     if (result.kind === 'user_not_found') return c.json({ error: '账号不存在' }, 404);
     if (result.kind === 'owner') return c.json({ error: '文档所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是文档成员' }, 409);
-    try {
-      await notifications.createMemberNotification(c.get('db'), {
-        documentId: access.id,
-        ownerId: access.ownerId,
-        actorUserId: c.get('user').id,
-        username,
-        type: 'invite',
-        role: result.member.role as 'editor' | 'commenter' | 'viewer',
-      });
-    } catch (error) {
-      console.error(`[members] failed to create invite notification for ${username}:`, error);
-    }
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'notification.document-member',
+          input: {
+            documentId: access.id,
+            ownerId: access.ownerId,
+            actorUserId: c.get('user').id,
+            username,
+            type: 'invite',
+            role: result.member.role as 'editor' | 'commenter' | 'viewer',
+          },
+        },
+        (job) =>
+          job.kind === 'notification.document-member'
+            ? notifications.createMemberNotification(c.get('db'), {
+                ...job.input,
+                eventId: job.eventId,
+              })
+            : Promise.resolve(),
+      ),
+    );
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(result.member, 201);
   })
@@ -102,18 +114,29 @@ export const memberRoutes = new Hono<AppEnv>()
       members.updateDocumentMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
-    try {
-      await notifications.createMemberNotification(c.get('db'), {
-        documentId: access.id,
-        ownerId: access.ownerId,
-        actorUserId: c.get('user').id,
-        username,
-        type: 'role_changed',
-        role: parsed.data.role,
-      });
-    } catch (error) {
-      console.error(`[members] failed to create role notification for ${username}:`, error);
-    }
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'notification.document-member',
+          input: {
+            documentId: access.id,
+            ownerId: access.ownerId,
+            actorUserId: c.get('user').id,
+            username,
+            type: 'role_changed',
+            role: parsed.data.role,
+          },
+        },
+        (job) =>
+          job.kind === 'notification.document-member'
+            ? notifications.createMemberNotification(c.get('db'), {
+                ...job.input,
+                eventId: job.eventId,
+              })
+            : Promise.resolve(),
+      ),
+    );
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(member);
   })

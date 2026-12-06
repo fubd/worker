@@ -5,6 +5,7 @@ import { wrapTime } from 'hono/timing';
 import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
 import * as repo from '../../db/documents';
 import * as members from '../../db/document-members';
+import { enqueueOrRun } from '../../queues/dispatch';
 
 import type { AppEnv } from '../../types';
 
@@ -113,7 +114,22 @@ export const listRoutes = new Hono<AppEnv>()
     const document = await wrapTime(c, 'db', repo.getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
     if (access.role === 'owner') {
-      c.executionCtx.waitUntil(repo.markDocumentViewed(c.get('db'), access.ownerId, id));
+      const viewedAt = new Date().toISOString();
+      c.executionCtx.waitUntil(
+        enqueueOrRun(
+          c.env,
+          {
+            kind: 'index.recent',
+            ownerId: access.ownerId,
+            documentId: id,
+            viewedAt,
+          },
+          async (job) => {
+            if (job.kind !== 'index.recent') return;
+            await repo.markDocumentViewed(c.get('db'), access.ownerId, id, job.viewedAt);
+          },
+        ),
+      );
     }
     return c.json(withDocumentAccess(document, access));
   })

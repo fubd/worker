@@ -21,6 +21,7 @@ import { d1Session } from './db/session';
 import type { AppEnv } from './types';
 
 export { CollaborationRoom } from './collaboration/room';
+export { queue } from './queues/consumer';
 
 /**
  * 站点 HTML 与静态资源已由 Vercel 托管（deephos.com）；

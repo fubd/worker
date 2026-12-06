@@ -6,6 +6,7 @@ import type { DocumentListSort, DocumentSummary } from '../../shared/types';
 import { requireAuth } from '../auth/session';
 import * as documents from '../db/documents';
 import * as folders from '../db/folders';
+import { enqueueOrRun } from '../queues/dispatch';
 import type { AppEnv } from '../types';
 
 const MAX_SEARCH_LENGTH = 100;
@@ -81,7 +82,22 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   const activeDocument = requestedDocument ?? firstDocument;
 
   if (activeDocument) {
-    c.executionCtx.waitUntil(documents.markDocumentViewed(c.get('db'), ownerId, activeDocument.id));
+    const viewedAt = new Date().toISOString();
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'index.recent',
+          ownerId,
+          documentId: activeDocument.id,
+          viewedAt,
+        },
+        async (job) => {
+          if (job.kind !== 'index.recent') return;
+          await documents.markDocumentViewed(c.get('db'), ownerId, activeDocument.id, job.viewedAt);
+        },
+      ),
+    );
   }
 
   let documentChildren = buildDocumentChildren(documentResult.items);

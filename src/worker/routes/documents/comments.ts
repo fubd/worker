@@ -4,6 +4,7 @@ import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import * as comments from '../../db/comments';
 import * as notifications from '../../db/notifications';
+import { enqueueOrRun } from '../../queues/dispatch';
 import { commentBody, firstIssue } from '../../validation';
 import type { AppEnv } from '../../types';
 import { parsePublicId } from './helpers';
@@ -53,18 +54,26 @@ export const commentRoutes = new Hono<AppEnv>()
         parsed.data.mentionUsernames,
       ),
     );
-    try {
-      await notifications.createCommentNotifications(c.get('db'), {
-        documentId: access.id,
-        ownerId: access.ownerId,
-        actorUserId: c.get('user').id,
-        commentPublicId: comment.id,
-        bodyText: parsed.data.bodyText,
-        mentionUsernames: comment.mentionUsernames,
-      });
-    } catch (error) {
-      console.error(`[comments] failed to create notifications for ${comment.id}:`, error);
-    }
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'notification.comment',
+          input: {
+            documentId: access.id,
+            ownerId: access.ownerId,
+            actorUserId: c.get('user').id,
+            commentPublicId: comment.id,
+            bodyText: parsed.data.bodyText,
+            mentionUsernames: comment.mentionUsernames,
+          },
+        },
+        (job) =>
+          job.kind === 'notification.comment'
+            ? notifications.createCommentNotifications(c.get('db'), job.input)
+            : Promise.resolve(),
+      ),
+    );
     return c.json(comment, 201);
   })
   .patch('/:id/comments/:commentId', async (c) => {

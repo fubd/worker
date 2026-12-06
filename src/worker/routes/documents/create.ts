@@ -5,6 +5,7 @@ import { authorizeFolder } from '../../authz/folders';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import * as repo from '../../db/documents';
 import { folderExists } from '../../db/folders';
+import { enqueueOrRun } from '../../queues/dispatch';
 
 import { checkDocumentQuota } from '../../quota';
 import { documentCreateRateLimit } from '../../rate-limit';
@@ -55,6 +56,22 @@ export const createRoutes = new Hono<AppEnv>()
         contentText,
         folderId,
       }),
+    );
+    const viewedAt = new Date().toISOString();
+    c.executionCtx.waitUntil(
+      enqueueOrRun(
+        c.env,
+        {
+          kind: 'import.completed',
+          ownerId,
+          documentId: document.id,
+          viewedAt,
+        },
+        async (job) => {
+          if (job.kind !== 'import.completed') return;
+          await repo.markDocumentViewed(c.get('db'), ownerId, document.id, job.viewedAt);
+        },
+      ),
     );
     return c.json(folderAccess ? { ...document, accessRole: folderAccess.role } : document, 201);
   })
