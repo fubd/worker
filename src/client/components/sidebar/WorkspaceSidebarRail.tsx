@@ -23,13 +23,11 @@ interface WorkspaceSidebarRailProps {
   documents: DocumentSummary[];
   folderScope: FolderScope;
   notificationUnread: number;
-  onBindProvider: (provider: 'google' | 'github') => void;
   onCreate: () => void;
   onCreateFolder: () => void;
   onImport: () => void;
   onNavigate: () => void;
   onNotificationUnreadChange: (count: number) => void;
-  onOpenPasswordSettings: () => void;
   onSearchTrigger: () => void;
   onSignOut: () => void;
   saveState: SaveState;
@@ -44,13 +42,11 @@ export function WorkspaceSidebarRail({
   documents,
   folderScope,
   notificationUnread,
-  onBindProvider,
   onCreate,
   onCreateFolder,
   onImport,
   onNavigate,
   onNotificationUnreadChange,
-  onOpenPasswordSettings,
   onSearchTrigger,
   onSignOut,
   saveState,
@@ -210,10 +206,7 @@ export function WorkspaceSidebarRail({
       <div className="swan-sidebar-footer">
         <SidebarUserMenu
           user={user}
-          linkedProviders={user.linkedProviders}
           notificationUnread={notificationUnread}
-          onBindProvider={onBindProvider}
-          onOpenPasswordSettings={onOpenPasswordSettings}
           onSignOut={onSignOut}
           isTrashActive={view === 'trash'}
           onNavigate={onNavigate}

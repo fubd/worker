@@ -16,10 +16,12 @@ test('opens the account center, updates the display name, and persists it', asyn
   await expect(page.getByRole('link', { name: '账号设置' })).toBeVisible();
   const accountPanel = page.locator('.swan-account-panel');
   await expect(accountPanel.getByRole('link', { name: '回收站' })).toBeVisible();
-  await expect(accountPanel.getByRole('button', { name: '通知设置' })).toBeVisible();
-  await expect(accountPanel.getByText('登录与安全')).toBeVisible();
-  await expect(accountPanel.locator('.swan-account-panel-method')).toHaveCount(1);
-  await expect(accountPanel.getByText('1 种方式')).toHaveCount(0);
+  await expect(accountPanel.getByRole('link', { name: '账号设置' })).toBeVisible();
+  await expect(accountPanel.getByRole('button', { name: '通知设置' })).toHaveCount(0);
+  await expect(accountPanel.getByRole('button', { name: '设置登录密码' })).toHaveCount(0);
+  await expect(accountPanel.getByRole('button', { name: '绑定 Google' })).toHaveCount(0);
+  await expect(accountPanel.getByText('登录与安全')).toHaveCount(0);
+  await expect(accountPanel.getByText('当前使用情况')).toHaveCount(0);
   await expect
     .poll(async () => {
       const settingsText = await page
@@ -39,6 +41,7 @@ test('opens the account center, updates the display name, and persists it', asyn
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: username })).toBeVisible();
   await expect(page.getByRole('heading', { name: '登录与安全' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '通知设置' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '账号恢复' })).toBeVisible();
 
   await page.getByLabel('显示名称').fill(displayName);
@@ -59,6 +62,7 @@ test('account center remains usable on mobile', async ({ page }) => {
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: '个人资料' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '登录与安全' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '通知设置' })).toBeVisible();
   await expect(page.getByRole('button', { name: '保存资料' })).toBeVisible();
 
   const saveButton = await page.getByRole('button', { name: '保存资料' }).boundingBox();

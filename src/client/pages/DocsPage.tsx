@@ -28,12 +28,7 @@ export default function DocsPage() {
 
 function DocsPageContent() {
   const { view, folderScope, searchQuery, authUnavailable, routeUser } = useWorkspaceRoute();
-  const {
-    user: authUser,
-    bindProvider,
-    openPasswordSettings,
-    signOut,
-  } = useOutletContext<WorkspaceOutletContext>();
+  const { user: authUser, signOut } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
   const workspace = useWorkspaceStore();
   const [collaborationDiagnosticsOpen, setCollaborationDiagnosticsOpen] = useState(false);
@@ -159,7 +154,6 @@ function DocsPageContent() {
         sidebarWidth={sidebarLayout.width}
         user={user}
         view={view}
-        onBindProvider={bindProvider}
         onCancelFolderCreate={workspace.cancelCreateFolder}
         onCreate={() => {
           closeSidebar();
@@ -192,7 +186,6 @@ function DocsPageContent() {
           void workspace.reorderDocument(document, target, placement)
         }
         onNavigate={closeSidebar}
-        onOpenPasswordSettings={openPasswordSettings}
         onPermanentlyDelete={requestPermanentDelete}
         onRestore={(document) => void workspace.restoreDocument(document)}
         onSearchChange={(value) => workspace.changeSearch(value)}

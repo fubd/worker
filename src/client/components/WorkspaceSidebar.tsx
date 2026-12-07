@@ -39,7 +39,6 @@ interface WorkspaceSidebarProps {
   sidebarWidth: number;
   user: AuthUser;
   view: DocumentView;
-  onBindProvider: (provider: 'google' | 'github') => void;
   onCancelFolderCreate: () => void;
   onCreate: () => void;
   onCreateFolder: (parentId: PublicId | null) => void;
@@ -64,7 +63,6 @@ interface WorkspaceSidebarProps {
     placement: DocumentPlacement,
   ) => void;
   onNavigate: () => void;
-  onOpenPasswordSettings: () => void;
   onPermanentlyDelete: (document: DocumentSummary) => void;
   onRestore: (document: DocumentSummary) => void;
   onSearchChange: (value: string) => void;
@@ -105,7 +103,6 @@ export function WorkspaceSidebar({
   sidebarWidth,
   user,
   view,
-  onBindProvider,
   onCancelFolderCreate,
   onCreate,
   onCreateFolder,
@@ -122,7 +119,6 @@ export function WorkspaceSidebar({
   onMoveFolder,
   onReorderDocument,
   onNavigate,
-  onOpenPasswordSettings,
   onPermanentlyDelete,
   onRestore,
   onSearchChange,
@@ -303,13 +299,11 @@ export function WorkspaceSidebar({
         documents={documents}
         folderScope={folderScope}
         notificationUnread={notificationUnread}
-        onBindProvider={onBindProvider}
         onCreate={onCreate}
         onCreateFolder={() => onCreateFolder(null)}
         onImport={onImport}
         onNavigate={onNavigate}
         onNotificationUnreadChange={setNotificationUnread}
-        onOpenPasswordSettings={onOpenPasswordSettings}
         onSearchTrigger={focusSearch}
         onSignOut={onSignOut}
         saveState={saveState}

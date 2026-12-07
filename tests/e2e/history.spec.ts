@@ -35,6 +35,7 @@ test('account sections replace hash entries and direct links still scroll', asyn
 
   for (const [label, hash] of [
     ['登录与安全', 'security'],
+    ['通知设置', 'notifications'],
     ['存储与使用情况', 'usage'],
     ['账号恢复', 'recovery'],
     ['个人资料', 'profile'],

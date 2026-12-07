@@ -484,13 +484,6 @@ input {
   color: var(--swan-icon-teal);
 }
 
-.swan-brand-menu-icon {
-  display: inline-grid;
-  width: 16px;
-  height: 16px;
-  place-items: center;
-}
-
 .swan-sidebar-doc.is-selected .swan-sidebar-doc-icon {
   color: var(--swan-icon-blue-deep);
   fill: rgba(60, 111, 209, 0.13);
@@ -1882,97 +1875,6 @@ input {
   font-size: 11px;
 }
 
-.swan-account-panel-status,
-.swan-account-panel-usage {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: #f7f9fb;
-}
-
-.swan-account-panel-status + .swan-account-panel-usage {
-  margin-top: 6px;
-}
-
-.swan-account-panel-status > span,
-.swan-account-panel-usage > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--swan-text-soft);
-  font-size: 11px;
-  font-weight: 620;
-}
-
-.swan-account-panel-methods {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.swan-account-panel-method {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border: 1px solid rgba(31, 42, 53, 0.07);
-  border-radius: 7px;
-  background: #fff;
-}
-
-.swan-account-panel-usage small {
-  overflow: hidden;
-  color: var(--swan-text-muted);
-  font-size: 10px;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.swan-account-panel-usage-summary {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
-.swan-account-panel-usage-summary > span {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 4px;
-}
-
-.swan-account-panel-usage-summary strong {
-  color: var(--swan-text-soft);
-  font-size: 10.5px;
-  font-weight: 680;
-}
-
-.swan-account-panel-usage-summary svg {
-  flex: 0 0 auto;
-}
-
-.swan-account-panel-usage-icon {
-  display: inline-grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  place-items: center;
-  border: 1px solid rgba(31, 42, 53, 0.07);
-  border-radius: 6px;
-  background: #fff;
-}
-
-.swan-account-panel-usage-summary .swan-account-panel-usage-divider {
-  color: rgba(79, 89, 101, 0.48);
-}
-
 .swan-account-panel-actions {
   display: grid;
   margin-top: 9px;
@@ -2014,46 +1916,6 @@ input {
 .swan-account-panel-actions > a > svg:last-child,
 .swan-account-panel-actions > button > svg:last-child {
   color: #98a2b1;
-}
-
-.swan-account-panel-actions .swan-brand-menu-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.swan-notification-settings-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 3px 4px 13px;
-}
-
-.swan-notification-settings-panel-head .ant-btn {
-  width: 30px;
-  flex: none;
-  padding-inline: 0;
-  color: var(--swan-text-soft);
-}
-
-.swan-notification-settings-panel-head .ant-btn:hover {
-  background: var(--swan-icon-blue-bg);
-  color: var(--swan-icon-blue-deep);
-}
-
-.swan-notification-settings-panel-head > span {
-  display: grid;
-  gap: 2px;
-}
-
-.swan-notification-settings-panel-head strong {
-  color: var(--swan-text);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.swan-notification-settings-panel-head small {
-  color: var(--swan-text-muted);
-  font-size: 10px;
 }
 
 .swan-account-panel-session {
@@ -4021,6 +3883,11 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   color: var(--swan-icon-teal);
 }
 
+.swan-account-card-icon.is-notifications {
+  background: var(--swan-icon-rose-bg);
+  color: var(--swan-icon-rose);
+}
+
 .swan-account-card-icon.is-usage {
   background: var(--swan-icon-amber-bg);
   color: var(--swan-icon-amber);
@@ -4169,6 +4036,63 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   color: var(--swan-icon-success);
   font-size: 11px;
   font-weight: 620;
+}
+
+.swan-account-notification-settings {
+  display: grid;
+  gap: 4px;
+}
+
+.swan-account-notification-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+
+.swan-account-notification-intro p,
+.swan-account-notification-intro span {
+  margin: 0;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.swan-account-notification-intro span {
+  flex: none;
+  font-size: 10px;
+}
+
+.swan-account-notification-row {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(44, 58, 74, 0.08);
+}
+
+.swan-account-notification-row:last-child {
+  border-bottom: 0;
+}
+
+.swan-account-notification-row > span {
+  display: grid;
+  gap: 3px;
+}
+
+.swan-account-notification-row strong {
+  color: var(--swan-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.swan-account-notification-row small {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .swan-account-alert {
@@ -5948,6 +5872,12 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .swan-account-notification-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+
   .swan-account-method {
     grid-template-columns: 36px minmax(0, 1fr);
   }
@@ -6586,50 +6516,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 .swan-notification-type-filters {
   flex-wrap: wrap;
   padding-top: 0;
-}
-
-.swan-notification-preferences {
-  display: grid;
-  gap: 4px;
-  padding: 2px;
-}
-
-.swan-notification-preferences > p {
-  margin: 0 0 8px;
-  color: var(--swan-text-muted);
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.swan-notification-preference-row {
-  display: flex;
-  min-height: 64px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 10px 2px;
-  border-bottom: 1px solid rgba(44, 58, 74, 0.08);
-}
-
-.swan-notification-preference-row:last-child {
-  border-bottom: 0;
-}
-
-.swan-notification-preference-row > span {
-  display: grid;
-  gap: 3px;
-}
-
-.swan-notification-preference-row strong {
-  color: var(--swan-text);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.swan-notification-preference-row small {
-  color: var(--swan-text-muted);
-  font-size: 11px;
-  line-height: 1.5;
 }
 
 .swan-notification-list {

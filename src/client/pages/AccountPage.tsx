@@ -3,6 +3,7 @@ import { Alert, App, Button, Form, Input, Progress } from 'antd';
 import {
   ArrowLeft,
   AtSign,
+  BellRing,
   Camera,
   CheckCircle2,
   Cloud,
@@ -26,6 +27,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
 import { UserAvatar } from '../components/UserAvatar';
+import { NotificationSettingsPanel } from '../components/sidebar/NotificationSettingsPanel';
 import { errorMessage } from '../errors';
 import { formatBytes } from '../format';
 import { restoreLocationHash } from '../hash-navigation';
@@ -39,6 +41,7 @@ const AVATAR_INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ACCOUNT_SECTIONS = [
   { id: 'profile', label: '个人资料' },
   { id: 'security', label: '登录与安全' },
+  { id: 'notifications', label: '通知设置' },
   { id: 'usage', label: '存储与使用情况' },
   { id: 'recovery', label: '账号恢复' },
 ] as const;
@@ -423,6 +426,19 @@ function AccountPageContent() {
                   )}
                 </div>
               </div>
+            </section>
+
+            <section id="notifications" className="swan-account-card">
+              <div className="swan-account-card-head">
+                <span className="swan-account-card-icon is-notifications">
+                  <BellRing aria-hidden="true" size={18} strokeWidth={1.8} />
+                </span>
+                <div>
+                  <h2>通知设置</h2>
+                  <p>选择哪些协作动态需要提醒，邀请始终会送达。</p>
+                </div>
+              </div>
+              <NotificationSettingsPanel />
             </section>
 
             <section id="usage" className="swan-account-card">

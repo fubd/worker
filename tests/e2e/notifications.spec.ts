@@ -384,18 +384,16 @@ test('filters notifications and persists notification preferences', async ({
 
     await collaborator.page.getByRole('button', { name: '打开用户菜单' }).click();
     const accountPanel = collaborator.page.locator('.swan-account-popover');
-    await accountPanel.getByRole('button', { name: '通知设置' }).click();
-    const settings = accountPanel.getByRole('region', { name: '通知设置' });
+    await expect(accountPanel.getByRole('button', { name: '通知设置' })).toHaveCount(0);
+    await accountPanel.getByRole('link', { name: '账号设置' }).click();
+    await expect(collaborator.page).toHaveURL(/\/account$/);
+    const settings = collaborator.page.getByRole('region', { name: '通知设置' });
     await expect(settings).toBeVisible();
     await expect(collaborator.page.locator('.ant-modal')).toHaveCount(0);
-    await expect(accountPanel).toHaveCount(1);
     await expect(settings.getByLabel('成员与权限变化')).not.toBeChecked();
     await expect(settings.getByLabel('@提醒')).not.toBeChecked();
     await settings.getByLabel('成员与权限变化').click();
     await expect(settings.getByLabel('成员与权限变化')).toBeChecked();
-    await settings.getByRole('button', { name: '返回用户菜单' }).click();
-    await expect(settings).toHaveCount(0);
-    await expect(accountPanel.getByRole('link', { name: '账号设置' })).toBeVisible();
     const persisted = (await (
       await collaborator.page.context().request.get('/api/notifications/preferences')
     ).json()) as { comments: boolean; mentions: boolean; memberChanges: boolean };
