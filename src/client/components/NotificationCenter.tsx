@@ -23,8 +23,9 @@ const NOTIFICATION_DATE_FORMAT: Intl.DateTimeFormatOptions = {
 };
 
 function notificationText(item: NotificationItem): string {
-  if (item.target.kind === 'folder') {
-    const name = item.target.folder.name ? `「${item.target.folder.name}」` : '';
+  const { target } = item;
+  if (target.kind === 'folder') {
+    const name = target.folder.name ? `「${target.folder.name}」` : '';
     switch (item.type) {
       case 'invite':
         return `邀请你${documentRoleLabel(item.payload.role)}分组${name}`;
@@ -39,7 +40,7 @@ function notificationText(item: NotificationItem): string {
           : `在分组${name}中评论了文档`;
     }
   }
-  const title = item.target.document.title;
+  const title = target.document.title;
   switch (item.type) {
     case 'invite':
       return `邀请你${documentRoleLabel(item.payload.role)}「${title}」`;
@@ -199,7 +200,7 @@ export function NotificationCenter({
   };
 
   const readAll = async () => {
-    if (readingAll || unreadCount === 0) return;
+    if (readingAll || !unreadCount) return;
     setReadingAll(true);
     try {
       await api.markAllNotificationsRead();
@@ -220,16 +221,16 @@ export function NotificationCenter({
       <div className="swan-notification-head">
         <div>
           <strong>通知</strong>
-          <span>{unreadCount > 0 ? `${unreadCount} 条未读` : '没有未读通知'}</span>
+          <span>{unreadCount ? `${unreadCount} 条未读` : '没有未读通知'}</span>
         </div>
         <div className="swan-notification-head-actions">
           <Button
             type="text"
             size="small"
             loading={readingAll}
-            disabled={unreadCount === 0}
+            disabled={!unreadCount}
             icon={<CheckCheck aria-hidden="true" size={15} strokeWidth={1.8} />}
-            onClick={() => void readAll()}
+            onClick={readAll}
           >
             全部已读
           </Button>
@@ -284,7 +285,7 @@ export function NotificationCenter({
       <div className="swan-notification-list" aria-busy={loading || undefined}>
         {loading ? (
           <div className="swan-notification-state">正在加载通知…</div>
-        ) : items.length === 0 ? (
+        ) : !items.length ? (
           <div className="swan-notification-state">
             <Bell aria-hidden="true" size={21} strokeWidth={1.7} />
             <strong>{unreadOnly ? '没有未读通知' : '还没有通知'}</strong>
@@ -316,7 +317,7 @@ export function NotificationCenter({
           ))
         )}
         {nextCursor && (
-          <Button type="text" block loading={loadingMore} onClick={() => void loadMore()}>
+          <Button type="text" block loading={loadingMore} onClick={loadMore}>
             <ChevronDown aria-hidden="true" size={14} strokeWidth={1.8} />
             加载更多
           </Button>
@@ -339,7 +340,7 @@ export function NotificationCenter({
       <button
         type="button"
         className={open ? 'swan-sidebar-search-trigger is-active' : 'swan-sidebar-search-trigger'}
-        aria-label={unreadCount > 0 ? `通知，${unreadCount} 条未读` : '通知'}
+        aria-label={unreadCount ? `通知，${unreadCount} 条未读` : '通知'}
         title="通知"
       >
         <Badge count={unreadCount} size="small" overflowCount={99}>
