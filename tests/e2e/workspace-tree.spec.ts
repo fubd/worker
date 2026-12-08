@@ -116,7 +116,7 @@ test('drags whole rows and expands a collapsed group while hovering', async ({ p
   const targetFolderRow = targetFolderNode.locator('.swan-folder-row');
   const sourceFolderRow = page.locator('.swan-folder-row').filter({ hasText: '待移动分组' });
 
-  await expect(documentRow).toHaveAttribute('draggable', 'true');
+  await expect(documentButton).toHaveAttribute('draggable', 'true');
   await expect(targetFolderNode.locator('.swan-folder-item')).toHaveAttribute('draggable', 'true');
   await expect(page.locator('.swan-document-drag')).toHaveCount(0);
   await expect(documentRow.locator('.swan-sidebar-doc-more')).toHaveCount(1);
@@ -235,8 +235,8 @@ test('reorders sibling documents before and after targets and persists the order
 
   const source = rows.filter({ hasText: '顺序文档 C' });
   const target = rows.filter({ hasText: '顺序文档 A' });
-  const sourceBox = await source.locator('.swan-sidebar-doc').boundingBox();
-  const targetBox = await target.locator('.swan-sidebar-doc').boundingBox();
+  const sourceBox = await source.locator(':scope > .swan-sidebar-doc').boundingBox();
+  const targetBox = await target.locator(':scope > .swan-sidebar-doc').boundingBox();
   expect(sourceBox).not.toBeNull();
   expect(targetBox).not.toBeNull();
   if (!sourceBox || !targetBox) return;
@@ -308,6 +308,59 @@ test('reorders sibling documents before and after targets and persists the order
       (document) => document.title,
     ),
   ).toEqual(finalOrder);
+});
+
+test('reorders after an expanded document using only its row height', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const targetResponse = await page.context().request.post('/api/documents', {
+    data: { title: '展开目标文档', folderId: null },
+  });
+  expect(targetResponse.status()).toBe(201);
+  const targetId = ((await targetResponse.json()) as { id: string }).id;
+  const sourceResponse = await page.context().request.post('/api/documents', {
+    data: { title: '展开后待排序文档', folderId: null },
+  });
+  expect(sourceResponse.status()).toBe(201);
+  const sourceId = ((await sourceResponse.json()) as { id: string }).id;
+  const childResponse = await page.context().request.post('/api/documents', {
+    data: { title: '展开目标子文档', folderId: null, parentId: targetId },
+  });
+  expect(childResponse.status()).toBe(201);
+
+  await page.goto('/docs');
+  const rootRows = page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item');
+  const source = rootRows.filter({
+    has: page.locator(':scope > .swan-sidebar-doc', { hasText: '展开后待排序文档' }),
+  });
+  const target = rootRows.filter({
+    has: page.locator(':scope > .swan-sidebar-doc', { hasText: '展开目标文档' }),
+  });
+  await target.getByRole('button', { name: '展开子文档' }).click();
+  await expect(page.locator('.swan-document-children').getByText('展开目标子文档')).toBeVisible();
+
+  const sourceBox = await source.locator(':scope > .swan-sidebar-doc').boundingBox();
+  const targetBox = await target.locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  if (!sourceBox || !targetBox) return;
+
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.75, {
+    steps: 12,
+  });
+  await expect(target).toHaveClass(/is-drop-after/);
+
+  const reorderResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${sourceId}/order`,
+  );
+  await page.mouse.up();
+  expect((await reorderResponse).status()).toBe(200);
 });
 
 test('creates documents and child groups inside a group', async ({ page }) => {

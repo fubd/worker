@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type DragEvent as ReactDragEvent } from 'react';
+import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, RotateCcw, Star, Trash2 } from 'lucide-react';
 
@@ -113,7 +113,6 @@ function SidebarDocumentRow({
     dragSource?.favorite === document.favorite;
   const dropPlacement =
     documentDropTarget?.documentId === document.id ? documentDropTarget.placement : null;
-  const dragBlocked = useRef(false);
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
 
   if (view === 'trash') {
@@ -177,54 +176,7 @@ function SidebarDocumentRow({
       ]
         .filter(Boolean)
         .join(' ')}
-      draggable={!shared}
       style={depth ? ({ '--swan-doc-depth': depth } as CSSProperties) : undefined}
-      onPointerDownCapture={(event) => {
-        const target = event.target;
-        dragBlocked.current =
-          target instanceof Element &&
-          Boolean(target.closest('.swan-document-toggle, .swan-sidebar-doc-actions'));
-      }}
-      onPointerUpCapture={() => {
-        dragBlocked.current = false;
-      }}
-      onPointerCancelCapture={() => {
-        dragBlocked.current = false;
-      }}
-      onDragStart={(event) => {
-        if (shared || dragBlocked.current) {
-          event.preventDefault();
-          return;
-        }
-        event.stopPropagation();
-        beginDrag(event, { kind: 'document', id: document.id, label: document.title });
-      }}
-      onDragEnd={resetDrag}
-      onDragOver={(event) => {
-        if (!canReorder) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.dataTransfer.dropEffect = 'move';
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const placement: DocumentPlacement =
-          event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
-        onDocumentDragOver(document.id, placement);
-      }}
-      onDragLeave={(event) => {
-        if (!canReorder) return;
-        const next = event.relatedTarget;
-        if (next instanceof Node && event.currentTarget.contains(next)) return;
-        onDocumentDragLeave(document.id);
-      }}
-      onDrop={(event) => {
-        if (!canReorder) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const placement: DocumentPlacement =
-          event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
-        onDropDocument(event, document, placement);
-      }}
     >
       {document.childCount > 0 && (
         <button
@@ -249,9 +201,44 @@ function SidebarDocumentRow({
       <div
         role="button"
         tabIndex={documentDisabled ? -1 : 0}
+        draggable={!shared}
         aria-current={document.id === activeId ? 'page' : undefined}
         aria-disabled={documentDisabled || undefined}
         className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
+        onDragStart={(event) => {
+          if (shared) {
+            event.preventDefault();
+            return;
+          }
+          event.stopPropagation();
+          beginDrag(event, { kind: 'document', id: document.id, label: document.title });
+        }}
+        onDragEnd={resetDrag}
+        onDragOver={(event) => {
+          if (!canReorder) return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = 'move';
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const placement: DocumentPlacement =
+            event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+          onDocumentDragOver(document.id, placement);
+        }}
+        onDragLeave={(event) => {
+          if (!canReorder) return;
+          const next = event.relatedTarget;
+          if (next instanceof Node && event.currentTarget.contains(next)) return;
+          onDocumentDragLeave(document.id);
+        }}
+        onDrop={(event) => {
+          if (!canReorder) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const placement: DocumentPlacement =
+            event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+          onDropDocument(event, document, placement);
+        }}
         onClick={() => {
           if (!documentDisabled) onSelect(document.id);
         }}

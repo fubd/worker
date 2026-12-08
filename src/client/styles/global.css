@@ -1246,11 +1246,11 @@ input {
     color 0.16s ease;
 }
 
-.swan-sidebar-doc-item[draggable='true'] {
+.swan-sidebar-doc[draggable='true'] {
   cursor: grab;
 }
 
-.swan-sidebar-doc-item[draggable='true']:active {
+.swan-sidebar-doc[draggable='true']:active {
   cursor: grabbing;
 }
 

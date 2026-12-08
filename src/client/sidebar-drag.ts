@@ -17,7 +17,7 @@ export function beginSidebarDrag(event: ReactDragEvent<HTMLElement>, payload: Si
   event.dataTransfer.setData('text/plain', serialized);
 
   const row = event.currentTarget.closest(
-    payload.kind === 'folder' ? '.swan-folder-item' : '.swan-sidebar-doc-item',
+    payload.kind === 'folder' ? '.swan-folder-item' : '.swan-sidebar-doc',
   );
   if (row instanceof HTMLElement) {
     event.dataTransfer.setDragImage(row, 18, 18);
