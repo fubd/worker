@@ -10,7 +10,11 @@ interface SidebarDragOptions {
   documentChildren: Record<PublicId, DocumentSummary[]>;
   documents: DocumentSummary[];
   folders: FolderSummary[];
-  onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
+  onMoveDocumentToParent: (
+    document: DocumentSummary,
+    folderId: PublicId | null,
+    parentId: PublicId | null,
+  ) => void;
   onMoveFolder: (folder: FolderSummary, parentId: PublicId | null) => void;
   onReorderDocument: (
     document: DocumentSummary,
@@ -23,7 +27,7 @@ export function useSidebarDrag({
   documentChildren,
   documents,
   folders,
-  onMoveDocument,
+  onMoveDocumentToParent,
   onMoveFolder,
   onReorderDocument,
 }: SidebarDragOptions) {
@@ -33,6 +37,10 @@ export function useSidebarDrag({
     documentId: PublicId;
     placement: DocumentPlacement;
   } | null>(null);
+  const findDocument = (id: PublicId) =>
+    [...documents, ...Object.values(documentChildren).flat()].find(
+      (document) => document.id === id,
+    );
 
   const beginDrag = (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => {
     flushSync(() => setDraggingItem(payload));
@@ -51,8 +59,10 @@ export function useSidebarDrag({
     if (!drag) return;
 
     if (drag.kind === 'document') {
-      const document = documents.find((item) => item.id === drag.id);
-      if (document && document.folderId !== parentId) onMoveDocument(document, parentId);
+      const document = findDocument(drag.id);
+      if (document && (document.folderId !== parentId || document.parentId !== null)) {
+        onMoveDocumentToParent(document, parentId, null);
+      }
       return;
     }
 
@@ -98,9 +108,7 @@ export function useSidebarDrag({
     const drag = readSidebarDrag(event) ?? draggingItem;
     resetDrag();
     if (drag?.kind !== 'document' || drag.id === target.id) return;
-    const source = [...documents, ...Object.values(documentChildren).flat()].find(
-      (document) => document.id === drag.id,
-    );
+    const source = findDocument(drag.id);
     if (
       !source ||
       source.folderId !== target.folderId ||

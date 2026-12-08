@@ -150,7 +150,7 @@ export function WorkspaceSidebar({
     documentChildren,
     documents,
     folders,
-    onMoveDocument,
+    onMoveDocumentToParent,
     onMoveFolder,
     onReorderDocument,
   });

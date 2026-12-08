@@ -363,6 +363,79 @@ test('reorders after an expanded document using only its row height', async ({ p
   expect((await reorderResponse).status()).toBe(200);
 });
 
+test('moves second- and third-level documents to the root by drag and drop', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const createDocument = async (title: string, parentId: string | null = null) => {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null, parentId },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; title: string };
+  };
+
+  const secondParent = await createDocument('二级父文档');
+  const secondLevel = await createDocument('二级待提升文档', secondParent.id);
+  const thirdParent = await createDocument('三级父文档');
+  const thirdChild = await createDocument('三级子文档', thirdParent.id);
+  const thirdLevel = await createDocument('三级待提升文档', thirdChild.id);
+
+  await page.goto('/docs');
+  const rowByTitle = (title: string) =>
+    page.locator('.swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const expandChildren = async (title: string) => {
+    await rowByTitle(title).getByRole('button', { name: '展开子文档' }).click();
+  };
+
+  await expandChildren('二级父文档');
+  await expandChildren('三级父文档');
+  await expandChildren('三级子文档');
+  await expect(rowByTitle('二级待提升文档')).toBeVisible();
+  await expect(rowByTitle('三级待提升文档')).toBeVisible();
+
+  const rootTarget = page.locator('.swan-sidebar-section-head');
+  const dragToRoot = async (document: { id: string; title: string }) => {
+    const source = rowByTitle(document.title).locator(':scope > .swan-sidebar-doc');
+    const sourceBox = await source.boundingBox();
+    const targetBox = await rootTarget.boundingBox();
+    expect(sourceBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    if (!sourceBox || !targetBox) return;
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
+      steps: 12,
+    });
+    await expect(rootTarget).toHaveClass(/is-drop-target/);
+
+    const moveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname === `/api/documents/${document.id}/folder`,
+    );
+    await page.mouse.up();
+    const response = await moveResponse;
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ folderId: null, parentId: null });
+  };
+
+  await dragToRoot(secondLevel);
+  await dragToRoot(thirdLevel);
+
+  for (const document of [secondLevel, thirdLevel]) {
+    const response = await page.context().request.get(`/api/documents/${document.id}`);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ folderId: null, parentId: null });
+  }
+});
+
 test('creates documents and child groups inside a group', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
