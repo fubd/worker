@@ -108,6 +108,17 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   } = ctx;
   const draggingToRoot = Boolean(draggingItem) && view === 'documents';
   const rootIsDropTarget = dropTargetId === 'folder-root';
+  const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
+    if (!draggingToRoot) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    onDragOverTarget('folder-root');
+  };
+  const handleRootDrop = (event: ReactDragEvent<HTMLElement>) => {
+    if (!draggingToRoot) return;
+    event.preventDefault();
+    onDropTarget(event, null);
+  };
   const emptyState =
     view === 'trash'
       ? {
@@ -155,28 +166,8 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         ]
           .filter(Boolean)
           .join(' ')}
-        onDragOver={(event) => {
-          if (!draggingToRoot) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
-          onDragOverTarget('folder-root');
-        }}
-        onDragLeave={(event) => {
-          if (!draggingToRoot) return;
-          if (
-            event.relatedTarget instanceof Node &&
-            event.currentTarget.contains(event.relatedTarget)
-          ) {
-            return;
-          }
-          event.stopPropagation();
-          onDragLeaveTarget('folder-root');
-        }}
-        onDrop={(event) => {
-          if (!draggingToRoot) return;
-          event.preventDefault();
-          onDropTarget(event, null);
-        }}
+        onDragOver={handleRootDragOver}
+        onDrop={handleRootDrop}
       >
         {draggingToRoot ? (
           <span className="swan-sidebar-root-drop">
@@ -212,7 +203,35 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
               />
             )}
 
-            <div className="swan-sidebar-root-documents">{renderDocumentRows(rootDocuments)}</div>
+            <div
+              className={
+                rootIsDropTarget
+                  ? 'swan-sidebar-root-documents is-drop-target'
+                  : 'swan-sidebar-root-documents'
+              }
+              onDragOver={handleRootDragOver}
+              onDrop={handleRootDrop}
+            >
+              {draggingItem?.kind === 'folder' && (
+                <div
+                  className={
+                    rootIsDropTarget
+                      ? 'swan-sidebar-root-drop-surface is-drop-target'
+                      : 'swan-sidebar-root-drop-surface'
+                  }
+                  aria-hidden="true"
+                  onDragOver={(event) => {
+                    event.stopPropagation();
+                    handleRootDragOver(event);
+                  }}
+                  onDrop={(event) => {
+                    event.stopPropagation();
+                    handleRootDrop(event);
+                  }}
+                />
+              )}
+              {renderDocumentRows(rootDocuments)}
+            </div>
 
             {folderTree.map((node) => (
               <FolderTreeItem

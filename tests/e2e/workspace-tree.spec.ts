@@ -399,10 +399,11 @@ test('moves second- and third-level documents to the root by drag and drop', asy
   await expect(rowByTitle('三级待提升文档')).toBeVisible();
 
   const rootTarget = page.locator('.swan-sidebar-section-head');
-  const dragToRoot = async (document: { id: string; title: string }) => {
+  const rootDocuments = page.locator('.swan-sidebar-root-documents');
+  const dragToRoot = async (document: { id: string; title: string }, target = rootTarget) => {
     const source = rowByTitle(document.title).locator(':scope > .swan-sidebar-doc');
     const sourceBox = await source.boundingBox();
-    const targetBox = await rootTarget.boundingBox();
+    const targetBox = await target.boundingBox();
     expect(sourceBox).not.toBeNull();
     expect(targetBox).not.toBeNull();
     if (!sourceBox || !targetBox) return;
@@ -414,6 +415,7 @@ test('moves second- and third-level documents to the root by drag and drop', asy
       steps: 12,
     });
     await expect(rootTarget).toHaveClass(/is-drop-target/);
+    await expect(rootDocuments).toHaveClass(/is-drop-target/);
     await expect(rootTarget.getByText('移到顶层', { exact: true })).toBeVisible();
 
     const moveResponse = page.waitForResponse(
@@ -428,7 +430,7 @@ test('moves second- and third-level documents to the root by drag and drop', asy
   };
 
   await dragToRoot(secondLevel);
-  await dragToRoot(thirdLevel);
+  await dragToRoot(thirdLevel, rowByTitle('三级父文档').locator(':scope > .swan-sidebar-doc'));
 
   for (const document of [secondLevel, thirdLevel]) {
     const response = await page.context().request.get(`/api/documents/${document.id}`);
@@ -452,6 +454,10 @@ test('moves second- and third-level folders to the root by drag and drop', async
   const folderA = await createFolder('分组 A');
   const folderB = await createFolder('分组 B', folderA.id);
   const folderC = await createFolder('分组 C', folderB.id);
+  const rootDocumentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '根级投放文档', folderId: null, parentId: null },
+  });
+  expect(rootDocumentResponse.status()).toBe(201);
 
   await page.goto('/docs');
   const folderRow = (name: string) => page.getByRole('button', { name: `${name} 0`, exact: true });
@@ -460,10 +466,11 @@ test('moves second- and third-level folders to the root by drag and drop', async
   await expect(folderRow('分组 C')).toBeVisible();
 
   const rootTarget = page.locator('.swan-sidebar-section-head');
-  const dragToRoot = async (folder: { id: string; name: string }) => {
+  const rootDocuments = page.locator('.swan-sidebar-root-documents');
+  const dragToRoot = async (folder: { id: string; name: string }, target = rootTarget) => {
     const source = folderRow(folder.name).locator('..');
     const sourceBox = await source.boundingBox();
-    const targetBox = await rootTarget.boundingBox();
+    const targetBox = await target.boundingBox();
     expect(sourceBox).not.toBeNull();
     expect(targetBox).not.toBeNull();
     if (!sourceBox || !targetBox) return;
@@ -475,6 +482,7 @@ test('moves second- and third-level folders to the root by drag and drop', async
       steps: 12,
     });
     await expect(rootTarget).toHaveClass(/is-drop-target/);
+    await expect(rootDocuments).toHaveClass(/is-drop-target/);
 
     const moveResponse = page.waitForResponse(
       (response) =>
@@ -487,7 +495,12 @@ test('moves second- and third-level folders to the root by drag and drop', async
     expect(await response.json()).toMatchObject({ parentId: null });
   };
 
-  await dragToRoot(folderB);
+  await dragToRoot(
+    folderB,
+    page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item > .swan-sidebar-doc', {
+      hasText: '根级投放文档',
+    }),
+  );
   await dragToRoot(folderC);
 
   const foldersResponse = await page.context().request.get('/api/folders');

@@ -35,11 +35,13 @@ export interface SidebarRowContext {
   onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
   onDocumentDragLeave: (documentId: PublicId) => void;
   onDocumentDragOver: (documentId: PublicId, placement: DocumentPlacement) => void;
+  onDragOverRoot: () => void;
   onDropDocument: (
     event: ReactDragEvent<HTMLElement>,
     target: DocumentSummary,
     placement: DocumentPlacement,
   ) => void;
+  onDropRoot: (event: ReactDragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
@@ -84,7 +86,9 @@ function SidebarDocumentRow({
     onBeginDrag: beginDrag,
     onDocumentDragLeave,
     onDocumentDragOver,
+    onDragOverRoot,
     onDropDocument,
+    onDropRoot,
     onDragEnd: resetDrag,
     onDeleteDocument,
     onCreateChildDocument,
@@ -215,7 +219,15 @@ function SidebarDocumentRow({
         }}
         onDragEnd={resetDrag}
         onDragOver={(event) => {
-          if (!canReorder) return;
+          if (!canReorder) {
+            if (depth === 0 && draggingItem) {
+              event.preventDefault();
+              event.stopPropagation();
+              event.dataTransfer.dropEffect = 'move';
+              onDragOverRoot();
+            }
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           event.dataTransfer.dropEffect = 'move';
@@ -231,7 +243,14 @@ function SidebarDocumentRow({
           onDocumentDragLeave(document.id);
         }}
         onDrop={(event) => {
-          if (!canReorder) return;
+          if (!canReorder) {
+            if (depth === 0 && draggingItem) {
+              event.preventDefault();
+              event.stopPropagation();
+              onDropRoot(event);
+            }
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           const bounds = event.currentTarget.getBoundingClientRect();
