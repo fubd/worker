@@ -1,6 +1,15 @@
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
 import { Button, type MenuProps } from 'antd';
-import { ChevronDown, Clock3, FileText, SearchX, Star, Trash2, Users } from 'lucide-react';
+import {
+  ArrowUpToLine,
+  ChevronDown,
+  Clock3,
+  FileText,
+  SearchX,
+  Star,
+  Trash2,
+  Users,
+} from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -97,6 +106,8 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onSubmitFolderCreate,
     onAddExpandedFolder,
   } = ctx;
+  const draggingToRoot = Boolean(draggingItem) && view === 'documents';
+  const rootIsDropTarget = dropTargetId === 'folder-root';
   const emptyState =
     view === 'trash'
       ? {
@@ -137,32 +148,53 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   return (
     <div className="swan-sidebar-scroll">
       <div
-        className={
-          dropTargetId === 'folder-root'
-            ? 'swan-sidebar-section-head is-drop-target'
-            : 'swan-sidebar-section-head'
-        }
+        className={[
+          'swan-sidebar-section-head',
+          draggingToRoot ? 'is-drag-active' : '',
+          rootIsDropTarget ? 'is-drop-target' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onDragOver={(event) => {
-          if (!draggingItem || view !== 'documents') return;
+          if (!draggingToRoot) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'move';
           onDragOverTarget('folder-root');
         }}
         onDragLeave={(event) => {
-          if (view !== 'documents') return;
+          if (!draggingToRoot) return;
+          if (
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ) {
+            return;
+          }
           event.stopPropagation();
           onDragLeaveTarget('folder-root');
         }}
         onDrop={(event) => {
-          if (view !== 'documents') return;
+          if (!draggingToRoot) return;
           event.preventDefault();
           onDropTarget(event, null);
         }}
       >
-        <span className="swan-sidebar-section-copy">
-          <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
-          {sectionSummary && <small>{sectionSummary}</small>}
-        </span>
+        {draggingToRoot ? (
+          <span className="swan-sidebar-root-drop">
+            <ArrowUpToLine
+              className="swan-icon-tone-blue"
+              aria-hidden="true"
+              size={15}
+              strokeWidth={1.8}
+            />
+            <span>移到顶层</span>
+            <small>松开后与一级内容同级</small>
+          </span>
+        ) : (
+          <span className="swan-sidebar-section-copy">
+            <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
+            {sectionSummary && <small>{sectionSummary}</small>}
+          </span>
+        )}
       </div>
 
       <div className={showDocumentTree ? 'swan-sidebar-doc-list is-tree' : 'swan-sidebar-doc-list'}>

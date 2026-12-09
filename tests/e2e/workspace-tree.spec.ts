@@ -414,6 +414,7 @@ test('moves second- and third-level documents to the root by drag and drop', asy
       steps: 12,
     });
     await expect(rootTarget).toHaveClass(/is-drop-target/);
+    await expect(rootTarget.getByText('移到顶层', { exact: true })).toBeVisible();
 
     const moveResponse = page.waitForResponse(
       (response) =>
@@ -433,6 +434,71 @@ test('moves second- and third-level documents to the root by drag and drop', asy
     const response = await page.context().request.get(`/api/documents/${document.id}`);
     expect(response.status()).toBe(200);
     expect(await response.json()).toMatchObject({ folderId: null, parentId: null });
+  }
+});
+
+test('moves second- and third-level folders to the root by drag and drop', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const createFolder = async (name: string, parentId: string | null = null) => {
+    const response = await page.context().request.post('/api/folders', {
+      data: { name, parentId },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; name: string };
+  };
+
+  const folderA = await createFolder('分组 A');
+  const folderB = await createFolder('分组 B', folderA.id);
+  const folderC = await createFolder('分组 C', folderB.id);
+
+  await page.goto('/docs');
+  const folderRow = (name: string) => page.getByRole('button', { name: `${name} 0`, exact: true });
+  await page.getByRole('button', { name: '展开 分组 分组 A' }).click();
+  await folderRow('分组 B').click();
+  await expect(folderRow('分组 C')).toBeVisible();
+
+  const rootTarget = page.locator('.swan-sidebar-section-head');
+  const dragToRoot = async (folder: { id: string; name: string }) => {
+    const source = folderRow(folder.name).locator('..');
+    const sourceBox = await source.boundingBox();
+    const targetBox = await rootTarget.boundingBox();
+    expect(sourceBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    if (!sourceBox || !targetBox) return;
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
+      steps: 12,
+    });
+    await expect(rootTarget).toHaveClass(/is-drop-target/);
+
+    const moveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname === `/api/folders/${folder.id}/move`,
+    );
+    await page.mouse.up();
+    const response = await moveResponse;
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ parentId: null });
+  };
+
+  await dragToRoot(folderB);
+  await dragToRoot(folderC);
+
+  const foldersResponse = await page.context().request.get('/api/folders');
+  expect(foldersResponse.status()).toBe(200);
+  const folders = (
+    (await foldersResponse.json()) as {
+      items: Array<{ id: string; parentId: string | null }>;
+    }
+  ).items;
+  for (const folder of [folderB, folderC]) {
+    expect(folders.find((item) => item.id === folder.id)).toMatchObject({ parentId: null });
   }
 });
 
