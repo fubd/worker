@@ -864,6 +864,11 @@ input {
     color 0.16s ease;
 }
 
+.swan-folder-item > .swan-folder-actions {
+  min-width: 0;
+  grid-column: 2;
+}
+
 .swan-folder-item:hover,
 .swan-folder-item:focus-within {
   background: var(--swan-list-hover);
@@ -5617,10 +5622,6 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
   .swan-folder-item:has(.swan-folder-row.is-root) {
     grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .swan-folder-item > .swan-folder-actions {
-    grid-column: 2;
   }
 
   .swan-folder-item > .swan-folder-toggle {

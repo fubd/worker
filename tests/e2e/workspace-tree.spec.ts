@@ -83,6 +83,24 @@ test('creating a group preserves the tree', async ({ page }) => {
   await expect(page.getByRole('button', { name: '收起 分组 已有分组' })).toBeVisible();
   await expect(page.locator('.swan-sidebar-root-documents').getByText('根目录文档')).toBeVisible();
   await expect(page.locator('.swan-folder-row').filter({ hasText: '项目资料' })).toBeVisible();
+
+  await page.getByRole('button', { name: '在 项目资料 中新建' }).click();
+  await page.getByRole('menuitem', { name: '新建分组' }).click();
+  await page.getByLabel('新分组名称').fill('子分组');
+  const createdChildFolder = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/folders' &&
+      response.status() === 201,
+  );
+  await page.getByRole('button', { name: '创建分组' }).click();
+  await createdChildFolder;
+
+  const childFolderRow = page.locator('.swan-folder-row:not(.is-root)').filter({
+    has: page.locator('.swan-overflow-text', { hasText: /^子分组$/ }),
+  });
+  await expect(childFolderRow.locator('.swan-overflow-text')).toHaveText('子分组');
+  expect(await childFolderRow.evaluate((element) => element.clientWidth)).toBeGreaterThan(32);
 });
 
 test('keeps a newly created group when an earlier workspace refresh finishes late', async ({
