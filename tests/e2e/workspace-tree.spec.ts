@@ -501,7 +501,8 @@ test('moves second- and third-level documents to the root by drag and drop', asy
     });
     await expect(rootTarget).toHaveClass(/is-drop-target/);
     await expect(rootDocuments).toHaveClass(/is-drop-target/);
-    await expect(rootTarget.getByText('移到顶层', { exact: true })).toBeVisible();
+    await expect(rootTarget.getByText('移到顶层', { exact: true })).toHaveCount(0);
+    await expect(rootTarget.locator('.swan-sidebar-section-title')).toBeVisible();
 
     const moveResponse = page.waitForResponse(
       (response) =>

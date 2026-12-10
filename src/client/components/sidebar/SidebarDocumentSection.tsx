@@ -1,15 +1,6 @@
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
 import { Button, type MenuProps } from 'antd';
-import {
-  ArrowUpToLine,
-  ChevronDown,
-  Clock3,
-  FileText,
-  SearchX,
-  Star,
-  Trash2,
-  Users,
-} from 'lucide-react';
+import { ChevronDown, Clock3, FileText, SearchX, Star, Trash2, Users } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -159,33 +150,16 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   return (
     <div className="swan-sidebar-scroll">
       <div
-        className={[
-          'swan-sidebar-section-head',
-          draggingToRoot ? 'is-drag-active' : '',
-          rootIsDropTarget ? 'is-drop-target' : '',
-        ]
+        className={['swan-sidebar-section-head', rootIsDropTarget ? 'is-drop-target' : '']
           .filter(Boolean)
           .join(' ')}
         onDragOver={handleRootDragOver}
         onDrop={handleRootDrop}
       >
-        {draggingToRoot ? (
-          <span className="swan-sidebar-root-drop">
-            <ArrowUpToLine
-              className="swan-icon-tone-blue"
-              aria-hidden="true"
-              size={15}
-              strokeWidth={1.8}
-            />
-            <span>移到顶层</span>
-            <small>松开后与一级内容同级</small>
-          </span>
-        ) : (
-          <span className="swan-sidebar-section-copy">
-            <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
-            {sectionSummary && <small>{sectionSummary}</small>}
-          </span>
-        )}
+        <span className="swan-sidebar-section-copy">
+          <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
+          {sectionSummary && <small>{sectionSummary}</small>}
+        </span>
       </div>
 
       <div className={showDocumentTree ? 'swan-sidebar-doc-list is-tree' : 'swan-sidebar-doc-list'}>

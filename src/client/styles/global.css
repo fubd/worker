@@ -629,16 +629,6 @@ input {
   );
 }
 
-.swan-sidebar-scroll > .swan-sidebar-section-head.is-drag-active {
-  border-color: rgba(47, 111, 232, 0.38);
-  border-style: dashed;
-  background: rgba(47, 111, 232, 0.045);
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
 .swan-sidebar-scroll > .swan-sidebar-section-head.is-drop-target {
   border-radius: 7px;
   border-style: solid;
@@ -680,36 +670,6 @@ input {
   line-height: 1.25;
   text-overflow: ellipsis;
   text-transform: none;
-  white-space: nowrap;
-}
-
-.swan-sidebar-root-drop {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 7px;
-  color: var(--swan-brand-deep);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.swan-sidebar-root-drop > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.swan-sidebar-root-drop small {
-  grid-column: 2;
-  overflow: hidden;
-  color: var(--swan-text-muted);
-  font-size: 9.5px;
-  font-weight: 500;
-  line-height: 1.25;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
