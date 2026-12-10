@@ -49,6 +49,7 @@ export function createWorkspace() {
     saveDocumentId: null,
     searchTimer: null,
     childrenActivity: new Map(),
+    workspaceRefreshRequestId: 0,
   };
 
   const useStore = create<WorkspaceState>()(
@@ -89,6 +90,7 @@ export function createWorkspace() {
   );
 
   const reset = (initial?: DocsRouteData, urlActiveId: PublicId | null = null) => {
+    runtime.workspaceRefreshRequestId += 1;
     clearTimeout(runtime.saveTimer ?? undefined);
     clearTimeout(runtime.searchTimer ?? undefined);
     Object.assign(runtime, {

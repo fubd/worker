@@ -85,6 +85,73 @@ test('creating a group preserves the tree', async ({ page }) => {
   await expect(page.locator('.swan-folder-row').filter({ hasText: '项目资料' })).toBeVisible();
 });
 
+test('keeps a newly created group when an earlier workspace refresh finishes late', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  await page.context().request.post('/api/documents', {
+    data: { title: '刷新竞态文档', folderId: null },
+  });
+
+  await page.goto('/docs');
+  await expect(
+    page.locator('.swan-sidebar-root-documents').getByText('刷新竞态文档'),
+  ).toBeVisible();
+
+  let releaseFirstRefresh = () => {};
+  const firstRefreshReleased = new Promise<void>((resolve) => {
+    releaseFirstRefresh = resolve;
+  });
+  let firstRefreshStartedResolve = () => {};
+  const firstRefreshStarted = new Promise<void>((resolve) => {
+    firstRefreshStartedResolve = resolve;
+  });
+  let heldFirstRefresh = false;
+
+  await page.route('**/api/workspace*', async (route) => {
+    if (heldFirstRefresh) {
+      await route.continue();
+      return;
+    }
+    heldFirstRefresh = true;
+    const response = await route.fetch();
+    firstRefreshStartedResolve();
+    await firstRefreshReleased;
+    await route.fulfill({ response });
+  });
+
+  const createGroup = async (name: string) => {
+    await page.getByRole('button', { name: '新建', exact: true }).click();
+    await page.getByRole('menuitem', { name: '新建分组' }).click();
+    await page.getByLabel('新分组名称').fill(name);
+    const response = page.waitForResponse(
+      (candidate) =>
+        candidate.request().method() === 'POST' &&
+        new URL(candidate.url()).pathname === '/api/folders' &&
+        candidate.status() === 201,
+    );
+    await page.getByRole('button', { name: '创建分组' }).click();
+    expect((await response).ok()).toBe(true);
+    await expect(page.getByLabel('新分组名称')).toHaveCount(0);
+  };
+
+  await createGroup('先创建的分组');
+  await firstRefreshStarted;
+  await createGroup('后创建的分组');
+  await expect(
+    page.locator('.swan-folder-row .swan-overflow-text').filter({ hasText: /^后创建的分组$/ }),
+  ).toBeVisible();
+
+  releaseFirstRefresh();
+  await expect(
+    page.locator('.swan-folder-row .swan-overflow-text').filter({ hasText: /^先创建的分组$/ }),
+  ).toBeVisible();
+  await expect(
+    page.locator('.swan-folder-row .swan-overflow-text').filter({ hasText: /^后创建的分组$/ }),
+  ).toBeVisible();
+});
+
 test('drags whole rows and expands a collapsed group while hovering', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

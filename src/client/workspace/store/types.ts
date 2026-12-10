@@ -45,6 +45,7 @@ export interface WorkspaceRuntime {
   saveDocumentId: PublicId | null;
   searchTimer: ReturnType<typeof setTimeout> | null;
   childrenActivity: Map<PublicId, number>;
+  workspaceRefreshRequestId: number;
 }
 
 export interface WorkspaceData {

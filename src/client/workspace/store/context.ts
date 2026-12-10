@@ -145,11 +145,13 @@ export function createStoreHelpers(
   };
 
   const refreshWorkspace = async () => {
+    const requestId = ++runtime.workspaceRefreshRequestId;
     invalidateDocsRouteCache();
     const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
     const data = await loadDocsRouteData(
       new Request(new URL(`/docs/${get().activeId ?? ''}`, origin)),
     );
+    if (requestId !== runtime.workspaceRefreshRequestId) return;
     if (data.unauthorized) {
       runtime.markUnauthenticated();
       return;
