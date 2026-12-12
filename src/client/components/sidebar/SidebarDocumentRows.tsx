@@ -1,4 +1,4 @@
-import type { CSSProperties, DragEvent as ReactDragEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type DragEvent as ReactDragEvent } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, RotateCcw, Star, Trash2 } from 'lucide-react';
 
@@ -13,6 +13,8 @@ import {
 } from '../../workspace-utils';
 import { OverflowText } from '../OverflowText';
 import type { SidebarDragPayload } from '../../sidebar-drag';
+
+const DOCUMENT_PREFETCH_INTENT_MS = 120;
 
 export interface SidebarRowContext {
   view: DocumentView;
@@ -52,6 +54,8 @@ export interface SidebarRowContext {
     parentId: PublicId | null,
   ) => void;
   onPermanentlyDelete: (document: DocumentSummary) => void;
+  onPrefetchDocument: (documentId: PublicId) => void;
+  onCancelDocumentPrefetch: (documentId: PublicId) => void;
   onRestore: (document: DocumentSummary) => void;
   onSelect: (id: PublicId) => void;
   onToggleDocumentExpanded: (documentId: PublicId) => void;
@@ -95,6 +99,8 @@ function SidebarDocumentRow({
     onMoveDocument,
     onMoveDocumentToParent,
     onPermanentlyDelete,
+    onPrefetchDocument,
+    onCancelDocumentPrefetch,
     onRestore,
     onSelect,
     onToggleDocumentExpanded,
@@ -118,6 +124,42 @@ function SidebarDocumentRow({
   const dropPlacement =
     documentDropTarget?.documentId === document.id ? documentDropTarget.placement : null;
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefetchStartedRef = useRef(false);
+
+  const cancelPrefetchIntent = () => {
+    if (prefetchTimerRef.current !== null) {
+      clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = null;
+    }
+    if (!prefetchStartedRef.current) return;
+    prefetchStartedRef.current = false;
+    onCancelDocumentPrefetch(document.id);
+  };
+
+  const schedulePrefetchIntent = () => {
+    if (
+      documentDisabled ||
+      document.id === activeId ||
+      prefetchStartedRef.current ||
+      prefetchTimerRef.current !== null
+    ) {
+      return;
+    }
+    prefetchTimerRef.current = setTimeout(() => {
+      prefetchTimerRef.current = null;
+      prefetchStartedRef.current = true;
+      onPrefetchDocument(document.id);
+    }, DOCUMENT_PREFETCH_INTENT_MS);
+  };
+
+  useEffect(
+    () => () => {
+      if (prefetchTimerRef.current !== null) clearTimeout(prefetchTimerRef.current);
+      if (prefetchStartedRef.current) onCancelDocumentPrefetch(document.id);
+    },
+    [document.id, onCancelDocumentPrefetch],
+  );
 
   if (view === 'trash') {
     return (
@@ -218,6 +260,13 @@ function SidebarDocumentRow({
           beginDrag(event, { kind: 'document', id: document.id, label: document.title });
         }}
         onDragEnd={resetDrag}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') schedulePrefetchIntent();
+        }}
+        onPointerLeave={cancelPrefetchIntent}
+        onPointerCancel={cancelPrefetchIntent}
+        onFocus={schedulePrefetchIntent}
+        onBlur={cancelPrefetchIntent}
         onDragOver={(event) => {
           if (!canReorder) {
             if (depth === 0 && draggingItem) {

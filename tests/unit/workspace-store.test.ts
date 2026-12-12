@@ -285,6 +285,41 @@ describe('切换文档', () => {
     expect(state().activeDocument?.title).toBe('乙');
   });
 
+  test('悬停预取完成后点击复用同一个文档请求', async () => {
+    const { workspace } = setup();
+    openDocument(workspace, record('a', '甲'));
+    const state = workspace.useStore.getState;
+    const pending = deferred<DocumentRecord>();
+    apiState.getDocument.mockImplementation(() => pending.promise);
+
+    state().prefetchDocument(id('b'));
+    expect(apiState.getDocument).toHaveBeenCalledTimes(1);
+
+    const selecting = state().selectDocument(id('b'));
+    pending.resolve(record('b', '乙'));
+    await selecting;
+
+    expect(apiState.getDocument).toHaveBeenCalledTimes(1);
+    expect(state().activeDocument?.title).toBe('乙');
+  });
+
+  test('离开文档行时取消预取，随后点击会重新请求', async () => {
+    const { workspace } = setup();
+    openDocument(workspace, record('a', '甲'));
+    const state = workspace.useStore.getState;
+    const cancelled = deferred<DocumentRecord>();
+    apiState.getDocument
+      .mockImplementationOnce(() => cancelled.promise)
+      .mockImplementationOnce(async () => record('b', '乙'));
+
+    state().prefetchDocument(id('b'));
+    state().cancelDocumentPrefetch(id('b'));
+    await state().selectDocument(id('b'));
+
+    expect(apiState.getDocument).toHaveBeenCalledTimes(2);
+    expect(state().activeDocument?.title).toBe('乙');
+  });
+
   test('加载失败时清空当前文档并提示', async () => {
     const { workspace, feedback } = setup();
     openDocument(workspace, record('a', '甲'));

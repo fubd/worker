@@ -44,6 +44,8 @@ export function createWorkspace() {
     markUnauthenticated: () => {},
     editorRuntimeId: null,
     loader: null,
+    prefetchedDocument: null,
+    prefetchTimer: null,
     saveTimer: null,
     savePromise: null,
     saveDocumentId: null,
@@ -93,9 +95,13 @@ export function createWorkspace() {
     runtime.workspaceRefreshRequestId += 1;
     clearTimeout(runtime.saveTimer ?? undefined);
     clearTimeout(runtime.searchTimer ?? undefined);
+    clearTimeout(runtime.prefetchTimer ?? undefined);
+    runtime.prefetchedDocument?.controller.abort();
     Object.assign(runtime, {
       editorRuntimeId: null,
       loader: null,
+      prefetchedDocument: null,
+      prefetchTimer: null,
       saveTimer: null,
       savePromise: null,
       saveDocumentId: null,

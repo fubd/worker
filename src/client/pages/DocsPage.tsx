@@ -187,6 +187,8 @@ function DocsPageContent() {
         }
         onNavigate={closeSidebar}
         onPermanentlyDelete={requestPermanentDelete}
+        onPrefetchDocument={workspace.prefetchDocument}
+        onCancelDocumentPrefetch={workspace.cancelDocumentPrefetch}
         onRestore={(document) => void workspace.restoreDocument(document)}
         onSearchChange={(value) => workspace.changeSearch(value)}
         onSelect={(id) => {

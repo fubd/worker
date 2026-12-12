@@ -8,10 +8,12 @@ import { errorMessage, isUnauthorized } from '../../errors';
 import { markPerformance } from '../../performance';
 import { canEditDocument } from '../../workspace-utils';
 import { docsRoute } from '../document-utils';
-import { isPublicId } from '@/shared/ids';
+import { isPublicId, type PublicId } from '@/shared/ids';
 
 import type { AuthUser, DocumentRecord, DocumentSummary } from '@/shared/types';
 import type { WorkspaceState } from './types';
+
+const DOCUMENT_PREFETCH_TTL_MS = 10_000;
 
 export function createDocumentsSlice(
   ctx: StoreContext,
@@ -21,6 +23,8 @@ export function createDocumentsSlice(
   | 'leaveActiveDocument'
   | 'applyDocument'
   | 'loadActiveDocument'
+  | 'prefetchDocument'
+  | 'cancelDocumentPrefetch'
   | 'selectDocument'
   | 'loadDocumentChildren'
   | 'loadMoreDocuments'
@@ -37,6 +41,37 @@ export function createDocumentsSlice(
     loadDocumentChildren,
   } = ctx.helpers;
   let collaborationIntent = 0;
+
+  const clearPrefetchTimer = () => {
+    if (runtime.prefetchTimer === null) return;
+    clearTimeout(runtime.prefetchTimer);
+    runtime.prefetchTimer = null;
+  };
+
+  const cancelPrefetchedDocument = () => {
+    clearPrefetchTimer();
+    const prefetched = runtime.prefetchedDocument;
+    runtime.prefetchedDocument = null;
+    prefetched?.controller.abort();
+  };
+
+  const takePrefetchedDocument = (id: PublicId, identity: string) => {
+    const prefetched = runtime.prefetchedDocument;
+    if (
+      !prefetched ||
+      prefetched.id !== id ||
+      prefetched.listIdentity !== identity ||
+      prefetched.expiresAt <= Date.now()
+    ) {
+      if (prefetched?.expiresAt !== undefined && prefetched.expiresAt <= Date.now()) {
+        cancelPrefetchedDocument();
+      }
+      return null;
+    }
+    clearPrefetchTimer();
+    runtime.prefetchedDocument = null;
+    return prefetched;
+  };
 
   const documentSummary = (id: string): DocumentSummary | null => {
     const state = get();
@@ -181,10 +216,12 @@ export function createDocumentsSlice(
       }
 
       running?.controller.abort();
-      const controller = new AbortController();
+      const prefetched = takePrefetchedDocument(id, identity);
+      const controller = prefetched?.controller ?? new AbortController();
       set({ loadingDocumentId: id });
-      const promise: Promise<DocumentRecord | null> = api
-        .getDocument(id, { signal: controller.signal })
+      const documentRequest =
+        prefetched?.promise ?? api.getDocument(id, { signal: controller.signal });
+      const promise: Promise<DocumentRecord | null> = documentRequest
         .then((document) => {
           if (controller.signal.aborted || get().activeId !== id || requestId !== get().requestId) {
             return null;
@@ -207,6 +244,52 @@ export function createDocumentsSlice(
         });
       runtime.loader = { listIdentity: identity, requestId, controller, promise };
       return promise;
+    },
+
+    prefetchDocument: (id) => {
+      const state = get();
+      if (
+        state.activeId === id ||
+        state.activeDocument?.id === id ||
+        state.saveState === 'conflict' ||
+        state.deletingDocumentId === id
+      ) {
+        return;
+      }
+      const identity = listIdentity();
+      const running = runtime.prefetchedDocument;
+      if (
+        running &&
+        running.id === id &&
+        running.listIdentity === identity &&
+        running.expiresAt > Date.now()
+      ) {
+        return;
+      }
+
+      cancelPrefetchedDocument();
+      const controller = new AbortController();
+      const promise = api.getDocument(id, { signal: controller.signal });
+      void promise.catch(() => undefined);
+      const prefetched = {
+        id,
+        listIdentity: identity,
+        controller,
+        promise,
+        expiresAt: Date.now() + DOCUMENT_PREFETCH_TTL_MS,
+      };
+      runtime.prefetchedDocument = prefetched;
+      runtime.prefetchTimer = setTimeout(() => {
+        if (runtime.prefetchedDocument === prefetched) cancelPrefetchedDocument();
+      }, DOCUMENT_PREFETCH_TTL_MS);
+      markPerformance('workspace.document-prefetch.start', id);
+      void promise
+        .then(() => markPerformance('workspace.document-prefetch.end', id))
+        .catch(() => undefined);
+    },
+
+    cancelDocumentPrefetch: (id) => {
+      if (runtime.prefetchedDocument?.id === id) cancelPrefetchedDocument();
     },
 
     selectDocument: async (id) => {

@@ -64,6 +64,8 @@ interface WorkspaceSidebarProps {
   ) => void;
   onNavigate: () => void;
   onPermanentlyDelete: (document: DocumentSummary) => void;
+  onPrefetchDocument: (documentId: PublicId) => void;
+  onCancelDocumentPrefetch: (documentId: PublicId) => void;
   onRestore: (document: DocumentSummary) => void;
   onSearchChange: (value: string) => void;
   onSelect: (id: PublicId) => void;
@@ -120,6 +122,8 @@ export function WorkspaceSidebar({
   onReorderDocument,
   onNavigate,
   onPermanentlyDelete,
+  onPrefetchDocument,
+  onCancelDocumentPrefetch,
   onRestore,
   onSearchChange,
   onSelect,
@@ -235,6 +239,8 @@ export function WorkspaceSidebar({
     onMoveDocument,
     onMoveDocumentToParent,
     onPermanentlyDelete,
+    onPrefetchDocument,
+    onCancelDocumentPrefetch,
     onRestore,
     onSelect,
     onToggleDocumentExpanded,

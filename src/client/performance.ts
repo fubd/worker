@@ -1,4 +1,6 @@
 export type PerformanceStage =
+  | 'workspace.document-prefetch.start'
+  | 'workspace.document-prefetch.end'
   | 'workspace.document-select.start'
   | 'workspace.document-api.end'
   | 'collaboration.prepare.start'

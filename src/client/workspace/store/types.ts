@@ -22,6 +22,13 @@ type ActiveDocumentLoader = {
   controller: AbortController;
   promise: Promise<DocumentRecord | null>;
 };
+type PrefetchedDocument = {
+  id: PublicId;
+  listIdentity: string;
+  controller: AbortController;
+  promise: Promise<DocumentRecord>;
+  expiresAt: number;
+};
 
 interface WorkspaceRoute {
   view: DocumentView;
@@ -40,6 +47,8 @@ export interface WorkspaceRuntime {
   markUnauthenticated: () => void;
   editorRuntimeId: symbol | null;
   loader: ActiveDocumentLoader | null;
+  prefetchedDocument: PrefetchedDocument | null;
+  prefetchTimer: ReturnType<typeof setTimeout> | null;
   saveTimer: ReturnType<typeof setTimeout> | null;
   savePromise: Promise<boolean> | null;
   saveDocumentId: PublicId | null;
@@ -112,6 +121,8 @@ export interface WorkspaceState extends WorkspaceData {
   leaveActiveDocument: (clearModes: boolean) => void;
   applyDocument: (document: DocumentRecord, requestId?: number) => void;
   loadActiveDocument: (id: PublicId) => Promise<DocumentRecord | null>;
+  prefetchDocument: (id: PublicId) => void;
+  cancelDocumentPrefetch: (id: PublicId) => void;
   selectDocument: (id: PublicId) => Promise<void>;
   markDirty: () => void;
   saveDocument: () => Promise<boolean>;
