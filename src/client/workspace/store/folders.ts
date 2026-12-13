@@ -228,7 +228,12 @@ export function createFoldersSlice(
         const updated = await api.moveDocument(document.id, folderId, parentId);
         updateActiveDocument(updated);
         void refreshWorkspace();
-        set((state) => ({ listRevision: state.listRevision + 1 }));
+        set((state) => ({
+          expandedDocumentIds: updated.parentId
+            ? new Set(state.expandedDocumentIds).add(updated.parentId)
+            : state.expandedDocumentIds,
+          listRevision: state.listRevision + 1,
+        }));
         if (updated.parentId) void loadDocumentChildren(updated.parentId);
         feedback().message.success(folderId === null ? '文档已移到根目录' : '文档已移动');
       } catch (error) {

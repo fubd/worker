@@ -294,6 +294,77 @@ test('accepts a document dropped immediately into a collapsed group', async ({ p
   ).toContainEqual(expect.objectContaining({ id: documentId, folderId }));
 });
 
+test('nests a document from one folder under a document in another folder', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const createFolder = async (name: string) => {
+    const response = await page.context().request.post('/api/folders', {
+      data: { name, parentId: null },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; name: string };
+  };
+  const sourceFolder = await createFolder('拖拽源分组');
+  const targetFolder = await createFolder('拖拽目标分组');
+  const sourceResponse = await page.context().request.post('/api/documents', {
+    data: { title: '跨分组源文档', folderId: sourceFolder.id },
+  });
+  expect(sourceResponse.status()).toBe(201);
+  const source = (await sourceResponse.json()) as { id: string; title: string };
+  const targetResponse = await page.context().request.post('/api/documents', {
+    data: { title: '跨分组父文档', folderId: targetFolder.id },
+  });
+  expect(targetResponse.status()).toBe(201);
+  const target = (await targetResponse.json()) as { id: string; title: string };
+
+  await page.goto('/docs');
+  for (const folderName of [sourceFolder.name, targetFolder.name]) {
+    const toggle = page.getByRole('button', {
+      name: new RegExp(`^(展开|收起) 分组 ${folderName}$`),
+    });
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  }
+
+  const rowByTitle = (title: string) =>
+    page.locator('.swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const sourceRow = rowByTitle(source.title);
+  const targetRow = rowByTitle(target.title);
+  const sourceBox = await sourceRow.locator(':scope > .swan-sidebar-doc').boundingBox();
+  const targetBox = await targetRow.locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  if (!sourceBox || !targetBox) return;
+
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
+    steps: 12,
+  });
+  await expect(targetRow).toHaveClass(/is-drop-inside/);
+
+  const moveResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${source.id}/folder`,
+  );
+  await page.mouse.up();
+  const response = await moveResponse;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({
+    folderId: targetFolder.id,
+    parentId: target.id,
+  });
+
+  await expect(targetRow).toHaveClass(/is-expanded/);
+  await expect(targetRow.locator('.swan-document-children').getByText(source.title)).toBeVisible();
+});
+
 test('reorders sibling documents before and after targets and persists the order', async ({
   page,
 }) => {
@@ -352,10 +423,8 @@ test('reorders sibling documents before and after targets and persists the order
   const afterSource = rows.filter({ hasText: '顺序文档 C' });
   const afterTarget = rows.filter({ hasText: '顺序文档 A' });
   const afterSourceBox = await afterSource.locator('.swan-sidebar-doc').boundingBox();
-  const afterTargetBox = await afterTarget.locator('.swan-sidebar-doc').boundingBox();
   expect(afterSourceBox).not.toBeNull();
-  expect(afterTargetBox).not.toBeNull();
-  if (!afterSourceBox || !afterTargetBox) return;
+  if (!afterSourceBox) return;
 
   await page.mouse.move(
     afterSourceBox.x + afterSourceBox.width / 2,
@@ -365,9 +434,12 @@ test('reorders sibling documents before and after targets and persists the order
   await page.mouse.move(afterSourceBox.x + afterSourceBox.width / 2 + 8, afterSourceBox.y + 8, {
     steps: 3,
   });
+  const afterTargetBox = await afterTarget.locator('.swan-sidebar-doc').boundingBox();
+  expect(afterTargetBox).not.toBeNull();
+  if (!afterTargetBox) return;
   await page.mouse.move(
     afterTargetBox.x + afterTargetBox.width / 2,
-    afterTargetBox.y + afterTargetBox.height * 0.75,
+    afterTargetBox.y + afterTargetBox.height - 3,
     { steps: 12 },
   );
   await expect(afterTarget).toHaveClass(/is-drop-after/);

@@ -1170,6 +1170,11 @@ input {
   bottom: -2px;
 }
 
+.swan-sidebar-doc-item.is-drop-inside > .swan-sidebar-doc {
+  background: #eaf1ff;
+  box-shadow: inset 0 0 0 1px rgba(47, 111, 232, 0.38);
+}
+
 .swan-document-toggle {
   position: absolute;
   top: 8px;

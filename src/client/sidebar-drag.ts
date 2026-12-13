@@ -1,6 +1,7 @@
 import type { DragEvent as ReactDragEvent } from 'react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
+import type { DocumentPlacement } from '@/shared/types';
 
 const SIDEBAR_DRAG_TYPE = 'application/x-swan-sidebar-item';
 
@@ -9,6 +10,8 @@ export interface SidebarDragPayload {
   id: PublicId;
   label: string;
 }
+
+export type DocumentDropPlacement = DocumentPlacement | 'inside';
 
 export function beginSidebarDrag(event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) {
   const serialized = JSON.stringify(payload);

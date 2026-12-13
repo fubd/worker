@@ -4,7 +4,12 @@ import { flushSync } from 'react-dom';
 import type { PublicId } from '@/shared/ids';
 import type { DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
 import { isFolderInSubtree } from '../folder-utils';
-import { beginSidebarDrag, readSidebarDrag, type SidebarDragPayload } from '../sidebar-drag';
+import {
+  beginSidebarDrag,
+  readSidebarDrag,
+  type DocumentDropPlacement,
+  type SidebarDragPayload,
+} from '../sidebar-drag';
 
 interface SidebarDragOptions {
   documentChildren: Record<PublicId, DocumentSummary[]>;
@@ -35,12 +40,24 @@ export function useSidebarDrag({
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const [documentDropTarget, setDocumentDropTarget] = useState<{
     documentId: PublicId;
-    placement: DocumentPlacement;
+    placement: DocumentDropPlacement;
   } | null>(null);
   const findDocument = (id: PublicId) =>
     [...documents, ...Object.values(documentChildren).flat()].find(
       (document) => document.id === id,
     );
+  const isDocumentInSubtree = (rootId: PublicId, candidateId: PublicId) => {
+    const pending = [rootId];
+    const visited = new Set<PublicId>();
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (!current || visited.has(current)) continue;
+      if (current === candidateId) return true;
+      visited.add(current);
+      pending.push(...(documentChildren[current] ?? []).map((document) => document.id));
+    }
+    return false;
+  };
 
   const beginDrag = (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => {
     flushSync(() => setDraggingItem(payload));
@@ -87,7 +104,7 @@ export function useSidebarDrag({
     setDropTargetId((current) => (current === targetId ? null : current));
   };
 
-  const handleDocumentDragOver = (documentId: PublicId, placement: DocumentPlacement) => {
+  const handleDocumentDragOver = (documentId: PublicId, placement: DocumentDropPlacement) => {
     setDropTargetId(null);
     setDocumentDropTarget((current) =>
       current?.documentId === documentId && current.placement === placement
@@ -103,14 +120,19 @@ export function useSidebarDrag({
   const finishDocumentDrop = (
     event: ReactDragEvent<HTMLElement>,
     target: DocumentSummary,
-    placement: DocumentPlacement,
+    placement: DocumentDropPlacement,
   ) => {
     const drag = readSidebarDrag(event) ?? draggingItem;
     resetDrag();
     if (drag?.kind !== 'document' || drag.id === target.id) return;
     const source = findDocument(drag.id);
+    if (!source) return;
+    if (placement === 'inside') {
+      if (isDocumentInSubtree(source.id, target.id)) return;
+      onMoveDocumentToParent(source, target.folderId, target.id);
+      return;
+    }
     if (
-      !source ||
       source.folderId !== target.folderId ||
       source.parentId !== target.parentId ||
       source.pinned !== target.pinned ||
