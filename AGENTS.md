@@ -55,7 +55,7 @@ bun run fmt                         # 格式化（提交前跑）
 bun run fmt:check
 bun run check                       # 类型检查
 bun run test                        # 单元测试
-bun run test:e2e                    # Playwright 核心 E2E，默认用系统 Chrome、四个 worker
+PLAYWRIGHT_USE_SYSTEM_CHROME=0 bun run test:e2e # Playwright 核心 E2E，无头 Chromium、四个 worker
 bun run test:e2e:full               # Playwright Chromium 完整 E2E
 bun run test:e2e:webkit             # Playwright WebKit 关键路径
 bun run test:e2e:regression         # Chromium 完整回归 + WebKit 关键路径
@@ -65,6 +65,16 @@ bun run prod:smoke                  # 线上只读部署冒烟
 bun run build                       # 构建 Vercel 产物
 bun run perf:budget                 # JS 体积预算
 ```
+
+## 浏览器使用边界（强制）
+
+所有由 AI 助手发起的浏览器和网页操作都必须交给本机的 ego lite 浏览器，通过 `ego-browser` 完成，包括但不限于查看页面、读取线上配置、登录、调试、点击、截图、做 UI 走查或验证线上效果。无论用户是否指定了浏览器，也无论操作是否只读，都不得改用用户的 Chrome：
+
+1. 每个浏览器任务开始前先运行 `ego-browser skill`，并遵循当次输出中的版本化用法。
+2. 使用 `createTaskSpace()` / `useTaskSpace()` 管理页面；任务完成后调用 `task.finish({ keep: [] })`。
+3. 用户的 Google Chrome、Chrome 窗口和 Chrome profile 是禁区。禁止控制、激活、连接、读取或复用，也不要通过 CUA、AppleScript、命令行等方式操作 Chrome。
+
+Playwright 自动化测试只允许无头运行独立的 Chromium/WebKit，不得连接用户正在使用的 Chrome。本地运行目标 E2E 时显式设置 `PLAYWRIGHT_USE_SYSTEM_CHROME=0`，避免 Playwright 启动系统 Chrome。若测试失败后需要打开网页复现或查看页面，必须改用 ego lite，不要转去操作 Chrome。
 
 ## 本地 E2E 加速
 
