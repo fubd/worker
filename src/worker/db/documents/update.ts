@@ -57,6 +57,13 @@ export async function updateDocument(
   }
 
   sets.push('version = version + 1');
+  if (
+    input.content !== undefined ||
+    typeof input.contentHtml === 'string' ||
+    typeof input.contentText === 'string'
+  ) {
+    sets.push('content_revision = content_revision + 1');
+  }
   sets.push(`updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`);
 
   const updated = await db
@@ -132,6 +139,7 @@ export async function restoreDocumentVersion(
            content_html = ?,
            content_text = ?,
            version = version + 1,
+           content_revision = content_revision + 1,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL AND version = ?
        RETURNING public_id`,

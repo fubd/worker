@@ -7,29 +7,40 @@ import type { ProjectedCollaborationContent } from '../collaboration/projection'
 interface ProjectionTarget {
   id: number;
   owner_id: number;
+  content_revision: number;
   content_hash: string | null;
 }
 
-export type ProjectionResult = 'updated' | 'unchanged' | 'missing';
+export type ProjectionResult =
+  | { kind: 'updated'; contentRevision: number }
+  | { kind: 'unchanged'; contentRevision: number }
+  | { kind: 'missing' }
+  | { kind: 'conflict'; contentRevision: number };
 
 export async function projectCollaborationContent(
   db: D1Queryable,
   publicId: PublicId,
   projection: ProjectedCollaborationContent,
+  expectedContentRevision: number,
 ): Promise<ProjectionResult> {
   const target = await db
     .prepare(
-      `SELECT d.id, d.owner_id, p.content_hash
+      `SELECT d.id, d.owner_id, d.content_revision, p.content_hash
        FROM documents d
        LEFT JOIN document_collaboration_projections p ON p.document_id = d.id
        WHERE d.public_id = ? AND d.deleted_at IS NULL`,
     )
     .bind(publicId)
     .first<ProjectionTarget>();
-  if (!target) return 'missing';
-  if (target.content_hash === projection.contentHash) return 'unchanged';
+  if (!target) return { kind: 'missing' };
+  if (target.content_hash === projection.contentHash) {
+    return { kind: 'unchanged', contentRevision: target.content_revision };
+  }
+  if (target.content_revision !== expectedContentRevision) {
+    return { kind: 'conflict', contentRevision: target.content_revision };
+  }
 
-  await db.batch([
+  const results = await db.batch([
     db
       .prepare(
         `UPDATE documents
@@ -37,10 +48,17 @@ export async function projectCollaborationContent(
              content_html = ?,
              content_text = ?,
              version = version + 1,
+             content_revision = content_revision + 1,
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ? AND deleted_at IS NULL`,
+         WHERE id = ? AND deleted_at IS NULL AND content_revision = ?`,
       )
-      .bind(projection.contentJson, projection.contentHtml, projection.contentText, target.id),
+      .bind(
+        projection.contentJson,
+        projection.contentHtml,
+        projection.contentText,
+        target.id,
+        expectedContentRevision,
+      ),
     db
       .prepare(
         `INSERT INTO document_collaboration_projections (
@@ -48,16 +66,33 @@ export async function projectCollaborationContent(
          )
          SELECT id, ?, version, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          FROM documents
-         WHERE id = ? AND deleted_at IS NULL
+         WHERE id = ? AND deleted_at IS NULL AND content_revision = ?
          ON CONFLICT(document_id) DO UPDATE SET
            content_hash = excluded.content_hash,
            projected_version = excluded.projected_version,
            projected_at = excluded.projected_at`,
       )
-      .bind(projection.contentHash, target.id),
+      .bind(projection.contentHash, target.id, expectedContentRevision + 1),
   ]);
+
+  if ((results[0]?.meta.changes ?? 0) === 0) {
+    const latest = await db
+      .prepare(
+        `SELECT content_revision
+         FROM documents
+         WHERE id = ? AND deleted_at IS NULL`,
+      )
+      .bind(target.id)
+      .first<{ content_revision: number }>();
+    return latest
+      ? { kind: 'conflict', contentRevision: latest.content_revision }
+      : { kind: 'missing' };
+  }
 
   const current = await getVersionSource(db, target.owner_id, publicId);
   if (current) await captureVersionIfDue(db, current);
-  return 'updated';
+  return {
+    kind: 'updated',
+    contentRevision: current?.content_revision ?? expectedContentRevision + 1,
+  };
 }

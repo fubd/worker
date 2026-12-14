@@ -26,6 +26,7 @@ interface CollaborationConnectionState {
 interface SnapshotMeta {
   generation: string;
   chunks: number;
+  contentRevision?: number;
 }
 
 interface ProjectionOutbox {
@@ -33,11 +34,29 @@ interface ProjectionOutbox {
   nextAttemptAt: number;
 }
 
+interface DocumentContentRow {
+  content_json: string;
+  content_revision: number;
+}
+
+function parseDocumentContent(value: string): Record<string, unknown> | null {
+  try {
+    const content = JSON.parse(value) as unknown;
+    return content && typeof content === 'object' && !Array.isArray(content)
+      ? (content as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 每篇文档对应一个 Yjs Durable Object。
  * Yjs 快照保存在 DO 中，并异步、幂等地投影到 D1 供搜索、摘要和版本历史使用。
  */
 export class CollaborationRoom extends YServer {
+  private contentRevision: number | null = null;
+
   static options = {
     hibernate: true,
   };
@@ -181,43 +200,42 @@ export class CollaborationRoom extends YServer {
   async onLoad(): Promise<void> {
     const documentId = this.name;
     if (!isPublicId(documentId)) return;
+    const row = await this.loadDocumentRow(documentId);
+    if (!row) return;
+
     const snapshot = await this.loadSnapshot();
-    if (snapshot) {
-      Y.applyUpdate(this.document, snapshot);
+    if (
+      snapshot &&
+      (snapshot.meta?.contentRevision === undefined ||
+        snapshot.meta.contentRevision === row.content_revision)
+    ) {
+      Y.applyUpdate(this.document, snapshot.update);
+      this.contentRevision = snapshot.meta?.contentRevision ?? row.content_revision;
+      if (snapshot.meta && snapshot.meta.contentRevision === undefined) {
+        await this.ctx.storage.put(SNAPSHOT_META_KEY, {
+          ...snapshot.meta,
+          contentRevision: row.content_revision,
+        } satisfies SnapshotMeta);
+      }
       return;
     }
 
-    const row = await this.env.DB.prepare(
-      `SELECT content_json
-       FROM documents
-       WHERE public_id = ? AND deleted_at IS NULL`,
-    )
-      .bind(documentId)
-      .first<{ content_json: string }>();
-    if (!row) return;
-
-    try {
-      const content = JSON.parse(row.content_json) as unknown;
-      if (!content || typeof content !== 'object' || Array.isArray(content)) return;
-      Y.applyUpdate(
-        this.document,
-        collaborationSeedFromContent(content as Record<string, unknown>),
-      );
-    } catch (error) {
-      console.error(`[collaboration] failed to seed room ${this.name}:`, error);
-      this.ctx.waitUntil(
-        recordCollaborationEvent(this.env.DB, {
-          documentId,
-          type: 'seed_failed',
-          details: { error: error instanceof Error ? error.name : 'unknown' },
-        }),
-      );
+    if (snapshot) {
+      // D1 正文修订号已经变化，说明 REST 降级保存或版本恢复发生了外部写入。
+      // 删除旧快照与投影队列，以 D1 为准重新建立房间，避免旧 Yjs 状态反向覆盖。
+      await this.clearSnapshotAndOutbox();
     }
+    await this.seedFromRow(row);
   }
 
   async onSave(): Promise<void> {
+    if (this.contentRevision === null) {
+      const row = await this.loadDocumentRow(this.name);
+      if (!row) return;
+      this.contentRevision = row.content_revision;
+    }
     const snapshot = Y.encodeStateAsUpdate(this.document);
-    await this.saveSnapshot(snapshot);
+    await this.saveSnapshot(snapshot, this.contentRevision);
     await this.ctx.storage.put(PROJECTION_OUTBOX_KEY, {
       attempts: 0,
       nextAttemptAt: Date.now(),
@@ -235,9 +253,44 @@ export class CollaborationRoom extends YServer {
       return;
     }
 
+    if (this.contentRevision === null) {
+      const row = await this.loadDocumentRow(documentId);
+      if (!row) {
+        await this.clearSnapshotAndOutbox();
+        return;
+      }
+      this.contentRevision = row.content_revision;
+    }
+
     try {
       const projection = await projectCollaborationDocument(this.document);
-      await projectCollaborationContent(this.env.DB, documentId, projection);
+      const result = await projectCollaborationContent(
+        this.env.DB,
+        documentId,
+        projection,
+        this.contentRevision,
+      );
+      if (result.kind === 'missing') {
+        await this.clearSnapshotAndOutbox();
+        return;
+      }
+      if (result.kind === 'conflict') {
+        await recordCollaborationEvent(this.env.DB, {
+          documentId,
+          type: 'projection_failed',
+          details: {
+            reason: 'content_revision_conflict',
+            expectedContentRevision: this.contentRevision,
+            actualContentRevision: result.contentRevision,
+          },
+        });
+        await this.resetFromDatabase(documentId);
+        await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
+        return;
+      }
+
+      this.contentRevision = result.contentRevision;
+      await this.updateSnapshotRevision(result.contentRevision);
       await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
       if (pending.attempts > 0) {
         await recordCollaborationEvent(this.env.DB, {
@@ -270,7 +323,58 @@ export class CollaborationRoom extends YServer {
     }
   }
 
-  private async loadSnapshot(): Promise<Uint8Array | null> {
+  private async loadDocumentRow(documentId: string): Promise<DocumentContentRow | null> {
+    if (!isPublicId(documentId)) return null;
+    return this.env.DB.prepare(
+      `SELECT content_json, content_revision
+       FROM documents
+       WHERE public_id = ? AND deleted_at IS NULL`,
+    )
+      .bind(documentId)
+      .first<DocumentContentRow>();
+  }
+
+  private async seedFromRow(row: DocumentContentRow): Promise<void> {
+    const documentId = this.name;
+    if (!isPublicId(documentId)) return;
+    const content = parseDocumentContent(row.content_json);
+    if (!content) return;
+    try {
+      Y.applyUpdate(this.document, collaborationSeedFromContent(content));
+      this.contentRevision = row.content_revision;
+    } catch (error) {
+      console.error(`[collaboration] failed to seed room ${this.name}:`, error);
+      this.ctx.waitUntil(
+        recordCollaborationEvent(this.env.DB, {
+          documentId,
+          type: 'seed_failed',
+          details: { error: error instanceof Error ? error.name : 'unknown' },
+        }),
+      );
+    }
+  }
+
+  private async resetFromDatabase(documentId: string): Promise<void> {
+    const row = await this.loadDocumentRow(documentId);
+    if (!row) {
+      await this.clearSnapshotAndOutbox();
+      return;
+    }
+    const content = parseDocumentContent(row.content_json);
+    if (!content) {
+      await this.clearSnapshotAndOutbox();
+      return;
+    }
+    try {
+      this.unstable_replaceDocument(collaborationSeedFromContent(content), () => 'XmlFragment');
+      this.contentRevision = row.content_revision;
+    } catch (error) {
+      console.error(`[collaboration] failed to replace room ${documentId}:`, error);
+    }
+    await this.clearSnapshotAndOutbox();
+  }
+
+  private async loadSnapshot(): Promise<{ update: Uint8Array; meta: SnapshotMeta | null } | null> {
     const documentId = this.name;
     if (!isPublicId(documentId)) return null;
     const meta = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
@@ -299,14 +403,14 @@ export class CollaborationRoom extends YServer {
         merged.set(new Uint8Array(chunk), offset);
         offset += chunk.byteLength;
       }
-      return merged;
+      return { update: merged, meta };
     }
 
     const legacy = await this.ctx.storage.get<ArrayBuffer>(LEGACY_SNAPSHOT_KEY);
-    return legacy ? new Uint8Array(legacy) : null;
+    return legacy ? { update: new Uint8Array(legacy), meta: null } : null;
   }
 
-  private async saveSnapshot(snapshot: Uint8Array): Promise<void> {
+  private async saveSnapshot(snapshot: Uint8Array, contentRevision: number): Promise<void> {
     const previous = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
     const generation = crypto.randomUUID();
     const chunks: ArrayBuffer[] = [];
@@ -321,6 +425,7 @@ export class CollaborationRoom extends YServer {
     await this.ctx.storage.put(SNAPSHOT_META_KEY, {
       generation,
       chunks: chunks.length,
+      contentRevision,
     } satisfies SnapshotMeta);
 
     const staleKeys: string[] = [LEGACY_SNAPSHOT_KEY];
@@ -329,6 +434,29 @@ export class CollaborationRoom extends YServer {
         ...Array.from(
           { length: previous.chunks },
           (_, index) => `${SNAPSHOT_CHUNK_PREFIX}${previous.generation}:${index}`,
+        ),
+      );
+    }
+    await this.ctx.storage.delete(staleKeys);
+  }
+
+  private async updateSnapshotRevision(contentRevision: number): Promise<void> {
+    const meta = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
+    if (!meta) return;
+    await this.ctx.storage.put(SNAPSHOT_META_KEY, {
+      ...meta,
+      contentRevision,
+    } satisfies SnapshotMeta);
+  }
+
+  private async clearSnapshotAndOutbox(): Promise<void> {
+    const meta = await this.ctx.storage.get<SnapshotMeta>(SNAPSHOT_META_KEY);
+    const staleKeys: string[] = [LEGACY_SNAPSHOT_KEY, SNAPSHOT_META_KEY, PROJECTION_OUTBOX_KEY];
+    if (meta) {
+      staleKeys.push(
+        ...Array.from(
+          { length: meta.chunks },
+          (_, index) => `${SNAPSHOT_CHUNK_PREFIX}${meta.generation}:${index}`,
         ),
       );
     }
