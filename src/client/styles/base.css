@@ -1,0 +1,86 @@
+/*
+ * 基础层：设计变量、全局重置与通用溢出文本样式。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+:root {
+  --swan-bg: #f3f5f7;
+  --swan-canvas: #fcfcfb;
+  --swan-sidebar: #f6f7f7;
+  --swan-panel: #ffffff;
+  --swan-border: #e4e6e8;
+  --swan-border-strong: #d9dcdf;
+  --swan-text: #18202a;
+  --swan-text-soft: #4f5965;
+  --swan-text-muted: #626b74;
+  --swan-list-hover: #eef0f1;
+  --swan-list-action: rgba(24, 32, 42, 0.07);
+  --swan-list-action-hover: rgba(24, 32, 42, 0.12);
+  --swan-brand: #2f6fe8;
+  --swan-brand-deep: #245fce;
+  --swan-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
+  --swan-motion-spring: linear(
+    0,
+    0.012 2%,
+    0.048 4%,
+    0.111 7%,
+    0.204 11%,
+    0.326 16%,
+    0.474 22%,
+    0.635 29%,
+    0.786 37%,
+    0.902 46%,
+    0.974 56%,
+    1.012 66%,
+    1.018 72%,
+    1.012 82%,
+    1.003 92%,
+    1
+  );
+  --swan-motion-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --swan-motion-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--swan-bg);
+  color: var(--swan-text);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.swan-overflow-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-overflow-tooltip .ant-tooltip-inner {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

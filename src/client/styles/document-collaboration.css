@@ -1,0 +1,384 @@
+/*
+ * 文档协作面板：导入区、附件弹窗与评论抽屉。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+/* ---------- 导入区与附件 ---------- */
+
+.swan-import-dropzone {
+  padding: 26px 20px 22px;
+  border: 1px dashed var(--swan-border-strong);
+  border-radius: 12px;
+  background: #fafbfb;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.swan-import-dropzone:hover,
+.swan-import-dropzone:focus-visible,
+.swan-import-dropzone.is-dragging {
+  border-color: var(--swan-brand);
+  background: #f5f8ff;
+  outline: none;
+}
+
+.swan-import-icon {
+  margin: 6px 0 10px;
+  color: var(--swan-brand);
+}
+
+.swan-import-title {
+  margin: 0;
+  color: var(--swan-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.swan-import-help {
+  margin: 6px 0 4px;
+  color: var(--swan-text-muted);
+  font-size: 13px;
+}
+
+.swan-import-error {
+  margin-top: 16px;
+}
+
+.swan-attachment-upload {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 16px;
+  border: 1px dashed var(--swan-border-strong);
+  border-radius: 11px;
+  background: #fafbfb;
+  color: var(--swan-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.swan-attachment-upload:hover,
+.swan-attachment-upload:focus-visible {
+  border-color: var(--swan-brand);
+  background: #f5f8ff;
+  outline: none;
+}
+
+.swan-attachment-upload:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.swan-attachment-upload > span:first-child,
+.swan-attachment-file-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue);
+}
+
+.swan-attachment-upload strong,
+.swan-attachment-copy strong {
+  display: block;
+  overflow: hidden;
+  color: var(--swan-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-attachment-upload small,
+.swan-attachment-copy small {
+  display: block;
+  margin-top: 3px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+}
+
+.swan-attachment-list {
+  min-height: 86px;
+  max-height: min(430px, 48dvh);
+  margin-top: 18px;
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.swan-attachment-empty {
+  display: flex;
+  min-height: 86px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--swan-text-muted);
+  font-size: 13px;
+}
+
+.swan-attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--swan-border);
+}
+
+.swan-attachment-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+/* ---------- 评论抽屉 ---------- */
+
+.swan-comments-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swan-comments-drawer .ant-drawer-content {
+  background: #fbfcfc;
+}
+
+.swan-comments-drawer .ant-drawer-header {
+  border-bottom-color: var(--swan-border);
+}
+
+.swan-comments-drawer .ant-drawer-body {
+  padding: 0;
+}
+
+.swan-comments-shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.swan-comments-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 18px 20px 24px;
+  overscroll-behavior: contain;
+}
+
+.swan-comments-state {
+  display: flex;
+  min-height: 240px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--swan-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.swan-comments-state strong {
+  color: var(--swan-text);
+  font-size: 14px;
+}
+
+.swan-comments-state > span:last-child {
+  max-width: 260px;
+  line-height: 1.65;
+}
+
+.swan-comments-state-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 5px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue);
+}
+
+.swan-comment {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 11px;
+  padding: 14px 10px;
+  border-radius: 11px;
+  transition: background-color 160ms ease;
+}
+
+.swan-comment:hover {
+  background: rgba(239, 242, 244, 0.72);
+}
+
+.swan-comment.is-focused {
+  background: rgba(232, 239, 255, 0.84);
+  box-shadow: inset 0 0 0 1px rgba(79, 127, 232, 0.14);
+}
+
+.swan-comment.is-resolved {
+  opacity: 0.72;
+}
+
+.swan-comment.is-deleted {
+  opacity: 0.58;
+}
+
+.swan-comment-main {
+  min-width: 0;
+}
+
+.swan-comment-head {
+  display: flex;
+  min-height: 26px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.swan-comment-head > div:first-child {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.swan-comment-head strong {
+  color: var(--swan-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.swan-comment-head time {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-comment-status {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #edf8f1;
+  color: var(--swan-icon-success);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.swan-comment-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.swan-comment:hover .swan-comment-actions,
+.swan-comment:focus-within .swan-comment-actions {
+  opacity: 1;
+}
+
+.swan-comment-actions .ant-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.swan-comment-body {
+  margin: 3px 0 0;
+  color: var(--swan-text-soft);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.swan-comment-deleted {
+  margin: 3px 0 0;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.swan-comment-edit {
+  display: grid;
+  margin-top: 5px;
+  gap: 8px;
+}
+
+.swan-comment-edit > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.swan-comment-mention-option {
+  display: flex;
+  min-width: 180px;
+  align-items: center;
+  gap: 8px;
+}
+
+.swan-comment-mention-option > span {
+  display: grid;
+  gap: 1px;
+}
+
+.swan-comment-mention-option strong {
+  color: var(--swan-text);
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.swan-comment-mention-option small {
+  color: var(--swan-text-muted);
+  font-size: 9px;
+}
+
+.swan-comment-composer {
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--swan-border);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 -12px 28px rgba(30, 42, 55, 0.04);
+}
+
+.swan-comment-composer .ant-input {
+  border-radius: 10px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.swan-comment-composer-foot {
+  display: flex;
+  margin-top: 9px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.swan-comment-composer-foot > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-comment-composer-foot .ant-btn {
+  height: 26px;
+  padding-inline: 6px;
+  color: var(--swan-icon-blue-deep);
+  font-size: 11px;
+}

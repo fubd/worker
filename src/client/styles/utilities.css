@@ -1,0 +1,29 @@
+/*
+ * 跨页面工具类：等宽字体与键盘焦点轮廓。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+.swan-mono {
+  font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.swan-sidebar-nav a:focus-visible,
+.swan-sidebar-user:focus-visible,
+.swan-account-back:focus-visible,
+.swan-account-nav a:focus-visible,
+.swan-account-panel-actions a:focus-visible,
+.swan-account-panel-actions button:focus-visible,
+.swan-account-panel-signout:focus-visible,
+.swan-workspace-menu-button:focus-visible,
+.swan-workspace-more:focus-visible,
+.swan-document-favorite-button:focus-visible,
+.swan-document-pin-button:focus-visible,
+.swan-document-present-button:focus-visible,
+.swan-document-share-button:focus-visible,
+.swan-presentation-exit:focus-visible,
+.swan-document-outline button:focus-visible,
+.swan-sidebar-doc:focus-visible {
+  outline: 2px solid rgba(47, 111, 232, 0.4);
+  outline-offset: 2px;
+}

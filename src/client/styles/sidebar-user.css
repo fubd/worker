@@ -1,0 +1,461 @@
+/*
+ * 侧栏用户区：用户入口、底部栏、账号浮层与头像基础样式。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+.swan-sidebar-user {
+  --swan-user-glass-surface:
+    radial-gradient(ellipse at 22% -28%, rgba(255, 255, 255, 0.98) 0 18%, transparent 58%),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.76),
+      rgba(242, 244, 247, 0.64) 56%,
+      rgba(249, 250, 251, 0.74)
+    );
+  --swan-user-glass-shadow:
+    0 1px 1px rgba(24, 32, 42, 0.045), 0 3px 8px rgba(24, 32, 42, 0.045),
+    0 14px 30px rgba(24, 32, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(96, 104, 116, 0.09);
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 9px 9px 9px 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  border-radius: 18px;
+  background: var(--swan-user-glass-surface);
+  color: var(--swan-text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--swan-user-glass-shadow);
+  isolation: isolate;
+  transform: translateY(0);
+  backdrop-filter: blur(24px) saturate(112%);
+  -webkit-backdrop-filter: blur(24px) saturate(112%);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease,
+    gap 260ms var(--swan-motion-spring),
+    padding 260ms var(--swan-motion-spring);
+}
+
+.swan-navigation-rail .swan-sidebar-user {
+  width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  gap: 0;
+  padding: 5px;
+  border-color: transparent;
+  border-radius: 13px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.swan-navigation-rail .swan-sidebar-user::before,
+.swan-navigation-rail .swan-sidebar-user::after {
+  opacity: 0;
+}
+
+.swan-navigation-rail .swan-sidebar-user-avatar.ant-avatar {
+  border-width: 0;
+  box-shadow: none;
+}
+
+.swan-navigation-rail .swan-sidebar-user-copy,
+.swan-navigation-rail .swan-sidebar-user-action {
+  display: none;
+}
+
+.swan-navigation-rail .swan-sidebar-user:hover,
+.swan-navigation-rail .swan-sidebar-user:focus-visible,
+.swan-navigation-rail .swan-sidebar-user.is-open {
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 12px rgba(24, 32, 42, 0.08);
+  transform: none;
+}
+
+.swan-sidebar-user::before,
+.swan-sidebar-user::after {
+  position: absolute;
+  z-index: 0;
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.swan-sidebar-user::before {
+  inset: 1px;
+  background:
+    linear-gradient(
+      112deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.08) 24%,
+      rgba(255, 255, 255, 0.64) 43%,
+      transparent 61%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 42%, rgba(255, 255, 255, 0.08));
+  background-position:
+    0 0,
+    0 0;
+  background-size:
+    180% 100%,
+    100% 100%;
+  opacity: 0.62;
+  transition: background-position 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.swan-sidebar-user::after {
+  inset: 0;
+  padding: 1px;
+  background: conic-gradient(
+    from 215deg at 50% 50%,
+    rgba(255, 255, 255, 0.94),
+    rgba(158, 166, 177, 0.16) 24%,
+    rgba(255, 255, 255, 0.88) 48%,
+    rgba(255, 255, 255, 0.2) 72%,
+    rgba(255, 255, 255, 0.92)
+  );
+  opacity: 0.82;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.swan-sidebar-user > * {
+  position: relative;
+  z-index: 1;
+}
+
+.swan-sidebar-user:hover,
+.swan-sidebar-user.is-open {
+  --swan-user-glass-surface:
+    radial-gradient(ellipse at 22% -28%, rgba(255, 255, 255, 1) 0 20%, transparent 60%),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.9),
+      rgba(247, 248, 250, 0.74) 56%,
+      rgba(252, 252, 253, 0.82)
+    );
+  --swan-user-glass-shadow:
+    0 2px 2px rgba(24, 32, 42, 0.05), 0 5px 12px rgba(24, 32, 42, 0.055),
+    0 18px 38px rgba(24, 32, 42, 0.11), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(96, 104, 116, 0.1);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--swan-user-glass-shadow);
+  transform: translateY(-1px);
+}
+
+.swan-sidebar-user:hover::before,
+.swan-sidebar-user.is-open::before {
+  background-position:
+    100% 0,
+    0 0;
+  opacity: 0.78;
+}
+
+.swan-sidebar-user.is-open {
+  box-shadow:
+    0 2px 2px rgba(24, 32, 42, 0.05),
+    0 5px 12px rgba(24, 32, 42, 0.055),
+    0 18px 38px rgba(24, 32, 42, 0.11),
+    inset 0 1px 0 #fff,
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.swan-sidebar-user:active {
+  transform: translateY(0);
+}
+
+.swan-sidebar-user-avatar.ant-avatar {
+  flex: 0 0 32px;
+  border: 2px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 0 0 1px rgba(96, 104, 116, 0.08),
+    0 6px 16px rgba(24, 32, 42, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  transition:
+    border-width 200ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.swan-sidebar-user-copy {
+  display: flex;
+  min-width: 0;
+  max-width: 200px;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  line-height: 1.15;
+  opacity: 1;
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    max-width 260ms var(--swan-motion-spring),
+    opacity 140ms ease 70ms,
+    transform 260ms var(--swan-motion-spring),
+    visibility 0s linear;
+}
+
+.swan-sidebar-user-copy strong,
+.swan-sidebar-user-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-sidebar-user-copy strong {
+  color: #202a36;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+}
+
+.swan-sidebar-user-copy small {
+  margin-top: 4px;
+  color: #6b7788;
+  font-size: 10.5px;
+}
+
+.swan-sidebar-user-action {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    width 220ms var(--swan-motion-spring),
+    opacity 140ms ease,
+    visibility 0s linear;
+}
+
+.swan-sidebar-user-action:hover,
+.swan-sidebar-user.is-open .swan-sidebar-user-action {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(232, 235, 239, 0.56));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 0 0 1px rgba(96, 104, 116, 0.08),
+    0 2px 6px rgba(24, 32, 42, 0.07);
+}
+
+.swan-sidebar-user-chevron {
+  color: #788597;
+  transition:
+    color 160ms ease,
+    transform 180ms ease;
+}
+
+.swan-sidebar-user:hover .swan-sidebar-user-chevron,
+.swan-sidebar-user.is-open .swan-sidebar-user-chevron {
+  color: #526174;
+}
+
+.swan-sidebar-user.is-open .swan-sidebar-user-chevron {
+  transform: rotate(180deg);
+}
+
+.swan-sidebar-user-avatar-placeholder {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  background: #e1e7ef;
+}
+
+.swan-sidebar-footer {
+  position: relative;
+  flex: none;
+  margin-top: 10px;
+}
+
+.swan-navigation-rail .swan-sidebar-footer {
+  display: grid;
+  width: 100%;
+  place-items: center;
+  margin-top: 8px;
+  padding-inline: 0;
+}
+
+.swan-navigation-rail .swan-sidebar-footer::before {
+  display: none;
+}
+
+.swan-sidebar-footer::before {
+  position: absolute;
+  inset: -14px -8px -8px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(203, 209, 218, 0.18), transparent 70%);
+  content: '';
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.swan-account-popover .ant-popover-inner {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(255, 255, 255, 0.98), transparent 42%),
+    rgba(249, 250, 251, 0.9);
+  box-shadow:
+    0 2px 5px rgba(24, 32, 42, 0.05),
+    0 26px 72px rgba(24, 32, 42, 0.16),
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgba(96, 104, 116, 0.06);
+  backdrop-filter: blur(26px) saturate(115%);
+  -webkit-backdrop-filter: blur(26px) saturate(115%);
+}
+
+.swan-user-avatar-image {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.swan-user-avatar-initial {
+  font: inherit;
+  font-weight: 680;
+  line-height: 1;
+}
+
+.swan-user-avatar-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.swan-user-avatar-image img.is-loaded {
+  opacity: 1;
+}
+
+.swan-account-panel {
+  width: min(310px, calc(100vw - 28px));
+  padding: 12px;
+}
+
+.swan-account-panel-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 6px 12px;
+}
+
+.swan-account-panel-identity > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.swan-account-panel-identity strong,
+.swan-account-panel-identity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-account-panel-identity strong {
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.swan-account-panel-identity small {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-account-panel-actions {
+  display: grid;
+  margin-top: 9px;
+  gap: 2px;
+}
+
+.swan-account-panel-actions a,
+.swan-account-panel-actions button {
+  display: grid;
+  min-height: 40px;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  font-weight: 560;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.swan-account-panel-actions a:hover,
+.swan-account-panel-actions button:hover {
+  background: #f2f5f8;
+  color: var(--swan-text);
+}
+
+.swan-account-panel-actions a.is-selected {
+  background: #f6f8fb;
+  color: var(--swan-text);
+  box-shadow: inset 0 0 0 1px rgba(31, 42, 53, 0.045);
+  font-weight: 640;
+}
+
+.swan-account-panel-actions > a > svg:last-child,
+.swan-account-panel-actions > button > svg:last-child {
+  color: #98a2b1;
+}
+
+.swan-account-panel-session {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(31, 42, 53, 0.07);
+}
+
+.swan-account-panel-signout {
+  display: grid;
+  width: 100%;
+  min-height: 40px;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #b85d64;
+  font-size: 12px;
+  font-weight: 560;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.swan-account-panel-signout:hover {
+  background: #fff1f2;
+  color: #a84f57;
+}

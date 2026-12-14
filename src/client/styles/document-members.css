@@ -1,0 +1,137 @@
+/*
+ * 文档成员弹窗：邀请、搜索、成员列表与角色状态。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+.swan-members-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swan-members-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.swan-members-invite {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(78, 101, 130, 0.1);
+  border-radius: 14px;
+  background: radial-gradient(circle at 90% 0%, rgba(83, 127, 226, 0.08), transparent 34%), #fbfcfd;
+}
+
+.swan-members-invite-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.swan-members-invite-copy strong {
+  color: var(--swan-text);
+  font-size: 13px;
+}
+
+.swan-members-invite-copy span {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-members-invite-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px auto;
+  gap: 8px;
+}
+
+.swan-members-invite-row .ant-input-affix-wrapper,
+.swan-members-invite-row .ant-select-selector,
+.swan-members-invite-row .ant-btn {
+  min-height: 36px;
+}
+
+.swan-members-lookup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 2px;
+}
+
+.swan-members-lookup > span {
+  display: grid;
+  gap: 1px;
+}
+
+.swan-members-lookup strong {
+  color: var(--swan-text);
+  font-size: 12px;
+}
+
+.swan-members-lookup small {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-members-list {
+  display: grid;
+  max-height: min(430px, 48dvh);
+  gap: 2px;
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.swan-members-state {
+  padding: 30px 12px;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.swan-member-row {
+  display: grid;
+  min-height: 56px;
+  grid-template-columns: 34px minmax(0, 1fr) 112px 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 10px;
+}
+
+.swan-member-row:hover {
+  background: #f7f8fa;
+}
+
+.swan-member-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.swan-member-copy strong,
+.swan-member-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-member-copy strong {
+  color: var(--swan-text);
+  font-size: 12px;
+  font-weight: 630;
+}
+
+.swan-member-copy small {
+  color: var(--swan-text-muted);
+  font-size: 10px;
+}
+
+.swan-member-owner {
+  justify-self: end;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+  font-size: 10px;
+  font-weight: 620;
+}

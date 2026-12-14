@@ -34,7 +34,8 @@ src/client/            前端
   auth/AuthProvider.tsx  登录状态
   docs-loader.ts、route-loaders.ts  React Router loader
   api/client.ts          接口调用
-  styles/global.css      工作区样式，类名前缀 swan-
+  styles/               样式入口与按业务域拆分的 CSS，类名前缀 swan-
+    global.css          唯一入口，按级联顺序 import 各域文件
 src/worker/            API
   index.ts               入口与全局中间件
   routes/                auth、documents、folders、attachments、comments、
@@ -123,7 +124,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 所有文档、分组、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键。
 - 前端拿到的 IP 可能来自 Vercel 反代：取访客 IP 用 `src/worker/client-ip.ts`，不要直接读 `cf-connecting-ip`。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
-- 样式写在 `global.css`，用 `swan-` 前缀的类名；先看有没有现成的类和 Ant Design token，再新增。
+- 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `x-real-ip` / `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
 
 ## 架构与 LLM 可维护性

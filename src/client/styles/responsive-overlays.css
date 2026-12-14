@@ -1,0 +1,147 @@
+/*
+ * 弹层响应式与输出：评论抽屉/安全弹窗断点、减弱动效与打印样式。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+@media (max-width: 575px) {
+  .swan-comments-drawer .ant-drawer-content-wrapper {
+    width: 100% !important;
+  }
+
+  .swan-safe-modal {
+    max-width: calc(100vw - 16px);
+  }
+
+  .swan-safe-modal .ant-modal-container,
+  .swan-safe-modal .ant-modal-content {
+    max-height: calc(100dvh - 16px);
+  }
+
+  .swan-comment-actions {
+    opacity: 1;
+  }
+
+  .swan-diagnostics-modal .ant-modal-container,
+  .swan-diagnostics-modal .ant-modal-content {
+    height: calc(100dvh - 16px);
+  }
+
+  .swan-diagnostics {
+    gap: 10px;
+  }
+
+  .swan-diagnostics-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .swan-diagnostics-events-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swan-editor-stage,
+  .swan-sidebar,
+  .swan-sidebar-nav a,
+  .swan-sidebar-doc,
+  .swan-sidebar-user,
+  .swan-sidebar-user::before,
+  .swan-sidebar-user-action,
+  .swan-sidebar-user-chevron,
+  .swan-skeleton-bar,
+  .swan-workspace.is-presenting .swan-editor-stage {
+    animation: none;
+    transition: none;
+  }
+
+  .swan-sidebar-user:hover,
+  .swan-sidebar-user.is-open,
+  .swan-sidebar-user:active {
+    transform: none;
+  }
+
+  .swan-sidebar-user:hover::before,
+  .swan-sidebar-user.is-open::before {
+    background-position:
+      50% 0,
+      0 0;
+  }
+}
+
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto;
+    background: #fff;
+  }
+
+  .swan-workspace {
+    display: block;
+  }
+
+  .swan-sidebar,
+  .swan-workspace-topbar,
+  .swan-workspace-notices,
+  .swan-editor-margin,
+  .swan-editor-kicker,
+  .swan-editor-submeta,
+  .swan-editor-toolbar,
+  .swan-editor-meta {
+    display: none !important;
+  }
+
+  .swan-workspace-main,
+  .swan-editor-canvas {
+    display: block;
+    overflow: visible;
+  }
+
+  .swan-editor-stage {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .swan-editor-page {
+    max-width: none;
+  }
+
+  .swan-doc-title-input.ant-input {
+    margin-top: 0;
+    border: 0;
+    color: #111;
+    font-size: 30pt;
+  }
+
+  .swan-doc-title-display {
+    margin-top: 0;
+    color: #111;
+    font-size: 30pt;
+  }
+
+  .swan-tiptap {
+    min-height: 0;
+    padding-top: 26px;
+  }
+
+  .swan-prosemirror {
+    min-height: 0;
+    color: #111;
+    font-size: 12pt;
+    line-height: 1.8;
+  }
+
+  .swan-prosemirror h1,
+  .swan-prosemirror h2,
+  .swan-prosemirror blockquote,
+  .swan-prosemirror pre {
+    break-inside: avoid;
+  }
+}

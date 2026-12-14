@@ -1,0 +1,412 @@
+/*
+ * 工作区壳层：工作区网格、侧栏容器、导航轨道与搜索入口。
+ * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
+ */
+
+.swan-workspace {
+  display: grid;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  grid-template-columns:
+    68px var(--swan-sidebar-width, 300px)
+    minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--swan-canvas);
+}
+
+.swan-sidebar {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-column: 1 / 3;
+  grid-template-columns: 68px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: #f8f9fa;
+}
+
+.swan-navigation-rail {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 8px 14px;
+  border-right: 1px solid var(--swan-border);
+  background: var(--swan-sidebar);
+}
+
+.swan-documents-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 14px 16px;
+  background: #f8f9fa;
+}
+
+.swan-navigation-rail-spacer {
+  flex: 1;
+}
+
+.swan-sidebar-layout-toggle,
+.swan-sidebar-resizer {
+  display: none;
+}
+
+.swan-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 8px;
+  transition:
+    gap 280ms var(--swan-motion-spring),
+    padding 280ms var(--swan-motion-spring);
+}
+
+.swan-sidebar-brand-mark {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 7px 14px rgba(47, 111, 232, 0.15));
+}
+
+.swan-sidebar-brand-copy {
+  display: flex;
+  min-width: 0;
+  max-width: 220px;
+  flex-direction: column;
+  overflow: hidden;
+  line-height: 1.15;
+  opacity: 1;
+  transform: translateX(0);
+  visibility: visible;
+  white-space: nowrap;
+  transition:
+    max-width 280ms var(--swan-motion-spring),
+    opacity 160ms ease 80ms,
+    transform 280ms var(--swan-motion-spring),
+    visibility 0s linear;
+}
+
+.swan-navigation-rail .swan-sidebar-brand {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+.swan-navigation-rail .swan-sidebar-brand-copy {
+  display: none;
+}
+
+.swan-sidebar-brand-copy strong {
+  font-size: 16px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.swan-sidebar-brand-copy small {
+  margin-top: 4px;
+  color: var(--swan-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.swan-sidebar-search {
+  display: grid;
+  height: 36px;
+  margin-top: 0;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid #dfe2e4;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.58);
+  color: var(--swan-text-muted);
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    width 300ms var(--swan-motion-spring),
+    height 300ms var(--swan-motion-spring),
+    margin 300ms var(--swan-motion-spring),
+    padding 300ms var(--swan-motion-spring);
+}
+
+.swan-documents-panel > .swan-sidebar-search {
+  flex: 0 0 36px;
+}
+
+.swan-documents-panel > .swan-sidebar-search > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swan-sidebar-search > svg {
+  color: var(--swan-icon-blue);
+}
+
+.swan-sidebar-search:focus-within {
+  border-color: rgba(47, 111, 232, 0.55);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(47, 111, 232, 0.1);
+}
+
+.swan-sidebar-search input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--swan-text);
+  font-size: 12px;
+}
+
+.swan-sidebar-search input::placeholder {
+  color: var(--swan-text-muted);
+}
+
+.swan-sidebar-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.swan-sidebar-search kbd {
+  padding: 2px 5px;
+  border: 1px solid #dfe2e4;
+  border-radius: 4px;
+  background: #f8f9f9;
+  color: var(--swan-text-muted);
+  font-family: inherit;
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+.swan-sidebar-search button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--swan-text-muted);
+  cursor: pointer;
+}
+
+.swan-sidebar-search button:hover {
+  background: #e9ebed;
+  color: var(--swan-text);
+}
+
+.swan-sidebar-search-trigger {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-top: 14px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #69737f;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.swan-sidebar-search-trigger:hover,
+.swan-sidebar-search-trigger:focus-visible {
+  background: #fff;
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-sidebar-search-trigger:active {
+  transform: scale(0.96);
+}
+
+.swan-sidebar-search-trigger .ant-badge {
+  line-height: 1;
+}
+
+.swan-sidebar-search-trigger .ant-badge-count {
+  min-width: 15px;
+  height: 15px;
+  padding-inline: 3px;
+  border: 2px solid var(--swan-navigation-bg, #f1f3f4);
+  background: var(--swan-icon-rose);
+  font-size: 8px;
+  line-height: 11px;
+}
+
+.swan-sidebar-nav {
+  display: grid;
+  margin-top: 14px;
+  gap: 3px;
+  transition:
+    width 280ms var(--swan-motion-spring),
+    margin 280ms var(--swan-motion-spring);
+}
+
+.swan-navigation-rail .swan-sidebar-nav {
+  width: 40px;
+  margin: 14px auto 0;
+  gap: 4px;
+}
+
+.swan-navigation-rail .swan-sidebar-nav a {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 11px;
+}
+
+.swan-navigation-rail .swan-sidebar-nav a span {
+  display: none;
+}
+
+.swan-navigation-rail .swan-sidebar-nav a.is-selected {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(20, 28, 45, 0.06),
+    0 4px 12px rgba(20, 28, 45, 0.05);
+}
+
+.swan-sidebar-nav a {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: #59636f;
+  font-size: 13px;
+  font-weight: 550;
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    gap 280ms var(--swan-motion-spring),
+    height 280ms var(--swan-motion-spring),
+    padding 280ms var(--swan-motion-spring);
+}
+
+.swan-sidebar-nav a span {
+  display: block;
+  max-width: 120px;
+  overflow: hidden;
+  opacity: 1;
+  text-overflow: clip;
+  transform: translateX(0);
+  visibility: visible;
+  white-space: nowrap;
+  transition:
+    max-width 260ms var(--swan-motion-spring),
+    opacity 140ms ease 70ms,
+    transform 260ms var(--swan-motion-spring),
+    visibility 0s linear;
+}
+
+.swan-sidebar-nav a:hover {
+  background: var(--swan-list-hover);
+  color: var(--swan-text);
+}
+
+.swan-sidebar-nav a.is-selected {
+  background: #e7eaec;
+  color: #1c2632;
+  font-weight: 650;
+}
+
+.swan-nav-icon {
+  flex: 0 0 auto;
+  transition:
+    color 0.16s ease,
+    fill 0.16s ease;
+}
+
+.swan-nav-icon.is-documents {
+  color: var(--swan-icon-blue);
+}
+
+.swan-nav-icon.is-recent {
+  color: var(--swan-icon-teal);
+}
+
+.swan-nav-icon.is-favorites {
+  color: var(--swan-icon-amber);
+}
+
+.swan-nav-icon.is-shared {
+  color: var(--swan-icon-violet);
+}
+
+.swan-nav-icon.is-trash {
+  color: var(--swan-icon-rose);
+}
+
+.swan-sidebar-nav a.is-selected .swan-nav-icon.is-documents {
+  color: var(--swan-icon-blue-deep);
+}
+
+.swan-sidebar-nav a.is-selected .swan-nav-icon.is-recent {
+  color: var(--swan-icon-teal);
+}
+
+.swan-sidebar-nav a.is-selected .swan-nav-icon.is-favorites {
+  color: var(--swan-icon-amber);
+}
+
+.swan-sidebar-nav a.is-selected .swan-nav-icon.is-shared {
+  color: var(--swan-icon-violet);
+}
+
+.swan-sidebar-nav a.is-selected .swan-nav-icon.is-trash {
+  color: var(--swan-icon-rose);
+}
+
+.swan-folder-row > svg {
+  color: var(--swan-icon-amber);
+}
+
+.swan-sidebar-doc-icon {
+  color: var(--swan-icon-blue);
+  fill: rgba(79, 127, 232, 0.1);
+}
+
+.swan-menu-icon.is-document {
+  color: var(--swan-icon-blue);
+}
+
+.swan-menu-icon.is-child-document {
+  color: var(--swan-icon-violet);
+}
+
+.swan-menu-icon.is-folder {
+  color: var(--swan-icon-amber);
+}
+
+.swan-menu-icon.is-import {
+  color: var(--swan-icon-teal);
+}
+
+.swan-sidebar-doc.is-selected .swan-sidebar-doc-icon {
+  color: var(--swan-icon-blue-deep);
+  fill: rgba(60, 111, 209, 0.13);
+}
