@@ -520,7 +520,6 @@
 
 @media (max-width: 575px) {
   .swan-workspace-actions .swan-document-comments-button,
-  .swan-workspace-actions .swan-document-members-button,
   .swan-workspace-actions .swan-document-share-button,
   .swan-workspace-actions .swan-document-present-button {
     display: none;

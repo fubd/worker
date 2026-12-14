@@ -44,7 +44,6 @@ import type {
   FolderMoveInput,
   FolderRenameInput,
   FolderSummary,
-  HealthResponse,
   IdMutationResponse,
   NotificationListResponse,
   NotificationMarkAllReadResponse,
@@ -216,8 +215,6 @@ function folderPath(id: PublicId, suffix = ''): string {
 }
 
 export const api = {
-  health: () => requestJson<HealthResponse>('/health'),
-
   getSession: () => {
     const path = apiPath('/auth/me');
     const bootstrap = takePageBootstrap('session', path);
@@ -316,12 +313,6 @@ export const api = {
   getCollaborationDiagnostics: (id: PublicId) =>
     requestJson<CollaborationDiagnostics>(documentPath(id, '/collaboration-diagnostics'), {
       cache: 'no-store',
-    }),
-
-  listDocumentChildren: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
-    requestJson<DocumentChildrenResponse>(documentPath(id, '/children'), {
-      cache: 'no-store',
-      signal: options.signal,
     }),
 
   listDocumentTree: (id: PublicId, options: { signal?: AbortSignal } = {}) =>

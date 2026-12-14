@@ -2,7 +2,7 @@
  * 工作区的展示模型和权限规则。这里不是通用工具集合；
  * 只有被多个工作区模块共用的规则才放在这里。
  */
-import type { PublicId } from '@/shared/ids';
+import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentRole } from '@/shared/types';
 import { formatDate, formatElapsedTime } from './format';
 
@@ -10,6 +10,11 @@ export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'confl
 export type DocumentMode = 'read' | 'edit';
 export type DocumentView = 'documents' | 'recent' | 'favorites' | 'shared' | 'trash';
 export type FolderScope = 'all' | 'unfiled' | PublicId;
+
+export function parseFolderScope(value: string | null): FolderScope {
+  if (value === 'unfiled') return 'unfiled';
+  return isPublicId(value) ? value : 'all';
+}
 
 export function parseDocumentView(value: string | null): DocumentView {
   if (value === 'trash') return 'trash';

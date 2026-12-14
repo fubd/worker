@@ -3,8 +3,8 @@ import { useLoaderData, useNavigate, useParams, useSearchParams } from 'react-ro
 
 import { useAuth } from '../auth/AuthProvider';
 import type { DocsRouteData } from '../docs-loader';
-import { parseDocumentView, type DocumentView } from '../workspace-utils';
-import { parseFolderScope, parsePublicId } from './document-utils';
+import { parseDocumentView, parseFolderScope, type DocumentView } from '../workspace-utils';
+import { parsePublicId } from './document-utils';
 import { useWorkspaceLoaderEffects } from './route-data-effects';
 import { useWorkspaceDocumentEffects } from './route-document-effects';
 import { useWorkspaceStore, workspaceRuntime } from './store';

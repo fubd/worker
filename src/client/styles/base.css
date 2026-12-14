@@ -37,7 +37,6 @@
     1.003 92%,
     1
   );
-  --swan-motion-out: cubic-bezier(0.22, 1, 0.36, 1);
   --swan-motion-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
 

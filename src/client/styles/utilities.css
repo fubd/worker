@@ -1,12 +1,7 @@
 /*
- * 跨页面工具类：等宽字体与键盘焦点轮廓。
+ * 跨页面工具类：键盘焦点轮廓。
  * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
  */
-
-.swan-mono {
-  font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12.5px;
-}
 
 .swan-sidebar-nav a:focus-visible,
 .swan-sidebar-user:focus-visible,

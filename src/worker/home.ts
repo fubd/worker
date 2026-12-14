@@ -32,6 +32,7 @@ function responseFor(html: string, member: boolean): Response {
 }
 
 export async function resolveHome(c: Context<AppEnv>): Promise<Response> {
+  const fresh = new URL(c.req.url).searchParams.has('fresh');
   const cookies =
     c.req
       .header('cookie')
@@ -39,35 +40,19 @@ export async function resolveHome(c: Context<AppEnv>): Promise<Response> {
       .map((item) => item.trim())
       .filter((item) => item.startsWith(`${SESSION_COOKIE}=`))
       .map((item) => item.slice(item.indexOf('=') + 1)) ?? [];
-  const apiToken = cookies?.at(-1);
-  if (apiToken) {
-    const expected = await hashSessionToken(apiToken);
-    const user = await getUserBySession(c.env.DB, expected).catch((error: unknown) => {
-      console.error('[home] home session lookup failed:', error);
-      return null;
-    });
-    if (!user) {
-      await invalidateCurrentSession(c);
-      return responseFor(
-        new URL(c.req.url).searchParams.has('fresh') ? freshVisitorShell : visitorShell,
-        false,
-      );
-    }
-  }
-  const fresh = new URL(c.req.url).searchParams.has('fresh');
-
-  if (!cookies.length) {
+  const apiToken = cookies.at(-1);
+  if (!apiToken) {
     return responseFor(fresh ? freshVisitorShell : visitorShell, false);
   }
 
   try {
-    const hashes = await Promise.all(cookies.map((token) => hashSessionToken(token)));
-    const users = await Promise.all(hashes.map((hash) => getUserBySession(c.env.DB, hash)));
-    if (!users.some(Boolean)) return responseFor(fresh ? freshVisitorShell : visitorShell, false);
+    const user = await getUserBySession(c.env.DB, await hashSessionToken(apiToken));
+    if (user) return responseFor(fresh ? freshMemberShell : memberShell, true);
   } catch (error) {
     console.error('[home] session lookup failed:', error);
     return responseFor(fresh ? freshVisitorShell : visitorShell, false);
   }
 
-  return responseFor(fresh ? freshMemberShell : memberShell, true);
+  await invalidateCurrentSession(c);
+  return responseFor(fresh ? freshVisitorShell : visitorShell, false);
 }

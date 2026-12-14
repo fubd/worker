@@ -63,15 +63,6 @@ export interface DocumentReorderInput {
   placement: DocumentPlacement;
 }
 
-export type DocumentBatchAction = 'move' | 'favorite' | 'delete' | 'restore';
-
-export interface DocumentBatchInput {
-  ids: PublicId[];
-  action: DocumentBatchAction;
-  folderId?: PublicId | null;
-  favorite?: boolean;
-}
-
 export interface DocumentBatchResponse {
   requestedCount: number;
   updatedCount: number;
@@ -365,13 +356,6 @@ export interface AuthPasswordLoginInput {
 export interface AuthSetPasswordInput {
   currentPassword?: string;
   password: string;
-}
-
-export interface HealthResponse {
-  ok: boolean;
-  runtime: string;
-  environment: string;
-  time: string;
 }
 
 export interface OkResponse {

@@ -86,9 +86,7 @@ async function detectHomeSession(
   if (typeof window === 'undefined') {
     return 'authenticated';
   }
-  if (isServerVerifiedHome()) {
-    return document.querySelector(SERVER_HOME_AUTH_META) ? 'authenticated' : 'unauthenticated';
-  }
+  if (isServerVerifiedHome()) return 'authenticated';
   if (document.querySelector('meta[name="yuyan-home-auth"]')) return 'unauthenticated';
 
   await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));

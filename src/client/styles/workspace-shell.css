@@ -78,46 +78,10 @@
   filter: drop-shadow(0 7px 14px rgba(47, 111, 232, 0.15));
 }
 
-.swan-sidebar-brand-copy {
-  display: flex;
-  min-width: 0;
-  max-width: 220px;
-  flex-direction: column;
-  overflow: hidden;
-  line-height: 1.15;
-  opacity: 1;
-  transform: translateX(0);
-  visibility: visible;
-  white-space: nowrap;
-  transition:
-    max-width 280ms var(--swan-motion-spring),
-    opacity 160ms ease 80ms,
-    transform 280ms var(--swan-motion-spring),
-    visibility 0s linear;
-}
-
 .swan-navigation-rail .swan-sidebar-brand {
   justify-content: center;
   gap: 0;
   padding: 0;
-}
-
-.swan-navigation-rail .swan-sidebar-brand-copy {
-  display: none;
-}
-
-.swan-sidebar-brand-copy strong {
-  font-size: 16px;
-  font-weight: 720;
-  letter-spacing: -0.02em;
-}
-
-.swan-sidebar-brand-copy small {
-  margin-top: 4px;
-  color: var(--swan-text-muted);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
 }
 
 .swan-sidebar-search {

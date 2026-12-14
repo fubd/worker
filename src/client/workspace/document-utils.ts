@@ -6,15 +6,9 @@ import type { Editor } from '@tiptap/react';
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
 import { downloadBlob } from '../download';
-import type { FolderScope } from '../workspace-utils';
 
 export function parsePublicId(value: string | null | undefined): PublicId | null {
   return isPublicId(value) ? value : null;
-}
-
-export function parseFolderScope(value: string | null): FolderScope {
-  if (value === 'unfiled') return 'unfiled';
-  return isPublicId(value) ? value : 'all';
 }
 
 export function toSummary(document: DocumentRecord): DocumentSummary {

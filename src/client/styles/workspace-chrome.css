@@ -269,7 +269,6 @@
 }
 
 .swan-document-comments-button.ant-btn,
-.swan-document-members-button.ant-btn,
 .swan-document-present-button.ant-btn,
 .swan-document-share-button.ant-btn {
   width: 30px;
@@ -280,11 +279,6 @@
 }
 
 .swan-document-comments-button.ant-btn:hover {
-  background: var(--swan-icon-blue-bg);
-  color: var(--swan-icon-blue-deep);
-}
-
-.swan-document-members-button.ant-btn:hover {
   background: var(--swan-icon-blue-bg);
   color: var(--swan-icon-blue-deep);
 }

@@ -2,7 +2,12 @@ import { isPublicId, type PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentRecord, DocumentSummary, FolderSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
 import { errorMessage } from './errors';
-import { parseDocumentView, type DocumentView, type FolderScope } from './workspace-utils';
+import {
+  parseDocumentView,
+  parseFolderScope,
+  type DocumentView,
+  type FolderScope,
+} from './workspace-utils';
 
 const ROUTE_CACHE_TTL_MS = 30_000;
 const ROUTE_CACHE_LIMIT = 12;
@@ -29,11 +34,6 @@ export interface DocsRouteQuery {
   offset?: number;
   searchQuery: string;
   view: DocumentView;
-}
-
-function parseFolderScope(value: string | null): FolderScope {
-  if (value === 'unfiled') return 'unfiled';
-  return isPublicId(value) ? value : 'all';
 }
 
 function parseActiveId(pathname: string, view: DocumentView): PublicId | null {
