@@ -122,7 +122,7 @@ export function createStoreHelpers(
 
   const scheduleSave = () => {
     clearSaveTimer();
-    set({ saveQueued: true });
+    if (!get().saveQueued) set({ saveQueued: true });
     runtime.saveTimer = setTimeout(() => {
       runtime.saveTimer = null;
       void get().saveDocument();

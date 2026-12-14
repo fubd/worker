@@ -121,7 +121,7 @@ async function getFolderSummary(
          f.name,
          (
            SELECT COUNT(id)
-           FROM documents d
+           FROM documents d INDEXED BY idx_documents_owner_folder_active_updated
            WHERE d.owner_id = ? AND d.folder_id = f.id AND d.deleted_at IS NULL
          ) AS document_count
        FROM folders f
@@ -145,7 +145,7 @@ export async function listFolders(db: D1Queryable, ownerId: number) {
          f.name,
          (
            SELECT COUNT(id)
-           FROM documents d
+           FROM documents d INDEXED BY idx_documents_owner_folder_active_updated
            WHERE d.owner_id = ? AND d.folder_id = f.id AND d.deleted_at IS NULL
          ) AS document_count
        FROM folders f

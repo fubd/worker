@@ -282,38 +282,35 @@ export async function listDescendantDocuments(
   ownerId: number,
   rootId: PublicId,
 ): Promise<{ items: DocumentSummary[] } | null> {
-  const root = await db
-    .prepare(
-      `SELECT id FROM documents
-       WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL`,
-    )
-    .bind(ownerId, rootId)
-    .first<{ id: number }>();
-  if (!root) return null;
-
   const result = await db
     .prepare(
-      `WITH RECURSIVE document_tree(id) AS (
-         SELECT id FROM documents
-         WHERE owner_id = ? AND parent_document_id = ? AND deleted_at IS NULL
+      `WITH RECURSIVE document_tree(id, depth) AS (
+         SELECT id, 0 FROM documents
+         WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
          UNION ALL
-         SELECT child.id
-         FROM documents child
-         JOIN document_tree parent ON child.parent_document_id = parent.id
+         SELECT child.id, parent.depth + 1
+         FROM document_tree parent
+         CROSS JOIN documents child INDEXED BY idx_documents_owner_parent_document_updated
+           ON child.parent_document_id = parent.id
          WHERE child.owner_id = ? AND child.deleted_at IS NULL
        )
-       SELECT ${LIST_COLUMNS}
-       FROM documents d
+       SELECT ${LIST_COLUMNS}, document_tree.depth AS tree_depth
+       FROM document_tree
+       CROSS JOIN documents d ON d.id = document_tree.id
        ${DOCUMENT_JOINS}
        WHERE d.owner_id = ? AND d.deleted_at IS NULL
-         AND d.id IN (SELECT id FROM document_tree)
        ORDER BY d.is_pinned DESC,
                 d.is_favorite DESC,
                 d.sort_order ASC,
                 d.updated_at DESC,
                 d.id DESC`,
     )
-    .bind(ownerId, root.id, ownerId, ownerId)
-    .all<DocumentRow>();
-  return { items: (result.results ?? []).map(toSummary) };
+    .bind(ownerId, rootId, ownerId, ownerId)
+    .all<DocumentRow & { tree_depth: number }>();
+
+  const rows = result.results ?? [];
+  if (rows.length === 0) return null;
+  return {
+    items: rows.filter((row) => row.tree_depth > 0).map(toSummary),
+  };
 }

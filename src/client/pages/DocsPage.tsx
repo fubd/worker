@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
 import { Navigate, useOutletContext } from 'react-router';
+import { useShallow } from 'zustand/react/shallow';
 
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 import { useWorkspaceStore } from '../workspace/store';
+import type { WorkspaceState } from '../workspace/store/types';
 import { useDocumentActions } from '../workspace/useDocumentActions';
 import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
 import { DocsHydrateFallback } from './docs/DocsHydrateFallback';
@@ -17,6 +19,22 @@ export { loader, shouldRevalidate } from './docs/docs-route';
 export { DocsHydrateFallback as HydrateFallback } from './docs/DocsHydrateFallback';
 
 const isStaticRender = typeof window === 'undefined';
+
+// 这些字段只供保存逻辑或独立订阅者使用。固定其快照，避免每次输入时触发整个工作区重渲染。
+function selectDocsPageWorkspace(state: WorkspaceState): WorkspaceState {
+  return {
+    ...state,
+    revision: 0,
+    savedRevision: 0,
+    saveQueued: false,
+    listRevision: 0,
+    requestId: 0,
+    selectingDocument: false,
+    loadingDocumentId: null,
+    collaborationStatus: null,
+    collaborationStatusDocumentId: null,
+  };
+}
 
 export default function DocsPage() {
   return (
@@ -30,7 +48,7 @@ function DocsPageContent() {
   const { view, folderScope, searchQuery, authUnavailable, routeUser } = useWorkspaceRoute();
   const { user: authUser, signOut } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
-  const workspace = useWorkspaceStore();
+  const workspace = useWorkspaceStore(useShallow(selectDocsPageWorkspace));
   const [collaborationDiagnosticsOpen, setCollaborationDiagnosticsOpen] = useState(false);
   const {
     changeSidebarWidth,
