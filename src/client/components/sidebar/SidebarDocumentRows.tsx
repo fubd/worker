@@ -11,25 +11,11 @@ import {
   type DocumentView,
   type SaveState,
 } from '../../workspace-utils';
+import { isDocumentInSubtree } from '../../workspace/document-utils';
 import { OverflowText } from '../OverflowText';
 import type { DocumentDropPlacement, SidebarDragPayload } from '../../sidebar-drag';
 
 const DOCUMENT_PREFETCH_INTENT_MS = 120;
-
-function isDocumentDescendant(
-  candidateId: PublicId,
-  ancestorId: PublicId,
-  documents: DocumentSummary[],
-): boolean {
-  let current = documents.find((document) => document.id === candidateId);
-  const visited = new Set<PublicId>();
-  while (current?.parentId && !visited.has(current.id)) {
-    visited.add(current.id);
-    if (current.parentId === ancestorId) return true;
-    current = documents.find((document) => document.id === current?.parentId);
-  }
-  return false;
-}
 
 export interface SidebarRowContext {
   view: DocumentView;
@@ -132,8 +118,7 @@ function SidebarDocumentRow({
     allowDocumentReorder &&
     Boolean(dragSource) &&
     dragSource?.id !== document.id &&
-    dragSource?.folderId === document.folderId &&
-    dragSource?.parentId === document.parentId &&
+    !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id) &&
     dragSource?.pinned === document.pinned &&
     dragSource?.favorite === document.favorite;
   const canNest =
@@ -141,7 +126,7 @@ function SidebarDocumentRow({
     !shared &&
     Boolean(dragSource) &&
     dragSource?.id !== document.id &&
-    !isDocumentDescendant(document.id, dragSource?.id ?? document.id, allChildDocuments);
+    !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id);
   const canDropOnDocument = canReorder || canNest;
   const dropPlacement =
     documentDropTarget?.documentId === document.id ? documentDropTarget.placement : null;
@@ -186,7 +171,7 @@ function SidebarDocumentRow({
 
   const placementAt = (event: ReactDragEvent<HTMLElement>): DocumentDropPlacement | null => {
     if (!canDropOnDocument) return null;
-    if (!canReorder) return 'inside';
+    if (!canReorder) return canNest ? 'inside' : null;
     const bounds = event.currentTarget.getBoundingClientRect();
     const ratio = (event.clientY - bounds.top) / bounds.height;
     if (ratio < 0.3) return 'before';

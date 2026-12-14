@@ -528,7 +528,7 @@ export const api = {
     ),
 
   reorderDocument: (id: PublicId, targetId: PublicId, placement: DocumentPlacement) =>
-    unwrap<{ ok: true }>(
+    unwrap<DocumentRecord>(
       rpc.api.documents[':id'].order.$patch({
         param: { id },
         json: { targetId, placement },

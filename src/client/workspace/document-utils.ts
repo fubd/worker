@@ -50,6 +50,23 @@ export function documentWebUrl(id: PublicId): string {
   return new URL(`/docs/${id}`, window.location.origin).toString();
 }
 
+export function isDocumentInSubtree(
+  documents: DocumentSummary[],
+  rootId: PublicId,
+  candidateId: PublicId,
+): boolean {
+  const byId = new Map(documents.map((document) => [document.id, document]));
+  const visited = new Set<PublicId>();
+  let current = byId.get(candidateId);
+
+  while (current?.parentId && !visited.has(current.id)) {
+    visited.add(current.id);
+    if (current.parentId === rootId) return true;
+    current = byId.get(current.parentId);
+  }
+  return false;
+}
+
 export function displayTitle(editorTitle: string, fallback: string): string {
   return editorTitle.trim() || fallback;
 }

@@ -108,15 +108,18 @@ export const updateRoutes = new Hono<AppEnv>()
     const parsed = reorderDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
 
-    const reordered = await wrapTime(
+    const result = await wrapTime(
       c,
       'db',
       reorderDocument(c.get('db'), access.ownerId, id, parsed.data.targetId, parsed.data.placement),
     );
-    if (!reordered) {
-      return c.json({ error: '只能在同一位置范围内调整文档顺序' }, 409);
+    if (!result) {
+      return c.json({ error: '文档不存在，或不能移动到自身或子文档中' }, 409);
     }
-    return c.json({ ok: true });
+    if (result.locationChanged) {
+      c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
+    }
+    return c.json(result.document);
   })
   .patch('/:id/favorite', async (c) => {
     const id = parsePublicId(c.req.param('id'));

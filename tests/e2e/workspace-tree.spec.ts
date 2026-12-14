@@ -312,6 +312,11 @@ test('nests a document from one folder under a document in another folder', asyn
   });
   expect(sourceResponse.status()).toBe(201);
   const source = (await sourceResponse.json()) as { id: string; title: string };
+  const sourceChildResponse = await page.context().request.post('/api/documents', {
+    data: { title: '跨分组源子文档', folderId: sourceFolder.id, parentId: source.id },
+  });
+  expect(sourceChildResponse.status()).toBe(201);
+  const sourceChild = (await sourceChildResponse.json()) as { id: string; title: string };
   const targetResponse = await page.context().request.post('/api/documents', {
     data: { title: '跨分组父文档', folderId: targetFolder.id },
   });
@@ -360,9 +365,132 @@ test('nests a document from one folder under a document in another folder', asyn
     folderId: targetFolder.id,
     parentId: target.id,
   });
+  const movedChild = await page.context().request.get(`/api/documents/${sourceChild.id}`);
+  expect(movedChild.status()).toBe(200);
+  expect(await movedChild.json()).toMatchObject({
+    folderId: targetFolder.id,
+    parentId: source.id,
+  });
 
   await expect(targetRow).toHaveClass(/is-expanded/);
   await expect(targetRow.locator('.swan-document-children').getByText(source.title)).toBeVisible();
+});
+
+test('inserts a document before a target in another folder with one atomic drop', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const createFolder = async (name: string) => {
+    const response = await page.context().request.post('/api/folders', {
+      data: { name, parentId: null },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; name: string };
+  };
+  const createDocument = async (
+    title: string,
+    folderId: string,
+    parentId: string | null = null,
+  ) => {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId, parentId },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; title: string };
+  };
+
+  const sourceFolder = await createFolder('跨组插入源');
+  const targetFolder = await createFolder('跨组插入目标');
+  const source = await createDocument('跨组待插入文档', sourceFolder.id);
+  const sourceChild = await createDocument('跨组待插入子文档', sourceFolder.id, source.id);
+  const firstTarget = await createDocument('目标顺序 A', targetFolder.id);
+  const secondTarget = await createDocument('目标顺序 B', targetFolder.id);
+
+  await page.goto('/docs');
+  for (const folderName of [sourceFolder.name, targetFolder.name]) {
+    const toggle = page.getByRole('button', {
+      name: new RegExp(`^(展开|收起) 分组 ${folderName}$`),
+    });
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  }
+
+  const rowByTitle = (title: string) =>
+    page.locator('.swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const sourceRow = rowByTitle(source.title);
+  const targetRow = rowByTitle(secondTarget.title);
+  const sourceBox = await sourceRow.locator(':scope > .swan-sidebar-doc').boundingBox();
+  const targetBox = await targetRow.locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  if (!sourceBox || !targetBox) return;
+
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.25, {
+    steps: 12,
+  });
+  await expect(targetRow).toHaveClass(/is-drop-before/);
+
+  const reorderResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${source.id}/order`,
+  );
+  await page.mouse.up();
+  const response = await reorderResponse;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({
+    id: source.id,
+    folderId: targetFolder.id,
+    parentId: null,
+  });
+  const movedChild = await page.context().request.get(`/api/documents/${sourceChild.id}`);
+  expect(movedChild.status()).toBe(200);
+  expect(await movedChild.json()).toMatchObject({
+    folderId: targetFolder.id,
+    parentId: source.id,
+  });
+
+  const persisted = await page
+    .context()
+    .request.get(`/api/documents?folderId=${targetFolder.id}&sort=manual`);
+  expect(persisted.status()).toBe(200);
+  const persistedTitles = (
+    (await persisted.json()) as { items: Array<{ title: string }> }
+  ).items.map((document) => document.title);
+  expect(
+    persistedTitles.filter((title) =>
+      [firstTarget.title, source.title, secondTarget.title].includes(title),
+    ),
+  ).toEqual([firstTarget.title, source.title, secondTarget.title]);
+});
+
+test('rejects placing a parent document beside its descendant', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const parentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '循环父文档', folderId: null },
+  });
+  expect(parentResponse.status()).toBe(201);
+  const parent = (await parentResponse.json()) as { id: string };
+  const childResponse = await page.context().request.post('/api/documents', {
+    data: { title: '循环子文档', folderId: null, parentId: parent.id },
+  });
+  expect(childResponse.status()).toBe(201);
+  const child = (await childResponse.json()) as { id: string };
+
+  const response = await page.context().request.patch(`/api/documents/${parent.id}/order`, {
+    data: { targetId: child.id, placement: 'before' },
+  });
+  expect(response.status()).toBe(409);
 });
 
 test('reorders sibling documents before and after targets and persists the order', async ({
@@ -588,7 +716,7 @@ test('moves second- and third-level documents to the root by drag and drop', asy
   };
 
   await dragToRoot(secondLevel);
-  await dragToRoot(thirdLevel, rowByTitle('三级父文档').locator(':scope > .swan-sidebar-doc'));
+  await dragToRoot(thirdLevel);
 
   for (const document of [secondLevel, thirdLevel]) {
     const response = await page.context().request.get(`/api/documents/${document.id}`);

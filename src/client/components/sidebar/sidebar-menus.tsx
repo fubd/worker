@@ -2,6 +2,7 @@ import type { MenuProps } from 'antd';
 import { Folder, FolderPlus, Pencil, Pin, Plus, Star, Trash2, UsersRound } from 'lucide-react';
 
 import { getFolderPathLabel, isFolderInSubtree } from '../../folder-utils';
+import { isDocumentInSubtree } from '../../workspace/document-utils';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 
 function folderMoveTargets(folders: FolderSummary[], folder: FolderSummary) {
@@ -95,6 +96,11 @@ function documentMoveTargets(
   allChildDocuments: DocumentSummary[],
   document: DocumentSummary,
 ) {
+  const allDocuments = [
+    ...new Map(
+      [...documents, ...allChildDocuments].map((target) => [target.id, target] as const),
+    ).values(),
+  ];
   return [
     ...(document.parentId === null && document.folderId === null
       ? []
@@ -103,11 +109,11 @@ function documentMoveTargets(
       key: `move:folder:${folder.id}`,
       label: getFolderPathLabel(folders, folder.id),
     })),
-    ...documents
-      .filter((target) => target.id !== document.id)
-      .map((target) => ({ key: `move:document:${target.id}`, label: target.title })),
-    ...allChildDocuments
-      .filter((target) => target.id !== document.id)
+    ...allDocuments
+      .filter(
+        (target) =>
+          target.id !== document.id && !isDocumentInSubtree(allDocuments, document.id, target.id),
+      )
       .map((target) => ({ key: `move:document:${target.id}`, label: target.title })),
   ];
 }

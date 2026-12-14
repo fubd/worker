@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import type { PublicId } from '@/shared/ids';
 import type { DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
 import { isFolderInSubtree } from '../folder-utils';
+import { isDocumentInSubtree } from '../workspace/document-utils';
 import {
   beginSidebarDrag,
   readSidebarDrag,
@@ -42,22 +43,8 @@ export function useSidebarDrag({
     documentId: PublicId;
     placement: DocumentDropPlacement;
   } | null>(null);
-  const findDocument = (id: PublicId) =>
-    [...documents, ...Object.values(documentChildren).flat()].find(
-      (document) => document.id === id,
-    );
-  const isDocumentInSubtree = (rootId: PublicId, candidateId: PublicId) => {
-    const pending = [rootId];
-    const visited = new Set<PublicId>();
-    while (pending.length > 0) {
-      const current = pending.pop();
-      if (!current || visited.has(current)) continue;
-      if (current === candidateId) return true;
-      visited.add(current);
-      pending.push(...(documentChildren[current] ?? []).map((document) => document.id));
-    }
-    return false;
-  };
+  const allDocuments = [...documents, ...Object.values(documentChildren).flat()];
+  const findDocument = (id: PublicId) => allDocuments.find((document) => document.id === id);
 
   const beginDrag = (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => {
     flushSync(() => setDraggingItem(payload));
@@ -128,13 +115,14 @@ export function useSidebarDrag({
     const source = findDocument(drag.id);
     if (!source) return;
     if (placement === 'inside') {
-      if (isDocumentInSubtree(source.id, target.id)) return;
+      if (isDocumentInSubtree(allDocuments, source.id, target.id)) {
+        return;
+      }
       onMoveDocumentToParent(source, target.folderId, target.id);
       return;
     }
     if (
-      source.folderId !== target.folderId ||
-      source.parentId !== target.parentId ||
+      isDocumentInSubtree(allDocuments, source.id, target.id) ||
       source.pinned !== target.pinned ||
       source.favorite !== target.favorite
     ) {

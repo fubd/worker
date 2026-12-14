@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import { errorMessage, isUnauthorized } from '../../errors';
 import { getFolderSubtreeIds } from '../../folder-utils';
 import { isFolderInSubtree } from '../../folder-utils';
-import { docsRoute } from '../document-utils';
+import { docsRoute, toSummary } from '../document-utils';
 import type { WorkspaceState } from './types';
 
 export function createFoldersSlice(
@@ -227,13 +227,33 @@ export function createFoldersSlice(
       try {
         const updated = await api.moveDocument(document.id, folderId, parentId);
         updateActiveDocument(updated);
+        const summary = toSummary(updated);
+        set((state) => {
+          const documents = state.documents.filter((item) => item.id !== updated.id);
+          const documentChildren = Object.fromEntries(
+            Object.entries(state.documentChildren).map(([key, items]) => [
+              key,
+              items.filter((item) => item.id !== updated.id),
+            ]),
+          );
+          if (updated.parentId) {
+            documentChildren[updated.parentId] = [
+              ...(documentChildren[updated.parentId] ?? []),
+              summary,
+            ];
+          } else {
+            documents.push(summary);
+          }
+          return {
+            documents,
+            documentChildren,
+            expandedDocumentIds: updated.parentId
+              ? new Set(state.expandedDocumentIds).add(updated.parentId)
+              : state.expandedDocumentIds,
+            listRevision: state.listRevision + 1,
+          };
+        });
         void refreshWorkspace();
-        set((state) => ({
-          expandedDocumentIds: updated.parentId
-            ? new Set(state.expandedDocumentIds).add(updated.parentId)
-            : state.expandedDocumentIds,
-          listRevision: state.listRevision + 1,
-        }));
         if (updated.parentId) void loadDocumentChildren(updated.parentId);
         feedback().message.success(folderId === null ? '文档已移到根目录' : '文档已移动');
       } catch (error) {
@@ -252,28 +272,43 @@ export function createFoldersSlice(
 
       set({ moving: true });
       try {
-        await api.reorderDocument(document.id, target.id, placement);
-        const moveWithin = <T extends { id: string }>(items: T[]) => {
+        const updated = await api.reorderDocument(document.id, target.id, placement);
+        updateActiveDocument(updated);
+        const summary = toSummary(updated);
+        const moveWithin = (items: ReturnType<typeof toSummary>[]) => {
           const sourceIndex = items.findIndex((item) => item.id === document.id);
           const targetIndex = items.findIndex((item) => item.id === target.id);
-          if (sourceIndex < 0 || targetIndex < 0) return items;
-          const next = [...items];
-          const [source] = next.splice(sourceIndex, 1);
+          if (targetIndex < 0) {
+            return sourceIndex < 0 ? items : items.filter((item) => item.id !== document.id);
+          }
+          const next = items.filter((item) => item.id !== document.id);
           const nextTargetIndex = next.findIndex((item) => item.id === target.id);
-          next.splice(nextTargetIndex + (placement === 'after' ? 1 : 0), 0, source);
+          next.splice(nextTargetIndex + (placement === 'after' ? 1 : 0), 0, summary);
           return next;
         };
-        set((state) => ({
-          documents: moveWithin(state.documents),
-          documentChildren: Object.fromEntries(
+        set((state) => {
+          const documentChildren = Object.fromEntries(
             Object.entries(state.documentChildren).map(([parentId, items]) => [
               parentId,
               moveWithin(items),
             ]),
-          ),
-          listRevision: state.listRevision + 1,
-        }));
+          );
+          if (updated.parentId) {
+            documentChildren[updated.parentId] = moveWithin(
+              documentChildren[updated.parentId] ?? [],
+            );
+          }
+          return {
+            documents: moveWithin(state.documents),
+            documentChildren,
+            expandedDocumentIds: updated.parentId
+              ? new Set(state.expandedDocumentIds).add(updated.parentId)
+              : state.expandedDocumentIds,
+            listRevision: state.listRevision + 1,
+          };
+        });
         void refreshWorkspace();
+        if (updated.parentId) void loadDocumentChildren(updated.parentId);
       } catch (error) {
         if (isUnauthorized(error)) {
           runtime.markUnauthenticated();

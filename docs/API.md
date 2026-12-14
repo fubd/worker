@@ -149,7 +149,7 @@
 | `POST`   | `/api/documents/:id/duplicate` | 创建副本                       |
 | `GET`    | `/api/documents/:id/children`  | 读取直属子文档                 |
 | `PATCH`  | `/api/documents/:id/folder`    | 移动文档                       |
-| `PATCH`  | `/api/documents/:id/order`     | 调整同级文档顺序               |
+| `PATCH`  | `/api/documents/:id/order`     | 移动到目标文档前后并保存顺序   |
 | `PATCH`  | `/api/documents/:id/favorite`  | 设置收藏                       |
 | `PATCH`  | `/api/documents/:id/pin`       | 设置置顶                       |
 | `PATCH`  | `/api/documents/:id/share`     | 创建或停止只读分享             |

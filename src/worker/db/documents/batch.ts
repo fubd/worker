@@ -126,21 +126,34 @@ export async function moveDocument(
 
   const moved = await db
     .prepare(
-      `UPDATE documents
+      `WITH RECURSIVE subtree(id) AS (
+         SELECT id FROM documents
+         WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
+         UNION ALL
+         SELECT child.id
+         FROM documents child
+         JOIN subtree ON child.parent_document_id = subtree.id
+         WHERE child.owner_id = ? AND child.deleted_at IS NULL
+       )
+       UPDATE documents
        SET folder_id = (
          SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
        ),
-       parent_document_id = (
-         SELECT id FROM documents
-         WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
-       )
-       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL
+       parent_document_id = CASE
+         WHEN public_id = ? THEN (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
+         )
+         ELSE parent_document_id
+       END
+       WHERE owner_id = ? AND deleted_at IS NULL
+         AND id IN (SELECT id FROM subtree)
        RETURNING public_id`,
     )
-    .bind(ownerId, folderId, ownerId, parentId, id, ownerId)
-    .first<{ public_id: PublicId }>();
+    .bind(ownerId, id, ownerId, ownerId, folderId, id, ownerId, parentId, ownerId)
+    .run();
 
-  return moved ? getDocument(db, ownerId, moved.public_id) : null;
+  return (moved.meta.changes ?? 0) > 0 ? getDocument(db, ownerId, id) : null;
 }
 
 export async function moveDocumentsToFolder(

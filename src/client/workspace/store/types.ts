@@ -163,7 +163,7 @@ export interface WorkspaceState extends WorkspaceData {
   ) => Promise<void>;
   reorderDocument: (
     document: Pick<DocumentSummary, 'id'>,
-    target: Pick<DocumentSummary, 'id'>,
+    target: Pick<DocumentSummary, 'id' | 'folderId' | 'parentId' | 'favorite' | 'pinned'>,
     placement: import('@/shared/types').DocumentPlacement,
   ) => Promise<void>;
   toggleFavorite: (document: Pick<DocumentSummary, 'id' | 'favorite'>) => Promise<void>;
