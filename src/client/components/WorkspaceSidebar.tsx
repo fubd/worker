@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
@@ -12,132 +13,170 @@ import { documentMenuItems, folderMenuItems } from './sidebar/sidebar-menus';
 import { useSidebarFolders } from './sidebar/useSidebarFolders';
 import { WorkspaceSidebarPanel } from './sidebar/WorkspaceSidebarPanel';
 import { WorkspaceSidebarRail } from './sidebar/WorkspaceSidebarRail';
-import { type DocumentView, type FolderScope, type SaveState } from '../workspace-utils';
+import { type DocumentView, type FolderScope } from '../workspace-utils';
+import { useWorkspaceStore } from '../workspace/store';
 
 interface WorkspaceSidebarProps {
-  activeId: PublicId | null;
-  creating: boolean;
-  creatingFolder: boolean;
-  creatingFolderParentId: PublicId | null;
-  deletingDocumentId: PublicId | null;
-  documents: DocumentSummary[];
-  documentChildren: Record<PublicId, DocumentSummary[]>;
-  expandedDocumentIds: ReadonlySet<PublicId>;
-  folderDraft: string;
   folderScope: FolderScope;
-  folderSaving: boolean;
-  folders: FolderSummary[];
-  hasMore: boolean;
   isOpen: boolean;
-  listLoading: boolean;
-  loadingMore: boolean;
-  purgingId: PublicId | null;
-  restoringId: PublicId | null;
-  saveState: SaveState;
   searchValue: string;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
   user: AuthUser;
   view: DocumentView;
-  onCancelFolderCreate: () => void;
-  onCreate: () => void;
-  onCreateFolder: (parentId: PublicId | null) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
-  onDeleteFolder: (folder: FolderSummary) => void;
-  onEditFolder: (folder: FolderSummary) => void;
-  onFolderCreateDocument: (folder: FolderSummary) => void;
-  onFolderDraftChange: (value: string) => void;
-  onShareFolder: (folder: FolderSummary) => void;
-  onImport: () => void;
-  onLoadMore: () => void;
-  onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
-  onMoveDocumentToParent: (
-    document: DocumentSummary,
-    folderId: PublicId | null,
-    parentId: PublicId | null,
-  ) => void;
-  onMoveFolder: (folder: FolderSummary, parentId: PublicId | null) => void;
-  onReorderDocument: (
-    document: DocumentSummary,
-    target: DocumentSummary,
-    placement: DocumentPlacement,
-  ) => void;
-  onNavigate: () => void;
   onPermanentlyDelete: (document: DocumentSummary) => void;
-  onPrefetchDocument: (documentId: PublicId) => void;
-  onCancelDocumentPrefetch: (documentId: PublicId) => void;
-  onRestore: (document: DocumentSummary) => void;
-  onSearchChange: (value: string) => void;
-  onSelect: (id: PublicId) => void;
-  onCreateChildDocument: (parent: DocumentSummary) => void;
   onSignOut: () => void;
   onSidebarWidthChange: (width: number) => void;
   onSidebarWidthCommit: () => void;
-  onSubmitFolderCreate: () => void;
-  onToggleFavorite: (document: DocumentSummary) => void;
-  onToggleDocumentExpanded: (documentId: PublicId) => void;
-  onTogglePinned: (document: DocumentSummary) => void;
   onToggleSidebar: () => void;
 }
 
 export function WorkspaceSidebar({
-  activeId,
-  creating,
-  creatingFolder,
-  creatingFolderParentId,
-  deletingDocumentId,
-  documents,
-  documentChildren,
-  expandedDocumentIds,
-  folderDraft,
   folderScope,
-  folderSaving,
-  folders,
-  hasMore,
   isOpen,
-  listLoading,
-  loadingMore,
-  purgingId,
-  restoringId,
-  saveState,
   searchValue,
   sidebarCollapsed,
   sidebarWidth,
   user,
   view,
-  onCancelFolderCreate,
-  onCreate,
-  onCreateFolder,
   onDeleteDocument,
-  onDeleteFolder,
-  onEditFolder,
-  onFolderCreateDocument,
-  onFolderDraftChange,
-  onShareFolder,
-  onImport,
-  onLoadMore,
-  onMoveDocument,
-  onMoveDocumentToParent,
-  onMoveFolder,
-  onReorderDocument,
-  onNavigate,
   onPermanentlyDelete,
-  onPrefetchDocument,
-  onCancelDocumentPrefetch,
-  onRestore,
-  onSearchChange,
-  onSelect,
-  onCreateChildDocument,
   onSignOut,
   onSidebarWidthChange,
   onSidebarWidthCommit,
-  onSubmitFolderCreate,
-  onToggleFavorite,
-  onToggleDocumentExpanded,
-  onTogglePinned,
   onToggleSidebar,
 }: WorkspaceSidebarProps) {
   'use no memo';
+
+  const {
+    activeId,
+    cancelCreateFolder,
+    cancelDocumentPrefetch,
+    changeSearch,
+    createDocument,
+    createFolder,
+    creating,
+    creatingFolder,
+    creatingFolderParentId,
+    deletingDocumentId,
+    documentChildren,
+    documents,
+    expandedDocumentIds,
+    folderName: folderDraft,
+    folderSaving,
+    folders,
+    listLoading,
+    loadMoreDocuments,
+    loadingMore,
+    moveDocument,
+    moveFolder,
+    nextCursor,
+    openCreateFolder,
+    openEditFolder,
+    patch,
+    prefetchDocument,
+    purgingId,
+    reorderDocument,
+    requestDeleteFolder,
+    restoreDocument,
+    restoringId,
+    saveState,
+    selectDocument,
+    toggleDocumentExpanded,
+    toggleFavorite,
+    togglePinned,
+  } = useWorkspaceStore(
+    useShallow((state) => ({
+      activeId: state.activeId,
+      cancelCreateFolder: state.cancelCreateFolder,
+      cancelDocumentPrefetch: state.cancelDocumentPrefetch,
+      changeSearch: state.changeSearch,
+      createDocument: state.createDocument,
+      createFolder: state.createFolder,
+      creating: state.creating,
+      creatingFolder: state.creatingFolder,
+      creatingFolderParentId: state.creatingFolderParentId,
+      deletingDocumentId: state.deletingDocumentId,
+      documentChildren: state.documentChildren,
+      documents: state.documents,
+      expandedDocumentIds: state.expandedDocumentIds,
+      folderName: state.folderName,
+      folderSaving: state.folderSaving,
+      folders: state.folders,
+      listLoading: state.listLoading,
+      loadMoreDocuments: state.loadMoreDocuments,
+      loadingMore: state.loadingMore,
+      moveDocument: state.moveDocument,
+      moveFolder: state.moveFolder,
+      nextCursor: state.nextCursor,
+      openCreateFolder: state.openCreateFolder,
+      openEditFolder: state.openEditFolder,
+      patch: state.patch,
+      prefetchDocument: state.prefetchDocument,
+      purgingId: state.purgingId,
+      reorderDocument: state.reorderDocument,
+      requestDeleteFolder: state.requestDeleteFolder,
+      restoreDocument: state.restoreDocument,
+      restoringId: state.restoringId,
+      saveState: state.saveState,
+      selectDocument: state.selectDocument,
+      toggleDocumentExpanded: state.toggleDocumentExpanded,
+      toggleFavorite: state.toggleFavorite,
+      togglePinned: state.togglePinned,
+    })),
+  );
+
+  const hasMore = nextCursor !== null;
+  const closeSidebar = () => patch({ sidebarOpen: false });
+  const onCreate = () => {
+    closeSidebar();
+    void createDocument();
+  };
+  const onCreateChildDocument = (parent: DocumentSummary) => {
+    closeSidebar();
+    void createDocument(parent);
+  };
+  const onFolderCreateDocument = (folder: FolderSummary) => {
+    closeSidebar();
+    void createDocument(null, folder.id);
+  };
+  const onImport = () => patch({ sidebarOpen: false, importOpen: true });
+  const onNavigate = closeSidebar;
+  const onSelect = (id: PublicId) => {
+    closeSidebar();
+    void selectDocument(id);
+  };
+  const onShareFolder = (folder: FolderSummary) => patch({ folderMembersOpen: folder });
+  const onFolderDraftChange = (value: string) => patch({ folderName: value });
+  const onCreateFolder = (parentId: PublicId | null) => openCreateFolder(parentId);
+  const onCancelFolderCreate = cancelCreateFolder;
+  const onDeleteFolder = requestDeleteFolder;
+  const onEditFolder = openEditFolder;
+  const onSubmitFolderCreate = () => void createFolder();
+  const onLoadMore = () => void loadMoreDocuments();
+  const onMoveDocument = (document: DocumentSummary, folderId: PublicId | null) =>
+    void moveDocument(document, folderId);
+  const onMoveDocumentToParent = (
+    document: DocumentSummary,
+    folderId: PublicId | null,
+    parentId: PublicId | null,
+  ) => void moveDocument(document, folderId, parentId);
+  const onMoveFolder = (folder: FolderSummary, parentId: PublicId | null) =>
+    void moveFolder(folder, parentId);
+  const onReorderDocument = (
+    document: DocumentSummary,
+    target: DocumentSummary,
+    placement: DocumentPlacement,
+  ) => void reorderDocument(document, target, placement);
+  const onRestore = (document: DocumentSummary) => void restoreDocument(document);
+  const onSearchChange = changeSearch;
+  const onPrefetchDocument = prefetchDocument;
+  const onCancelDocumentPrefetch = cancelDocumentPrefetch;
+  const onToggleFavorite = (document: DocumentSummary) => void toggleFavorite(document);
+  const onToggleDocumentExpanded = (documentId: PublicId) =>
+    void toggleDocumentExpanded(documentId);
+  const onTogglePinned = (document: DocumentSummary) => void togglePinned(document);
 
   const hasSearch = searchValue.trim().length > 0;
   const [notificationUnread, setNotificationUnread] = useState(0);

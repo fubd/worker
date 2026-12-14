@@ -148,78 +148,18 @@ function DocsPageContent() {
   return (
     <div className={workspaceClassName} style={workspaceStyle}>
       <WorkspaceSidebar
-        activeId={workspace.activeId}
-        creating={workspace.creating}
-        creatingFolder={workspace.creatingFolder}
-        creatingFolderParentId={workspace.creatingFolderParentId}
-        deletingDocumentId={workspace.deletingDocumentId}
-        documents={workspace.documents}
-        documentChildren={workspace.documentChildren}
-        expandedDocumentIds={workspace.expandedDocumentIds}
-        folderDraft={workspace.folderName}
         folderScope={folderScope}
-        folderSaving={workspace.folderSaving}
-        folders={workspace.folders}
         isOpen={workspace.sidebarOpen}
-        listLoading={workspace.listLoading}
-        loadingMore={workspace.loadingMore}
-        hasMore={workspace.nextCursor !== null}
-        purgingId={workspace.purgingId}
-        restoringId={workspace.restoringId}
-        saveState={workspace.saveState}
         searchValue={workspace.searchDraft}
         sidebarCollapsed={sidebarLayout.collapsed}
         sidebarWidth={sidebarLayout.width}
         user={user}
         view={view}
-        onCancelFolderCreate={workspace.cancelCreateFolder}
-        onCreate={() => {
-          closeSidebar();
-          void workspace.createDocument();
-        }}
-        onCreateChildDocument={(parent) => {
-          closeSidebar();
-          void workspace.createDocument(parent);
-        }}
-        onCreateFolder={workspace.openCreateFolder}
         onDeleteDocument={requestDeleteDocument}
-        onDeleteFolder={workspace.requestDeleteFolder}
-        onEditFolder={workspace.openEditFolder}
-        onFolderCreateDocument={(folder) => {
-          closeSidebar();
-          void workspace.createDocument(null, folder.id);
-        }}
-        onFolderDraftChange={(value) => workspace.patch({ folderName: value })}
-        onShareFolder={(folder) => workspace.patch({ folderMembersOpen: folder })}
-        onImport={() => {
-          workspace.patch({ sidebarOpen: false, importOpen: true });
-        }}
-        onLoadMore={() => void workspace.loadMoreDocuments()}
-        onMoveDocument={(document, folderId) => void workspace.moveDocument(document, folderId)}
-        onMoveDocumentToParent={(document, folderId, parentId) =>
-          void workspace.moveDocument(document, folderId, parentId)
-        }
-        onMoveFolder={(folder, parentId) => void workspace.moveFolder(folder, parentId)}
-        onReorderDocument={(document, target, placement) =>
-          void workspace.reorderDocument(document, target, placement)
-        }
-        onNavigate={closeSidebar}
         onPermanentlyDelete={requestPermanentDelete}
-        onPrefetchDocument={workspace.prefetchDocument}
-        onCancelDocumentPrefetch={workspace.cancelDocumentPrefetch}
-        onRestore={(document) => void workspace.restoreDocument(document)}
-        onSearchChange={(value) => workspace.changeSearch(value)}
-        onSelect={(id) => {
-          closeSidebar();
-          void workspace.selectDocument(id);
-        }}
         onSignOut={() => void signOut()}
-        onSubmitFolderCreate={() => void workspace.createFolder()}
         onSidebarWidthChange={changeSidebarWidth}
         onSidebarWidthCommit={commitSidebarWidth}
-        onToggleFavorite={(document) => void workspace.toggleFavorite(document)}
-        onToggleDocumentExpanded={(id) => workspace.toggleDocumentExpanded(id)}
-        onTogglePinned={(document) => void workspace.togglePinned(document)}
         onToggleSidebar={toggleSidebarLayout}
       />
 
