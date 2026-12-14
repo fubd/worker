@@ -1,35 +1,25 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { Editor } from '@tiptap/react';
 
 import type { PublicId } from '../../src/shared/ids';
 import type { DocumentImportInput, DocumentRecord, DocumentSummary } from '../../src/shared/types';
+import { api, ApiError } from '../../src/client/api/client';
 
 const unexpected = async (): Promise<never> => {
   throw new Error('unexpected api call');
 };
 
 const apiState = {
-  getDocument: mock(unexpected),
-  updateDocument: mock(unexpected),
-  createDocument: mock(unexpected),
-  importDocument: mock(unexpected),
-  duplicateDocument: mock(unexpected),
+  getDocument: spyOn(api, 'getDocument').mockImplementation(unexpected),
+  updateDocument: spyOn(api, 'updateDocument').mockImplementation(unexpected),
+  createDocument: spyOn(api, 'createDocument').mockImplementation(unexpected),
+  importDocument: spyOn(api, 'importDocument').mockImplementation(unexpected),
+  duplicateDocument: spyOn(api, 'duplicateDocument').mockImplementation(unexpected),
 };
 
-class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
-
-mock.module('../../src/client/api/client', () => ({ api: apiState, ApiError }));
-
-const apiModule = await import('../../src/client/api/client');
 const { createWorkspace } = await import('../../src/client/workspace/store');
 const { initialData } = await import('../../src/client/workspace/store/context');
-const StoreApiError = apiModule.ApiError;
+const StoreApiError = ApiError;
 
 type Workspace = ReturnType<typeof createWorkspace>;
 type Feedback = NonNullable<Workspace['runtime']['feedback']>;
@@ -121,6 +111,10 @@ function openDocument(workspace: Workspace, document: DocumentRecord, editorText
 beforeEach(() => {
   for (const fn of Object.values(apiState)) fn.mockReset();
   for (const fn of Object.values(apiState)) fn.mockImplementation(unexpected);
+});
+
+afterAll(() => {
+  for (const fn of Object.values(apiState)) fn.mockRestore();
 });
 
 describe('初始化', () => {
