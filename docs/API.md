@@ -32,9 +32,7 @@
 ### 分页约定
 
 - 文档列表和回收站使用稳定游标：请求传 `cursor`，响应返回 `nextCursor`。
-- 评论列表使用数值 `offset`，响应返回 `nextOffset`。
-- 共享给我、共享分组和通知列表当前把数值偏移量放在 `cursor` 参数中，响应字段仍名为
-  `nextCursor`。
+- 评论、共享给我和通知列表使用数值分页：请求传 `offset`，响应返回 `nextOffset`。
 
 游标或偏移量只能用于同一查询条件；切换分组、搜索词、排序或筛选后应重新加载。
 
@@ -160,8 +158,8 @@
 
 `GET /api/documents/trash` 使用相同的稳定游标分页结构。回收站文档仍占用账号文档配额。
 
-`GET /api/documents/shared-with-me` 支持 `q`、`limit`（默认 30，最大 100）和数值偏移量
-`cursor`，返回 `{ items, nextCursor }`，其中 `nextCursor` 是下一页数值偏移量的字符串形式。
+`GET /api/documents/shared-with-me` 支持 `q`、`limit`（默认 30，最大 100）和 `offset`，
+返回 `{ items, nextOffset }`。
 
 ## 文档 CRUD 与整理
 
@@ -359,8 +357,8 @@
 | `POST`  | `/api/notifications/read-all`     | 全部标记为已读     |
 | `PATCH` | `/api/notifications/:id/read`     | 标记单条通知为已读 |
 
-通知列表支持 `limit`（默认 20，最大 100）、数值偏移量 `cursor`、`unread=1` 和
-`type=all|membership|comments|mentions`，响应返回 `items`、`nextCursor` 和 `unreadCount`。
+通知列表支持 `limit`（默认 20，最大 100）、`offset`、`unread=1` 和
+`type=all|membership|comments|mentions`，响应返回 `items`、`nextOffset` 和 `unreadCount`。
 
 通知偏好请求：
 

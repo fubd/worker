@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import type { PublicId } from '@/shared/ids';
 import type { AuthUser } from '@/shared/types';
 import type { CollaborationSession } from './session';
 
@@ -23,7 +24,7 @@ function initialSession(enabled: boolean, currentUser: AuthUser | null): Collabo
 }
 
 export function useCollaboration(
-  documentId: string,
+  documentId: PublicId,
   enabled: boolean,
   currentUser: AuthUser | null,
 ): CollaborationSession {

@@ -99,8 +99,6 @@ app.onError((err, c) => {
 
 app.notFound((c) => c.json({ error: '页面不存在' }, 404));
 
-export type AppType = typeof app;
-
 export default {
   fetch: app.fetch,
   queue,

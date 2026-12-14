@@ -3,8 +3,8 @@ import type {
   AssignableDocumentRole,
   DocumentMember,
   DocumentRole,
-  DocumentSummary,
   PublicUserProfile,
+  SharedDocumentListResponse,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { toIso } from './documents/columns';
@@ -222,7 +222,7 @@ export async function listSharedDocuments(
   db: D1Queryable,
   userId: number,
   options: { limit?: number; offset?: number; query?: string } = {},
-): Promise<{ items: DocumentSummary[]; nextCursor: string | null }> {
+): Promise<SharedDocumentListResponse> {
   const limit = Math.min(Math.max(options.limit ?? 30, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
   const searchClause = buildDocumentSearchClause('d', options.query);
@@ -359,6 +359,6 @@ export async function listSharedDocuments(
         avatarUrl: row.owner_avatar_url,
       },
     })),
-    nextCursor: rows.length > offset + limit ? String(offset + limit) : null,
+    nextOffset: rows.length > offset + limit ? offset + limit : null,
   };
 }

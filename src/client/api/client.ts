@@ -1,6 +1,3 @@
-import { hc } from 'hono/client';
-
-import type { AppType } from '../../worker/index';
 import { apiPath } from '@/shared/api-config';
 import { D1_BOOKMARK_HEADER, newerD1Bookmark } from '@/shared/d1-bookmark';
 import type { PublicId } from '@/shared/ids';
@@ -9,34 +6,57 @@ import type {
   AccountProfileUpdateInput,
   AccountProfileUpdateResponse,
   AccountSummaryResponse,
+  AddMemberInput,
+  AuthPasswordLoginInput,
+  AuthRegisterInput,
   AuthSessionResponse,
+  AuthSetPasswordInput,
   CollaborationDiagnostics,
   CollaborationTicketResponse,
+  DeleteFolderResponse,
+  DeleteMemberResponse,
   DocumentAttachment,
   DocumentAttachmentListResponse,
+  DocumentCheckpointResponse,
   DocumentChildrenResponse,
   DocumentComment,
+  DocumentCommentInput,
   DocumentCommentListResponse,
+  DocumentCreateInput,
   DocumentImportInput,
-  DocumentListSort,
-  DocumentPlacement,
   DocumentListResponse,
+  DocumentListSort,
   DocumentMember,
   DocumentMemberListResponse,
   DocumentMentionCandidateListResponse,
+  DocumentMoveInput,
+  DocumentPlacement,
   DocumentRecord,
+  DocumentReorderInput,
+  DocumentUpdateInput,
   DocumentVersionListResponse,
   DocumentVersionRecord,
+  DocumentVersionRestoreInput,
+  FolderCreateInput,
+  FolderListResponse,
   FolderMember,
   FolderMemberListResponse,
-  FolderListResponse,
+  FolderMoveInput,
+  FolderRenameInput,
   FolderSummary,
+  HealthResponse,
+  IdMutationResponse,
   NotificationListResponse,
+  NotificationMarkAllReadResponse,
   NotificationPreferences,
   NotificationTypeFilter,
   NotificationUnreadCountResponse,
-  SharedFolderListResponse,
+  OkResponse,
+  PermanentDeleteDocumentResponse,
   SharedDocument,
+  SharedDocumentListResponse,
+  SharedFolderListResponse,
+  UpdateMemberRoleInput,
   UserLookupResponse,
   WorkspaceBootstrapResponse,
 } from '@/shared/types';
@@ -55,7 +75,6 @@ export class ApiError extends Error {
   }
 }
 
-const baseUrl = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
 let d1Bookmark = '';
 
 function bookmarkHeaders(): Record<string, string> {
@@ -66,11 +85,6 @@ function rememberBookmark(response: { headers: Pick<Headers, 'get'> }): void {
   d1Bookmark = newerD1Bookmark(d1Bookmark, response.headers.get(D1_BOOKMARK_HEADER));
 }
 
-const rpc = hc<AppType>(baseUrl, {
-  init: { credentials: 'same-origin' },
-  headers: bookmarkHeaders,
-});
-
 interface ApiResponseLike {
   ok: boolean;
   status: number;
@@ -78,8 +92,13 @@ interface ApiResponseLike {
   text(): Promise<string>;
 }
 
-interface ApiFetchInit extends Omit<RequestInit, 'headers'> {
+interface ApiFetchInit extends Omit<RequestInit, 'headers' | 'body'> {
   headers?: Record<string, string>;
+  body?: BodyInit | null;
+}
+
+interface JsonRequestInit extends Omit<ApiFetchInit, 'body'> {
+  json?: unknown;
 }
 
 function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
@@ -95,9 +114,6 @@ function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
   });
 }
 
-const TECHNICAL_ERROR_PATTERN =
-  /(?:Internal Server Error|Not Found|Network Error|WebSocket|Tiptap|HTTP \d|JSON|id 非法|folder 非法|cursor 非法|activeId 非法|请求体必须|必须是布尔值|必须是非空数组)/i;
-
 function fallbackHttpMessage(status: number): string {
   if (status === 401) return '登录已失效，请重新登录';
   if (status === 403) return '没有权限执行此操作';
@@ -110,10 +126,9 @@ function fallbackHttpMessage(status: number): string {
 }
 
 function serverErrorMessage(data: unknown, status: number): string {
+  if (status >= 500) return fallbackHttpMessage(status);
   const message = (data as { error?: unknown } | null)?.error;
-  if (typeof message === 'string' && message.trim() && !TECHNICAL_ERROR_PATTERN.test(message)) {
-    return message;
-  }
+  if (typeof message === 'string' && message.trim()) return message;
   return fallbackHttpMessage(status);
 }
 
@@ -136,7 +151,6 @@ async function unwrap<T>(
     throw new ApiError('网络连接中断，请稍后重试', 0);
   }
 
-  // 服务端异常时可能返回 HTML（例如边缘层直接吐错误页），不能无脑 JSON.parse
   let data: unknown = null;
   if (text) {
     try {
@@ -147,14 +161,29 @@ async function unwrap<T>(
   }
 
   if (!response.ok) {
+    const currentVersion = (data as { currentVersion?: unknown } | null)?.currentVersion;
     throw new ApiError(
       serverErrorMessage(data, response.status),
       response.status,
-      (data as { currentVersion?: unknown } | null)?.currentVersion as number | undefined,
+      typeof currentVersion === 'number' ? currentVersion : undefined,
     );
   }
 
   return data as T;
+}
+
+function requestJson<T>(path: string, init: JsonRequestInit = {}): Promise<T> {
+  const { json, headers, ...requestInit } = init;
+  return unwrap<T>(
+    apiFetch(apiPath(path), {
+      ...requestInit,
+      body: json === undefined ? undefined : JSON.stringify(json),
+      headers: {
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
+    }),
+  );
 }
 
 async function requestMultipart<T>(path: string, body: FormData): Promise<T> {
@@ -166,39 +195,63 @@ async function requestMultipart<T>(path: string, body: FormData): Promise<T> {
   );
 }
 
+type QueryValue = string | number | boolean | null | undefined;
+
+function queryPath(path: string, params: Record<string, QueryValue>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue;
+    query.set(key, String(value));
+  }
+  const search = query.toString();
+  return search ? `${path}?${search}` : path;
+}
+
+function documentPath(id: PublicId, suffix = ''): string {
+  return `/documents/${encodeURIComponent(id)}${suffix}`;
+}
+
+function folderPath(id: PublicId, suffix = ''): string {
+  return `/folders/${encodeURIComponent(id)}${suffix}`;
+}
+
 export const api = {
-  health: () =>
-    unwrap<{ ok: boolean; runtime: string; environment: string; time: string }>(
-      rpc.api.health.$get(),
-    ),
+  health: () => requestJson<HealthResponse>('/health'),
 
-  getSession: () =>
-    unwrap<AuthSessionResponse>(
-      takePageBootstrap('session', apiPath('/auth/me')) ??
-        rpc.api.auth.me.$get({}, { init: { cache: 'no-store' } }),
-    ),
+  getSession: () => {
+    const path = apiPath('/auth/me');
+    const bootstrap = takePageBootstrap('session', path);
+    return bootstrap
+      ? unwrap<AuthSessionResponse>(bootstrap)
+      : requestJson<AuthSessionResponse>('/auth/me', { cache: 'no-store' });
+  },
 
-  register: (input: { username: string; password: string }) =>
-    unwrap<AuthSessionResponse>(rpc.api.auth.register.$post({ json: input } as never)),
+  register: (input: AuthRegisterInput) =>
+    requestJson<AuthSessionResponse>('/auth/register', { method: 'POST', json: input }),
 
-  loginWithPassword: (identifier: string, password: string) =>
-    unwrap<AuthSessionResponse>(
-      rpc.api.auth.password.login.$post({ json: { identifier, password } } as never),
-    ),
+  loginWithPassword: (identifier: string, password: string) => {
+    const input: AuthPasswordLoginInput = { identifier, password };
+    return requestJson<AuthSessionResponse>('/auth/password/login', {
+      method: 'POST',
+      json: input,
+    });
+  },
 
-  setPassword: (input: { currentPassword?: string; password: string }) =>
-    unwrap<AuthSessionResponse>(rpc.api.auth.password.$put({ json: input } as never)),
+  setPassword: (input: AuthSetPasswordInput) =>
+    requestJson<AuthSessionResponse>('/auth/password', { method: 'PUT', json: input }),
 
-  logout: () => unwrap<{ ok: boolean }>(rpc.api.auth.logout.$post()),
+  logout: () => requestJson<OkResponse>('/auth/logout', { method: 'POST' }),
 
-  getAccountSummary: () =>
-    unwrap<AccountSummaryResponse>(
-      takePageBootstrap('account', apiPath('/account')) ??
-        rpc.api.account.$get({}, { init: { cache: 'no-store' } }),
-    ),
+  getAccountSummary: () => {
+    const path = apiPath('/account');
+    const bootstrap = takePageBootstrap('account', path);
+    return bootstrap
+      ? unwrap<AccountSummaryResponse>(bootstrap)
+      : requestJson<AccountSummaryResponse>('/account', { cache: 'no-store' });
+  },
 
   updateAccountProfile: (input: AccountProfileUpdateInput) =>
-    unwrap<AccountProfileUpdateResponse>(rpc.api.account.$patch({ json: input })),
+    requestJson<AccountProfileUpdateResponse>('/account', { method: 'PATCH', json: input }),
 
   uploadAccountAvatar: (variants: readonly { size: number; file: File }[]) => {
     const body = new FormData();
@@ -208,7 +261,8 @@ export const api = {
     return requestMultipart<AccountAvatarUpdateResponse>('/account/avatar', body);
   },
 
-  resetAccountAvatar: () => unwrap<AccountAvatarUpdateResponse>(rpc.api.account.avatar.$delete()),
+  resetAccountAvatar: () =>
+    requestJson<AccountAvatarUpdateResponse>('/account/avatar', { method: 'DELETE' }),
 
   listDocuments: (
     options: {
@@ -220,421 +274,352 @@ export const api = {
       sort?: DocumentListSort;
       cursor?: string;
     } = {},
-  ) => {
-    const query: Record<string, string> = {};
-    if (options.folderId === null) query.folder = 'unfiled';
-    if (options.folderId) query.folder = options.folderId;
-    if (options.query?.trim()) query.q = options.query.trim();
-    if (options.favoriteOnly) query.favorite = '1';
-    if (options.recentOnly) query.recent = '1';
-    if (options.sort === 'edited') query.sort = 'edited';
-    if (options.cursor) query.cursor = options.cursor;
-    return unwrap<DocumentListResponse>(
-      rpc.api.documents.$get({ query, init: { cache: 'no-store', signal: options.signal } }),
-    );
-  },
-
-  listTrashDocuments: (options: { signal?: AbortSignal; cursor?: string } = {}) => {
-    const query: Record<string, string> = {};
-    if (options.cursor) query.cursor = options.cursor;
-    return unwrap<DocumentListResponse>(
-      rpc.api.documents.trash.$get({ query } as never, {
-        init: { cache: 'no-store', signal: options.signal },
+  ) =>
+    requestJson<DocumentListResponse>(
+      queryPath('/documents', {
+        folder: options.folderId === null ? 'unfiled' : options.folderId,
+        q: options.query?.trim(),
+        favorite: options.favoriteOnly ? '1' : undefined,
+        recent: options.recentOnly ? '1' : undefined,
+        sort: options.sort && options.sort !== 'manual' ? options.sort : undefined,
+        cursor: options.cursor,
       }),
-    );
-  },
+      { cache: 'no-store', signal: options.signal },
+    ),
 
-  listSharedDocuments: (
-    options: { signal?: AbortSignal; cursor?: string; query?: string } = {},
-  ) => {
-    const query: Record<string, string> = {};
-    if (options.cursor) query.cursor = options.cursor;
-    if (options.query?.trim()) query.q = options.query.trim();
-    return unwrap<DocumentListResponse>(
-      rpc.api.documents['shared-with-me'].$get({
-        query,
-        init: { cache: 'no-store', signal: options.signal },
-      } as never),
-    );
-  },
+  listTrashDocuments: (options: { signal?: AbortSignal; cursor?: string } = {}) =>
+    requestJson<DocumentListResponse>(queryPath('/documents/trash', { cursor: options.cursor }), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
+
+  listSharedDocuments: (options: { signal?: AbortSignal; offset?: number; query?: string } = {}) =>
+    requestJson<SharedDocumentListResponse>(
+      queryPath('/documents/shared-with-me', {
+        offset: options.offset,
+        q: options.query?.trim(),
+      }),
+      { cache: 'no-store', signal: options.signal },
+    ),
 
   getDocument: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].$get(
-        { param: { id } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentRecord>(documentPath(id), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   getCollaborationTicket: (id: PublicId) =>
-    unwrap<CollaborationTicketResponse>(
-      rpc.api.documents[':id']['collaboration-ticket'].$post({
-        param: { id },
-      }),
-    ),
+    requestJson<CollaborationTicketResponse>(documentPath(id, '/collaboration-ticket'), {
+      method: 'POST',
+    }),
 
   getCollaborationDiagnostics: (id: PublicId) =>
-    unwrap<CollaborationDiagnostics>(
-      rpc.api.documents[':id']['collaboration-diagnostics'].$get(
-        { param: { id } },
-        { init: { cache: 'no-store' } },
-      ),
-    ),
+    requestJson<CollaborationDiagnostics>(documentPath(id, '/collaboration-diagnostics'), {
+      cache: 'no-store',
+    }),
 
   listDocumentChildren: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentChildrenResponse>(
-      rpc.api.documents[':id'].children.$get(
-        { param: { id } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentChildrenResponse>(documentPath(id, '/children'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   listDocumentTree: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentChildrenResponse>(
-      rpc.api.documents[':id'].tree.$get(
-        { param: { id } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentChildrenResponse>(documentPath(id, '/tree'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   createDocument: (
     title = '无标题文档',
     folderId: PublicId | null = null,
     parentId: PublicId | null = null,
-  ) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents.$post({ json: { title, folderId, parentId } } as never),
-    ),
+  ) => {
+    const input: DocumentCreateInput = { title, folderId, parentId };
+    return requestJson<DocumentRecord>('/documents', { method: 'POST', json: input });
+  },
 
   importDocument: (input: DocumentImportInput) =>
-    unwrap<DocumentRecord>(rpc.api.documents.import.$post({ json: input } as never)),
+    requestJson<DocumentRecord>('/documents/import', { method: 'POST', json: input }),
 
   listAttachments: (documentId: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentAttachmentListResponse>(
-      rpc.api.documents[':id'].attachments.$get(
-        { param: { id: documentId } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentAttachmentListResponse>(documentPath(documentId, '/attachments'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   listDocumentComments: (
     documentId: PublicId,
     options: { limit?: number; offset?: number; signal?: AbortSignal } = {},
-  ) => {
-    const query: Record<string, string> = {};
-    if (options.limit) query.limit = String(options.limit);
-    if (options.offset) query.offset = String(options.offset);
-    return unwrap<DocumentCommentListResponse>(
-      rpc.api.documents[':id'].comments.$get({ param: { id: documentId }, query } as never, {
-        init: { cache: 'no-store', signal: options.signal },
+  ) =>
+    requestJson<DocumentCommentListResponse>(
+      queryPath(documentPath(documentId, '/comments'), {
+        limit: options.limit,
+        offset: options.offset,
       }),
-    );
-  },
+      { cache: 'no-store', signal: options.signal },
+    ),
 
   createDocumentComment: (
     documentId: PublicId,
     bodyText: string,
     mentionUsernames: string[] = [],
-  ) =>
-    unwrap<DocumentComment>(
-      rpc.api.documents[':id'].comments.$post({
-        param: { id: documentId },
-        json: { bodyText, mentionUsernames },
-      } as never),
-    ),
+  ) => {
+    const input: DocumentCommentInput = { bodyText, mentionUsernames };
+    return requestJson<DocumentComment>(documentPath(documentId, '/comments'), {
+      method: 'POST',
+      json: input,
+    });
+  },
 
   updateDocumentComment: (
     documentId: PublicId,
     commentId: PublicId,
     bodyText: string,
     mentionUsernames: string[] = [],
-  ) =>
-    unwrap<DocumentComment>(
-      rpc.api.documents[':id'].comments[':commentId'].$patch({
-        param: { id: documentId, commentId },
-        json: { bodyText, mentionUsernames },
-      } as never),
-    ),
+  ) => {
+    const input: DocumentCommentInput = { bodyText, mentionUsernames };
+    return requestJson<DocumentComment>(
+      documentPath(documentId, `/comments/${encodeURIComponent(commentId)}`),
+      { method: 'PATCH', json: input },
+    );
+  },
 
   setDocumentCommentStatus: (
     documentId: PublicId,
     commentId: PublicId,
     status: DocumentComment['status'],
   ) =>
-    unwrap<DocumentComment>(
-      rpc.api.documents[':id'].comments[':commentId'].status.$patch({
-        param: { id: documentId, commentId },
-        json: { status },
-      } as never),
+    requestJson<DocumentComment>(
+      documentPath(documentId, `/comments/${encodeURIComponent(commentId)}/status`),
+      { method: 'PATCH', json: { status } },
     ),
 
   deleteDocumentComment: (documentId: PublicId, commentId: PublicId) =>
-    unwrap<{ ok: boolean; id: PublicId }>(
-      rpc.api.documents[':id'].comments[':commentId'].$delete({
-        param: { id: documentId, commentId },
-      }),
+    requestJson<IdMutationResponse>(
+      documentPath(documentId, `/comments/${encodeURIComponent(commentId)}`),
+      { method: 'DELETE' },
     ),
 
   lookupUser: (username: string) =>
-    unwrap<UserLookupResponse>(
-      rpc.api.users.lookup.$get({ query: { username } }, { init: { cache: 'no-store' } }),
-    ),
+    requestJson<UserLookupResponse>(queryPath('/users/lookup', { username }), {
+      cache: 'no-store',
+    }),
 
   listDocumentMembers: (documentId: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentMemberListResponse>(
-      rpc.api.documents[':id'].members.$get(
-        { param: { id: documentId } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentMemberListResponse>(documentPath(documentId, '/members'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   listDocumentMentionCandidates: (documentId: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentMentionCandidateListResponse>(
-      rpc.api.documents[':id'].mentions.$get(
-        { param: { id: documentId } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentMentionCandidateListResponse>(documentPath(documentId, '/mentions'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
-  addDocumentMember: (
-    documentId: PublicId,
-    input: { username: string; role: 'editor' | 'commenter' | 'viewer' },
-  ) =>
-    unwrap<DocumentMember>(
-      rpc.api.documents[':id'].members.$post({
-        param: { id: documentId },
-        json: input,
-      } as never),
-    ),
+  addDocumentMember: (documentId: PublicId, input: AddMemberInput) =>
+    requestJson<DocumentMember>(documentPath(documentId, '/members'), {
+      method: 'POST',
+      json: input,
+    }),
 
   updateDocumentMemberRole: (
     documentId: PublicId,
     username: string,
-    role: 'editor' | 'commenter' | 'viewer',
-  ) =>
-    unwrap<DocumentMember>(
-      rpc.api.documents[':id'].members[':username'].$patch({
-        param: { id: documentId, username },
-        json: { role },
-      } as never),
-    ),
+    role: AddMemberInput['role'],
+  ) => {
+    const input: UpdateMemberRoleInput = { role };
+    return requestJson<DocumentMember>(
+      documentPath(documentId, `/members/${encodeURIComponent(username)}`),
+      { method: 'PATCH', json: input },
+    );
+  },
 
   removeDocumentMember: (documentId: PublicId, username: string) =>
-    unwrap<{ ok: boolean; username: string }>(
-      rpc.api.documents[':id'].members[':username'].$delete({
-        param: { id: documentId, username },
-      }),
+    requestJson<DeleteMemberResponse>(
+      documentPath(documentId, `/members/${encodeURIComponent(username)}`),
+      { method: 'DELETE' },
     ),
 
   listNotifications: (
     options: {
-      cursor?: string;
+      offset?: number;
       limit?: number;
       unreadOnly?: boolean;
       type?: NotificationTypeFilter;
       signal?: AbortSignal;
     } = {},
-  ) => {
-    const query: Record<string, string> = {};
-    if (options.cursor) query.cursor = options.cursor;
-    if (options.limit) query.limit = String(options.limit);
-    if (options.unreadOnly) query.unread = '1';
-    if (options.type && options.type !== 'all') query.type = options.type;
-    return unwrap<NotificationListResponse>(
-      rpc.api.notifications.$get({
-        query,
-        init: { cache: 'no-store', signal: options.signal },
+  ) =>
+    requestJson<NotificationListResponse>(
+      queryPath('/notifications', {
+        offset: options.offset,
+        limit: options.limit,
+        unread: options.unreadOnly ? '1' : undefined,
+        type: options.type && options.type !== 'all' ? options.type : undefined,
       }),
-    );
-  },
+      { cache: 'no-store', signal: options.signal },
+    ),
 
   getUnreadNotificationCount: (options: { signal?: AbortSignal } = {}) =>
-    unwrap<NotificationUnreadCountResponse>(
-      rpc.api.notifications['unread-count'].$get(
-        {},
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<NotificationUnreadCountResponse>('/notifications/unread-count', {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   getNotificationPreferences: (options: { signal?: AbortSignal } = {}) =>
-    unwrap<NotificationPreferences>(
-      rpc.api.notifications.preferences.$get(
-        {},
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<NotificationPreferences>('/notifications/preferences', {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   updateNotificationPreferences: (preferences: NotificationPreferences) =>
-    unwrap<NotificationPreferences>(
-      rpc.api.notifications.preferences.$patch({ json: preferences }),
-    ),
+    requestJson<NotificationPreferences>('/notifications/preferences', {
+      method: 'PATCH',
+      json: preferences,
+    }),
 
   markNotificationRead: (id: PublicId) =>
-    unwrap<{ ok: boolean; id: PublicId }>(
-      rpc.api.notifications[':id'].read.$patch({ param: { id } }),
-    ),
+    requestJson<IdMutationResponse>(`/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'PATCH',
+    }),
 
   markAllNotificationsRead: () =>
-    unwrap<{ ok: boolean; updatedCount: number }>(rpc.api.notifications['read-all'].$post()),
+    requestJson<NotificationMarkAllReadResponse>('/notifications/read-all', { method: 'POST' }),
 
   uploadAttachment: (documentId: PublicId, file: File) => {
     const body = new FormData();
     body.set('file', file);
-    return requestMultipart<DocumentAttachment>(`/documents/${documentId}/attachments`, body);
+    return requestMultipart<DocumentAttachment>(documentPath(documentId, '/attachments'), body);
   },
 
   deleteAttachment: (documentId: PublicId, attachmentId: PublicId) =>
-    unwrap<{ ok: boolean; id: PublicId }>(
-      rpc.api.documents[':id'].attachments[':attachmentId'].$delete({
-        param: { id: documentId, attachmentId },
-      }),
+    requestJson<IdMutationResponse>(
+      documentPath(documentId, `/attachments/${encodeURIComponent(attachmentId)}`),
+      { method: 'DELETE' },
     ),
 
   duplicateDocument: (id: PublicId) =>
-    unwrap<DocumentRecord>(rpc.api.documents[':id'].duplicate.$post({ param: { id } })),
+    requestJson<DocumentRecord>(documentPath(id, '/duplicate'), { method: 'POST' }),
 
-  updateDocument: (
-    id: PublicId,
-    input: {
-      title?: string;
-      content?: Record<string, unknown>;
-      contentHtml?: string;
-      contentText?: string;
-      version: number;
-      collaboration?: boolean;
-    },
-  ) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].$patch({ param: { id }, json: input } as never),
-    ),
+  updateDocument: (id: PublicId, input: DocumentUpdateInput) =>
+    requestJson<DocumentRecord>(documentPath(id), { method: 'PATCH', json: input }),
 
   deleteDocument: (id: PublicId) =>
-    unwrap<{ ok: boolean; id: PublicId }>(rpc.api.documents[':id'].$delete({ param: { id } })),
+    requestJson<IdMutationResponse>(documentPath(id), { method: 'DELETE' }),
 
   permanentlyDeleteDocument: (id: PublicId) =>
-    unwrap<{ ok: boolean; id: PublicId; deletedAttachmentCount: number }>(
-      rpc.api.documents[':id'].permanent.$delete({ param: { id } }),
-    ),
+    requestJson<PermanentDeleteDocumentResponse>(documentPath(id, '/permanent'), {
+      method: 'DELETE',
+    }),
 
   restoreDocument: (id: PublicId) =>
-    unwrap<DocumentRecord>(rpc.api.documents[':id'].restore.$post({ param: { id } })),
+    requestJson<DocumentRecord>(documentPath(id, '/restore'), { method: 'POST' }),
 
-  moveDocument: (id: PublicId, folderId: PublicId | null, parentId: PublicId | null = null) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].folder.$patch({
-        param: { id },
-        json: { folderId, parentId },
-      } as never),
-    ),
+  moveDocument: (id: PublicId, folderId: PublicId | null, parentId: PublicId | null = null) => {
+    const input: DocumentMoveInput = { folderId, parentId };
+    return requestJson<DocumentRecord>(documentPath(id, '/folder'), {
+      method: 'PATCH',
+      json: input,
+    });
+  },
 
-  reorderDocument: (id: PublicId, targetId: PublicId, placement: DocumentPlacement) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].order.$patch({
-        param: { id },
-        json: { targetId, placement },
-      } as never),
-    ),
+  reorderDocument: (id: PublicId, targetId: PublicId, placement: DocumentPlacement) => {
+    const input: DocumentReorderInput = { targetId, placement };
+    return requestJson<DocumentRecord>(documentPath(id, '/order'), {
+      method: 'PATCH',
+      json: input,
+    });
+  },
 
   setDocumentFavorite: (id: PublicId, favorite: boolean) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].favorite.$patch({ param: { id }, json: { favorite } } as never),
-    ),
+    requestJson<DocumentRecord>(documentPath(id, '/favorite'), {
+      method: 'PATCH',
+      json: { favorite },
+    }),
 
   setDocumentSharing: (id: PublicId, shared: boolean) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].share.$patch({ param: { id }, json: { shared } } as never),
-    ),
+    requestJson<DocumentRecord>(documentPath(id, '/share'), {
+      method: 'PATCH',
+      json: { shared },
+    }),
 
   setDocumentPinned: (id: PublicId, pinned: boolean) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].pin.$patch({ param: { id }, json: { pinned } } as never),
-    ),
+    requestJson<DocumentRecord>(documentPath(id, '/pin'), {
+      method: 'PATCH',
+      json: { pinned },
+    }),
 
-  getSharedDocument: (shareId: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<SharedDocument>(
-      takePageBootstrap('share', apiPath(`/shares/${shareId}`)) ??
-        rpc.api.shares[':shareId'].$get(
-          { param: { shareId } },
-          { init: { cache: 'no-store', signal: options.signal } },
-        ),
-    ),
+  getSharedDocument: (shareId: PublicId, options: { signal?: AbortSignal } = {}) => {
+    const path = apiPath(`/shares/${encodeURIComponent(shareId)}`);
+    const bootstrap = takePageBootstrap('share', path);
+    return bootstrap
+      ? unwrap<SharedDocument>(bootstrap)
+      : requestJson<SharedDocument>(`/shares/${encodeURIComponent(shareId)}`, {
+          cache: 'no-store',
+          signal: options.signal,
+        });
+  },
 
   listDocumentVersions: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<DocumentVersionListResponse>(
-      rpc.api.documents[':id'].versions.$get(
-        { param: { id } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<DocumentVersionListResponse>(documentPath(id, '/versions'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   getDocumentVersion: (id: PublicId, version: number) =>
-    unwrap<DocumentVersionRecord>(
-      rpc.api.documents[':id'].versions[':version'].$get(
-        { param: { id, version: String(version) } },
-        { init: { cache: 'no-store' } },
-      ),
+    requestJson<DocumentVersionRecord>(
+      documentPath(id, `/versions/${encodeURIComponent(String(version))}`),
+      { cache: 'no-store' },
     ),
 
   createDocumentCheckpoint: (id: PublicId) =>
-    unwrap<{ version: number }>(rpc.api.documents[':id'].versions.$post({ param: { id } })),
+    requestJson<DocumentCheckpointResponse>(documentPath(id, '/versions'), { method: 'POST' }),
 
-  restoreDocumentVersion: (id: PublicId, version: number, expectedVersion: number) =>
-    unwrap<DocumentRecord>(
-      rpc.api.documents[':id'].versions[':version'].restore.$post({
-        param: { id, version: String(version) },
-        json: { expectedVersion },
-      } as never),
-    ),
+  restoreDocumentVersion: (id: PublicId, version: number, expectedVersion: number) => {
+    const input: DocumentVersionRestoreInput = { expectedVersion };
+    return requestJson<DocumentRecord>(
+      documentPath(id, `/versions/${encodeURIComponent(String(version))}/restore`),
+      { method: 'POST', json: input },
+    );
+  },
 
   listFolders: (options: { signal?: AbortSignal } = {}) =>
-    unwrap<FolderListResponse>(
-      rpc.api.folders.$get({}, { init: { cache: 'no-store', signal: options.signal } }),
-    ),
+    requestJson<FolderListResponse>('/folders', {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   listSharedFolders: (options: { signal?: AbortSignal } = {}) =>
-    unwrap<SharedFolderListResponse>(
-      rpc.api.folders['shared-with-me'].$get(
-        {},
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<SharedFolderListResponse>('/folders/shared-with-me', {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
   listFolderMembers: (folderId: PublicId, options: { signal?: AbortSignal } = {}) =>
-    unwrap<FolderMemberListResponse>(
-      rpc.api.folders[':id'].members.$get(
-        { param: { id: folderId } },
-        { init: { cache: 'no-store', signal: options.signal } },
-      ),
-    ),
+    requestJson<FolderMemberListResponse>(folderPath(folderId, '/members'), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
 
-  addFolderMember: (
-    folderId: PublicId,
-    input: { username: string; role: 'editor' | 'commenter' | 'viewer' },
-  ) =>
-    unwrap<FolderMember>(
-      rpc.api.folders[':id'].members.$post({
-        param: { id: folderId },
-        json: input,
-      } as never),
-    ),
+  addFolderMember: (folderId: PublicId, input: AddMemberInput) =>
+    requestJson<FolderMember>(folderPath(folderId, '/members'), {
+      method: 'POST',
+      json: input,
+    }),
 
-  updateFolderMemberRole: (
-    folderId: PublicId,
-    username: string,
-    role: 'editor' | 'commenter' | 'viewer',
-  ) =>
-    unwrap<FolderMember>(
-      rpc.api.folders[':id'].members[':username'].$patch({
-        param: { id: folderId, username },
-        json: { role },
-      } as never),
-    ),
+  updateFolderMemberRole: (folderId: PublicId, username: string, role: AddMemberInput['role']) => {
+    const input: UpdateMemberRoleInput = { role };
+    return requestJson<FolderMember>(
+      folderPath(folderId, `/members/${encodeURIComponent(username)}`),
+      { method: 'PATCH', json: input },
+    );
+  },
 
   removeFolderMember: (folderId: PublicId, username: string) =>
-    unwrap<{ ok: boolean; username: string }>(
-      rpc.api.folders[':id'].members[':username'].$delete({
-        param: { id: folderId, username },
-      }),
+    requestJson<DeleteMemberResponse>(
+      folderPath(folderId, `/members/${encodeURIComponent(username)}`),
+      { method: 'DELETE' },
     ),
 
   getWorkspace: (options: {
@@ -648,33 +633,35 @@ export const api = {
     signal?: AbortSignal;
   }) => {
     const path = workspaceRequestPath(options);
-    return unwrap<WorkspaceBootstrapResponse>(
-      takePageBootstrap('workspace', path) ??
-        apiFetch(path, {
-          cache: 'no-store',
-          signal: options.signal,
-        }),
-    );
+    const bootstrap = takePageBootstrap('workspace', path);
+    return bootstrap
+      ? unwrap<WorkspaceBootstrapResponse>(bootstrap)
+      : unwrap<WorkspaceBootstrapResponse>(
+          apiFetch(path, {
+            cache: 'no-store',
+            signal: options.signal,
+          }),
+        );
   },
 
-  createFolder: (name: string, parentId: PublicId | null = null) =>
-    unwrap<FolderSummary>(rpc.api.folders.$post({ json: { name, parentId } } as never)),
+  createFolder: (name: string, parentId: PublicId | null = null) => {
+    const input: FolderCreateInput = { name, parentId };
+    return requestJson<FolderSummary>('/folders', { method: 'POST', json: input });
+  },
 
-  renameFolder: (id: PublicId, name: string) =>
-    unwrap<FolderSummary>(
-      rpc.api.folders[':id'].$patch({ param: { id }, json: { name } } as never),
-    ),
+  renameFolder: (id: PublicId, name: string) => {
+    const input: FolderRenameInput = { name };
+    return requestJson<FolderSummary>(folderPath(id), { method: 'PATCH', json: input });
+  },
 
-  moveFolder: (id: PublicId, parentId: PublicId | null) =>
-    unwrap<FolderSummary>(
-      rpc.api.folders[':id'].move.$patch({ param: { id }, json: { parentId } } as never),
-    ),
+  moveFolder: (id: PublicId, parentId: PublicId | null) => {
+    const input: FolderMoveInput = { parentId };
+    return requestJson<FolderSummary>(folderPath(id, '/move'), {
+      method: 'PATCH',
+      json: input,
+    });
+  },
 
   deleteFolder: (id: PublicId) =>
-    unwrap<{
-      ok: boolean;
-      id: PublicId;
-      deletedFolderCount: number;
-      movedDocumentCount: number;
-    }>(rpc.api.folders[':id'].$delete({ param: { id } })),
+    requestJson<DeleteFolderResponse>(folderPath(id), { method: 'DELETE' }),
 };

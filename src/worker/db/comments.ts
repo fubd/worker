@@ -1,5 +1,10 @@
 import type { PublicId } from '../../shared/ids';
-import type { DocumentComment, DocumentCommentAuthor, DocumentRole } from '../../shared/types';
+import type {
+  DocumentComment,
+  DocumentCommentAuthor,
+  DocumentCommentListResponse,
+  DocumentRole,
+} from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { createPublicId } from './public-ids';
 import { toIso } from './documents/columns';
@@ -144,7 +149,7 @@ export async function listDocumentComments(
   actorId: number,
   role: DocumentRole,
   options: { limit?: number; offset?: number } = {},
-) {
+): Promise<DocumentCommentListResponse> {
   const limit = Math.min(Math.max(options.limit ?? 30, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
   const result = await db

@@ -82,7 +82,7 @@ export const listRoutes = new Hono<AppEnv>()
   })
   .get('/shared-with-me', async (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 30) || 30, 1), 100);
-    const offset = Math.max(Number(c.req.query('cursor') ?? 0) || 0, 0);
+    const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
     const query = (c.req.query('q') ?? '').trim();
     if (query.length > MAX_SEARCH_LENGTH) {
       return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);

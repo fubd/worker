@@ -72,7 +72,7 @@ export function NotificationCenter({
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [typeFilter, setTypeFilter] = useState<NotificationTypeFilter>('all');
@@ -112,7 +112,7 @@ export function NotificationCenter({
           limit: PAGE_SIZE,
         });
         setItems(result.items);
-        setNextCursor(result.nextCursor);
+        setNextOffset(result.nextOffset);
         setUnreadCount(result.unreadCount);
         onUnreadCountChange(result.unreadCount);
       } catch (error) {
@@ -130,17 +130,17 @@ export function NotificationCenter({
   };
 
   const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
+    if (nextOffset === null || loadingMore) return;
     setLoadingMore(true);
     try {
       const result = await api.listNotifications({
-        cursor: nextCursor,
+        offset: nextOffset,
         unreadOnly,
         type: typeFilter,
         limit: PAGE_SIZE,
       });
       setItems((current) => [...current, ...result.items]);
-      setNextCursor(result.nextCursor);
+      setNextOffset(result.nextOffset);
     } catch (error) {
       message.error(errorMessage(error, '更多通知加载失败'));
     } finally {
@@ -316,7 +316,7 @@ export function NotificationCenter({
             </button>
           ))
         )}
-        {nextCursor && (
+        {nextOffset !== null && (
           <Button type="text" block loading={loadingMore} onClick={loadMore}>
             <ChevronDown aria-hidden="true" size={14} strokeWidth={1.8} />
             加载更多

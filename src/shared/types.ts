@@ -38,10 +38,58 @@ export interface DocumentImportInput {
   folderId: PublicId | null;
 }
 
-export interface DocumentListResponse {
+export interface DocumentCreateInput {
+  title?: string;
+  folderId?: PublicId | null;
+  parentId?: PublicId | null;
+}
+
+export interface DocumentUpdateInput {
+  version: number;
+  title?: string;
+  content?: Record<string, unknown>;
+  contentHtml?: string;
+  contentText?: string;
+  collaboration?: boolean;
+}
+
+export interface DocumentMoveInput {
+  folderId: PublicId | null;
+  parentId?: PublicId | null;
+}
+
+export interface DocumentReorderInput {
+  targetId: PublicId;
+  placement: DocumentPlacement;
+}
+
+export type DocumentBatchAction = 'move' | 'favorite' | 'delete' | 'restore';
+
+export interface DocumentBatchInput {
+  ids: PublicId[];
+  action: DocumentBatchAction;
+  folderId?: PublicId | null;
+  favorite?: boolean;
+}
+
+export interface DocumentBatchResponse {
+  requestedCount: number;
+  updatedCount: number;
   items: DocumentSummary[];
+}
+
+export interface CursorPage<T> {
+  items: T[];
   nextCursor: string | null;
 }
+
+export interface OffsetPage<T> {
+  items: T[];
+  nextOffset: number | null;
+}
+
+export type DocumentListResponse = CursorPage<DocumentSummary>;
+export type SharedDocumentListResponse = OffsetPage<DocumentSummary>;
 
 export interface DocumentChildrenResponse {
   items: DocumentSummary[];
@@ -77,9 +125,12 @@ export interface DocumentComment {
   canDelete: boolean;
 }
 
-export interface DocumentCommentListResponse {
-  items: DocumentComment[];
-  nextOffset: number | null;
+export interface DocumentCommentInput {
+  bodyText: string;
+  mentionUsernames: string[];
+}
+
+export interface DocumentCommentListResponse extends OffsetPage<DocumentComment> {
   canComment: boolean;
   canResolve: boolean;
 }
@@ -90,6 +141,15 @@ export interface DocumentMentionCandidateListResponse {
 
 export type DocumentRole = 'owner' | 'editor' | 'commenter' | 'viewer';
 export type AssignableDocumentRole = Exclude<DocumentRole, 'owner'>;
+
+export interface AddMemberInput {
+  username: string;
+  role: AssignableDocumentRole;
+}
+
+export interface UpdateMemberRoleInput {
+  role: AssignableDocumentRole;
+}
 
 export interface CollaborationTicketResponse {
   token: string;
@@ -209,9 +269,7 @@ export interface NotificationItem {
   createdAt: string;
 }
 
-export interface NotificationListResponse {
-  items: NotificationItem[];
-  nextCursor: string | null;
+export interface NotificationListResponse extends OffsetPage<NotificationItem> {
   unreadCount: number;
 }
 
@@ -258,6 +316,19 @@ export interface FolderListResponse {
   items: FolderSummary[];
 }
 
+export interface FolderCreateInput {
+  name: string;
+  parentId?: PublicId | null;
+}
+
+export interface FolderRenameInput {
+  name: string;
+}
+
+export interface FolderMoveInput {
+  parentId: PublicId | null;
+}
+
 export interface WorkspaceBootstrapResponse {
   user: AuthUser;
   folders: FolderSummary[];
@@ -279,6 +350,66 @@ export interface AuthUser {
 
 export interface AuthSessionResponse {
   user: AuthUser;
+}
+
+export interface AuthRegisterInput {
+  username: string;
+  password: string;
+}
+
+export interface AuthPasswordLoginInput {
+  identifier: string;
+  password: string;
+}
+
+export interface AuthSetPasswordInput {
+  currentPassword?: string;
+  password: string;
+}
+
+export interface HealthResponse {
+  ok: boolean;
+  runtime: string;
+  environment: string;
+  time: string;
+}
+
+export interface OkResponse {
+  ok: boolean;
+}
+
+export interface IdMutationResponse {
+  ok: boolean;
+  id: PublicId;
+}
+
+export interface PermanentDeleteDocumentResponse extends IdMutationResponse {
+  deletedAttachmentCount: number;
+}
+
+export interface DocumentCheckpointResponse {
+  version: number;
+}
+
+export interface DocumentVersionRestoreInput {
+  expectedVersion: number;
+}
+
+export interface DeleteMemberResponse {
+  ok: boolean;
+  username: string;
+}
+
+export interface DeleteFolderResponse {
+  ok: boolean;
+  id: PublicId;
+  deletedFolderCount: number;
+  movedDocumentCount: number;
+}
+
+export interface NotificationMarkAllReadResponse {
+  ok: boolean;
+  updatedCount: number;
 }
 
 export interface AccountUsage {

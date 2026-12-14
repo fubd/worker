@@ -17,7 +17,7 @@ export const notificationRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
   .get('/', async (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 20) || 20, 1), 100);
-    const offset = Math.max(Number(c.req.query('cursor') ?? 0) || 0, 0);
+    const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
     const unreadOnly = c.req.query('unread') === '1';
     const type = parseTypeFilter(c.req.query('type'));
     const result = await wrapTime(

@@ -37,7 +37,7 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
           payload: expect.objectContaining({ role: 'viewer' }),
         }),
       ],
-      nextCursor: null,
+      nextOffset: null,
       unreadCount: 1,
     });
 
@@ -91,7 +91,7 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
           }),
         }),
       ],
-      nextCursor: null,
+      nextOffset: null,
       unreadCount: 1,
     });
 

@@ -3,6 +3,7 @@ import type {
   AssignableDocumentRole,
   DocumentRole,
   NotificationItem,
+  NotificationListResponse,
   NotificationPreferences,
   NotificationType,
   NotificationTypeFilter,
@@ -281,7 +282,7 @@ export async function listNotifications(
     unreadOnly?: boolean;
     type?: NotificationTypeFilter;
   } = {},
-): Promise<{ items: NotificationItem[]; nextCursor: string | null; unreadCount: number }> {
+): Promise<NotificationListResponse> {
   const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
   const conditions = ['n.recipient_user_id = ?'];
@@ -366,7 +367,7 @@ export async function listNotifications(
   }
   return {
     items: rows.slice(0, limit).map((row) => toNotification(row, recipientUserId, folderRoles)),
-    nextCursor: rows.length > limit ? String(offset + limit) : null,
+    nextOffset: rows.length > limit ? offset + limit : null,
     unreadCount: Number(unread?.count ?? 0),
   };
 }

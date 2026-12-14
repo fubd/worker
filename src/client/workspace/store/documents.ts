@@ -86,7 +86,10 @@ export function createDocumentsSlice(
     return null;
   };
 
-  const prepareDocumentCollaboration = (id: string, accessRole: DocumentSummary['accessRole']) => {
+  const prepareDocumentCollaboration = (
+    id: PublicId,
+    accessRole: DocumentSummary['accessRole'],
+  ) => {
     const intent = ++collaborationIntent;
     const enabled = canEditDocument(accessRole);
     const currentUser: AuthUser | null = runtime.currentUser;
@@ -101,7 +104,7 @@ export function createDocumentsSlice(
       });
   };
 
-  const cancelDocumentCollaboration = (id?: string) => {
+  const cancelDocumentCollaboration = (id?: PublicId) => {
     const intent = ++collaborationIntent;
     void import('../../collaboration/session')
       .then(({ cancelCollaborationSession }) => {
@@ -352,7 +355,10 @@ export function createDocumentsSlice(
           view === 'trash'
             ? await api.listTrashDocuments({ cursor: nextCursor })
             : view === 'shared'
-              ? await api.listSharedDocuments({ query: searchQuery, cursor: nextCursor })
+              ? await api.listSharedDocuments({
+                  query: searchQuery,
+                  offset: Number(nextCursor),
+                })
               : await api.listDocuments({
                   folderId: view === 'documents' ? folderId : undefined,
                   query: searchQuery,
@@ -371,7 +377,14 @@ export function createDocumentsSlice(
             ],
           };
         });
-        set({ nextCursor: response.nextCursor });
+        set({
+          nextCursor:
+            'nextOffset' in response
+              ? response.nextOffset === null
+                ? null
+                : String(response.nextOffset)
+              : response.nextCursor,
+        });
       } catch (error) {
         if (isUnauthorized(error)) {
           runtime.markUnauthenticated();

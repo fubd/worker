@@ -2,6 +2,7 @@ import YProvider from 'y-partyserver/provider';
 import * as Y from 'yjs';
 
 import { API_UPSTREAM_ORIGIN } from '@/shared/api-config';
+import type { PublicId } from '@/shared/ids';
 import type { AuthUser } from '@/shared/types';
 import { api, ApiError } from '../api/client';
 import { errorMessage } from '../errors';
@@ -41,7 +42,7 @@ type CollaborationListener = (session: CollaborationSession) => void;
 
 interface ActiveCollaboration {
   key: string;
-  documentId: string;
+  documentId: PublicId;
   session: CollaborationSession;
   listeners: Set<CollaborationListener>;
   dispose: () => void;
@@ -101,7 +102,7 @@ function publish(record: ActiveCollaboration, session: CollaborationSession): vo
   for (const listener of record.listeners) listener(session);
 }
 
-export function cancelCollaborationSession(documentId?: string): void {
+export function cancelCollaborationSession(documentId?: PublicId): void {
   if (!activeCollaboration) return;
   if (documentId && activeCollaboration.documentId !== documentId) return;
   const record = activeCollaboration;
@@ -111,7 +112,7 @@ export function cancelCollaborationSession(documentId?: string): void {
 }
 
 export function prepareCollaborationSession(
-  documentId: string,
+  documentId: PublicId,
   enabled: boolean,
   currentUser: AuthUser | null,
 ): CollaborationSession {
@@ -138,7 +139,7 @@ export function prepareCollaborationSession(
     connect: false,
     prefix: `/api/collaboration/${documentId}/ws`,
     params: async () => {
-      const ticket = await api.getCollaborationTicket(documentId as never);
+      const ticket = await api.getCollaborationTicket(documentId);
       if (disposed || activeCollaboration !== record) {
         throw new Error('实时协作请求已取消');
       }
@@ -244,7 +245,7 @@ export function prepareCollaborationSession(
     // 403/404 表示访问权限已被撤销；网络错误则保留连接，等待 provider 自动重连。
     window.setTimeout(() => {
       if (disposed || failed) return;
-      void api.getCollaborationTicket(documentId as never).catch((error: unknown) => {
+      void api.getCollaborationTicket(documentId).catch((error: unknown) => {
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
           fallback(error);
         }

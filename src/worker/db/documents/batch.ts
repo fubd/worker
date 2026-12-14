@@ -1,4 +1,4 @@
-import type { DocumentRecord, DocumentSummary } from '../../../shared/types';
+import type { DocumentBatchResponse, DocumentRecord } from '../../../shared/types';
 import type { D1Queryable, DocumentRow } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { LIST_COLUMNS, toSummary, DOCUMENT_JOINS } from './columns';
@@ -13,7 +13,7 @@ export async function batchUpdateDocuments(
     | { kind: 'favorite'; favorite: boolean }
     | { kind: 'delete' }
     | { kind: 'restore' },
-): Promise<{ requestedCount: number; updatedCount: number; items: DocumentSummary[] }> {
+): Promise<DocumentBatchResponse> {
   const placeholders = ids.map(() => '?').join(', ');
   let statement: D1PreparedStatement;
 

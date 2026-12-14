@@ -71,7 +71,7 @@ test('document members follow viewer, commenter, and editor permissions', async 
           accessRole: string;
           owner: { username: string };
         }>;
-        nextCursor: string | null;
+        nextOffset: number | null;
       },
     ).toEqual({
       items: [
@@ -81,7 +81,7 @@ test('document members follow viewer, commenter, and editor permissions', async 
           owner: expect.objectContaining({ username: owner.username }),
         }),
       ],
-      nextCursor: null,
+      nextOffset: null,
     });
 
     await collaborator.page.goto('/docs?view=shared');
@@ -189,8 +189,8 @@ test('document members follow viewer, commenter, and editor permissions', async 
       .request.get('/api/documents/shared-with-me');
     expect(sharedAfterRemoval.status()).toBe(200);
     expect(
-      (await sharedAfterRemoval.json()) as { items: unknown[]; nextCursor: string | null },
-    ).toEqual({ items: [], nextCursor: null });
+      (await sharedAfterRemoval.json()) as { items: unknown[]; nextOffset: number | null },
+    ).toEqual({ items: [], nextOffset: null });
   } finally {
     await collaborator.context.close();
   }
