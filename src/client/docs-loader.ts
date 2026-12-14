@@ -18,9 +18,16 @@ export interface DocsRouteData {
   folders: FolderSummary[];
   initialPlaceholder?: boolean;
   nextCursor: string | null;
-  reuseStore?: boolean;
   unauthorized: boolean;
   user: AuthUser | null;
+  view: DocumentView;
+}
+
+export interface DocsRouteQuery {
+  activeId: PublicId | null;
+  folderScope: FolderScope;
+  offset?: number;
+  searchQuery: string;
   view: DocumentView;
 }
 
@@ -35,36 +42,41 @@ function parseActiveId(pathname: string, view: DocumentView): PublicId | null {
   return match && isPublicId(match[1]) ? match[1] : null;
 }
 
-function routeCacheKey(request: Request): string {
-  const url = new URL(request.url);
-  return [
-    parseDocumentView(url.searchParams.get('view')),
-    parseFolderScope(url.searchParams.get('folder')),
-    url.searchParams.get('q')?.trim() ?? '',
-  ].join(':');
+function routeCacheKey(query: DocsRouteQuery): string {
+  return [query.view, query.folderScope, query.searchQuery].join(':');
 }
 
-function forRequest(data: DocsRouteData, request: Request): DocsRouteData {
+function docsRouteQueryFromRequest(request: Request): DocsRouteQuery {
   const url = new URL(request.url);
   const view = parseDocumentView(url.searchParams.get('view'));
-  const activeId = parseActiveId(url.pathname, view);
-  const requestedDocument = data.document?.id === activeId ? data.document : null;
-  const firstDocument =
-    activeId === null && data.document?.id === data.documents[0]?.id ? data.document : null;
+  const offsetValue = url.searchParams.get('offset');
+  const offset = offsetValue ? Math.max(Number(offsetValue) || 0, 0) : undefined;
   return {
-    ...data,
-    activeId,
-    document: requestedDocument ?? firstDocument,
-    reuseStore: false,
+    activeId: parseActiveId(url.pathname, view),
+    folderScope: parseFolderScope(url.searchParams.get('folder')),
+    offset,
+    searchQuery: url.searchParams.get('q')?.trim() ?? '',
     view,
   };
 }
 
-export function primeDocsRouteCache(request: Request, data: DocsRouteData): void {
+function forQuery(data: DocsRouteData, query: DocsRouteQuery): DocsRouteData {
+  const requestedDocument = data.document?.id === query.activeId ? data.document : null;
+  const firstDocument =
+    query.activeId === null && data.document?.id === data.documents[0]?.id ? data.document : null;
+  return {
+    ...data,
+    activeId: query.activeId,
+    document: requestedDocument ?? firstDocument,
+    view: query.view,
+  };
+}
+
+function cacheDocsRouteData(query: DocsRouteQuery, data: DocsRouteData): void {
   if (data.initialPlaceholder || data.unauthorized || data.error) return;
-  const key = routeCacheKey(request);
+  const key = routeCacheKey(query);
   routeCache.delete(key);
-  routeCache.set(key, { data: { ...data, reuseStore: false }, cachedAt: Date.now() });
+  routeCache.set(key, { data, cachedAt: Date.now() });
   while (routeCache.size > ROUTE_CACHE_LIMIT) {
     const oldestKey = routeCache.keys().next().value;
     if (oldestKey === undefined) break;
@@ -72,8 +84,8 @@ export function primeDocsRouteCache(request: Request, data: DocsRouteData): void
   }
 }
 
-function readDocsRouteCache(request: Request): DocsRouteData | null {
-  const key = routeCacheKey(request);
+function readDocsRouteCache(query: DocsRouteQuery): DocsRouteData | null {
+  const key = routeCacheKey(query);
   const entry = routeCache.get(key);
   if (!entry) return null;
   if (Date.now() - entry.cachedAt > ROUTE_CACHE_TTL_MS) {
@@ -82,7 +94,7 @@ function readDocsRouteCache(request: Request): DocsRouteData | null {
   }
   routeCache.delete(key);
   routeCache.set(key, entry);
-  return forRequest(entry.data, request);
+  return forQuery(entry.data, query);
 }
 
 export function invalidateDocsRouteCache(view?: DocumentView): void {
@@ -96,10 +108,9 @@ export function invalidateDocsRouteCache(view?: DocumentView): void {
 }
 
 export function emptyDocsRouteData(request: Request): DocsRouteData {
-  const url = new URL(request.url);
-  const view = parseDocumentView(url.searchParams.get('view'));
+  const query = docsRouteQueryFromRequest(request);
   return {
-    activeId: parseActiveId(url.pathname, view),
+    activeId: query.activeId,
     document: null,
     documentChildren: {},
     documents: [],
@@ -109,49 +120,54 @@ export function emptyDocsRouteData(request: Request): DocsRouteData {
     nextCursor: null,
     unauthorized: false,
     user: null,
-    view,
+    view: query.view,
   };
+}
+
+export function readCachedDocsRouteData(request: Request): DocsRouteData | null {
+  return readDocsRouteCache(docsRouteQueryFromRequest(request));
 }
 
 export async function loadDocsRouteData(
   request: Request,
-  options: { cache?: boolean; signal?: AbortSignal } = {},
+  signal?: AbortSignal,
 ): Promise<DocsRouteData> {
-  const cacheKey = routeCacheKey(request);
-  if (options.cache) {
-    const cached = readDocsRouteCache(request);
-    if (cached) return cached;
-    const pending = routeCacheLoads.get(cacheKey);
-    if (pending) return pending.then((data) => forRequest(data, request));
-  }
+  const query = docsRouteQueryFromRequest(request);
+  const cacheKey = routeCacheKey(query);
+  const cached = readDocsRouteCache(query);
+  if (cached) return cached;
+  const pending = routeCacheLoads.get(cacheKey);
+  if (pending) return pending.then((data) => forQuery(data, query));
 
-  const load = loadDocsRouteDataFromNetwork(request, options.signal);
-  if (!options.cache) return load;
-
+  const load = fetchDocsRouteData(query, signal);
   routeCacheLoads.set(cacheKey, load);
   try {
-    return await load;
+    const data = await load;
+    cacheDocsRouteData(query, data);
+    return data;
   } finally {
     if (routeCacheLoads.get(cacheKey) === load) routeCacheLoads.delete(cacheKey);
   }
 }
 
-async function loadDocsRouteDataFromNetwork(
-  request: Request,
+export function prefetchDocsRouteData(href: string): void {
+  if (typeof window === 'undefined') return;
+  const request = new Request(new URL(href, window.location.origin));
+  void loadDocsRouteData(request).catch((error: unknown) => {
+    console.error('[docs] workspace data prefetch failed', error);
+  });
+}
+
+export async function fetchDocsRouteData(
+  query: DocsRouteQuery,
   signal?: AbortSignal,
 ): Promise<DocsRouteData> {
-  const url = new URL(request.url);
-  const routeView = parseDocumentView(url.searchParams.get('view'));
-  const folderScope = parseFolderScope(url.searchParams.get('folder'));
-  const searchQuery = url.searchParams.get('q')?.trim() ?? '';
-  const activeId = parseActiveId(url.pathname, routeView);
+  const { activeId, folderScope, offset, searchQuery, view: routeView } = query;
   const folderId =
     folderScope === 'all' ? undefined : folderScope === 'unfiled' ? null : folderScope;
 
   try {
     if (routeView === 'shared') {
-      const offsetValue = url.searchParams.get('offset');
-      const offset = offsetValue ? Math.max(Number(offsetValue) || 0, 0) : undefined;
       const [documents, sharedFolders, session] = await Promise.all([
         api.listSharedDocuments({
           offset,
@@ -174,7 +190,6 @@ async function loadDocsRouteDataFromNetwork(
         user: session.user,
         view: routeView,
       };
-      primeDocsRouteCache(request, data);
       return data;
     }
 
@@ -200,7 +215,6 @@ async function loadDocsRouteDataFromNetwork(
       user: response.user,
       view: routeView,
     };
-    primeDocsRouteCache(request, data);
     return data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {

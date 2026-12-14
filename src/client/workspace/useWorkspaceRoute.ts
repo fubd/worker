@@ -62,7 +62,6 @@ export function useWorkspaceRoute() {
     hydratedDocumentId,
     listIdentity,
     listLoading,
-    loaderData,
     navigate,
     pendingContent,
     searchParams,

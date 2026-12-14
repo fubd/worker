@@ -38,7 +38,6 @@ export function useWorkspaceLoaderEffects({
   const initialLoaderData = loaderData?.initialPlaceholder ? undefined : loaderData;
   useState(() => {
     if (typeof window === 'undefined') return;
-    if (initialLoaderData?.reuseStore) return;
     resetWorkspace(initialLoaderData, urlActiveId);
   });
 
@@ -66,7 +65,7 @@ export function useWorkspaceLoaderEffects({
       loadError: null,
     });
 
-    void loadDocsRouteData(new Request(window.location.href), { cache: true })
+    void loadDocsRouteData(new Request(window.location.href))
       .then((data) => {
         if (cancelled) return;
         if (data.unauthorized) {

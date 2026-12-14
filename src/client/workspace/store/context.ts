@@ -1,7 +1,11 @@
 import type { JSONContent } from '@tiptap/react';
 
 import { api } from '../../api/client';
-import { invalidateDocsRouteCache, loadDocsRouteData, type DocsRouteData } from '../../docs-loader';
+import {
+  fetchDocsRouteData,
+  invalidateDocsRouteCache,
+  type DocsRouteData,
+} from '../../docs-loader';
 import { type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
 import { docsRoute, toSummary } from '../document-utils';
@@ -147,10 +151,13 @@ export function createStoreHelpers(
   const refreshWorkspace = async () => {
     const requestId = ++runtime.workspaceRefreshRequestId;
     invalidateDocsRouteCache();
-    const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
-    const data = await loadDocsRouteData(
-      new Request(new URL(`/docs/${get().activeId ?? ''}`, origin)),
-    );
+    const { folderScope, searchQuery, view } = runtime.route;
+    const data = await fetchDocsRouteData({
+      activeId: get().activeId,
+      folderScope,
+      searchQuery,
+      view,
+    });
     if (requestId !== runtime.workspaceRefreshRequestId) return;
     if (data.unauthorized) {
       runtime.markUnauthenticated();

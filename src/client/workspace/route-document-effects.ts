@@ -3,7 +3,6 @@ import type { NavigateFunction } from 'react-router';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
-import type { DocsRouteData } from '../docs-loader';
 import { errorMessage, isUnauthorized } from '../errors';
 import type { DocumentView } from '../workspace-utils';
 import { docsRoute } from './document-utils';
@@ -18,7 +17,6 @@ interface WorkspaceDocumentEffectsOptions {
   hydratedDocumentId: PublicId | null;
   listIdentity: string;
   listLoading: boolean;
-  loaderData: DocsRouteData | undefined;
   navigate: NavigateFunction;
   pendingContent: PendingContent | null;
   searchParams: URLSearchParams;
@@ -36,7 +34,6 @@ export function useWorkspaceDocumentEffects({
   hydratedDocumentId,
   listIdentity,
   listLoading,
-  loaderData,
   navigate,
   pendingContent,
   searchParams,
@@ -104,7 +101,7 @@ export function useWorkspaceDocumentEffects({
     return () => {
       cancelled = true;
     };
-  }, [storeActiveId, listIdentity, loaderData, view, listLoading, hydratedDocumentId]);
+  }, [storeActiveId, listIdentity, view, listLoading, hydratedDocumentId]);
 
   useEffect(() => {
     if (!storeActiveId) return;

@@ -1,10 +1,11 @@
 import { lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
 import { Bell, Clock3, FileText, Search, Star, Users } from 'lucide-react';
-import { Link, useFetcher } from 'react-router';
+import { Link } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
 import type { PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentSummary } from '@/shared/types';
+import { prefetchDocsRouteData } from '../../docs-loader';
 import type { DocumentView, FolderScope, SaveState } from '../../workspace-utils';
 import { docsRoute } from '../../workspace/document-utils';
 import { BrandMark } from '../BrandMark';
@@ -54,7 +55,6 @@ export function WorkspaceSidebarRail({
   user,
   view,
 }: WorkspaceSidebarRailProps) {
-  const viewPrefetcher = useFetcher();
   const hasSearch = searchValue.trim().length > 0;
   const isViewActive = (target: DocumentView) =>
     view === target && folderScope === 'all' && !hasSearch;
@@ -78,7 +78,7 @@ export function WorkspaceSidebarRail({
     const to = viewTo(target);
     const href = `${to.pathname}${to.search}`;
     if (window.location.pathname + window.location.search === href) return;
-    viewPrefetcher.load(href);
+    prefetchDocsRouteData(href);
   };
   const handleViewClick = (event: ReactMouseEvent<HTMLAnchorElement>, target: DocumentView) => {
     onNavigate();
