@@ -1,16 +1,42 @@
 # 雨燕 API
 
-生产入口：`https://api.deephos.com/api`。站点通过 `https://deephos.com/api/*` 同源转发到该入口。
+浏览器统一通过 `https://deephos.com/api/*` 访问同源 API，由 Vercel rewrite 到 Worker 上游
+`https://api.deephos.com/api/*`。请求和响应类型以 `src/shared/types.ts` 为准。
 
 ## 通用约定
 
-- 除健康检查、认证入口和只读分享外，接口都要求有效的 `yuyan_session` Cookie。
-- 请求和响应使用 JSON；附件上传使用 `multipart/form-data`。
-- 错误响应统一为 `{ "error": "可读错误信息" }`。
-- 文档、分组和附件 ID 都是 24 位不透明字符串，不能当作自增 ID 使用。
-- 未认证请求返回 `401`；资源不存在或不属于当前用户返回 `404`；版本冲突返回 `409`；限流返回 `429`。
-- 写请求受每用户限流。响应被限流时会带 `Retry-After` 秒数。
+- 除健康检查、认证入口、公开头像和只读分享外，接口都要求有效的 `yuyan_session` Cookie。
+- 请求和响应默认使用 JSON；附件和头像上传使用 `multipart/form-data`。
+- 错误响应统一为 `{ "error": "可读错误信息" }`。版本冲突返回 `409` 和 `currentVersion`；
+  限流返回 `429`、`retryAfter` 和 `Retry-After` 响应头。
+- 文档、分组、评论、通知和附件 ID 都是 24 位不透明字符串。格式错误返回 `400`，
+  不存在或无权访问统一返回 `404`。
+- 未认证返回 `401`。资源归属或角色不足时，优先按“不存在”处理，避免泄露其他用户数据。
+- 写请求受每用户限流；公开分享和用户查找按客户端 IP 限流。
 - `Server-Timing` 会记录 D1 等关键阶段耗时。
+
+### 角色与权限继承
+
+角色从高到低为 `owner`、`editor`、`commenter`、`viewer`：
+
+| 角色        | 读取 | 评论 | 编辑正文与标题 | 成员和分享管理 |
+| ----------- | ---- | ---- | -------------- | -------------- |
+| `owner`     | 是   | 是   | 是             | 是             |
+| `editor`    | 是   | 是   | 是             | 否             |
+| `commenter` | 是   | 是   | 否             | 否             |
+| `viewer`    | 是   | 否   | 否             | 否             |
+
+分组成员权限会继承到分组下的文档。文档或分组的显式成员权限优先于继承权限；
+所有者始终拥有最高权限。成员管理接口只允许所有者调用。
+
+### 分页约定
+
+- 文档列表和回收站使用稳定游标：请求传 `cursor`，响应返回 `nextCursor`。
+- 评论列表使用数值 `offset`，响应返回 `nextOffset`。
+- 共享给我、共享分组和通知列表当前把数值偏移量放在 `cursor` 参数中，响应字段仍名为
+  `nextCursor`。
+
+游标或偏移量只能用于同一查询条件；切换分组、搜索词、排序或筛选后应重新加载。
 
 ## 健康检查
 
@@ -21,15 +47,15 @@
 
 ## 认证
 
-| 方法   | 路径                       | 说明                     |
-| ------ | -------------------------- | ------------------------ |
-| `GET`  | `/api/auth/google`         | Google OAuth 登录或绑定  |
-| `GET`  | `/api/auth/github`         | GitHub OAuth 登录或绑定  |
-| `GET`  | `/api/auth/me`             | 当前会话和已绑定登录方式 |
-| `POST` | `/api/auth/register`       | 账号名和密码注册         |
-| `POST` | `/api/auth/password/login` | 账号名或已验证邮箱登录   |
-| `PUT`  | `/api/auth/password`       | 设置或修改密码           |
-| `POST` | `/api/auth/logout`         | 注销当前会话             |
+| 方法   | 路径                       | 说明                                      |
+| ------ | -------------------------- | ----------------------------------------- |
+| `GET`  | `/api/auth/google`         | Google OAuth 登录；`?bind=1` 绑定当前账号 |
+| `GET`  | `/api/auth/github`         | GitHub OAuth 登录；`?bind=1` 绑定当前账号 |
+| `GET`  | `/api/auth/me`             | 当前会话和已绑定登录方式                  |
+| `POST` | `/api/auth/register`       | 账号名和密码注册                          |
+| `POST` | `/api/auth/password/login` | 账号名或已验证邮箱登录                    |
+| `PUT`  | `/api/auth/password`       | 设置或修改密码                            |
+| `POST` | `/api/auth/logout`         | 注销当前会话                              |
 
 注册请求：
 
@@ -40,53 +66,35 @@
 }
 ```
 
+密码登录请求：
+
+```json
+{
+  "identifier": "yuyan_writer",
+  "password": "at-least-10-characters"
+}
+```
+
+修改已有密码时，`PUT /api/auth/password` 需要同时提供 `currentPassword` 和新 `password`；
+首次设置密码只需提供 `password`。修改成功后撤销该账号的其他会话。
+
 账号恢复限制：
 
 - 账号名和密码没有邮件验证码或邮件重置入口。
 - 已绑定 Google 或 GitHub 时，使用可信服务商重新登录。
 - 未绑定可信身份且忘记密码时，无法自动证明账号所有权，因此不支持自动恢复。
-- 修改密码后会撤销该账号的其他会话。
 
-## 账号
+## 账号与头像
 
-| 方法     | 路径                  | 说明                    |
-| -------- | --------------------- | ----------------------- |
-| `GET`    | `/api/account`        | 当前账号资料与数据用量  |
-| `PATCH`  | `/api/account`        | 修改当前账号显示名称    |
-| `POST`   | `/api/account/avatar` | 上传或替换自定义头像    |
-| `DELETE` | `/api/account/avatar` | 恢复 OAuth 头像或首字母 |
-| `GET`    | `/api/avatars/:id`    | 读取公开的不可变头像    |
+| 方法     | 路径                  | 说明                     |
+| -------- | --------------------- | ------------------------ |
+| `GET`    | `/api/account`        | 当前账号资料与数据用量   |
+| `PATCH`  | `/api/account`        | 修改当前账号显示名称     |
+| `POST`   | `/api/account/avatar` | 上传或替换自定义头像     |
+| `DELETE` | `/api/account/avatar` | 恢复 OAuth 头像或首字母  |
+| `GET`    | `/api/avatars/:id`    | 读取公开的不可变头像变体 |
 
-`GET /api/account` 返回当前会话用户、文档用量和附件用量：
-
-```json
-{
-  "user": {
-    "id": 1,
-    "username": "yuyan_writer",
-    "email": "writer@example.com",
-    "name": "雨燕作者",
-    "avatarUrl": "",
-    "avatarSource": "none",
-    "hasPassword": true,
-    "linkedProviders": ["github"]
-  },
-  "usage": {
-    "documents": {
-      "active": 18,
-      "trash": 2,
-      "limit": 1000
-    },
-    "attachments": {
-      "count": 4,
-      "bytes": 3145728,
-      "limitBytes": 209715200
-    }
-  }
-}
-```
-
-修改显示名称：
+`PATCH /api/account` 请求：
 
 ```json
 {
@@ -94,15 +102,41 @@
 }
 ```
 
-显示名称会去除首尾空白，长度为 1–30 个字符，不能包含控制字符。账号名和已验证邮箱是登录身份键，当前版本不开放修改。
+显示名称去除首尾空白后长度为 1–30 个字符，不能包含控制字符。账号名和已验证邮箱是登录身份键，
+当前版本不开放修改。
 
-头像上传使用 `multipart/form-data`，字段名为 `file`。前端会裁剪为 512×512 图片，服务端只接受 JPG、PNG、WebP 文件内容且限制为 1 MB。自定义头像存入 R2，不占用文档附件配额，也不会被后续 Google 或 GitHub 登录覆盖。头像 URL 带不可变缓存头，替换头像后 URL 会变化。
+头像上传使用 `multipart/form-data`，支持 `file` 或按尺寸命名的 `avatar-256` 等字段。
+服务端只接受 JPG、PNG、WebP 内容，单个变体最大 512 KB，并使用不可变 URL 缓存。
+`GET /api/avatars/:id?size=64` 支持头像尺寸变体，缺失时回退到 256px。
 
-## 文档列表与分页
+## 工作区初始化
 
-`GET /api/documents`
+`GET /api/workspace`
 
 查询参数：
+
+| 参数         | 说明                                   |
+| ------------ | -------------------------------------- |
+| `activeId`   | 当前打开的文档公开 ID                  |
+| `folder`     | 分组公开 ID；`unfiled` 表示未归档      |
+| `q`          | 标题和正文搜索，最多 100 个字符        |
+| `favorite=1` | 只返回收藏                             |
+| `recent=1`   | 只返回最近浏览                         |
+| `sort`       | `manual`（默认）、`activity`、`edited` |
+| `trash=1`    | 返回回收站视图                         |
+
+响应包含 `user`、`folders`、首批 `documents`、`activeDocument` 和 `documentChildren`。
+首批最多 24 篇文档，后续通过 `GET /api/documents` 的游标加载。打开当前文档时会异步更新最近浏览时间。
+
+## 文档列表
+
+| 方法  | 路径                            | 说明                         |
+| ----- | ------------------------------- | ---------------------------- |
+| `GET` | `/api/documents`                | 当前账号的文档列表           |
+| `GET` | `/api/documents/trash`          | 回收站列表                   |
+| `GET` | `/api/documents/shared-with-me` | 其他账号共享给当前用户的文档 |
+
+`GET /api/documents` 查询参数：
 
 | 参数         | 说明                                   |
 | ------------ | -------------------------------------- |
@@ -112,50 +146,55 @@
 | `recent=1`   | 只返回最近浏览                         |
 | `sort`       | `manual`（默认）、`activity`、`edited` |
 | `limit`      | 每页数量，默认 50，最大 100            |
+| `offset`     | 兼容偏移量；正常翻页优先使用 `cursor`  |
 | `cursor`     | 上一页返回的 `nextCursor`              |
 
-响应：
+响应结构：
 
 ```json
 {
   "items": [],
-  "nextCursor": "base64url-cursor"
+  "nextCursor": null
 }
 ```
 
-`nextCursor` 为 `null` 表示已到末页。游标绑定当前排序位置，不能在更换分组、搜索词或视图后复用。
+`GET /api/documents/trash` 使用相同的稳定游标分页结构。回收站文档仍占用账号文档配额。
 
-`GET /api/documents/trash` 使用相同分页结构，只返回回收站文档。
+`GET /api/documents/shared-with-me` 支持 `q`、`limit`（默认 30，最大 100）和数值偏移量
+`cursor`，返回 `{ items, nextCursor }`，其中 `nextCursor` 是下一页数值偏移量的字符串形式。
 
-## 工作区初始化
+## 文档 CRUD 与整理
 
-`GET /api/workspace`
+| 方法     | 路径                           | 所需角色 | 说明                       |
+| -------- | ------------------------------ | -------- | -------------------------- |
+| `GET`    | `/api/documents/:id`           | `viewer` | 读取完整文档               |
+| `POST`   | `/api/documents`               | `editor` | 新建文档或子文档           |
+| `POST`   | `/api/documents/import`        | `editor` | 导入完整正文               |
+| `PATCH`  | `/api/documents/:id`           | `editor` | 保存标题或正文             |
+| `DELETE` | `/api/documents/:id`           | `owner`  | 移入回收站                 |
+| `POST`   | `/api/documents/:id/restore`   | `owner`  | 从回收站恢复               |
+| `DELETE` | `/api/documents/:id/permanent` | `owner`  | 永久删除回收站文档         |
+| `POST`   | `/api/documents/:id/duplicate` | `owner`  | 创建副本                   |
+| `POST`   | `/api/documents/batch`         | `owner`  | 批量移动、收藏、删除或恢复 |
+| `GET`    | `/api/documents/:id/children`  | `owner`  | 读取直属子文档             |
+| `GET`    | `/api/documents/:id/tree`      | `owner`  | 读取全部后代文档           |
+| `PATCH`  | `/api/documents/:id/folder`    | `owner`  | 移动到分组或其他父文档下   |
+| `PATCH`  | `/api/documents/:id/order`     | `owner`  | 在同级文档前后排序         |
+| `PATCH`  | `/api/documents/:id/favorite`  | `owner`  | 设置收藏                   |
+| `PATCH`  | `/api/documents/:id/pin`       | `owner`  | 设置置顶                   |
+| `PATCH`  | `/api/documents/:id/share`     | `owner`  | 开启或关闭只读分享         |
 
-工作区首屏使用一个请求同时返回当前用户、分组、首批文档和当前文档。首批最多返回 24 篇文档；
-后续文档继续通过 `GET /api/documents` 的 `nextCursor` 加载。响应中的 `user` 与
-`GET /api/auth/me` 的 `user` 结构一致。
+新建文档请求：
 
-## 文档
+```json
+{
+  "title": "无标题文档",
+  "folderId": null,
+  "parentId": null
+}
+```
 
-| 方法     | 路径                           | 说明                           |
-| -------- | ------------------------------ | ------------------------------ |
-| `GET`    | `/api/documents/:id`           | 读取文档，后台更新最近浏览时间 |
-| `POST`   | `/api/documents`               | 新建文档                       |
-| `POST`   | `/api/documents/import`        | 导入完整正文                   |
-| `PATCH`  | `/api/documents/:id`           | 使用 `version` 乐观并发保存    |
-| `DELETE` | `/api/documents/:id`           | 移入回收站                     |
-| `POST`   | `/api/documents/:id/restore`   | 从回收站恢复                   |
-| `DELETE` | `/api/documents/:id/permanent` | 永久删除回收站文档             |
-| `POST`   | `/api/documents/:id/duplicate` | 创建副本                       |
-| `GET`    | `/api/documents/:id/children`  | 读取直属子文档                 |
-| `PATCH`  | `/api/documents/:id/folder`    | 移动文档                       |
-| `PATCH`  | `/api/documents/:id/order`     | 移动到目标文档前后并保存顺序   |
-| `PATCH`  | `/api/documents/:id/favorite`  | 设置收藏                       |
-| `PATCH`  | `/api/documents/:id/pin`       | 设置置顶                       |
-| `PATCH`  | `/api/documents/:id/share`     | 创建或停止只读分享             |
-| `POST`   | `/api/documents/batch`         | 批量移动、收藏、删除或恢复     |
-
-保存请求必须带当前版本：
+普通保存必须携带当前版本：
 
 ```json
 {
@@ -167,70 +206,206 @@
 }
 ```
 
-版本不一致时返回 `409` 和 `currentVersion`。永久删除只接受已移入回收站的文档，并同时删除历史版本、附件元数据和 R2 对象。
+`version` 不一致时返回 `409` 和 `currentVersion`。实时协作编辑期间保存标题可传
+`"collaboration": true` 跳过版本检查，但不能同时提交 `content`、`contentHtml` 或
+`contentText`。
 
-## 文档版本
-
-| 方法   | 路径                                           | 说明         |
-| ------ | ---------------------------------------------- | ------------ |
-| `GET`  | `/api/documents/:id/versions`                  | 历史版本列表 |
-| `GET`  | `/api/documents/:id/versions/:version`         | 单个历史版本 |
-| `POST` | `/api/documents/:id/versions`                  | 创建检查点   |
-| `POST` | `/api/documents/:id/versions/:version/restore` | 恢复历史版本 |
-
-## 分组
-
-| 方法     | 路径                    | 说明                         |
-| -------- | ----------------------- | ---------------------------- |
-| `GET`    | `/api/folders`          | 分组树和直属文档计数         |
-| `POST`   | `/api/folders`          | 新建分组                     |
-| `PATCH`  | `/api/folders/:id`      | 改名                         |
-| `PATCH`  | `/api/folders/:id/move` | 移动分组                     |
-| `DELETE` | `/api/folders/:id`      | 递归删除分组，文档移到未归档 |
-
-分组和文档共同组成侧栏目录。`GET /api/documents` 只返回当前层级的根文档，直属子文档通过
-`GET /api/documents/:id/children` 读取。新建子文档时传入父文档的 `parentId`；移动文档时，
-`PATCH /api/documents/:id/folder` 同时接受 `folderId` 和 `parentId`，`parentId: null`
-表示移动到该分组的当前层级。子文档必须与父文档位于同一分组；移动到自身或自己的子文档会返回
-`409`。
-
-同级排序请求：
+批量操作请求：
 
 ```json
 {
-  "targetId": "目标文档公开 ID",
-  "placement": "before"
+  "ids": ["文档公开 ID"],
+  "action": "move",
+  "folderId": "分组公开 ID或 null"
 }
 ```
 
-`placement` 可为 `before` 或 `after`。源文档和目标文档必须属于同一分组、同一父文档，
-并具有相同的置顶和收藏状态。
+`action` 可为 `move`、`favorite`、`delete` 或 `restore`；`favorite` 需要布尔字段
+`favorite`。单次最多 200 篇文档。响应为
+`{ requestedCount, updatedCount, items }`。
+
+移动文档时同时接受 `folderId` 和可选 `parentId`；`parentId: null` 表示移动到分组的当前层级。
+子文档必须和父文档位于同一分组，不能移动到自身或自己的子文档中。同级排序请求为
+`{ targetId, placement }`，其中 `placement` 为 `before` 或 `after`，源文档与目标文档必须
+属于同一分组、同一父文档，并具有相同的置顶和收藏状态。
+
+永久删除只接受回收站文档，会清理历史版本、附件元数据并异步删除 R2 对象。
+
+## 文档版本
+
+| 方法   | 路径                                           | 所需角色 | 说明         |
+| ------ | ---------------------------------------------- | -------- | ------------ |
+| `GET`  | `/api/documents/:id/versions`                  | `viewer` | 历史版本列表 |
+| `GET`  | `/api/documents/:id/versions/:version`         | `viewer` | 单个历史版本 |
+| `POST` | `/api/documents/:id/versions`                  | `editor` | 创建检查点   |
+| `POST` | `/api/documents/:id/versions/:version/restore` | `owner`  | 恢复历史版本 |
+
+恢复请求为 `{ "expectedVersion": 7 }`。当前版本不一致时返回 `409` 和 `currentVersion`。
+
+## 文档评论
+
+| 方法     | 路径                                            | 所需角色    | 说明           |
+| -------- | ----------------------------------------------- | ----------- | -------------- |
+| `GET`    | `/api/documents/:id/comments`                   | `viewer`    | 评论列表       |
+| `POST`   | `/api/documents/:id/comments`                   | `commenter` | 创建评论       |
+| `PATCH`  | `/api/documents/:id/comments/:commentId`        | `commenter` | 编辑自己的评论 |
+| `PATCH`  | `/api/documents/:id/comments/:commentId/status` | `editor`    | 切换解决状态   |
+| `DELETE` | `/api/documents/:id/comments/:commentId`        | `commenter` | 删除自己的评论 |
+
+评论列表支持 `limit`（默认 30，最大 100）和数值 `offset`，响应返回 `items`、`nextOffset`、
+`canComment` 和 `canResolve`。创建和编辑请求：
+
+```json
+{
+  "bodyText": "这里需要补充来源",
+  "mentionUsernames": ["yuyan_writer"]
+}
+```
+
+评论最长 2,000 个字符，一条评论最多提及 20 个账号。状态请求为
+`{ "status": "open" | "resolved" }`。
+
+## 文档成员与提及候选
+
+| 方法     | 路径                                   | 所需角色 | 说明           |
+| -------- | -------------------------------------- | -------- | -------------- |
+| `GET`    | `/api/documents/:id/mentions`          | `viewer` | 可提及成员候选 |
+| `GET`    | `/api/documents/:id/members`           | `owner`  | 文档成员列表   |
+| `POST`   | `/api/documents/:id/members`           | `owner`  | 添加成员       |
+| `PATCH`  | `/api/documents/:id/members/:username` | `owner`  | 修改成员角色   |
+| `DELETE` | `/api/documents/:id/members/:username` | `owner`  | 移除成员       |
+
+添加成员请求：
+
+```json
+{
+  "username": "yuyan_writer",
+  "role": "editor"
+}
+```
+
+可分配角色为 `editor`、`commenter`、`viewer`。不能把所有者添加为成员；重复添加返回 `409`。
+成员变更会异步创建通知，并通知该文档的协作房间重新校验在线连接权限。
+
+## 协作与实时编辑
+
+| 方法   | 路径                                           | 所需角色 | 说明                     |
+| ------ | ---------------------------------------------- | -------- | ------------------------ |
+| `POST` | `/api/documents/:id/collaboration-ticket`      | `editor` | 签发一次性协作票据       |
+| `GET`  | `/api/documents/:id/collaboration-diagnostics` | `owner`  | 读取协作诊断事件         |
+| `GET`  | `/api/collaboration/:id/ws?ticket=...`         | `editor` | WebSocket 升级并转发房间 |
+
+协作票据响应：
+
+```json
+{
+  "token": "一次性票据",
+  "documentId": "文档公开 ID",
+  "role": "owner"
+}
+```
+
+票据默认 90 秒过期，只能消费一次。建立 WebSocket 时会再次检查当前有效角色；协作关闭时返回
+`503` 和 `code: "collaboration_disabled"`。诊断接口支持 `hours` 参数，范围为 1–168 小时。
+
+正文写入约束：
+
+- 实时编辑期间，每篇文档对应一个 Yjs Durable Object，房间快照是编辑期的协作状态源。
+- Durable Object 异步把 Yjs 文档投影到 D1 的正文、HTML、纯文本和搜索字段，供搜索、摘要和版本历史使用。
+- `documents.content_revision` 只在正文相关字段变化时推进，标题保存不推进。
+- 房间快照记录投影时的基准修订号；发现 D1 修订号更新时会丢弃陈旧快照并从 D1 重建，
+  投影条件更新冲突时也不会覆盖 D1。
+- 普通保存必须经过 `updateDocument`，协作投影必须经过 `projectCollaborationContent`；
+  不要新增绕过修订号或版本检查的正文写路径。
+
+## 分组
+
+| 方法     | 路径                                 | 所需角色 | 说明                         |
+| -------- | ------------------------------------ | -------- | ---------------------------- |
+| `GET`    | `/api/folders`                       | 登录     | 当前账号的分组树和文档计数   |
+| `GET`    | `/api/folders/shared-with-me`        | 登录     | 其他账号共享给当前用户的分组 |
+| `POST`   | `/api/folders`                       | `editor` | 新建分组或子分组             |
+| `PATCH`  | `/api/folders/:id`                   | `owner`  | 分组改名                     |
+| `PATCH`  | `/api/folders/:id/move`              | `owner`  | 移动分组                     |
+| `DELETE` | `/api/folders/:id`                   | `owner`  | 递归删除分组，文档移到未归档 |
+| `GET`    | `/api/folders/:id/members`           | `owner`  | 分组成员列表                 |
+| `POST`   | `/api/folders/:id/members`           | `owner`  | 添加分组成员                 |
+| `PATCH`  | `/api/folders/:id/members/:username` | `owner`  | 修改分组成员角色             |
+| `DELETE` | `/api/folders/:id/members/:username` | `owner`  | 移除分组成员                 |
+
+分组最多五层，同一目录下不允许同名分组，也不能移动到自身或下属分组中。删除分组只删除分组结构，
+其中的文档回到未归档，不会删除文档。分组成员权限继承到分组下全部文档。
 
 ## 附件
 
-| 方法     | 路径                                                    | 说明     |
-| -------- | ------------------------------------------------------- | -------- |
-| `GET`    | `/api/documents/:id/attachments`                        | 附件列表 |
-| `POST`   | `/api/documents/:id/attachments`                        | 上传附件 |
-| `GET`    | `/api/documents/:id/attachments/:attachmentId/download` | 下载附件 |
-| `DELETE` | `/api/documents/:id/attachments/:attachmentId`          | 删除附件 |
+| 方法     | 路径                                                    | 所需角色 | 说明     |
+| -------- | ------------------------------------------------------- | -------- | -------- |
+| `GET`    | `/api/documents/:id/attachments`                        | `viewer` | 附件列表 |
+| `POST`   | `/api/documents/:id/attachments`                        | `editor` | 上传附件 |
+| `GET`    | `/api/documents/:id/attachments/:attachmentId/download` | `viewer` | 下载附件 |
+| `DELETE` | `/api/documents/:id/attachments/:attachmentId`          | `editor` | 删除附件 |
 
-单个附件最大 10 MB；每篇文档最多 20 个附件；每个账号最多 200 MB 附件。
+上传使用 `multipart/form-data` 的 `file` 字段。单个附件最大 10 MB；每篇文档最多 20 个附件；
+每个账号附件总容量上限 200 MB。
 
-## 只读分享
+## 通知
 
-`GET /api/shares/:shareId` 返回公开只读正文。该接口不要求登录，但按客户端 IP 限流。
+| 方法    | 路径                              | 说明               |
+| ------- | --------------------------------- | ------------------ |
+| `GET`   | `/api/notifications`              | 通知列表           |
+| `GET`   | `/api/notifications/unread-count` | 未读数量           |
+| `GET`   | `/api/notifications/preferences`  | 通知偏好           |
+| `PATCH` | `/api/notifications/preferences`  | 更新通知偏好       |
+| `POST`  | `/api/notifications/read-all`     | 全部标记为已读     |
+| `PATCH` | `/api/notifications/:id/read`     | 标记单条通知为已读 |
 
-## 当前配额与限流
+通知列表支持 `limit`（默认 20，最大 100）、数值偏移量 `cursor`、`unread=1` 和
+`type=all|membership|comments|mentions`，响应返回 `items`、`nextCursor` 和 `unreadCount`。
 
-| 项目                 | 上限                |
-| -------------------- | ------------------- |
-| 每用户文档总数       | 1,000               |
-| 每文档附件数         | 20                  |
-| 每用户附件容量       | 200 MB              |
-| 普通写请求           | 每用户每分钟 120 次 |
-| 新建、导入、复制文档 | 每用户每分钟 60 次  |
-| 附件上传             | 每用户每分钟 20 次  |
-| 公开分享读取         | 每 IP 每分钟 120 次 |
+通知偏好请求：
 
-回收站中的文档仍占用文档配额，永久删除后释放。
+```json
+{
+  "comments": true,
+  "mentions": true,
+  "memberChanges": true
+}
+```
+
+## 只读分享与用户查找
+
+| 方法  | 路径                   | 认证 | 说明                         |
+| ----- | ---------------------- | ---- | ---------------------------- |
+| `GET` | `/api/shares/:shareId` | 否   | 读取已开启分享的只读正文     |
+| `GET` | `/api/users/lookup`    | 是   | 按账号名查找可添加的公开用户 |
+
+`GET /api/shares/:shareId` 不要求登录，按客户端 IP 限流。`GET /api/users/lookup?username=...`
+只返回公开资料（账号名、显示名称、头像），用于成员添加界面。
+
+## 配额与限流
+
+| 项目                | 上限                   |
+| ------------------- | ---------------------- |
+| 每用户文档总数      | 1,000 篇               |
+| 单篇文档标题        | 30 个字符              |
+| 单篇文档正文文本    | 1 MB                   |
+| 每文档附件数        | 20 个                  |
+| 单附件大小          | 10 MB                  |
+| 每用户附件容量      | 200 MB                 |
+| 单次批量文档操作    | 200 篇                 |
+| 评论长度 / 提及数量 | 2,000 字符 / 20 个账号 |
+| 分组最大层级        | 5 层                   |
+| 协作票据有效期      | 90 秒                  |
+
+| 接口类别             | 限流                       |
+| -------------------- | -------------------------- |
+| 普通写请求           | 每用户每分钟 120 次        |
+| 新建、导入、复制文档 | 每用户每分钟 60 次         |
+| 附件上传             | 每用户每分钟 20 次         |
+| 头像上传             | 每用户每分钟 5 次          |
+| 公开分享读取         | 每 IP 每分钟 120 次        |
+| 用户查找             | 每 IP 每分钟 120 次        |
+| 注册、密码登录、改密 | 独立的每 IP / 账号失败限流 |
+
+回收站中的文档仍占用文档配额，永久删除后释放。生产环境优先使用 Cloudflare Rate Limiting
+绑定，未启用或未命中时回退到 D1 计数。

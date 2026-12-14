@@ -4,37 +4,47 @@
 
 ## 项目是什么
 
-雨燕（deephos.com）是一个轻量知识库：公开首页、独立登录页 `/login`、登录后的私人文档工作区 `/docs`。文档按 owner 隔离，支持多层分组、嵌套文档、全文检索、自动保存与版本冲突检测、回收站。
+雨燕（deephos.com）是一个轻量知识库：公开首页、独立登录页 `/login`、登录后的私人文档工作区 `/docs`。文档按 owner 隔离，支持多层分组、嵌套文档、全文检索、版本历史、回收站、成员权限、评论通知、只读分享和 Yjs 实时协作。
 
 ## 技术栈
 
-| 层次   | 技术                                                          |
-| ------ | ------------------------------------------------------------- |
-| 前端   | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3 |
-| 构建   | Bun、Rsbuild                                                  |
-| API    | Cloudflare Workers、Hono                                      |
-| 数据库 | Cloudflare D1（SQL 迁移在 `migrations/`）                     |
-| 站点   | Vercel 托管静态壳，`/api/*` rewrite 到 `api.deephos.com`      |
-| 测试   | Bun 单元测试、Playwright E2E                                  |
+| 层次     | 技术                                                          |
+| -------- | ------------------------------------------------------------- |
+| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3 |
+| 构建     | Bun、Rsbuild                                                  |
+| API      | Cloudflare Workers、Hono                                      |
+| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                     |
+| 存储     | Cloudflare R2（附件、头像）                                   |
+| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                |
+| 异步任务 | Cloudflare Queues                                             |
+| 站点     | Vercel 托管静态壳，`/api/*` rewrite 到 `api.deephos.com`      |
+| 测试     | Bun 单元测试、Playwright E2E                                  |
 
 ## 目录
 
 ```text
 src/client/            前端
   pages/DocsPage.tsx     工作区页面骨架与弹层组合
-  workspace/store.ts     工作区状态入口（zustand；store/ 下按域分 slice）
-  components/docs/       编辑器展示组件
+  pages/docs/            工作区首屏、主区域、提示与弹层组合
+  workspace/store/       工作区状态（zustand，按域分 slice）
+  components/docs/       编辑器、阅读器与协作在线状态
   components/WorkspaceSidebar.tsx、SidebarFolderTree.tsx
   components/sidebar/    侧栏区块、文档行、菜单与文件夹展开状态
+  collaboration/         Yjs 协作连接与编辑会话
   auth/AuthProvider.tsx  登录状态
   docs-loader.ts、route-loaders.ts  React Router loader
   api/client.ts          接口调用
   styles/global.css      工作区样式，类名前缀 swan-
 src/worker/            API
   index.ts               入口与全局中间件
-  routes/                auth、documents、folders、attachments、shares、workspace
+  routes/                auth、documents、folders、attachments、comments、
+                         members、notifications、shares、workspace
   auth/session.ts        会话 Cookie
+  authz/                 文档与分组角色解析及权限继承
+  collaboration/         Yjs Durable Object、投影、票据与权限通知
+  queues/                Cloudflare Queues 任务定义、分发与消费
   db/                    数据访问
+  db/documents/          文档 SQL、搜索、版本、排序与生命周期
   quota.ts、rate-limit.ts、client-ip.ts
 src/shared/            前后端共用的类型、常量（ids、limits、api-config）
 migrations/            D1 迁移
@@ -123,6 +133,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 后端保持两段式调用链：`routes/*` 负责参数解析、鉴权、事务编排和响应；`db/*` 负责具体 SQL 与数据映射。不要新增 service/repository 包装层，除非同一业务规则确实有多个入口复用。
 - 前端保持：页面/路由 → loader 或 workspace store → `api/client.ts`。API 调用集中在 `api/client.ts`，共享状态集中在 `workspace/store/`；不要在组件里再包一层通用请求器。
 - `src/shared/types.ts` 是前后端 API 契约的唯一来源。`src/worker/types.ts` 只放 Worker 运行时和数据库行类型，不再转发共享类型。
+- 实时协作以每篇文档一个 Yjs Durable Object 为编辑期状态源，D1 是供搜索、摘要和版本历史使用的异步投影。`documents.content_revision` 只在正文变化时推进，用于拒绝陈旧快照覆盖 D1；普通保存走 `updateDocument` 的 `version` 乐观锁，协作投影走 `projectCollaborationContent` 的条件更新。不要绕过这两条路径直接写正文。
 - 内部依赖使用具名 import，并指向实际负责的领域文件；不要在内部使用 `import * as repo`，也不要为已经按领域拆分的目录再增加 `index.ts` 转发。
 - 只有跨文件使用的符号才 `export`。同文件辅助函数保持私有，避免把实现细节变成事实上的公共 API。
 - 抽象至少要有两个真实消费者。只有一个调用方时，优先直接写在该领域文件里；不要预先创建 `helpers`、`services`、`adapters`。

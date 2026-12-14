@@ -2,7 +2,7 @@
 
 **让文字飞起来。**
 
-雨燕是一个轻量的知识库。M1 先把“私人、安全、可恢复”做完整，M2 继续解决“可整理、可找到”，M5 进入稳定性与公开 Beta 准备：
+雨燕是一个轻量的知识库，面向个人写作与多人协作：
 
 - Google、GitHub、账号密码三种登录方式
 - 账号名和密码可以直接注册，不要求先提供邮箱
@@ -11,7 +11,11 @@
 - 文档按 owner 隔离
 - 多层分组、嵌套文档和文档移动
 - 标题与正文全文检索，支持 `⌘K` / `Ctrl+K`
-- 自动保存版本冲突检测
+- 自动保存、版本冲突检测、历史版本与检查点恢复
+- 文档与分组成员、四级角色权限和权限继承
+- 评论、@ 提醒和通知中心
+- 基于 Yjs 与 Durable Objects 的实时协作
+- 只读分享、附件上传与导入导出
 - 软删除、回收站、恢复和不可逆永久删除
 - 文档游标分页、账号配额和写接口限流
 - 未登录、会话过期和保存失败的明确状态
@@ -20,14 +24,16 @@
 
 ## 技术栈
 
-| 层次   | 技术                                         |
-| ------ | -------------------------------------------- |
-| 前端   | React 19、React Router、Ant Design 6、TipTap |
-| 构建   | Bun、Rsbuild                                 |
-| API    | Cloudflare Workers、Hono                     |
-| 数据库 | Cloudflare D1                                |
-| 站点   | Vercel                                       |
-| 部署   | GitHub Actions、Wrangler                     |
+| 层次     | 技术                                             |
+| -------- | ------------------------------------------------ |
+| 前端     | React 19、React Router 8、Ant Design 6、TipTap 3 |
+| 构建     | Bun、Rsbuild                                     |
+| API      | Cloudflare Workers、Hono                         |
+| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects   |
+| 异步任务 | Cloudflare Queues                                |
+| 存储     | Cloudflare D1、R2                                |
+| 站点     | Vercel                                           |
+| 部署     | GitHub Actions、Wrangler                         |
 
 ## 本地开发
 
@@ -101,8 +107,9 @@ bun run db:migrate:remote    # 线上迁移
 bun run deploy               # 构建并部署 Worker
 ```
 
-Playwright 默认复用系统 Chrome。需要改用 Playwright 自带的 Chromium 时，先运行
-`bun run test:e2e:install`，再以 `PLAYWRIGHT_USE_SYSTEM_CHROME=0` 执行测试。
+Playwright 使用无头运行、独立安装的 Chromium/WebKit。首次运行先执行
+`bun run test:e2e:install`，本地运行目标测试时设置 `PLAYWRIGHT_USE_SYSTEM_CHROME=0`，
+不要连接日常使用的 Chrome。
 E2E 默认使用四个 worker。日常开发先运行相关测试文件；`bun run test:e2e`
 只覆盖注册、文档树和编辑主链路，完整回归使用 `bun run test:e2e:full`。
 本地 E2E 读取 `dist/vercel`，修改前端源码后先运行 `bun run build`。已有本地服务时
@@ -121,7 +128,11 @@ Browser
   ├─ /docs               → Vercel 私有工作区壳（登录后）
   ├─ /account            → Vercel 私有账号中心壳（登录后）
   └─ /api/*              → Vercel rewrite → api.deephos.com
-                               └─ Cloudflare Worker → D1 / R2
+                               └─ Cloudflare Worker
+                                    ├─ D1：账号、文档、权限、评论与通知
+                                    ├─ R2：附件与头像
+                                    ├─ Durable Objects：Yjs 实时协作房间
+                                    └─ Queues：通知、最近浏览索引与附件清理
 
 Cloudflare DNS
   ├─ deephos.com         → 两条 Vercel A 记录，DNS only
@@ -184,19 +195,28 @@ src/client/pages/HomePage.tsx       公开首页
 src/client/pages/LoginPage.tsx      独立登录页
 src/client/pages/AccountPage.tsx    账号资料、登录方式、用量与恢复边界
 src/client/pages/DocsPage.tsx       工作区页面骨架与弹层组合
-src/client/workspace/store.ts       工作区状态（zustand，按域分 slice）
+src/client/pages/docs/              工作区首屏、主区域与弹层组合
+src/client/workspace/store/         工作区状态（zustand，按域分 slice）
 src/client/docs-loader.ts           React Router Data Mode loader
-src/client/components/docs/         编辑器展示组件
-src/worker/auth/session.ts          服务端会话 Cookie
-src/worker/routes/auth.ts           三种登录方式与 OAuth
-src/worker/routes/documents.ts      文档 API 与 owner 校验
-src/worker/quota.ts                 文档与附件配额
-src/worker/rate-limit.ts            普通 API 和上传限流
-src/worker/auth/password.ts         PBKDF2 密码哈希与限流键
-src/worker/db/auth.ts               用户与会话数据访问
-src/worker/db/documents.ts          文档数据访问
+src/client/components/docs/         编辑器、阅读器与协作在线状态
+src/client/components/sidebar/      侧栏区块、文档行、菜单与展开状态
+src/client/collaboration/           Yjs 协作连接与编辑会话
+src/worker/routes/auth/             OAuth、密码与会话接口
+src/worker/routes/documents/        文档、版本、评论、成员与协作接口
+src/worker/routes/collaboration.ts  协作票据校验与 WebSocket 转发
+src/worker/routes/folders.ts        分组与分组成员接口
+src/worker/routes/notifications.ts  通知中心接口
+src/worker/collaboration/room.ts    每篇文档一个 Yjs Durable Object
+src/worker/queues/                  异步任务分发与消费
+src/worker/authz/                   文档与分组角色解析
+src/worker/db/documents/            文档 SQL、搜索、版本与排序
 src/worker/db/folders.ts            分组与文档计数
-src/worker/routes/folders.ts        分组 API
+src/worker/db/document-members.ts   文档成员与共享文档查询
+src/worker/db/folder-members.ts     分组成员与共享分组查询
+src/worker/db/comments.ts           评论数据访问
+src/worker/db/notifications.ts      通知与偏好设置
+src/worker/quota.ts                 文档与附件配额
+src/worker/rate-limit.ts            普通 API、认证与公开接口限流
 migrations/0004_auth_and_document_safety.sql
 migrations/0005_multi_provider_auth.sql
 migrations/0006_password_auth.sql
@@ -205,7 +225,7 @@ migrations/0008_folders.sql
 migrations/0009_document_favorites.sql
 migrations/0010_public_resource_ids.sql
 migrations/0011_opaque_public_ids.sql
-migrations/0017_m5_public_beta.sql
+migrations/0032_document_content_revision.sql
 tests/unit/                         Bun 单元测试
 tests/e2e/                          Playwright 关键流程测试
 docs/API.md                         API、分页、配额与恢复限制
@@ -276,7 +296,7 @@ M1 已完成，验收结果如下：
 - 浏览器双标签页保存返回 `409`，界面显示冲突并支持重新加载。
 - 浏览器清除会话后访问 `/docs` 会跳转到 `/login`。
 
-M1 到此停止，不自动进入搜索、分组、分享、附件和实时协作。
+M1 已完成，后续能力在各自里程碑中逐步补齐。
 
 M2 是“可整理、可找到”，范围如下：
 
@@ -287,7 +307,7 @@ M2 是“可整理、可找到”，范围如下：
 - 三字及以上的正文查询使用 D1 FTS5 trigram 索引；两字以内的中文查询保留子串匹配。
 - 搜索、分组和文档 API 全部按 `owner_id` 隔离。
 
-分享、附件、导入导出和实时协作留到后续里程碑。
+M2 范围不包含分享、附件、导入导出和实时协作。
 
 M3 是“多层整理”，当前进度如下：
 
@@ -306,7 +326,7 @@ M4 是“内容进出”，当前进度如下：
 - P2 已完成：批量选择后可一次导出最多 50 篇文档的完整 JSON 包，包含正文结构和纯文本。
 - 导入解析器、附件面板均按需加载，不进入 `/docs` 首屏关键路径。
 
-M4 已完成。实时协作仍属于后续里程碑，不把当前的版本冲突保护描述成实时协作。
+M4 已完成。实时协作由后续 M8 实现，不把版本冲突保护等同于实时协作。
 
 M5 是“稳定性与公开 Beta 准备”，当前进度如下：
 
@@ -326,9 +346,17 @@ M6 是“账号与身份”，首轮范围如下：
 - 暂不开放账号名或邮箱修改；这些能力需要额外身份验证和冲突处理。
 - 暂不开放第三方登录解绑；避免用户在没有其他可信登录方式时把自己锁在账号外。
 
-M6 之后按以下顺序推进：
+M8 已完成核心协作范围：
 
-- M7 知识组织与检索：标签、筛选、收藏夹、相关文档、反向链接和统一搜索。
-- M8 分享与协作：成员、角色权限、评论、通知、分享管理和操作审计。
+- 文档与分组成员，支持 `owner / editor / commenter / viewer` 四级角色和权限继承。
+- 评论、解决状态、@ 提醒和通知中心。
+- 基于 Yjs、y-partyserver 与 Durable Objects 的实时协作，D1 异步接收正文投影。
+- 协作票据、在线状态、权限回收与协作诊断事件。
+- 文档只读分享与分享开关。
+
+M7 知识组织与检索仍为后续方向：标签、筛选、收藏夹、相关文档、反向链接和统一搜索。
+
+后续里程碑：
+
 - M9 内容生命周期：模板、批量迁入、附件治理、回收站保留策略和完整备份恢复。
 - M10 公开 Beta：新手引导、反馈、产品事件、配额提示、管理后台和容量观测。
