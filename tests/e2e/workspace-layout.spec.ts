@@ -57,7 +57,7 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const documentsPanel = sidebar.locator('.swan-documents-panel');
   const main = page.locator('.swan-workspace-main');
   const createButton = sidebar.locator('.swan-sidebar-create-main');
-  const searchButton = sidebar.locator('.swan-sidebar-search-trigger');
+  const searchButton = sidebar.getByRole('button', { name: '搜索文档' });
   const editorPage = page.locator('.swan-editor-page');
   const editorStage = page.locator('.swan-editor-stage');
   const collapseButton = page.getByRole('button', { name: '收起文档列表' });
@@ -70,6 +70,16 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
     (sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0),
     0,
   );
+  const avatar = page.locator('.swan-sidebar-user-avatar');
+  await expect.poll(async () => (await avatar.boundingBox())?.width ?? 0).toBeCloseTo(32, 0);
+  await expect.poll(async () => (await avatar.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
+  await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
+  await expect
+    .poll(async () => (await sidebar.locator('.swan-sidebar-brand-mark').boundingBox())?.width ?? 0)
+    .toBeCloseTo(30, 0);
   await expect
     .poll(() => collapseButton.evaluate((element) => getComputedStyle(element).opacity))
     .toBe('0');
@@ -110,22 +120,12 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
       return Math.max(pageBox.x - mainBox.x, mainBox.x + mainBox.width - pageBox.x - pageBox.width);
     })
     .toBeLessThan(180);
-  const avatar = page.locator('.swan-sidebar-user-avatar');
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).borderTopWidth))
     .toBe('0px');
   await expect
     .poll(() => avatar.evaluate((element) => getComputedStyle(element).boxShadow))
     .toBe('none');
-  await expect.poll(async () => (await avatar.boundingBox())?.width ?? 0).toBeCloseTo(32, 0);
-  await expect.poll(async () => (await avatar.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
-  await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
-  await expect
-    .poll(async () => (await sidebar.locator('.swan-sidebar-brand-mark').boundingBox())?.width ?? 0)
-    .toBeCloseTo(30, 0);
 
   await page.goto('/docs?view=recent');
   await expect(workspace).toHaveClass(/is-sidebar-collapsed/);

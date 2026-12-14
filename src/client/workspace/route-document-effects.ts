@@ -74,7 +74,7 @@ export function useWorkspaceDocumentEffects({
       return;
     }
     if (state.loadError !== null) store.setState({ loadError: null });
-  }, [storeActiveId, authUnavailable, view, editor]);
+  }, [storeActiveId, authUnavailable, view]);
 
   useEffect(() => {
     if (!storeActiveId || view === 'trash') return;

@@ -25,8 +25,8 @@ test('keeps document creation focused on create actions', async ({ page }) => {
 
   const createMain = page.getByRole('button', { name: '新建', exact: true });
   const mainBox = await createMain.boundingBox();
-  expect(mainBox?.width ?? 0).toBeGreaterThanOrEqual(150);
-  expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(36);
+  expect(mainBox?.width ?? 0).toBeGreaterThanOrEqual(40);
+  expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(40);
 
   await page.getByRole('button', { name: '新建', exact: true }).click();
   const createMenu = page.getByRole('menu');

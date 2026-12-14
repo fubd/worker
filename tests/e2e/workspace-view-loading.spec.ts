@@ -42,7 +42,7 @@ test('selects a document view immediately when its list request is slow', async 
   expect(created.status()).toBe(201);
 
   await page.goto('/docs');
-  await expect(page.getByText('慢速视图切换', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '慢速视图切换' })).toBeVisible();
 
   let releaseWorkspace: (() => void) | undefined;
   const workspaceHeld = new Promise<void>((resolve) => {
