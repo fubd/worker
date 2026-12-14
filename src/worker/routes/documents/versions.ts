@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
-import * as versions from '../../db/document-versions';
+import { getDocumentVersion, listDocumentVersions } from '../../db/document-versions';
 import { getDocument } from '../../db/documents/queries';
 import { createDocumentCheckpoint, restoreDocumentVersion } from '../../db/documents/update';
 
@@ -19,11 +19,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
-    const items = await wrapTime(
-      c,
-      'db',
-      versions.listDocumentVersions(c.get('db'), access.ownerId, id),
-    );
+    const items = await wrapTime(c, 'db', listDocumentVersions(c.get('db'), access.ownerId, id));
     return c.json({ items });
   })
   .get('/:id/versions/:version', async (c) => {
@@ -37,7 +33,7 @@ export const versionsRoutes = new Hono<AppEnv>()
     const snapshot = await wrapTime(
       c,
       'db',
-      versions.getDocumentVersion(c.get('db'), access.ownerId, id, version),
+      getDocumentVersion(c.get('db'), access.ownerId, id, version),
     );
     if (!snapshot) return c.json({ error: '版本不存在' }, 404);
     return c.json(snapshot);

@@ -4,7 +4,14 @@ import { wrapTime } from 'hono/timing';
 import { isPublicId } from '../../shared/ids';
 import type { NotificationTypeFilter } from '../../shared/types';
 import { requireAuth } from '../auth/session';
-import * as notifications from '../db/notifications';
+import {
+  getNotificationPreferences,
+  getUnreadNotificationCount,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  updateNotificationPreferences,
+} from '../db/notifications';
 import type { AppEnv } from '../types';
 import { firstIssue, notificationPreferencesBody } from '../validation';
 
@@ -23,7 +30,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      notifications.listNotifications(c.get('db'), c.get('user').id, {
+      listNotifications(c.get('db'), c.get('user').id, {
         limit,
         offset,
         unreadOnly,
@@ -36,7 +43,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const preferences = await wrapTime(
       c,
       'db',
-      notifications.getNotificationPreferences(c.get('db'), c.get('user').id),
+      getNotificationPreferences(c.get('db'), c.get('user').id),
     );
     return c.json(preferences);
   })
@@ -47,7 +54,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const preferences = await wrapTime(
       c,
       'db',
-      notifications.updateNotificationPreferences(c.get('db'), c.get('user').id, parsed.data),
+      updateNotificationPreferences(c.get('db'), c.get('user').id, parsed.data),
     );
     return c.json(preferences);
   })
@@ -55,7 +62,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const unreadCount = await wrapTime(
       c,
       'db',
-      notifications.getUnreadNotificationCount(c.get('db'), c.get('user').id),
+      getUnreadNotificationCount(c.get('db'), c.get('user').id),
     );
     return c.json({ unreadCount });
   })
@@ -63,7 +70,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const updatedCount = await wrapTime(
       c,
       'db',
-      notifications.markAllNotificationsRead(c.get('db'), c.get('user').id),
+      markAllNotificationsRead(c.get('db'), c.get('user').id),
     );
     return c.json({ ok: true, updatedCount });
   })
@@ -73,7 +80,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     const updated = await wrapTime(
       c,
       'db',
-      notifications.markNotificationRead(c.get('db'), c.get('user').id, id),
+      markNotificationRead(c.get('db'), c.get('user').id, id),
     );
     if (!updated) return c.json({ error: '通知不存在' }, 404);
     return c.json({ ok: true, id });

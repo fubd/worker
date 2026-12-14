@@ -1,6 +1,7 @@
 import type { PublicId } from '../../../shared/ids';
 import type { DocumentRecord, DocumentSummary } from '../../../shared/types';
 import type { D1Queryable, DocumentRow } from '../../types';
+import { parseJsonObject, toIso } from '../row-values';
 
 export const LIST_COLUMNS = `
   d.id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
@@ -44,22 +45,6 @@ export interface VersionSourceRow {
   updated_at: string;
 }
 
-export function toIso(value: string): string {
-  if (value.includes('T')) return value;
-  return /\.\d{3}$/.test(value) ? `${value.replace(' ', 'T')}Z` : `${value.replace(' ', 'T')}.000Z`;
-}
-
-function parseContent(value: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 export function toSummary(row: DocumentRow): DocumentSummary {
   return {
     id: row.public_id,
@@ -82,7 +67,7 @@ export function toSummary(row: DocumentRow): DocumentSummary {
 export function toDocument(row: DocumentRow): DocumentRecord {
   return {
     ...toSummary(row),
-    content: parseContent(row.content_json),
+    content: parseJsonObject(row.content_json),
     contentHtml: row.content_html,
     contentText: row.content_text,
   };

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { authorizeDocument } from '../../authz/documents';
+import { authorizeDocument, authorizeOwnedDocuments } from '../../authz/documents';
 import { authorizeFolder } from '../../authz/folders';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import { batchUpdateDocuments, moveDocumentsToFolder } from '../../db/documents/batch';
@@ -9,7 +9,7 @@ import {
   createImportedDocument,
   duplicateDocument,
 } from '../../db/documents/create';
-import { getDocument, markDocumentViewed } from '../../db/documents/queries';
+import { getDocument } from '../../db/documents/queries';
 import { folderExists } from '../../db/folders';
 import { enqueueOrRun } from '../../queues/dispatch';
 
@@ -65,19 +65,12 @@ export const createRoutes = new Hono<AppEnv>()
     );
     const viewedAt = new Date().toISOString();
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'import.completed',
-          ownerId,
-          documentId: document.id,
-          viewedAt,
-        },
-        async (job) => {
-          if (job.kind !== 'import.completed') return;
-          await markDocumentViewed(c.get('db'), ownerId, document.id, job.viewedAt);
-        },
-      ),
+      enqueueOrRun(c.env, {
+        kind: 'import.completed',
+        ownerId,
+        documentId: document.id,
+        viewedAt,
+      }),
     );
     return c.json(folderAccess ? { ...document, accessRole: folderAccess.role } : document, 201);
   })
@@ -92,11 +85,11 @@ export const createRoutes = new Hono<AppEnv>()
     if (ids.length > MAX_BATCH_DOCUMENTS) {
       return c.json({ error: `一次最多操作 ${MAX_BATCH_DOCUMENTS} 篇文档` }, 400);
     }
-    for (const id of ids) {
-      const access = await authorizeDocument(c, id, 'owner', {
-        includeDeleted: body.action === 'restore',
-      });
-      if (access instanceof Response) return access;
+    const denied = await authorizeOwnedDocuments(c.get('db'), c.get('user').id, ids, {
+      includeDeleted: body.action === 'restore',
+    });
+    if (denied) {
+      return c.json({ error: denied.error }, denied.status);
     }
 
     let action:

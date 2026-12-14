@@ -5,7 +5,7 @@ import type {
   CollaborationEventType,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
-import { toIso } from './documents/columns';
+import { toIso } from './row-values';
 
 interface EventRow {
   id: number;

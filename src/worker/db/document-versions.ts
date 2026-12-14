@@ -1,6 +1,7 @@
 import type { PublicId } from '../../shared/ids';
 import type { DocumentVersionRecord, DocumentVersionSummary } from '../../shared/types';
 import type { D1Queryable } from '../types';
+import { parseJsonObject, toIso } from './row-values';
 
 const MAX_VERSIONS_PER_DOCUMENT = 30;
 const CHECKPOINT_INTERVAL_MS = 5 * 60 * 1000;
@@ -24,22 +25,6 @@ interface VersionRow {
   content_html: string;
   content_text: string;
   created_at: string;
-}
-
-function toIso(value: string): string {
-  if (value.includes('T')) return value;
-  return `${value.replace(' ', 'T')}Z`;
-}
-
-function parseContent(value: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
 }
 
 function toSummary(row: VersionRow): DocumentVersionSummary {
@@ -183,7 +168,7 @@ export async function getDocumentVersion(
   return {
     version: row.version,
     title: row.title,
-    content: parseContent(row.content_json),
+    content: parseJsonObject(row.content_json),
     contentHtml: row.content_html,
     contentText: row.content_text,
     createdAt: toIso(row.created_at),

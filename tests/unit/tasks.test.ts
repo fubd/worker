@@ -9,60 +9,56 @@ import type { Env } from '../../src/worker/types';
 describe('queue tasks', () => {
   test('sends a typed job to the queue', async () => {
     const sent: unknown[] = [];
-    let fallbackRan = false;
     const env = {
       TASKS_QUEUE: {
         send: async (body: unknown) => {
           sent.push(body);
         },
       },
-    } as unknown as Pick<Env, 'TASKS_QUEUE'>;
+    } as unknown as Env;
 
-    await enqueueOrRun(
-      env,
-      {
-        kind: 'cleanup.attachments',
-        objectKeys: ['documents/1/a'],
-      },
-      async () => {
-        fallbackRan = true;
-      },
-    );
+    await enqueueOrRun(env, {
+      kind: 'cleanup.attachments',
+      objectKeys: ['documents/1/a'],
+    });
 
     expect(sent).toHaveLength(1);
     expect(parseTaskJob(sent[0])).toMatchObject({
       kind: 'cleanup.attachments',
       objectKeys: ['documents/1/a'],
     });
-    expect(fallbackRan).toBe(false);
   });
 
-  test('runs the fallback when queue delivery fails', async () => {
+  test('runs the task when queue delivery fails', async () => {
     const errorLog = spyOn(console, 'error').mockImplementation(() => {});
+    let markedViewed = false;
     const env = {
       TASKS_QUEUE: {
         send: async () => {
           throw new Error('queue unavailable');
         },
       },
-    } as unknown as Pick<Env, 'TASKS_QUEUE'>;
-    let fallbackJob: unknown = null;
+      DB: {
+        prepare: () => ({
+          bind: () => ({
+            run: async () => {
+              markedViewed = true;
+              return {};
+            },
+          }),
+        }),
+      },
+    } as unknown as Env;
 
     try {
-      await enqueueOrRun(
-        env,
-        {
-          kind: 'index.recent',
-          ownerId: 1,
-          documentId: createPublicId(),
-          viewedAt: new Date().toISOString(),
-        },
-        async (job) => {
-          fallbackJob = job;
-        },
-      );
+      await enqueueOrRun(env, {
+        kind: 'index.recent',
+        ownerId: 1,
+        documentId: createPublicId(),
+        viewedAt: new Date().toISOString(),
+      });
 
-      expect(fallbackJob).toMatchObject({ kind: 'index.recent', ownerId: 1 });
+      expect(markedViewed).toBe(true);
     } finally {
       errorLog.mockRestore();
     }

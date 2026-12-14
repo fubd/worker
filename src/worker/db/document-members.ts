@@ -7,7 +7,7 @@ import type {
   SharedDocumentListResponse,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
-import { toIso } from './documents/columns';
+import { toIso } from './row-values';
 import { buildDocumentSearchClause } from './documents/search';
 
 interface MemberRow {

@@ -1,10 +1,7 @@
 import type { PublicId } from '../../shared/ids';
 import type { DocumentAttachment } from '../../shared/types';
 import type { AttachmentRow, D1Queryable } from '../types';
-
-function toIso(value: string): string {
-  return /Z$|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value.replace(' ', 'T')}Z`;
-}
+import { toIso } from './row-values';
 
 function toAttachment(row: AttachmentRow): DocumentAttachment {
   return {

@@ -2,7 +2,12 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../authz/documents';
 import { requireAuth } from '../auth/session';
-import * as attachments from '../db/attachments';
+import {
+  createAttachment,
+  deleteAttachment,
+  getAttachment,
+  listAttachments,
+} from '../db/attachments';
 import { getDocument } from '../db/documents/queries';
 import { createPublicId } from '../db/public-ids';
 import { checkAttachmentQuota } from '../quota';
@@ -41,11 +46,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, documentId));
     if (!document) return c.json({ error: '文档不存在' }, 404);
 
-    const items = await wrapTime(
-      c,
-      'db',
-      attachments.listAttachments(c.get('db'), access.ownerId, documentId),
-    );
+    const items = await wrapTime(c, 'db', listAttachments(c.get('db'), access.ownerId, documentId));
     return c.json({ items });
   })
 
@@ -101,7 +102,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
       attachment = await wrapTime(
         c,
         'db',
-        attachments.createAttachment(c.get('db'), ownerId, documentId, {
+        createAttachment(c.get('db'), ownerId, documentId, {
           publicId: attachmentId,
           objectKey,
           fileName: safeFileName(file.name),
@@ -133,7 +134,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const row = await wrapTime(
       c,
       'db',
-      attachments.getAttachment(c.get('db'), access.ownerId, documentId, attachmentId),
+      getAttachment(c.get('db'), access.ownerId, documentId, attachmentId),
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 
@@ -162,7 +163,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const row = await wrapTime(
       c,
       'db',
-      attachments.deleteAttachment(c.get('db'), access.ownerId, documentId, attachmentId),
+      deleteAttachment(c.get('db'), access.ownerId, documentId, attachmentId),
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 

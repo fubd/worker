@@ -2,8 +2,13 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
 import { authorizeDocument } from '../../authz/documents';
-import * as comments from '../../db/comments';
-import * as notifications from '../../db/notifications';
+import {
+  createDocumentComment,
+  deleteDocumentComment,
+  listDocumentComments,
+  setDocumentCommentStatus,
+  updateDocumentComment,
+} from '../../db/comments';
 import { enqueueOrRun } from '../../queues/dispatch';
 import { commentBody, firstIssue } from '../../validation';
 import type { AppEnv } from '../../types';
@@ -25,7 +30,7 @@ export const commentRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      comments.listDocumentComments(c.get('db'), access.id, c.get('user').id, access.role, {
+      listDocumentComments(c.get('db'), access.id, c.get('user').id, access.role, {
         limit,
         offset,
       }),
@@ -45,7 +50,7 @@ export const commentRoutes = new Hono<AppEnv>()
     const comment = await wrapTime(
       c,
       'db',
-      comments.createDocumentComment(
+      createDocumentComment(
         c.get('db'),
         access.id,
         c.get('user').id,
@@ -55,24 +60,17 @@ export const commentRoutes = new Hono<AppEnv>()
       ),
     );
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'notification.comment',
-          input: {
-            documentId: access.id,
-            ownerId: access.ownerId,
-            actorUserId: c.get('user').id,
-            commentPublicId: comment.id,
-            bodyText: parsed.data.bodyText,
-            mentionUsernames: comment.mentionUsernames,
-          },
+      enqueueOrRun(c.env, {
+        kind: 'notification.comment',
+        input: {
+          documentId: access.id,
+          ownerId: access.ownerId,
+          actorUserId: c.get('user').id,
+          commentPublicId: comment.id,
+          bodyText: parsed.data.bodyText,
+          mentionUsernames: comment.mentionUsernames,
         },
-        (job) =>
-          job.kind === 'notification.comment'
-            ? notifications.createCommentNotifications(c.get('db'), job.input)
-            : Promise.resolve(),
-      ),
+      }),
     );
     return c.json(comment, 201);
   })
@@ -90,7 +88,7 @@ export const commentRoutes = new Hono<AppEnv>()
     const comment = await wrapTime(
       c,
       'db',
-      comments.updateDocumentComment(
+      updateDocumentComment(
         c.get('db'),
         access.id,
         commentId,
@@ -117,7 +115,7 @@ export const commentRoutes = new Hono<AppEnv>()
     const comment = await wrapTime(
       c,
       'db',
-      comments.setDocumentCommentStatus(
+      setDocumentCommentStatus(
         c.get('db'),
         access.id,
         commentId,
@@ -139,7 +137,7 @@ export const commentRoutes = new Hono<AppEnv>()
     const deleted = await wrapTime(
       c,
       'db',
-      comments.deleteDocumentComment(
+      deleteDocumentComment(
         c.get('db'),
         access.id,
         commentId,

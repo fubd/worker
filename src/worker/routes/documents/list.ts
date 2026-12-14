@@ -10,7 +10,6 @@ import {
   listDescendantDocuments,
   listDocumentChildren,
   listDocuments,
-  markDocumentViewed,
 } from '../../db/documents/queries';
 import { enqueueOrRun } from '../../queues/dispatch';
 
@@ -119,19 +118,12 @@ export const listRoutes = new Hono<AppEnv>()
     if (access.role === 'owner') {
       const viewedAt = new Date().toISOString();
       c.executionCtx.waitUntil(
-        enqueueOrRun(
-          c.env,
-          {
-            kind: 'index.recent',
-            ownerId: access.ownerId,
-            documentId: id,
-            viewedAt,
-          },
-          async (job) => {
-            if (job.kind !== 'index.recent') return;
-            await markDocumentViewed(c.get('db'), access.ownerId, id, job.viewedAt);
-          },
-        ),
+        enqueueOrRun(c.env, {
+          kind: 'index.recent',
+          ownerId: access.ownerId,
+          documentId: id,
+          viewedAt,
+        }),
       );
     }
     return c.json(withDocumentAccess(document, access));

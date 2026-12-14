@@ -1,3 +1,5 @@
+import { fromBase64Url, toBase64Url } from './base64url';
+
 export interface DocumentListCursor {
   pinned: boolean;
   favorite: boolean;
@@ -8,13 +10,12 @@ export interface DocumentListCursor {
 
 export type DocumentListCursorField = 'activityAt' | 'updatedAt' | 'sortOrder';
 
-function toBase64Url(value: string): string {
-  return btoa(value).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+function encodeCursor(value: string): string {
+  return toBase64Url(new TextEncoder().encode(value));
 }
 
-function fromBase64Url(value: string): string {
-  const base64 = value.replaceAll('-', '+').replaceAll('_', '/');
-  return atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
+function decodeCursor(value: string): string {
+  return new TextDecoder().decode(fromBase64Url(value));
 }
 
 export function encodeDocumentListCursor(
@@ -22,7 +23,7 @@ export function encodeDocumentListCursor(
   field: DocumentListCursorField = 'activityAt',
 ): string {
   if (field === 'sortOrder') {
-    return toBase64Url(
+    return encodeCursor(
       JSON.stringify([
         cursor.pinned ? 1 : 0,
         cursor.favorite ? 1 : 0,
@@ -33,7 +34,7 @@ export function encodeDocumentListCursor(
       ]),
     );
   }
-  return toBase64Url(
+  return encodeCursor(
     JSON.stringify([
       cursor.pinned ? 1 : 0,
       cursor.favorite ? 1 : 0,
@@ -46,7 +47,7 @@ export function encodeDocumentListCursor(
 
 export function decodeDocumentListCursor(value: string): DocumentListCursor | null {
   try {
-    const parsed = JSON.parse(fromBase64Url(value)) as unknown;
+    const parsed = JSON.parse(decodeCursor(value)) as unknown;
     if (
       !Array.isArray(parsed) ||
       (parsed.length !== 4 && parsed.length !== 5 && parsed.length !== 6) ||

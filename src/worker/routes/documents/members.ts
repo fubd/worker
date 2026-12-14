@@ -4,8 +4,13 @@ import { wrapTime } from 'hono/timing';
 import { normalizeUsername, validateUsername } from '../../auth/password';
 import { authorizeDocument } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
-import * as members from '../../db/document-members';
-import * as notifications from '../../db/notifications';
+import {
+  addDocumentMember,
+  listDocumentMentionCandidates,
+  listDocumentMembers,
+  removeDocumentMember,
+  updateDocumentMemberRole,
+} from '../../db/document-members';
 import { enqueueOrRun } from '../../queues/dispatch';
 import { documentMemberBody, documentMemberRoleBody, firstIssue } from '../../validation';
 import type { AppEnv } from '../../types';
@@ -26,7 +31,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const items = await wrapTime(
       c,
       'db',
-      members.listDocumentMentionCandidates(c.get('db'), access.id, access.ownerId),
+      listDocumentMentionCandidates(c.get('db'), access.id, access.ownerId),
     );
     return c.json({ items });
   })
@@ -39,7 +44,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const items = await wrapTime(
       c,
       'db',
-      members.listDocumentMembers(c.get('db'), access.id, access.ownerId),
+      listDocumentMembers(c.get('db'), access.id, access.ownerId),
     );
     return c.json({ items });
   })
@@ -58,7 +63,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      members.addDocumentMember(
+      addDocumentMember(
         c.get('db'),
         access.id,
         access.ownerId,
@@ -71,27 +76,17 @@ export const memberRoutes = new Hono<AppEnv>()
     if (result.kind === 'owner') return c.json({ error: '文档所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是文档成员' }, 409);
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'notification.document-member',
-          input: {
-            documentId: access.id,
-            ownerId: access.ownerId,
-            actorUserId: c.get('user').id,
-            username,
-            type: 'invite',
-            role: result.member.role as 'editor' | 'commenter' | 'viewer',
-          },
+      enqueueOrRun(c.env, {
+        kind: 'notification.document-member',
+        input: {
+          documentId: access.id,
+          ownerId: access.ownerId,
+          actorUserId: c.get('user').id,
+          username,
+          type: 'invite',
+          role: result.member.role as 'editor' | 'commenter' | 'viewer',
         },
-        (job) =>
-          job.kind === 'notification.document-member'
-            ? notifications.createMemberNotification(c.get('db'), {
-                ...job.input,
-                eventId: job.eventId,
-              })
-            : Promise.resolve(),
-      ),
+      }),
     );
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(result.member, 201);
@@ -111,31 +106,21 @@ export const memberRoutes = new Hono<AppEnv>()
     const member = await wrapTime(
       c,
       'db',
-      members.updateDocumentMemberRole(c.get('db'), access.id, username, parsed.data.role),
+      updateDocumentMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'notification.document-member',
-          input: {
-            documentId: access.id,
-            ownerId: access.ownerId,
-            actorUserId: c.get('user').id,
-            username,
-            type: 'role_changed',
-            role: parsed.data.role,
-          },
+      enqueueOrRun(c.env, {
+        kind: 'notification.document-member',
+        input: {
+          documentId: access.id,
+          ownerId: access.ownerId,
+          actorUserId: c.get('user').id,
+          username,
+          type: 'role_changed',
+          role: parsed.data.role,
         },
-        (job) =>
-          job.kind === 'notification.document-member'
-            ? notifications.createMemberNotification(c.get('db'), {
-                ...job.input,
-                eventId: job.eventId,
-              })
-            : Promise.resolve(),
-      ),
+      }),
     );
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(member);
@@ -148,11 +133,7 @@ export const memberRoutes = new Hono<AppEnv>()
 
     const username = memberUsername(c.req.param('username'));
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
-    const removed = await wrapTime(
-      c,
-      'db',
-      members.removeDocumentMember(c.get('db'), access.id, username),
-    );
+    const removed = await wrapTime(c, 'db', removeDocumentMember(c.get('db'), access.id, username));
     if (!removed) return c.json({ error: '成员不存在' }, 404);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json({ ok: true, username });

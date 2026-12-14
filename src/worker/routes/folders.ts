@@ -5,9 +5,22 @@ import { requireAuth } from '../auth/session';
 import { authorizeFolder } from '../authz/folders';
 import { notifyCollaborationAccessChanged } from '../collaboration/notify';
 import { apiWriteRateLimit } from '../rate-limit';
-import * as members from '../db/folder-members';
-import * as notifications from '../db/notifications';
-import * as repo from '../db/folders';
+import {
+  addFolderMember,
+  listDocumentPublicIdsUnderFolder,
+  listFolderMembers,
+  listSharedFolders,
+  removeFolderMember,
+  updateFolderMemberRole,
+} from '../db/folder-members';
+import {
+  MAX_FOLDER_DEPTH,
+  createFolder,
+  deleteFolder,
+  listFolders,
+  moveFolder,
+  renameFolder,
+} from '../db/folders';
 import { enqueueOrRun } from '../queues/dispatch';
 import { isPublicId, type PublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
@@ -33,11 +46,11 @@ export const folderRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
   .use('*', apiWriteRateLimit)
   .get('/', async (c) => {
-    const result = await wrapTime(c, 'db', repo.listFolders(c.get('db'), c.get('user').id));
+    const result = await wrapTime(c, 'db', listFolders(c.get('db'), c.get('user').id));
     return c.json(result);
   })
   .get('/shared-with-me', async (c) => {
-    const items = await wrapTime(c, 'db', members.listSharedFolders(c.get('db'), c.get('user').id));
+    const items = await wrapTime(c, 'db', listSharedFolders(c.get('db'), c.get('user').id));
     return c.json({ items });
   })
   .get('/:id/members', async (c) => {
@@ -48,7 +61,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const items = await wrapTime(
       c,
       'db',
-      members.listFolderMembers(c.get('db'), access.id, access.ownerId),
+      listFolderMembers(c.get('db'), access.id, access.ownerId),
     );
     return c.json({ items });
   })
@@ -67,7 +80,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const result = await wrapTime(
       c,
       'db',
-      members.addFolderMember(
+      addFolderMember(
         c.get('db'),
         access.id,
         access.ownerId,
@@ -80,28 +93,18 @@ export const folderRoutes = new Hono<AppEnv>()
     if (result.kind === 'owner') return c.json({ error: '分组所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是分组成员' }, 409);
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'notification.folder-member',
-          input: {
-            folderId: access.id,
-            actorUserId: c.get('user').id,
-            username: result.member.user.username,
-            type: 'invite',
-            role: parsed.data.role,
-          },
+      enqueueOrRun(c.env, {
+        kind: 'notification.folder-member',
+        input: {
+          folderId: access.id,
+          actorUserId: c.get('user').id,
+          username: result.member.user.username,
+          type: 'invite',
+          role: parsed.data.role,
         },
-        (job) =>
-          job.kind === 'notification.folder-member'
-            ? notifications.createFolderMemberNotification(c.get('db'), {
-                ...job.input,
-                eventId: job.eventId,
-              })
-            : Promise.resolve(),
-      ),
+      }),
     );
-    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.member, 201);
   })
@@ -120,32 +123,22 @@ export const folderRoutes = new Hono<AppEnv>()
     const member = await wrapTime(
       c,
       'db',
-      members.updateFolderMemberRole(c.get('db'), access.id, username, parsed.data.role),
+      updateFolderMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'notification.folder-member',
-          input: {
-            folderId: access.id,
-            actorUserId: c.get('user').id,
-            username: member.user.username,
-            type: 'role_changed',
-            role: parsed.data.role,
-          },
+      enqueueOrRun(c.env, {
+        kind: 'notification.folder-member',
+        input: {
+          folderId: access.id,
+          actorUserId: c.get('user').id,
+          username: member.user.username,
+          type: 'role_changed',
+          role: parsed.data.role,
         },
-        (job) =>
-          job.kind === 'notification.folder-member'
-            ? notifications.createFolderMemberNotification(c.get('db'), {
-                ...job.input,
-                eventId: job.eventId,
-              })
-            : Promise.resolve(),
-      ),
+      }),
     );
-    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(member);
   })
@@ -157,35 +150,21 @@ export const folderRoutes = new Hono<AppEnv>()
 
     const username = memberUsername(c.req.param('username'));
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
-    const removed = await wrapTime(
-      c,
-      'db',
-      members.removeFolderMember(c.get('db'), access.id, username),
-    );
+    const removed = await wrapTime(c, 'db', removeFolderMember(c.get('db'), access.id, username));
     if (!removed) return c.json({ error: '成员不存在' }, 404);
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'notification.folder-member',
-          input: {
-            folderId: access.id,
-            actorUserId: c.get('user').id,
-            username,
-            type: 'role_changed',
-            removed: true,
-          },
+      enqueueOrRun(c.env, {
+        kind: 'notification.folder-member',
+        input: {
+          folderId: access.id,
+          actorUserId: c.get('user').id,
+          username,
+          type: 'role_changed',
+          removed: true,
         },
-        (job) =>
-          job.kind === 'notification.folder-member'
-            ? notifications.createFolderMemberNotification(c.get('db'), {
-                ...job.input,
-                eventId: job.eventId,
-              })
-            : Promise.resolve(),
-      ),
+      }),
     );
-    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, username });
   })
@@ -204,10 +183,10 @@ export const folderRoutes = new Hono<AppEnv>()
       accessRole = parentAccess.role === 'owner' ? 'owner' : 'editor';
     }
 
-    const result = await wrapTime(c, 'db', repo.createFolder(c.get('db'), ownerId, name, parentId));
+    const result = await wrapTime(c, 'db', createFolder(c.get('db'), ownerId, name, parentId));
     if (result.kind === 'parent_not_found') return c.json({ error: '父分组不存在' }, 404);
     if (result.kind === 'too_deep') {
-      return c.json({ error: `分组最多支持 ${repo.MAX_FOLDER_DEPTH} 层` }, 400);
+      return c.json({ error: `分组最多支持 ${MAX_FOLDER_DEPTH} 层` }, 400);
     }
     if (result.kind === 'conflict') return c.json({ error: '同一目录下已有同名分组' }, 409);
     return c.json({ ...result.folder, accessRole: accessRole ?? result.folder.accessRole }, 201);
@@ -221,11 +200,7 @@ export const folderRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { name } = parsed.data;
 
-    const result = await wrapTime(
-      c,
-      'db',
-      repo.renameFolder(c.get('db'), c.get('user').id, id, name),
-    );
+    const result = await wrapTime(c, 'db', renameFolder(c.get('db'), c.get('user').id, id, name));
     if (result.kind === 'not_found') return c.json({ error: '分组不存在' }, 404);
     if (result.kind === 'conflict') return c.json({ error: '同一目录下已有同名分组' }, 409);
     return c.json(result.folder);
@@ -242,19 +217,15 @@ export const folderRoutes = new Hono<AppEnv>()
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { parentId } = parsed.data;
 
-    const result = await wrapTime(
-      c,
-      'db',
-      repo.moveFolder(c.get('db'), c.get('user').id, id, parentId),
-    );
+    const result = await wrapTime(c, 'db', moveFolder(c.get('db'), c.get('user').id, id, parentId));
     if (result.kind === 'not_found') return c.json({ error: '分组不存在' }, 404);
     if (result.kind === 'parent_not_found') return c.json({ error: '目标分组不存在' }, 404);
     if (result.kind === 'cycle') return c.json({ error: '不能移动到自身或下属分组中' }, 409);
     if (result.kind === 'too_deep') {
-      return c.json({ error: `分组最多支持 ${repo.MAX_FOLDER_DEPTH} 层` }, 400);
+      return c.json({ error: `分组最多支持 ${MAX_FOLDER_DEPTH} 层` }, 400);
     }
     if (result.kind === 'conflict') return c.json({ error: '目标目录下已有同名分组' }, 409);
-    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.folder);
   })
@@ -262,8 +233,8 @@ export const folderRoutes = new Hono<AppEnv>()
     const id = parseId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
-    const documentIds = await members.listDocumentPublicIdsUnderFolder(c.get('db'), id);
-    const result = await wrapTime(c, 'db', repo.deleteFolder(c.get('db'), c.get('user').id, id));
+    const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    const result = await wrapTime(c, 'db', deleteFolder(c.get('db'), c.get('user').id, id));
     if (!result.deleted) return c.json({ error: '分组不存在' }, 404);
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, id, ...result });

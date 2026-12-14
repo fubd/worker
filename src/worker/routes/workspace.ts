@@ -10,9 +10,8 @@ import {
   listDeletedDocuments,
   listDescendantDocuments,
   listDocuments,
-  markDocumentViewed,
 } from '../db/documents/queries';
-import * as folders from '../db/folders';
+import { listFolders } from '../db/folders';
 import { enqueueOrRun } from '../queues/dispatch';
 import type { AppEnv } from '../types';
 
@@ -74,7 +73,7 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     c,
     'workspace-read',
     Promise.all([
-      folders.listFolders(c.get('db'), ownerId),
+      listFolders(c.get('db'), ownerId),
       trash
         ? listDeletedDocuments(c.get('db'), ownerId)
         : listDocuments(c.get('db'), ownerId, {
@@ -91,19 +90,12 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   if (activeDocument) {
     const viewedAt = new Date().toISOString();
     c.executionCtx.waitUntil(
-      enqueueOrRun(
-        c.env,
-        {
-          kind: 'index.recent',
-          ownerId,
-          documentId: activeDocument.id,
-          viewedAt,
-        },
-        async (job) => {
-          if (job.kind !== 'index.recent') return;
-          await markDocumentViewed(c.get('db'), ownerId, activeDocument.id, job.viewedAt);
-        },
-      ),
+      enqueueOrRun(c.env, {
+        kind: 'index.recent',
+        ownerId,
+        documentId: activeDocument.id,
+        viewedAt,
+      }),
     );
   }
 

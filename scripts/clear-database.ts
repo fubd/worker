@@ -15,9 +15,16 @@ async function clearRemoteDatabase(): Promise<void> {
 
 const CLEAR_SQL = [
   'PRAGMA defer_foreign_keys = ON',
-  'DELETE FROM todos',
-  'DELETE FROM document_versions',
+  'DELETE FROM notifications',
+  'DELETE FROM notification_preferences',
+  'DELETE FROM document_comments',
+  'DELETE FROM document_members',
+  'DELETE FROM folder_members',
   'DELETE FROM document_attachments',
+  'DELETE FROM document_versions',
+  'DELETE FROM document_collaboration_projections',
+  'DELETE FROM collaboration_events',
+  'DELETE FROM collaboration_tickets',
   'DELETE FROM documents',
   'DELETE FROM folders',
   'DELETE FROM sessions',

@@ -40,19 +40,10 @@ export const removeRoutes = new Hono<AppEnv>()
 
     if (result.objectKeys.length > 0) {
       c.executionCtx.waitUntil(
-        enqueueOrRun(
-          c.env,
-          {
-            kind: 'cleanup.attachments',
-            objectKeys: result.objectKeys,
-          },
-          async (job) => {
-            if (job.kind !== 'cleanup.attachments') return;
-            for (let offset = 0; offset < job.objectKeys.length; offset += 500) {
-              await c.env.ATTACHMENTS.delete(job.objectKeys.slice(offset, offset + 500));
-            }
-          },
-        ),
+        enqueueOrRun(c.env, {
+          kind: 'cleanup.attachments',
+          objectKeys: result.objectKeys,
+        }),
       );
     }
 

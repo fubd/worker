@@ -26,6 +26,17 @@ interface DocumentMemberRow {
   role: string;
 }
 
+interface OwnedDocumentRow {
+  public_id: PublicId;
+  owner_id: number;
+  deleted_at: string | null;
+}
+
+export interface DocumentAuthorizationError {
+  status: 403 | 404;
+  error: string;
+}
+
 export interface DocumentAccess {
   id: number;
   publicId: PublicId;
@@ -127,4 +138,34 @@ export async function authorizeDocument(
     return c.json({ error: '没有权限执行此操作' }, 403);
   }
   return access;
+}
+
+export async function authorizeOwnedDocuments(
+  db: D1Queryable,
+  userId: number,
+  publicIds: PublicId[],
+  options: { includeDeleted?: boolean } = {},
+): Promise<DocumentAuthorizationError | null> {
+  if (publicIds.length === 0) return null;
+  const placeholders = publicIds.map(() => '?').join(', ');
+  const result = await db
+    .prepare(
+      `SELECT public_id, owner_id, deleted_at
+       FROM documents
+       WHERE public_id IN (${placeholders})`,
+    )
+    .bind(...publicIds)
+    .all<OwnedDocumentRow>();
+  const rows = new Map((result.results ?? []).map((row) => [row.public_id, row]));
+
+  for (const id of publicIds) {
+    const row = rows.get(id);
+    if (!row || (!options.includeDeleted && row.deleted_at !== null)) {
+      return { status: 404, error: '文档不存在' };
+    }
+    if (row.owner_id !== userId) {
+      return { status: 403, error: '没有权限执行此操作' };
+    }
+  }
+  return null;
 }

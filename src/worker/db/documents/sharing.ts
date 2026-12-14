@@ -2,7 +2,7 @@ import type { DocumentRecord, SharedDocument } from '../../../shared/types';
 import type { D1Queryable } from '../../types';
 import type { PublicId } from '../../../shared/ids';
 import { createPublicId } from '../public-ids';
-import { toIso } from './columns';
+import { toIso } from '../row-values';
 import { getDocument } from './queries';
 
 export async function setDocumentSharing(

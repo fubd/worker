@@ -1,4 +1,6 @@
 // Cloudflare Workers WebCrypto rejects PBKDF2 iteration counts above 100,000.
+import { fromBase64Url, toBase64Url } from '../../shared/base64url';
+
 export const PASSWORD_ITERATIONS = 100_000;
 const PASSWORD_KEY_BITS = 256;
 const PASSWORD_SALT_BYTES = 16;
@@ -47,19 +49,6 @@ export function validateNewPassword(password: string): string | null {
   if (password.length < 10) return '密码至少需要 10 个字符';
   if (password.length > 128) return '密码不能超过 128 个字符';
   return null;
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
-
-function fromBase64Url(value: string): Uint8Array {
-  const base64 = value.replaceAll('-', '+').replaceAll('_', '/');
-  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
-  const binary = atob(padded);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
 async function derivePasswordHash(

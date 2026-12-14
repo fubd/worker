@@ -10,7 +10,7 @@ import type {
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
 import { createPublicId } from './public-ids';
-import { toIso } from './documents/columns';
+import { toIso } from './row-values';
 
 interface NotificationRow {
   public_id: PublicId;
