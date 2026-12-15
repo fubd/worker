@@ -5,8 +5,8 @@ import { resolveDocumentRole, roleAllows } from '../authz/documents';
 import { canUseCollaboration } from '../collaboration/access';
 import { recordCollaborationEvent } from '../db/collaboration-diagnostics';
 import { consumeCollaborationTicket } from '../db/collaboration-tickets';
+import { parsePublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
-import { parsePublicId } from './documents/helpers';
 
 export const collaborationRoutes = new Hono<AppEnv>().get('/:id/ws', async (c) => {
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') {

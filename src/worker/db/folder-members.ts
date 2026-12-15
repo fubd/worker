@@ -1,5 +1,6 @@
 import type { PublicId } from '../../shared/ids';
 import type { AssignableDocumentRole, FolderMember, FolderSummary } from '../../shared/types';
+import { isAssignableDocumentRole } from '../../shared/roles';
 import type { D1Queryable } from '../types';
 
 interface FolderMemberRow {
@@ -34,10 +35,6 @@ function toMember(row: FolderMemberRow): FolderMember {
   };
 }
 
-function isAssignableRole(value: string): value is AssignableDocumentRole {
-  return value === 'editor' || value === 'commenter' || value === 'viewer';
-}
-
 export async function resolveFolderAncestorRole(
   db: D1Queryable,
   userId: number,
@@ -62,7 +59,7 @@ export async function resolveFolderAncestorRole(
     )
     .bind(folderId, userId)
     .first<{ role: string }>();
-  return row && isAssignableRole(row.role) ? row.role : null;
+  return row && isAssignableDocumentRole(row.role) ? row.role : null;
 }
 
 export async function resolveDocumentFolderRole(
@@ -90,7 +87,7 @@ export async function resolveDocumentFolderRole(
     )
     .bind(documentId, userId)
     .first<{ role: string }>();
-  return row && isAssignableRole(row.role) ? row.role : null;
+  return row && isAssignableDocumentRole(row.role) ? row.role : null;
 }
 
 export async function listFolderMembers(

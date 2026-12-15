@@ -3,13 +3,9 @@
  * 数据请求和持久化分别属于 api/client 与 workspace/store。
  */
 import type { Editor } from '@tiptap/react';
-import { isPublicId, type PublicId } from '@/shared/ids';
+import type { PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
 import { downloadBlob } from '../download';
-
-export function parsePublicId(value: string | null | undefined): PublicId | null {
-  return isPublicId(value) ? value : null;
-}
 
 export function toSummary(document: DocumentRecord): DocumentSummary {
   return {

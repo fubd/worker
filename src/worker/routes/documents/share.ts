@@ -2,10 +2,9 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import { setDocumentSharing } from '../../db/documents/sharing';
+import { parsePublicId } from '../../../shared/ids';
 
 import type { AppEnv } from '../../types';
-
-import { parsePublicId } from './helpers';
 
 export const shareRoutes = new Hono<AppEnv>().patch('/:id/share', async (c) => {
   const id = parsePublicId(c.req.param('id'));

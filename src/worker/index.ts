@@ -82,7 +82,6 @@ const app = new Hono<AppEnv>()
   .route('/api/users', userRoutes)
   .route('/api/workspace', workspaceRoutes)
   .get('/home', resolveHome)
-  .get('/api/home', resolveHome)
   .get('/', (c) => c.redirect('https://deephos.com/', 301));
 
 /** 统一错误处理：细节只进日志，响应里不暴露内部信息 */

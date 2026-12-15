@@ -2,12 +2,12 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
 import { getDocumentVersion, listDocumentVersions } from '../../db/document-versions';
-import { getDocument } from '../../db/documents/queries';
 import { createDocumentCheckpoint, restoreDocumentVersion } from '../../db/documents/update';
 
 import type { AppEnv } from '../../types';
+import { parsePublicId } from '../../../shared/ids';
 
-import { parsePublicId, parseVersion } from './helpers';
+import { parseVersion } from './helpers';
 
 export const versionsRoutes = new Hono<AppEnv>()
   .get('/:id/versions', async (c) => {
@@ -15,9 +15,6 @@ export const versionsRoutes = new Hono<AppEnv>()
     if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'viewer');
     if (access instanceof Response) return access;
-
-    const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, id));
-    if (!document) return c.json({ error: '文档不存在' }, 404);
 
     const items = await wrapTime(c, 'db', listDocumentVersions(c.get('db'), access.ownerId, id));
     return c.json({ items });

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { normalizeUsername, validateUsername } from '../auth/password';
+import { normalizeValidUsername } from '../auth/password';
 import { requireAuth } from '../auth/session';
 import { authorizeFolder } from '../authz/folders';
 import { notifyCollaborationAccessChanged } from '../collaboration/notify';
@@ -22,7 +22,7 @@ import {
   renameFolder,
 } from '../db/folders';
 import { enqueueOrRun } from '../queues/dispatch';
-import { isPublicId, type PublicId } from '../../shared/ids';
+import { parsePublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
 import {
   createFolderBody,
@@ -32,15 +32,6 @@ import {
   folderNameBody,
   moveFolderBody,
 } from '../validation';
-
-function parseId(value: string): PublicId | null {
-  return isPublicId(value) ? value : null;
-}
-
-function memberUsername(value: string): string | null {
-  const username = normalizeUsername(value);
-  return validateUsername(username) ? null : username;
-}
 
 export const folderRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
@@ -54,7 +45,7 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json({ items });
   })
   .get('/:id/members', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
@@ -66,7 +57,7 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json({ items });
   })
   .post('/:id/members', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
@@ -74,7 +65,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     const parsed = documentMemberBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-    const username = memberUsername(parsed.data.username);
+    const username = normalizeValidUsername(parsed.data.username);
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
 
     const result = await wrapTime(
@@ -109,12 +100,12 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json(result.member, 201);
   })
   .patch('/:id/members/:username', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
 
-    const username = memberUsername(c.req.param('username'));
+    const username = normalizeValidUsername(c.req.param('username'));
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     const parsed = documentMemberRoleBody.safeParse(rawBody);
@@ -143,12 +134,12 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json(member);
   })
   .delete('/:id/members/:username', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
     const access = await authorizeFolder(c, id, 'owner');
     if (access instanceof Response) return access;
 
-    const username = memberUsername(c.req.param('username'));
+    const username = normalizeValidUsername(c.req.param('username'));
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const removed = await wrapTime(c, 'db', removeFolderMember(c.get('db'), access.id, username));
     if (!removed) return c.json({ error: '成员不存在' }, 404);
@@ -192,7 +183,7 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json({ ...result.folder, accessRole: accessRole ?? result.folder.accessRole }, 201);
   })
   .patch('/:id', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
     const rawBody = (await c.req.json().catch(() => ({}))) as unknown;
@@ -206,7 +197,7 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json(result.folder);
   })
   .patch('/:id/move', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
@@ -230,7 +221,7 @@ export const folderRoutes = new Hono<AppEnv>()
     return c.json(result.folder);
   })
   .delete('/:id', async (c) => {
-    const id = parseId(c.req.param('id'));
+    const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '分组不存在或链接已失效' }, 400);
 
     const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);

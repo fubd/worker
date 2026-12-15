@@ -1,22 +1,11 @@
 import type { PublicId } from '../../shared/ids';
 import type { DocumentVersionRecord, DocumentVersionSummary } from '../../shared/types';
 import type { D1Queryable } from '../types';
+import type { VersionSourceRow } from './documents/columns';
 import { parseJsonObject, toIso } from './row-values';
 
 const MAX_VERSIONS_PER_DOCUMENT = 30;
 const CHECKPOINT_INTERVAL_MS = 5 * 60 * 1000;
-
-interface VersionSourceRow {
-  id: number;
-  owner_id: number;
-  version: number;
-  title: string;
-  content_json: string;
-  content_html: string;
-  content_text: string;
-  created_at: string;
-  updated_at: string;
-}
 
 interface VersionRow {
   version: number;

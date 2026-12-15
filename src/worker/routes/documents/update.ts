@@ -17,7 +17,7 @@ import {
   reorderDocumentBody,
   updateDocumentBody,
 } from '../../validation';
-import { parsePublicId } from './helpers';
+import { parsePublicId } from '../../../shared/ids';
 
 export const updateRoutes = new Hono<AppEnv>()
   .patch('/:id', async (c) => {

@@ -5,7 +5,7 @@ import type {
   CollaborationEventType,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
-import { toIso } from './row-values';
+import { parseJsonObject, toIso } from './row-values';
 
 interface EventRow {
   id: number;
@@ -15,17 +15,6 @@ interface EventRow {
   actor_username: string | null;
   details_json: string;
   created_at: string;
-}
-
-function parseDetails(value: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
 }
 
 export async function recordCollaborationEvent(
@@ -124,7 +113,7 @@ export async function getCollaborationDiagnostics(
     actor: row.user_id ? 'user' : 'system',
     actorName: row.actor_name,
     actorUsername: row.actor_username,
-    details: parseDetails(row.details_json),
+    details: parseJsonObject(row.details_json),
     createdAt: toIso(row.created_at),
   }));
   return {

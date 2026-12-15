@@ -8,10 +8,9 @@ import {
   restoreDocument,
 } from '../../db/documents/lifecycle';
 import { enqueueOrRun } from '../../queues/dispatch';
+import { parsePublicId } from '../../../shared/ids';
 
 import type { AppEnv } from '../../types';
-
-import { parsePublicId } from './helpers';
 
 export const removeRoutes = new Hono<AppEnv>()
   .delete('/:id', async (c) => {

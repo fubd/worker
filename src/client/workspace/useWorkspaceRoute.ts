@@ -1,10 +1,10 @@
 import { App } from 'antd';
 import { useLoaderData, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { parsePublicId } from '@/shared/ids';
 import { useAuth } from '../auth/AuthProvider';
 import type { DocsRouteData } from '../docs-loader';
 import { parseDocumentView, parseFolderScope, type DocumentView } from '../workspace-utils';
-import { parsePublicId } from './document-utils';
 import { useWorkspaceLoaderEffects } from './route-data-effects';
 import { useWorkspaceDocumentEffects } from './route-document-effects';
 import { useWorkspaceStore, workspaceRuntime } from './store';

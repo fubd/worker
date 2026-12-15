@@ -10,8 +10,8 @@ import {
   getCollaborationDiagnostics,
   recordCollaborationEvent,
 } from '../../db/collaboration-diagnostics';
+import { parsePublicId } from '../../../shared/ids';
 import type { AppEnv } from '../../types';
-import { parsePublicId } from './helpers';
 
 export const collaborationRoutes = new Hono<AppEnv>()
   .get('/:id/collaboration-diagnostics', async (c) => {

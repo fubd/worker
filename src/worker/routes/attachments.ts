@@ -8,18 +8,13 @@ import {
   getAttachment,
   listAttachments,
 } from '../db/attachments';
-import { getDocument } from '../db/documents/queries';
 import { createPublicId } from '../db/public-ids';
 import { checkAttachmentQuota } from '../quota';
 import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
-import { isPublicId, type PublicId } from '../../shared/ids';
+import { parsePublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
 
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
-
-function parsePublicId(value: string): PublicId | null {
-  return isPublicId(value) ? value : null;
-}
 
 function safeFileName(value: string): string {
   const name = value
@@ -43,9 +38,6 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, documentId, 'viewer');
     if (access instanceof Response) return access;
 
-    const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, documentId));
-    if (!document) return c.json({ error: '文档不存在' }, 404);
-
     const items = await wrapTime(c, 'db', listAttachments(c.get('db'), access.ownerId, documentId));
     return c.json({ items });
   })
@@ -57,9 +49,6 @@ export const attachmentRoutes = new Hono<AppEnv>()
     if (access instanceof Response) return access;
 
     const ownerId = access.ownerId;
-    const document = await wrapTime(c, 'db', getDocument(c.get('db'), ownerId, documentId));
-    if (!document) return c.json({ error: '文档不存在' }, 404);
-
     const form = await c.req.raw.formData().catch(() => null);
     const file = form?.get('file');
     if (!(file instanceof File)) return c.json({ error: '请选择要上传的文件' }, 400);

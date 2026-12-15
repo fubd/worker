@@ -11,8 +11,8 @@ import {
 } from '../../db/comments';
 import { enqueueOrRun } from '../../queues/dispatch';
 import { commentBody, firstIssue } from '../../validation';
+import { parsePublicId } from '../../../shared/ids';
 import type { AppEnv } from '../../types';
-import { parsePublicId } from './helpers';
 
 function parseStatus(value: unknown): 'open' | 'resolved' | null {
   return value === 'open' || value === 'resolved' ? value : null;

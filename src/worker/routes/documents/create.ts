@@ -22,11 +22,9 @@ import {
   importDocumentBody,
   MAX_BATCH_DOCUMENTS,
 } from '../../validation';
-import type { PublicId } from '../../../shared/ids';
+import { parsePublicId, type PublicId } from '../../../shared/ids';
 
 import type { AppEnv } from '../../types';
-
-import { parsePublicId } from './helpers';
 
 export const createRoutes = new Hono<AppEnv>()
   .post('/import', documentCreateRateLimit, async (c) => {

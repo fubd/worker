@@ -203,7 +203,6 @@ export async function removeDocumentMember(
 
 interface SharedDocumentRow {
   role: AssignableDocumentRole;
-  member_updated_at: string;
   public_id: PublicId;
   title: string;
   content_text: string;
@@ -231,7 +230,7 @@ export async function listSharedDocuments(
   const [directResult, inheritedResult] = await Promise.all([
     db
       .prepare(
-        `SELECT m.role, m.updated_at AS member_updated_at,
+        `SELECT m.role,
                 d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
                 f.public_id AS folder_public_id,
                 parent.public_id AS parent_public_id,
@@ -285,7 +284,7 @@ export async function listSharedDocuments(
            FROM ranked
            WHERE row_number = 1
          )
-         SELECT effective.role, d.updated_at AS member_updated_at,
+         SELECT effective.role,
                 d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
                 f.public_id AS folder_public_id,
                 parent.public_id AS parent_public_id,

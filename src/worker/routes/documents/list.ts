@@ -14,8 +14,9 @@ import {
 import { enqueueOrRun } from '../../queues/dispatch';
 
 import type { AppEnv } from '../../types';
+import { parsePublicId } from '../../../shared/ids';
 
-import { INVALID_PUBLIC_ID, MAX_SEARCH_LENGTH, parseFolderFilter, parsePublicId } from './helpers';
+import { INVALID_PUBLIC_ID, MAX_SEARCH_LENGTH, parseFolderFilter } from './helpers';
 
 export const listRoutes = new Hono<AppEnv>()
   .get('/', async (c) => {

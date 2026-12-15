@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 
 import type { PublicId } from '../../shared/ids';
 import type { DocumentRecord, DocumentRole, PublicUserProfile } from '../../shared/types';
+import { isAssignableDocumentRole } from '../../shared/roles';
 import { resolveDocumentFolderRole } from '../db/folder-members';
 import { chunkForD1 } from '../chunk';
 import type { AppEnv, D1Queryable } from '../types';
@@ -51,10 +52,6 @@ export function roleAllows(actual: DocumentRole, required: DocumentRole): boolea
   return ROLE_RANK[actual] >= ROLE_RANK[required];
 }
 
-function isAssignableRole(value: string): value is Exclude<DocumentRole, 'owner'> {
-  return value === 'editor' || value === 'commenter' || value === 'viewer';
-}
-
 export async function resolveDocumentRole(
   db: D1Queryable,
   userId: number,
@@ -92,7 +89,7 @@ export async function resolveDocumentRole(
       .bind(row.id, userId)
       .first<DocumentMemberRow>();
     const role =
-      member && isAssignableRole(member.role)
+      member && isAssignableDocumentRole(member.role)
         ? member.role
         : await resolveDocumentFolderRole(db, userId, row.id);
     if (!role) return null;

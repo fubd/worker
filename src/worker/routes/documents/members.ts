@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
-import { normalizeUsername, validateUsername } from '../../auth/password';
+import { normalizeValidUsername } from '../../auth/password';
 import { authorizeDocument } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import {
@@ -13,13 +13,8 @@ import {
 } from '../../db/document-members';
 import { enqueueOrRun } from '../../queues/dispatch';
 import { documentMemberBody, documentMemberRoleBody, firstIssue } from '../../validation';
+import { parsePublicId } from '../../../shared/ids';
 import type { AppEnv } from '../../types';
-import { parsePublicId } from './helpers';
-
-function memberUsername(value: string): string | null {
-  const username = normalizeUsername(value);
-  return validateUsername(username) ? null : username;
-}
 
 export const memberRoutes = new Hono<AppEnv>()
   .get('/:id/mentions', async (c) => {
@@ -57,7 +52,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     const parsed = documentMemberBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-    const username = memberUsername(parsed.data.username);
+    const username = normalizeValidUsername(parsed.data.username);
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
 
     const result = await wrapTime(
@@ -97,7 +92,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
-    const username = memberUsername(c.req.param('username'));
+    const username = normalizeValidUsername(c.req.param('username'));
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
     const parsed = documentMemberRoleBody.safeParse(rawBody);
@@ -131,7 +126,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
-    const username = memberUsername(c.req.param('username'));
+    const username = normalizeValidUsername(c.req.param('username'));
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const removed = await wrapTime(c, 'db', removeDocumentMember(c.get('db'), access.id, username));
     if (!removed) return c.json({ error: '成员不存在' }, 404);

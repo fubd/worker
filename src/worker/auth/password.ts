@@ -45,6 +45,11 @@ export function validateUsername(value: string): string | null {
   return null;
 }
 
+export function normalizeValidUsername(value: string): string | null {
+  const username = normalizeUsername(value);
+  return validateUsername(username) ? null : username;
+}
+
 export function validateNewPassword(password: string): string | null {
   if (password.length < 10) return '密码至少需要 10 个字符';
   if (password.length > 128) return '密码不能超过 128 个字符';
