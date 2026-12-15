@@ -11,7 +11,6 @@ import { SESSION_COOKIE } from '../src/worker/auth/session';
 const DIST = 'dist';
 const OUT = `${DIST}/vercel`;
 const API_ORIGIN = 'https://api.deephos.com';
-const WORKER_UPLOAD_ORIGIN = 'swan-worker.fubd.workers.dev';
 const buildHash = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
   encoding: 'utf8',
 }).trim();
@@ -42,7 +41,7 @@ for (const file of required) {
 
 // Rsbuild owns dist/static and outputs here by default. Copy into the bundle
 // so a freshly built Worker can keep serving it while the pages are assembled.
-rmSync(`${OUT}/_home`, { recursive: true, force: true });
+rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 for (const file of [
@@ -66,19 +65,16 @@ for (const file of ['login.html', 'account.html', 'docs.html', 'trash.html', 'sh
 }
 const commit = buildHash;
 for (const file of ['visitor.html', 'member.html']) {
-  writeFileSync(
-    `${OUT}/_home/${file}`,
-    readFileSync(`${DIST}/${file}`, 'utf8').replaceAll('__YUYAN_HOME_BUILD__', commit),
-  );
+  writeFileSync(`${OUT}/_home/${file}`, readFileSync(`${DIST}/${file}`, 'utf8'));
 }
 for (const filename of ['visitor.html', 'member.html']) {
   const htmlPath = `${OUT}/${filename}`;
   writeFileSync(
     htmlPath,
-    readFileSync(`${DIST}/${filename}`, 'utf8')
-      .replaceAll('__YUYAN_HOME_BUILD__', commit)
-      .replaceAll('https://api.deephos.com/_home/', `https://${WORKER_UPLOAD_ORIGIN}/_home/`)
-      .replace('</head>', `  <meta name="yuyan-build" content="${commit}">\n  </head>`),
+    readFileSync(`${DIST}/${filename}`, 'utf8').replace(
+      '</head>',
+      `  <meta name="yuyan-build" content="${commit}">\n  </head>`,
+    ),
   );
 }
 if (!readFileSync(`${OUT}/login.html`, 'utf8').includes('swan-login-card')) {
@@ -136,7 +132,7 @@ const config = {
         { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
         { key: 'CDN-Cache-Control', value: 'public, max-age=0, must-revalidate' },
       ],
-      has: [{ type: 'cookie', key: 'yuyan_session' }],
+      has: [{ type: 'cookie', key: SESSION_COOKIE }],
     },
     {
       source: '/_home/visitor.html',
@@ -164,7 +160,7 @@ const config = {
     ...['/login', '/account', '/docs', '/docs/:path*', '/trash', '/share/:path*'].map((source) => ({
       source,
       headers: [{ key: 'CDN-Cache-Control', value: HOME_EDGE_CACHE }],
-      has: [{ type: 'cookie', key: 'yuyan_session' }],
+      has: [{ type: 'cookie', key: SESSION_COOKIE }],
     })),
     {
       source: '/login',

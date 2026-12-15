@@ -39,7 +39,7 @@ type HomeServer = ServerEntry & {
   visitorShell: string;
 };
 
-execFileSync(process.execPath, ['scripts/build-home-template.ts'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['scripts/render-home.ts'], { stdio: 'inherit' });
 
 function injectRender(template: string, render: StaticRender): string {
   if (!template.includes('<div id="root"></div>')) {
@@ -105,29 +105,31 @@ function injectPageBootstrap(html: string, path: string): string {
       const pathname = location.pathname.replace(/\\/+$/, '') || '/';
       const params = new URLSearchParams(location.search);
       const rawView = params.get('view');
-      const view = rawView === 'trash' || rawView === 'favorites' || rawView === 'recent'
+      const view = rawView === 'trash' || rawView === 'favorites' || rawView === 'recent' || rawView === 'shared'
         ? rawView
         : 'documents';
-      const activeValue = view === 'trash'
-        ? null
-        : (pathname.match(/^\\/docs\\/([^/]+)\\/?$/) || [])[1];
-      const activeId = activeValue && /^[A-Za-z0-9]{24}$/.test(activeValue)
-        ? activeValue
-        : null;
-      const rawFolder = params.get('folder');
-      const query = new URLSearchParams();
-      if (activeId) query.set('activeId', activeId);
-      if (view === 'documents') {
-        if (rawFolder === 'unfiled') query.set('folder', 'unfiled');
-        else if (rawFolder && /^[A-Za-z0-9]{24}$/.test(rawFolder)) query.set('folder', rawFolder);
-      }
-      const search = (params.get('q') || '').trim();
-      if (search) query.set('q', search);
-      if (view === 'favorites') query.set('favorite', '1');
-      if (view === 'recent') query.set('recent', '1');
-      query.set('sort', view === 'recent' ? 'activity' : 'manual');
-      if (view === 'trash') query.set('trash', '1');
-      start('workspace', '/api/workspace?' + query.toString());`;
+      if (view !== 'shared') {
+        const activeValue = view === 'trash'
+          ? null
+          : (pathname.match(/^\\/docs\\/([^/]+)\\/?$/) || [])[1];
+        const activeId = activeValue && /^[A-Za-z0-9]{24}$/.test(activeValue)
+          ? activeValue
+          : null;
+        const rawFolder = params.get('folder');
+        const query = new URLSearchParams();
+        if (activeId) query.set('activeId', activeId);
+        if (view === 'documents') {
+          if (rawFolder === 'unfiled') query.set('folder', 'unfiled');
+          else if (rawFolder && /^[A-Za-z0-9]{24}$/.test(rawFolder)) query.set('folder', rawFolder);
+        }
+        const search = (params.get('q') || '').trim();
+        if (search) query.set('q', search);
+        if (view === 'favorites') query.set('favorite', '1');
+        if (view === 'recent') query.set('recent', '1');
+        query.set('sort', view === 'recent' ? 'activity' : 'manual');
+        if (view === 'trash') query.set('trash', '1');
+        start('workspace', '/api/workspace?' + query.toString());
+      }`;
   } else if (path === '/trash') {
     body = `
       ${shared}
@@ -155,7 +157,11 @@ function injectPageBootstrap(html: string, path: string): string {
     throw new Error('browser template is missing <head>');
   }
   // Start the API request before the browser parses the inline design tokens and hydration data.
-  return html.replace('<head>', `<head>\n  <script>${body}\n  </script>`);
+  const charset = html.match(/<meta[^>]+charset=[^>]*>/i)?.[0];
+  const script = `\n  <script>${body}\n  </script>`;
+  return charset
+    ? html.replace(charset, `${charset}${script}`)
+    : html.replace('<head>', `<head>${script}`);
 }
 
 if (!existsSync(`${DIST}/index.html`)) {
@@ -189,7 +195,6 @@ writeFileSync(
   `${homeServer.visitorShell}${memberMarker}${homeServer.memberShell}`,
 );
 const pages = [
-  { path: '/', output: 'index.html' },
   { path: '/login', output: 'login.html' },
   { path: '/account', output: 'account.html' },
   { path: '/docs', output: 'docs.html' },
@@ -197,19 +202,14 @@ const pages = [
   { path: '/share/preview', output: 'share.html' },
 ] as const;
 
+writeFileSync('dist/visitor.html', homeServer.visitorShell);
+writeFileSync('dist/member.html', homeServer.memberShell);
+console.log(`[static] wrote dist/visitor.html and dist/member.html`);
+
 for (const page of pages) {
   const output = `${DIST}/${page.output}`;
-  if (page.path === '/') {
-    writeFileSync('dist/visitor.html', homeServer.visitorShell);
-    writeFileSync('dist/member.html', homeServer.memberShell);
-    writeFileSync(
-      output,
-      template.replace('<div id="root"></div>', `<div id="root">${homeServer.visitorShell}</div>`),
-    );
-  } else {
-    const html = injectRender(template, await server.renderStaticRoute({ path: page.path }));
-    const bootstrapped = injectPageBootstrap(html, page.path);
-    writeFileSync(output, bootstrapped);
-  }
+  const html = injectRender(template, await server.renderStaticRoute({ path: page.path }));
+  const bootstrapped = injectPageBootstrap(html, page.path);
+  writeFileSync(output, bootstrapped);
   console.log(`[static] wrote dist/${page.output} (${statSync(output).size} bytes)`);
 }

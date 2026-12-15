@@ -331,6 +331,7 @@ export async function listNotifications(
          LEFT JOIN folders f ON f.id = n.folder_id
          LEFT JOIN document_comments c ON c.id = n.comment_id
          WHERE ${conditions.join(' AND ')}
+           AND (d.id IS NOT NULL OR f.id IS NOT NULL)
          ORDER BY n.created_at DESC, n.id DESC
          LIMIT ? OFFSET ?`,
       )
@@ -339,8 +340,12 @@ export async function listNotifications(
     db
       .prepare(
         `SELECT COUNT(*) AS count
-         FROM notifications
-         WHERE recipient_user_id = ? AND read_at IS NULL`,
+         FROM notifications n
+         LEFT JOIN documents d ON d.id = n.document_id
+         LEFT JOIN folders f ON f.id = n.folder_id
+         WHERE n.recipient_user_id = ?
+           AND n.read_at IS NULL
+           AND (d.id IS NOT NULL OR f.id IS NOT NULL)`,
       )
       .bind(recipientUserId)
       .first<{ count: number }>(),
@@ -391,8 +396,12 @@ export async function getUnreadNotificationCount(
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS count
-       FROM notifications
-       WHERE recipient_user_id = ? AND read_at IS NULL`,
+       FROM notifications n
+       LEFT JOIN documents d ON d.id = n.document_id
+       LEFT JOIN folders f ON f.id = n.folder_id
+       WHERE n.recipient_user_id = ?
+         AND n.read_at IS NULL
+         AND (d.id IS NOT NULL OR f.id IS NOT NULL)`,
     )
     .bind(recipientUserId)
     .first<{ count: number }>();

@@ -103,11 +103,12 @@ export function oauthCookies(provider: LoginProvider) {
 }
 
 export function clearOAuthCookies(c: Context<AppEnv>, provider: LoginProvider): void {
-  const { secure, path } = oauthCookieOptions(c);
+  const { secure, path, domain } = oauthCookieOptions(c);
   const cookies = oauthCookies(provider);
-  deleteCookie(c, cookies.state, { path, secure });
-  deleteCookie(c, cookies.verifier, { path, secure });
-  deleteCookie(c, cookies.bind, { path, secure });
+  const options = { path, secure, ...(domain ? { domain } : {}) };
+  deleteCookie(c, cookies.state, options);
+  deleteCookie(c, cookies.verifier, options);
+  deleteCookie(c, cookies.bind, options);
 }
 
 function redirectToDocs(c: Context<AppEnv>): Response {

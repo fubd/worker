@@ -16,7 +16,14 @@ interface VersionRow {
   created_at: string;
 }
 
-function toSummary(row: VersionRow): DocumentVersionSummary {
+interface VersionSummaryRow {
+  version: number;
+  title: string;
+  content_text: string;
+  created_at: string;
+}
+
+function toSummary(row: VersionSummaryRow): DocumentVersionSummary {
   return {
     version: row.version,
     title: row.title,
@@ -106,9 +113,7 @@ export async function listDocumentVersions(
       `SELECT
          dv.version,
          dv.title,
-         dv.content_json,
-         dv.content_html,
-         dv.content_text,
+         substr(dv.content_text, 1, 140) AS content_text,
          dv.created_at
        FROM document_versions dv
        JOIN documents d
@@ -121,7 +126,7 @@ export async function listDocumentVersions(
        LIMIT ?`,
     )
     .bind(documentId, ownerId, MAX_VERSIONS_PER_DOCUMENT)
-    .all<VersionRow>();
+    .all<VersionSummaryRow>();
 
   return (result.results ?? []).map(toSummary);
 }

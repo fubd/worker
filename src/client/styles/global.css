@@ -14,8 +14,8 @@
 @import './utilities.css';
 @import './trash.css';
 @import './document-members.css';
-@import './responsive-layout.css';
 @import './document-collaboration.css';
 @import './notifications.css';
 @import './diagnostics.css';
+@import './responsive-layout.css';
 @import './responsive-overlays.css';

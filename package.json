@@ -36,7 +36,7 @@
     "test:e2e:install": "playwright install chromium webkit",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --check --no-script",
-    "db:create": "wrangler d1 create swan-worker-db",
+    "db:create": "wrangler d1 create swan-worker-db-apac",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:reset:e2e": "wrangler d1 execute DB --local --command=\"DELETE FROM auth_rate_limits\"",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",

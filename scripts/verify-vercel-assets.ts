@@ -37,8 +37,7 @@ for (const html of [homeHtml, memberHtml]) {
   if (
     !html.includes('swan-home-hero') ||
     !html.includes('让文字') ||
-    !html.includes('name="yuyan-build"') ||
-    html.includes('__YUYAN_HOME_BUILD__')
+    !html.includes('name="yuyan-build"')
   ) {
     throw new Error('/ is missing its complete public homepage');
   }
@@ -54,7 +53,7 @@ const loginHtml = readFileSync(`${OUT}/login.html`, 'utf8');
 if (!loginHtml.includes('swan-login-card') || !loginHtml.includes('继续写作')) {
   throw new Error('/login is missing its login form');
 }
-for (const file of ['login.html', 'docs.html', 'trash.html', 'share.html']) {
+for (const file of ['login.html', 'account.html', 'docs.html', 'trash.html', 'share.html']) {
   if (!existsSync(`${OUT}/_home/${file}`)) {
     throw new Error(`Vercel rewrite target /_home/${file} is missing`);
   }
@@ -63,6 +62,11 @@ for (const file of ['visitor.html', 'member.html']) {
   if (!existsSync(`${OUT}/_home/${file}`)) {
     throw new Error(`Vercel rewrite target /_home/${file} is missing`);
   }
+}
+
+const accountHtml = readFileSync(`${OUT}/account.html`, 'utf8');
+if (!accountHtml.includes('swan-account-page')) {
+  throw new Error('/account is missing its account shell');
 }
 
 const docsHtml = readFileSync(`${OUT}/docs.html`, 'utf8');
@@ -141,13 +145,13 @@ for (const source of ['/', '/_home/member.html']) {
     throw new Error(`${source} must not be cached across sessions`);
   }
 }
-for (const path of ['/login', '/docs', '/docs/:path*', '/trash']) {
+for (const path of ['/login', '/account', '/docs', '/docs/:path*', '/trash', '/share/:path*']) {
   if (
     !config.headers?.some(
       (header) =>
         header.source === path &&
         header.has?.some(
-          (condition) => condition.type === 'cookie' && condition.key === 'yuyan_session',
+          (condition) => condition.type === 'cookie' && condition.key === SESSION_COOKIE,
         ),
     )
   ) {
@@ -180,6 +184,7 @@ if (!config.redirects?.some((item) => item.source === '/index.html' && item.dest
 }
 for (const [source, destination] of [
   ['/login', '/_home/login.html'],
+  ['/account', '/_home/account.html'],
   ['/docs', '/_home/docs.html'],
   ['/docs/:path*', '/_home/docs.html'],
   ['/trash', '/_home/trash.html'],

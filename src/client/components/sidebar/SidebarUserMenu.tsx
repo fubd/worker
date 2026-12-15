@@ -24,6 +24,7 @@ export function SidebarUserMenu({
   };
 
   const closePanel = () => setOpen(false);
+  const accountLabel = user.email ?? (user.username ? `@${user.username}` : '尚未绑定邮箱');
 
   const panel = (
     <div className="swan-account-panel">
@@ -31,7 +32,7 @@ export function SidebarUserMenu({
         <UserAvatar user={user} size={42} />
         <span>
           <strong>{user.name}</strong>
-          <small>{user.email ?? (user.username ? `@${user.username}` : '尚未绑定邮箱')}</small>
+          <small>{accountLabel}</small>
         </span>
       </div>
 
@@ -98,7 +99,7 @@ export function SidebarUserMenu({
         )}
         <span className="swan-sidebar-user-copy">
           <strong>{user.name}</strong>
-          <small>{user.email ?? `@${user.username ?? '未绑定'}`}</small>
+          <small>{accountLabel}</small>
         </span>
         <span className="swan-sidebar-user-action">
           <ChevronDown

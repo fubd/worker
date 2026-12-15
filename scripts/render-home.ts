@@ -4,7 +4,6 @@ import { renderToString } from 'react-dom/server';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'react-router';
 
 import { createRoutes, loadInitialRouteModules } from '../src/client/routes';
-import { HOME_BUILD_HASH } from '../src/shared/home-session';
 
 const path = '/';
 const routes = createRoutes(await loadInitialRouteModules(path));
@@ -37,33 +36,8 @@ const visitorHtml = html.replace(
   '<div class="swan-home">',
   '<div class="swan-home" data-yuyan-home-variant="visitor">',
 );
+const baseStyles = readFileSync('src/client/styles/base.css', 'utf8');
 const publicStyles = readFileSync('src/client/styles/public.css', 'utf8');
-const publicBaseStyles = `
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  min-height: 100%;
-  margin: 0;
-}
-
-body {
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Hiragino Sans GB',
-    'Microsoft YaHei',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-`;
 const shell = `<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -75,7 +49,7 @@ const shell = `<!doctype html>
     <title>雨燕 · 让文字飞起来</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <style>${publicBaseStyles}${publicStyles}</style>
+    <style>${baseStyles}${publicStyles}</style>
   </head>
   <body>
     <div id="root">${visitorHtml}</div>
@@ -101,14 +75,14 @@ const memberHtml = publicHome(
 );
 const memberShell = shell
   .replace(visitorHtml, memberHtml)
-  .replace('</head>', '  <meta name="yuyan-home-auth" content="member">\n  </head>')
-  .replaceAll(HOME_BUILD_HASH, process.env.YUYAN_HOME_BUILD ?? 'candidate');
-const visitorShell = shell
-  .replace('</head>', '  <meta name="yuyan-home-auth" content="visitor">\n  </head>')
-  .replaceAll(HOME_BUILD_HASH, process.env.YUYAN_HOME_BUILD ?? 'candidate');
+  .replace('</head>', '  <meta name="yuyan-home-auth" content="member">\n  </head>');
+const visitorShell = shell.replace(
+  '</head>',
+  '  <meta name="yuyan-home-auth" content="visitor">\n  </head>',
+);
 mkdirSync('dist/server', { recursive: true });
 writeFileSync(
-  'dist/server/home-template.mjs',
+  'dist/server/home-html.mjs',
   `export const visitorShell = ${JSON.stringify(visitorShell)};\nexport const memberShell = ${JSON.stringify(memberShell)};`,
 );
 if (memberHtml.includes('>开始写作<') || !memberHtml.includes('进入文档')) {

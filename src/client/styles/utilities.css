@@ -1,5 +1,5 @@
 /*
- * 跨页面工具类：键盘焦点轮廓。
+ * 跨页面工具类：键盘焦点轮廓与读屏专用文本。
  * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
  */
 
@@ -21,4 +21,16 @@
 .swan-sidebar-doc:focus-visible {
   outline: 2px solid rgba(47, 111, 232, 0.4);
   outline-offset: 2px;
+}
+
+.swan-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }

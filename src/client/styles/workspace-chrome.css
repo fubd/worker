@@ -80,7 +80,7 @@
   height: 16px;
   place-items: center;
   padding: 0 4px;
-  border: 2px solid var(--swan-navigation-bg, #f1f3f4);
+  border: 2px solid var(--swan-navigation-bg);
   border-radius: 99px;
   background: var(--swan-icon-rose);
   color: #fff;

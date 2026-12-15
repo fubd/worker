@@ -19,6 +19,25 @@
   --swan-brand: #2f6fe8;
   --swan-brand-deep: #245fce;
   --swan-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
+  --swan-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  --swan-navigation-bg: #f1f3f4;
+  --swan-icon-blue: #4f7fe8;
+  --swan-icon-blue-deep: #3c6fd1;
+  --swan-icon-teal: #2f9b94;
+  --swan-icon-amber: #c18428;
+  --swan-icon-rose: #ce7378;
+  --swan-icon-violet: #8175d6;
+  --swan-icon-slate: #6b7890;
+  --swan-icon-success: #3f9468;
+  --swan-icon-danger: #cf5f68;
+  --swan-icon-blue-bg: #edf3ff;
+  --swan-icon-teal-bg: #ebf8f5;
+  --swan-icon-amber-bg: #fff7e8;
+  --swan-icon-rose-bg: #fff1f2;
+  --swan-icon-violet-bg: #f3f0ff;
+  --swan-icon-slate-bg: #f2f4f7;
   --swan-motion-spring: linear(
     0,
     0.012 2%,
@@ -54,15 +73,7 @@ body,
 body {
   background: var(--swan-bg);
   color: var(--swan-text);
-  font-family:
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Hiragino Sans GB',
-    'Microsoft YaHei',
-    sans-serif;
+  font-family: var(--swan-sans);
   -webkit-font-smoothing: antialiased;
 }
 
