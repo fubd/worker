@@ -129,6 +129,10 @@ function TrashPageContent() {
   const [extraItems, setExtraItems] = useState<DocumentSummary[]>([]);
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
   const [usageOverride, setUsageOverride] = useState<AccountUsage | null>(null);
+  const [trashCountsOverride, setTrashCountsOverride] = useState<{
+    today: number;
+    earlier: number;
+  } | null>(loaderData.trashCounts);
   const [nextCursorOverride, setNextCursorOverride] = useState<string | null | undefined>(
     undefined,
   );
@@ -158,13 +162,16 @@ function TrashPageContent() {
     [loaderData.folders],
   );
 
-  const todayItems = useMemo(
-    () => items.filter((document) => isSameLocalDay(document.deletedAt ?? document.updatedAt)),
-    [items],
-  );
-  const todayCount = todayItems.length;
-  const totalCount = usage?.documents.trash ?? items.length;
-  const earlierCount = Math.max(0, totalCount - todayCount);
+  const serverCounts = trashCountsOverride ?? loaderData.trashCounts;
+  const todayCount = serverCounts
+    ? serverCounts.today
+    : items.filter((document) => isSameLocalDay(document.deletedAt ?? document.updatedAt)).length;
+  const earlierCount = serverCounts
+    ? serverCounts.earlier
+    : items.filter((document) => !isSameLocalDay(document.deletedAt ?? document.updatedAt)).length;
+  const totalCount = serverCounts
+    ? serverCounts.today + serverCounts.earlier
+    : (usage?.documents.trash ?? items.length);
   const visibleItems = items.filter((document) => {
     const isToday = isSameLocalDay(document.deletedAt ?? document.updatedAt);
     if (filter === 'today' && !isToday) return false;
@@ -202,6 +209,16 @@ function TrashPageContent() {
     });
   };
 
+  const updateTrashCountsAfterAction = (document: DocumentSummary) => {
+    const current = trashCountsOverride ?? loaderData.trashCounts;
+    if (!current) return;
+    const isToday = isSameLocalDay(document.deletedAt ?? document.updatedAt);
+    setTrashCountsOverride({
+      today: Math.max(0, current.today - (isToday ? 1 : 0)),
+      earlier: Math.max(0, current.earlier - (isToday ? 0 : 1)),
+    });
+  };
+
   const restoreDocument = async (document: DocumentSummary) => {
     if (restoringId || purgingId) return;
     setRestoringId(document.id);
@@ -209,6 +226,7 @@ function TrashPageContent() {
       await api.restoreDocument(document.id);
       setRemovedIds((current) => new Set(current).add(document.id));
       updateUsageAfterAction('restore');
+      updateTrashCountsAfterAction(document);
       message.success('文档已恢复');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -228,6 +246,7 @@ function TrashPageContent() {
       const result = await api.permanentlyDeleteDocument(document.id);
       setRemovedIds((current) => new Set(current).add(document.id));
       updateUsageAfterAction('delete');
+      updateTrashCountsAfterAction(document);
       message.success(
         result.deletedAttachmentCount > 0
           ? `文档已永久删除，同时清理 ${result.deletedAttachmentCount} 个附件`

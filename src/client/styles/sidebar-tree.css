@@ -355,7 +355,7 @@
   display: grid;
   height: 36px;
   margin-bottom: 3px;
-  grid-template-columns: 16px minmax(0, 1fr) 24px;
+  grid-template-columns: 16px minmax(0, 1fr) 24px 24px;
   align-items: center;
   gap: 8px;
   padding: 0 8px 0 10px;
@@ -373,18 +373,6 @@
 
 .swan-folder-create:focus-within > svg {
   color: var(--swan-brand);
-}
-
-.swan-folder-create:focus-within::after {
-  position: absolute;
-  top: 50%;
-  right: 38px;
-  color: #8a939a;
-  content: '↵';
-  font-size: 11px;
-  line-height: 1;
-  pointer-events: none;
-  transform: translateY(-50%);
 }
 
 .swan-folder-create input {
@@ -427,7 +415,13 @@
 }
 
 .swan-folder-create > button[aria-label='取消新建分组'] {
-  display: none;
+  background: transparent;
+  color: var(--swan-text-muted);
+}
+
+.swan-folder-create > button[aria-label='取消新建分组']:hover:not(:disabled) {
+  background: var(--swan-list-hover);
+  color: var(--swan-text);
 }
 
 .swan-folder-item.is-selected,

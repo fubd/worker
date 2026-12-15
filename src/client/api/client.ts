@@ -8,6 +8,7 @@ import type {
   AccountSummaryResponse,
   AddMemberInput,
   AuthPasswordLoginInput,
+  AuthRecoverInput,
   AuthRegisterInput,
   AuthSessionResponse,
   AuthSetPasswordInput,
@@ -52,6 +53,8 @@ import type {
   NotificationUnreadCountResponse,
   OkResponse,
   PermanentDeleteDocumentResponse,
+  RecoveryCodesResponse,
+  RecoveryCodeStatusResponse,
   SharedDocument,
   SharedDocumentListResponse,
   SharedFolderListResponse,
@@ -237,6 +240,9 @@ export const api = {
   setPassword: (input: AuthSetPasswordInput) =>
     requestJson<AuthSessionResponse>('/auth/password', { method: 'PUT', json: input }),
 
+  recoverWithRecoveryCode: (input: AuthRecoverInput) =>
+    requestJson<AuthSessionResponse>('/auth/recover', { method: 'POST', json: input }),
+
   logout: () => requestJson<OkResponse>('/auth/logout', { method: 'POST' }),
 
   getAccountSummary: () => {
@@ -260,6 +266,15 @@ export const api = {
 
   resetAccountAvatar: () =>
     requestJson<AccountAvatarUpdateResponse>('/account/avatar', { method: 'DELETE' }),
+
+  getRecoveryCodeStatus: (options: { signal?: AbortSignal } = {}) =>
+    requestJson<RecoveryCodeStatusResponse>('/account/recovery-codes', {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
+
+  generateRecoveryCodes: () =>
+    requestJson<RecoveryCodesResponse>('/account/recovery-codes', { method: 'POST' }),
 
   listDocuments: (
     options: {

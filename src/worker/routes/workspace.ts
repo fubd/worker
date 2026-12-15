@@ -5,6 +5,7 @@ import { isPublicId, type PublicId } from '../../shared/ids';
 import type { DocumentListSort, DocumentSummary } from '../../shared/types';
 import { requireAuth } from '../auth/session';
 import {
+  countDeletedDocuments,
   getDocument,
   getFirstDocument,
   listDeletedDocuments,
@@ -32,6 +33,11 @@ function buildDocumentChildren(items: DocumentSummary[]): Record<PublicId, Docum
 export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/', async (c) => {
   const ownerId = c.get('user').id;
   const trash = c.req.query('trash') === '1';
+  const dayStartValue = c.req.query('dayStart');
+  const dayStart =
+    dayStartValue && !Number.isNaN(Date.parse(dayStartValue))
+      ? new Date(dayStartValue).toISOString()
+      : null;
   const activeIdValue = c.req.query('activeId');
   const activeId = activeIdValue && isPublicId(activeIdValue) ? activeIdValue : null;
   if (activeIdValue && !activeId) {
@@ -69,21 +75,25 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     sort,
   };
 
-  const [folderResult, documentResult, requestedDocument, firstDocument] = await wrapTime(
-    c,
-    'workspace-read',
-    Promise.all([
-      listFolders(c.get('db'), ownerId),
-      trash
-        ? listDeletedDocuments(c.get('db'), ownerId)
-        : listDocuments(c.get('db'), ownerId, {
-            limit: INITIAL_DOCUMENT_LIMIT,
-            ...listOptions,
-          }),
-      activeId && !trash ? getDocument(c.get('db'), ownerId, activeId) : null,
-      !activeId && !trash ? getFirstDocument(c.get('db'), ownerId, listOptions) : null,
-    ]),
-  );
+  const [folderResult, documentResult, requestedDocument, firstDocument, trashCounts] =
+    await wrapTime(
+      c,
+      'workspace-read',
+      Promise.all([
+        listFolders(c.get('db'), ownerId),
+        trash
+          ? listDeletedDocuments(c.get('db'), ownerId)
+          : listDocuments(c.get('db'), ownerId, {
+              limit: INITIAL_DOCUMENT_LIMIT,
+              ...listOptions,
+            }),
+        activeId && !trash ? getDocument(c.get('db'), ownerId, activeId) : null,
+        !activeId && !trash ? getFirstDocument(c.get('db'), ownerId, listOptions) : null,
+        trash && dayStart
+          ? countDeletedDocuments(c.get('db'), ownerId, dayStart)
+          : Promise.resolve(null),
+      ]),
+    );
 
   const activeDocument = requestedDocument ?? firstDocument;
 
@@ -120,5 +130,6 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     documents: documentResult,
     activeDocument,
     documentChildren,
+    ...(trash ? { trashCounts } : {}),
   });
 });

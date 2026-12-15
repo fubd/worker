@@ -607,3 +607,7 @@ export async function deleteOtherSessions(
     .bind(userId, currentTokenHash)
     .run();
 }
+
+export async function deleteUserSessions(db: D1Queryable, userId: number): Promise<void> {
+  await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+}

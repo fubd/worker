@@ -122,7 +122,7 @@ export default function SharePage() {
 
       <footer className="swan-share-footer">
         <span>由 {BRAND.name} 分享</span>
-        <a href="/">
+        <a href="/login?mode=register">
           也去写下你的文字
           <ArrowRight aria-hidden="true" size={13} strokeWidth={1.8} />
         </a>

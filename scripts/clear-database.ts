@@ -28,6 +28,7 @@ const CLEAR_SQL = [
   'DELETE FROM documents',
   'DELETE FROM folders',
   'DELETE FROM sessions',
+  'DELETE FROM recovery_codes',
   'DELETE FROM password_credentials',
   'DELETE FROM user_identities',
   'DELETE FROM users',

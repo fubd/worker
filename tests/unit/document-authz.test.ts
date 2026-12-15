@@ -1,11 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
-import {
-  authorizeOwnedDocuments,
-  resolveDocumentRole,
-  roleAllows,
-} from '../../src/worker/authz/documents';
+import { resolveDocumentRole, roleAllows } from '../../src/worker/authz/documents';
 import type { D1Queryable } from '../../src/worker/types';
 
 const DOCUMENT_ID = 'VkErq0SWezxelboOgIQq80kt' as PublicId;
@@ -164,60 +160,5 @@ describe('document authorization roles', () => {
         DOCUMENT_ID,
       ),
     ).toBeNull();
-  });
-
-  test('authorizes a batch of owned documents with one lookup', async () => {
-    const secondId = '8mGJmH5mW4wLh2u6bKfD2Q7p' as PublicId;
-    let queries = 0;
-    const db = {
-      prepare: () => {
-        queries += 1;
-        return {
-          bind: () => ({
-            all: async () => ({
-              results: [
-                { public_id: DOCUMENT_ID, owner_id: 7, deleted_at: null },
-                { public_id: secondId, owner_id: 7, deleted_at: null },
-              ],
-            }),
-          }),
-        };
-      },
-    } as unknown as D1Queryable;
-
-    expect(await authorizeOwnedDocuments(db, 7, [DOCUMENT_ID, secondId])).toBeNull();
-    expect(queries).toBe(1);
-  });
-
-  test('rejects a batch containing a missing, deleted, or foreign document', async () => {
-    const secondId = '8mGJmH5mW4wLh2u6bKfD2Q7p' as PublicId;
-    const db = {
-      prepare: () => ({
-        bind: () => ({
-          all: async () => ({
-            results: [
-              { public_id: DOCUMENT_ID, owner_id: 7, deleted_at: '2026-01-01T00:00:00.000Z' },
-              { public_id: secondId, owner_id: 8, deleted_at: null },
-            ],
-          }),
-        }),
-      }),
-    } as unknown as D1Queryable;
-
-    expect(await authorizeOwnedDocuments(db, 7, [DOCUMENT_ID])).toEqual({
-      status: 404,
-      error: '文档不存在',
-    });
-    expect(
-      await authorizeOwnedDocuments(db, 7, [DOCUMENT_ID], { includeDeleted: true }),
-    ).toBeNull();
-    expect(await authorizeOwnedDocuments(db, 7, [secondId])).toEqual({
-      status: 403,
-      error: '没有权限执行此操作',
-    });
-    expect(await authorizeOwnedDocuments(db, 7, ['VkErq0SWezxelboOgIQq80k1' as PublicId])).toEqual({
-      status: 404,
-      error: '文档不存在',
-    });
   });
 });

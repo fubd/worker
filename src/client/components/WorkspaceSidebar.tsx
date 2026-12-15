@@ -76,6 +76,7 @@ export function WorkspaceSidebar({
     prefetchDocument,
     reorderDocument,
     requestDeleteFolder,
+    selectFolder,
     saveState,
     selectDocument,
     toggleDocumentExpanded,
@@ -111,6 +112,7 @@ export function WorkspaceSidebar({
       prefetchDocument: state.prefetchDocument,
       reorderDocument: state.reorderDocument,
       requestDeleteFolder: state.requestDeleteFolder,
+      selectFolder: state.selectFolder,
       saveState: state.saveState,
       selectDocument: state.selectDocument,
       toggleDocumentExpanded: state.toggleDocumentExpanded,
@@ -215,6 +217,10 @@ export function WorkspaceSidebar({
   };
   const getFolderMenuItems = (folder: FolderSummary) => folderMenuItems(folders, folder);
   const handleFolderMenuAction = (folder: FolderSummary, key: string) => {
+    if (key === 'view') {
+      void selectFolder(folder.id);
+      return;
+    }
     if (key === 'create-child') {
       onCreateFolder(folder.id);
       return;

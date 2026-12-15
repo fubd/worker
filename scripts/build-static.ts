@@ -133,7 +133,8 @@ function injectPageBootstrap(html: string, path: string): string {
   } else if (path === '/trash') {
     body = `
       ${shared}
-      start('workspace', '/api/workspace?trash=1');
+      const dayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+      start('workspace', '/api/workspace?' + new URLSearchParams({ trash: '1', dayStart }).toString());
       start('account', '/api/account');`;
   } else if (path === '/account') {
     body = `

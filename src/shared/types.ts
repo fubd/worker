@@ -63,12 +63,6 @@ export interface DocumentReorderInput {
   placement: DocumentPlacement;
 }
 
-export interface DocumentBatchResponse {
-  requestedCount: number;
-  updatedCount: number;
-  items: DocumentSummary[];
-}
-
 export interface CursorPage<T> {
   items: T[];
   nextCursor: string | null;
@@ -326,6 +320,10 @@ export interface WorkspaceBootstrapResponse {
   documents: DocumentListResponse;
   activeDocument: DocumentRecord | null;
   documentChildren: Record<PublicId, DocumentSummary[]>;
+  trashCounts?: {
+    today: number;
+    earlier: number;
+  } | null;
 }
 
 export interface AuthUser {
@@ -356,6 +354,20 @@ export interface AuthPasswordLoginInput {
 export interface AuthSetPasswordInput {
   currentPassword?: string;
   password: string;
+}
+
+export interface AuthRecoverInput {
+  username: string;
+  recoveryCode: string;
+  password: string;
+}
+
+export interface RecoveryCodeStatusResponse {
+  remaining: number;
+}
+
+export interface RecoveryCodesResponse extends RecoveryCodeStatusResponse {
+  codes: string[];
 }
 
 export interface OkResponse {

@@ -175,6 +175,15 @@ export function DocumentHistoryModal({
 
       <div className="swan-history-layout">
         <div className="swan-history-list" aria-label="历史版本列表">
+          {!loading && (
+            <div className="swan-history-item is-current">
+              <span className="swan-history-item-head">
+                <strong>当前版本</strong>
+                <span className="swan-history-current-badge">第 {currentVersion} 版</span>
+              </span>
+              <span className="swan-history-item-excerpt">正在编辑的内容</span>
+            </div>
+          )}
           {loading ? (
             <div className="swan-history-loading">
               <LoaderCircle
@@ -241,7 +250,6 @@ export function DocumentHistoryModal({
                 </div>
                 {canRestore && (
                   <Button
-                    type="primary"
                     size="small"
                     icon={
                       <RotateCcw

@@ -12,6 +12,8 @@ import {
 import { getAccountUsage } from '../db/account';
 import { resetUserCustomAvatar, updateUserCustomAvatar, updateUserDisplayName } from '../db/auth';
 import { createPublicId } from '../db/public-ids';
+import { countUnusedRecoveryCodes, replaceRecoveryCodes } from '../db/recovery-codes';
+import { generateRecoveryCodes, hashRecoveryCode } from '../auth/password';
 import { apiWriteRateLimit, avatarUploadRateLimit } from '../rate-limit';
 import type { AppEnv, Env } from '../types';
 import { accountProfileBody, firstIssue } from '../validation';
@@ -42,6 +44,20 @@ export const accountRoutes = new Hono<AppEnv>()
     const user = c.get('user');
     const usage = await wrapTime(c, 'db', getAccountUsage(c.get('db'), user.id));
     return c.json({ user, usage });
+  })
+  .get('/recovery-codes', async (c) => {
+    const remaining = await wrapTime(
+      c,
+      'db',
+      countUnusedRecoveryCodes(c.get('db'), c.get('user').id),
+    );
+    return c.json({ remaining });
+  })
+  .post('/recovery-codes', async (c) => {
+    const codes = generateRecoveryCodes();
+    const hashes = await Promise.all(codes.map((code) => hashRecoveryCode(code)));
+    await wrapTime(c, 'db', replaceRecoveryCodes(c.get('db'), c.get('user').id, hashes));
+    return c.json({ codes, remaining: codes.length }, 201);
   })
   .post('/avatar', avatarUploadRateLimit, async (c) => {
     const form = await c.req.raw.formData().catch(() => null);

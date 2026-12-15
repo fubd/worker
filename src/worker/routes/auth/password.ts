@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   clearPasswordRateLimit,
   createLocalUser,
+  deleteUserSessions,
   findUserByEmail,
   findUserByUsername,
   getPasswordCredential,
@@ -11,11 +12,14 @@ import {
   recordRegistrationAttempt,
   setPasswordCredential,
 } from '../../db/auth';
+import { consumeRecoveryCode } from '../../db/recovery-codes';
 import { invalidateOtherSessions, requireAuth } from '../../auth/session';
 import {
   createPasswordCredential,
+  hashRecoveryCode,
   hashRateLimitKey,
   isValidEmail,
+  normalizeRecoveryCode,
   normalizeUsername,
   validateNewPassword,
   validateUsername,
@@ -134,6 +138,66 @@ export const passwordRoutes = new Hono<AppEnv>()
       clearPasswordRateLimit(c.get('db'), ipRateLimitKey),
       clearPasswordRateLimit(c.get('db'), accountRateLimitKey),
     ]);
+    await issueSession(c, user.id);
+    return c.json({ user: { ...user, hasPassword: true } });
+  })
+  .post('/recover', async (c) => {
+    const body = await readJsonObject(c);
+    const username = normalizeUsername(typeof body?.username === 'string' ? body.username : '');
+    const recoveryCode = typeof body?.recoveryCode === 'string' ? body.recoveryCode : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+
+    const usernameError = validateUsername(username);
+    if (usernameError) return c.json({ error: usernameError }, 400);
+    const passwordError = validateNewPassword(password);
+    if (passwordError) return c.json({ error: passwordError }, 400);
+    if (!normalizeRecoveryCode(recoveryCode)) return c.json({ error: '请输入恢复码' }, 400);
+
+    const [ipRateLimitKey, accountRateLimitKey] = await Promise.all([
+      hashRateLimitKey(`recover:ip:${clientIp(c)}`),
+      hashRateLimitKey(`recover:account:${username}`),
+    ]);
+    const now = Date.now();
+    const [ipLimit, accountLimit] = await Promise.all([
+      getPasswordRateLimit(c.get('db'), ipRateLimitKey),
+      getPasswordRateLimit(c.get('db'), accountRateLimitKey),
+    ]);
+    const activeBlock = Math.max(ipLimit?.blockedUntil ?? 0, accountLimit?.blockedUntil ?? 0);
+    if (activeBlock > now) {
+      const retryAfter = Math.max(1, Math.ceil((activeBlock - now) / 1000));
+      c.header('Retry-After', String(retryAfter));
+      return c.json({ error: '尝试次数过多，请稍后再试' }, 429);
+    }
+
+    const user = await findUserByUsername(c.get('db'), username);
+    const codeHash = await hashRecoveryCode(recoveryCode);
+    const consumed = user ? await consumeRecoveryCode(c.get('db'), user.id, codeHash) : false;
+    if (!user || !consumed) {
+      const failures = [
+        recordPasswordFailure(c.get('db'), ipRateLimitKey, now, PASSWORD_RATE_LIMIT),
+      ];
+      if (user) {
+        failures.push(
+          recordPasswordFailure(c.get('db'), accountRateLimitKey, now, PASSWORD_ACCOUNT_RATE_LIMIT),
+        );
+      }
+      const nextLimits = await Promise.all(failures);
+      const nextBlock = Math.max(...nextLimits.map((limit) => limit.blockedUntil));
+      if (nextBlock > now) {
+        const retryAfter = Math.max(1, Math.ceil((nextBlock - now) / 1000));
+        c.header('Retry-After', String(retryAfter));
+        return c.json({ error: '尝试次数过多，请稍后再试' }, 429);
+      }
+      return c.json({ error: '账号名或恢复码不正确' }, 401);
+    }
+
+    await Promise.all([
+      clearPasswordRateLimit(c.get('db'), ipRateLimitKey),
+      clearPasswordRateLimit(c.get('db'), accountRateLimitKey),
+    ]);
+    const credential = await createPasswordCredential(password);
+    await setPasswordCredential(c.get('db'), user.id, credential);
+    await deleteUserSessions(c.get('db'), user.id);
     await issueSession(c, user.id);
     return c.json({ user: { ...user, hasPassword: true } });
   })

@@ -1,28 +1,19 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { authorizeDocument, authorizeOwnedDocuments } from '../../authz/documents';
+import { authorizeDocument } from '../../authz/documents';
 import { authorizeFolder } from '../../authz/folders';
-import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
-import { batchUpdateDocuments, moveDocumentsToFolder } from '../../db/documents/batch';
 import {
   createDocument,
   createImportedDocument,
   duplicateDocument,
 } from '../../db/documents/create';
 import { getDocument } from '../../db/documents/queries';
-import { folderExists } from '../../db/folders';
 import { enqueueOrRun } from '../../queues/dispatch';
 
 import { checkDocumentQuota } from '../../quota';
 import { documentCreateRateLimit } from '../../rate-limit';
-import {
-  batchDocumentBody,
-  createDocumentBody,
-  firstIssue,
-  importDocumentBody,
-  MAX_BATCH_DOCUMENTS,
-} from '../../validation';
-import { parsePublicId, type PublicId } from '../../../shared/ids';
+import { createDocumentBody, firstIssue, importDocumentBody } from '../../validation';
+import { parsePublicId } from '../../../shared/ids';
 
 import type { AppEnv } from '../../types';
 
@@ -71,73 +62,6 @@ export const createRoutes = new Hono<AppEnv>()
       }),
     );
     return c.json(folderAccess ? { ...document, accessRole: folderAccess.role } : document, 201);
-  })
-  .post('/batch', async (c) => {
-    const rawBody = (await c.req.json().catch(() => null)) as unknown;
-    if (!rawBody) return c.json({ error: '提交的数据格式不正确，请刷新页面后重试' }, 400);
-    const parsed = batchDocumentBody.safeParse(rawBody);
-    if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-    const body = parsed.data;
-
-    const ids = [...new Set(body.ids)];
-    if (ids.length > MAX_BATCH_DOCUMENTS) {
-      return c.json({ error: `一次最多操作 ${MAX_BATCH_DOCUMENTS} 篇文档` }, 400);
-    }
-    const denied = await authorizeOwnedDocuments(c.get('db'), c.get('user').id, ids, {
-      includeDeleted: body.action === 'restore',
-    });
-    if (denied) {
-      return c.json({ error: denied.error }, denied.status);
-    }
-
-    let action:
-      | { kind: 'move'; folderId: PublicId | null }
-      | { kind: 'favorite'; favorite: boolean }
-      | { kind: 'delete' }
-      | { kind: 'restore' };
-
-    if (body.action === 'move') {
-      if (!Object.hasOwn(body, 'folderId')) {
-        return c.json({ error: '请选择文档要保存到的分组' }, 400);
-      }
-      const folderId = body.folderId ?? null;
-      if (folderId !== null && !(await folderExists(c.get('db'), c.get('user').id, folderId))) {
-        return c.json({ error: '分组不存在' }, 404);
-      }
-      action = { kind: 'move', folderId };
-    } else if (body.action === 'favorite') {
-      if (body.favorite === undefined) {
-        return c.json({ error: '收藏设置无效，请刷新后重试' }, 400);
-      }
-      action = { kind: 'favorite', favorite: body.favorite };
-    } else if (body.action === 'delete' || body.action === 'restore') {
-      action = { kind: body.action };
-    } else {
-      return c.json({ error: '无法执行这项批量操作' }, 400);
-    }
-
-    if (action.kind === 'move') {
-      const movedIds = await wrapTime(
-        c,
-        'db',
-        moveDocumentsToFolder(c.get('db'), c.get('user').id, ids as PublicId[], action.folderId),
-      );
-      c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, movedIds));
-      return c.json({
-        requestedCount: ids.length,
-        updatedCount: movedIds.length,
-        items: [],
-      });
-    }
-    const result = await wrapTime(
-      c,
-      'db',
-      batchUpdateDocuments(c.get('db'), c.get('user').id, ids as PublicId[], action),
-    );
-    if (action.kind === 'delete') {
-      c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, ids as PublicId[]));
-    }
-    return c.json(result);
   })
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {
     const id = parsePublicId(c.req.param('id'));

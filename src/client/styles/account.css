@@ -250,6 +250,13 @@
   color: var(--swan-text);
 }
 
+.swan-account-nav a.is-active {
+  background: #fff;
+  color: var(--swan-text);
+  font-weight: 650;
+  box-shadow: 0 2px 10px rgba(35, 57, 83, 0.08);
+}
+
 .swan-account-content {
   display: grid;
   gap: 18px;
@@ -680,6 +687,71 @@
   flex: none;
   margin-top: 2px;
   color: var(--swan-icon-violet);
+}
+
+.swan-recovery-panel {
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px solid rgba(31, 42, 53, 0.08);
+  border-radius: 13px;
+  background: #fbfcfe;
+}
+
+.swan-recovery-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.swan-recovery-panel-head > div {
+  display: grid;
+  gap: 4px;
+}
+
+.swan-recovery-panel-head strong {
+  font-size: 13px;
+}
+
+.swan-recovery-panel-head span {
+  color: var(--swan-text-muted);
+  font-size: 12px;
+}
+
+.swan-recovery-codes {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(31, 42, 53, 0.08);
+}
+
+.swan-recovery-codes p {
+  margin: 0 0 10px;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+}
+
+.swan-recovery-code-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.swan-recovery-code-list code {
+  padding: 8px 10px;
+  border: 1px solid rgba(31, 42, 53, 0.08);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--swan-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.swan-recovery-code-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .swan-account-static-status {

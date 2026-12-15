@@ -77,11 +77,23 @@ function AccountHeader() {
   );
 }
 
-function AccountSectionNav() {
+function AccountSectionNav({
+  activeId,
+  onSelect,
+}: {
+  activeId?: string | null;
+  onSelect?: (id: string) => void;
+}) {
   return (
     <nav className="swan-account-nav" aria-label="账号设置">
       {ACCOUNT_SECTIONS.map((section) => (
-        <a key={section.id} href={`#${section.id}`}>
+        <a
+          key={section.id}
+          href={`#${section.id}`}
+          className={activeId === section.id ? 'is-active' : undefined}
+          aria-current={activeId === section.id ? 'location' : undefined}
+          onClick={() => onSelect?.(section.id)}
+        >
           {section.label}
         </a>
       ))}
@@ -142,7 +154,7 @@ export default function AccountPage() {
 }
 
 function AccountPageContent() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const { status, user, hydrateUser, markUnauthenticated, refresh } = useAuth();
   const { openPasswordSettings, bindProvider, signOut } =
     useOutletContext<WorkspaceOutletContext>();
@@ -152,6 +164,10 @@ function AccountPageContent() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [resettingAvatar, setResettingAvatar] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>('profile');
+  const [recoveryRemaining, setRecoveryRemaining] = useState<number | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [recoveryGenerating, setRecoveryGenerating] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -186,6 +202,39 @@ function AccountPageContent() {
     if (status === 'authenticated' && user) restoreLocationHash();
   }, [status, user?.id]);
 
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    api
+      .getRecoveryCodeStatus({ signal: controller.signal })
+      .then((result) => {
+        if (!controller.signal.aborted) setRecoveryRemaining(result.remaining);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecoveryRemaining(null);
+      });
+    return () => controller.abort();
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    const sections = ACCOUNT_SECTIONS.map((section) => document.getElementById(section.id)).filter(
+      (section): section is HTMLElement => section !== null,
+    );
+    if (sections.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top);
+        if (visible[0]) setActiveSection(visible[0].target.id);
+      },
+      { rootMargin: '-96px 0px -55% 0px', threshold: 0 },
+    );
+    for (const section of sections) observer.observe(section);
+    return () => observer.disconnect();
+  }, [user]);
+
   if (status === 'loading' || !user) return <AccountLoadingShell />;
 
   const documentUsed = usage ? usage.documents.active + usage.documents.trash : 0;
@@ -207,6 +256,43 @@ function AccountPageContent() {
       message.error(errorMessage(error, '显示名称保存失败'));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const generateRecoveryCodes = () => {
+    if (recoveryGenerating) return;
+    const run = async () => {
+      setRecoveryGenerating(true);
+      try {
+        const result = await api.generateRecoveryCodes();
+        setRecoveryCodes(result.codes);
+        setRecoveryRemaining(result.remaining);
+        message.success('新的恢复码已生成');
+      } catch (error) {
+        message.error(errorMessage(error, '恢复码生成失败'));
+      } finally {
+        setRecoveryGenerating(false);
+      }
+    };
+    if (recoveryRemaining && recoveryRemaining > 0) {
+      modal.confirm({
+        title: '重新生成恢复码？',
+        content: '旧的恢复码会立即失效，请确认你已经保存了新的恢复码。',
+        okText: '重新生成',
+        cancelText: '取消',
+        onOk: run,
+      });
+      return;
+    }
+    void run();
+  };
+
+  const copyRecoveryCodes = async () => {
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join('\n'));
+      message.success('恢复码已复制');
+    } catch {
+      message.error('复制失败，请手动选择并保存');
     }
   };
 
@@ -297,7 +383,7 @@ function AccountPageContent() {
         </section>
 
         <div className="swan-account-layout">
-          <AccountSectionNav />
+          <AccountSectionNav activeId={activeSection} onSelect={setActiveSection} />
 
           <div className="swan-account-content">
             <section id="profile" className="swan-account-card">
@@ -521,7 +607,7 @@ function AccountPageContent() {
                 </span>
                 <div>
                   <h2>账号恢复</h2>
-                  <p>目前暂不支持通过邮件重置密码，建议绑定 Google 或 GitHub 作为备用登录方式。</p>
+                  <p>支持一次性恢复码重置密码，也可以绑定 Google 或 GitHub 作为备用登录方式。</p>
                 </div>
               </div>
               <div className="swan-account-recovery">
@@ -535,8 +621,51 @@ function AccountPageContent() {
                 </p>
                 <p>
                   <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.8} />
-                  如果忘记密码且没有绑定 Google 或 GitHub，雨燕无法确认账号归属，可能无法恢复登录。
+                  如果忘记密码且没有绑定 Google 或 GitHub，可以使用一次性恢复码重置密码。
                 </p>
+                <div className="swan-recovery-panel">
+                  <div className="swan-recovery-panel-head">
+                    <div>
+                      <strong>一次性恢复码</strong>
+                      <span>
+                        {recoveryRemaining === null
+                          ? '正在读取恢复码状态'
+                          : recoveryRemaining > 0
+                            ? `当前可用 ${recoveryRemaining} 个，每个只能使用一次`
+                            : '尚未生成恢复码'}
+                      </span>
+                    </div>
+                    <Button
+                      size="small"
+                      loading={recoveryGenerating}
+                      onClick={generateRecoveryCodes}
+                    >
+                      {recoveryRemaining && recoveryRemaining > 0 ? '重新生成' : '生成恢复码'}
+                    </Button>
+                  </div>
+                  {recoveryCodes.length > 0 && (
+                    <div className="swan-recovery-codes">
+                      <p>请立即保存以下恢复码，关闭或刷新后不会再次显示：</p>
+                      <div className="swan-recovery-code-list">
+                        {recoveryCodes.map((code) => (
+                          <code key={code}>{code}</code>
+                        ))}
+                      </div>
+                      <div className="swan-recovery-code-actions">
+                        <Button
+                          size="small"
+                          type="primary"
+                          onClick={() => void copyRecoveryCodes()}
+                        >
+                          复制全部
+                        </Button>
+                        <Button size="small" onClick={() => setRecoveryCodes([])}>
+                          我已保存
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
           </div>

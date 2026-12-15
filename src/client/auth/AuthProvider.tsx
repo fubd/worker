@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { api, ApiError } from '../api/client';
 import { invalidateDocsRouteCache } from '../docs-loader';
 import { syncHomeSession } from '../public-shell';
-import type { AuthSessionResponse, AuthUser } from '@/shared/types';
+import type { AuthRecoverInput, AuthSessionResponse, AuthUser } from '@/shared/types';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 type LoginProvider = 'google' | 'github';
@@ -25,6 +25,7 @@ interface AuthContextValue {
   register: (input: { username: string; password: string }) => Promise<void>;
   signInWithPassword: (identifier: string, password: string) => Promise<void>;
   setPassword: (input: { currentPassword?: string; password: string }) => Promise<void>;
+  recoverWithCode: (input: AuthRecoverInput) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   hydrateUser: (user: AuthUser) => void;
@@ -104,6 +105,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
+  const recoverWithCode = useCallback(async (input: AuthRecoverInput) => {
+    const session = await api.recoverWithRecoveryCode(input);
+    setUser(session.user);
+    setStatus('authenticated');
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await api.logout();
@@ -136,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       signInWithPassword,
       setPassword,
+      recoverWithCode,
       signOut,
       refresh,
       hydrateUser,
@@ -146,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hydrateUser,
       markUnauthenticated,
       refresh,
+      recoverWithCode,
       register,
       setPassword,
       signIn,

@@ -52,6 +52,7 @@
 | `GET`  | `/api/auth/me`             | 当前会话和已绑定登录方式                  |
 | `POST` | `/api/auth/register`       | 账号名和密码注册                          |
 | `POST` | `/api/auth/password/login` | 账号名或已验证邮箱登录                    |
+| `POST` | `/api/auth/recover`        | 使用一次性恢复码重置密码并登录            |
 | `PUT`  | `/api/auth/password`       | 设置或修改密码                            |
 | `POST` | `/api/auth/logout`         | 注销当前会话                              |
 
@@ -76,21 +77,36 @@
 修改已有密码时，`PUT /api/auth/password` 需要同时提供 `currentPassword` 和新 `password`；
 首次设置密码只需提供 `password`。修改成功后撤销该账号的其他会话。
 
+忘记密码时，可以使用账号设置中生成的一次性恢复码调用 `POST /api/auth/recover`：
+
+```json
+{
+  "username": "yuyan_writer",
+  "recoveryCode": "ABCDE-FGHIJ",
+  "password": "new-at-least-10-characters"
+}
+```
+
+恢复码只能使用一次；重置成功后旧密码失效，该账号的其他会话全部撤销，并签发新会话。
+
 账号恢复限制：
 
 - 账号名和密码没有邮件验证码或邮件重置入口。
+- 可以在账号设置中生成一次性恢复码；忘记密码时使用恢复码重置密码，恢复码使用后立即失效。
 - 已绑定 Google 或 GitHub 时，使用可信服务商重新登录。
-- 未绑定可信身份且忘记密码时，无法自动证明账号所有权，因此不支持自动恢复。
+- 既没有保存恢复码、也没有绑定可信身份时，无法自动证明账号所有权。
 
 ## 账号与头像
 
-| 方法     | 路径                  | 说明                     |
-| -------- | --------------------- | ------------------------ |
-| `GET`    | `/api/account`        | 当前账号资料与数据用量   |
-| `PATCH`  | `/api/account`        | 修改当前账号显示名称     |
-| `POST`   | `/api/account/avatar` | 上传或替换自定义头像     |
-| `DELETE` | `/api/account/avatar` | 恢复 OAuth 头像或首字母  |
-| `GET`    | `/api/avatars/:id`    | 读取公开的不可变头像变体 |
+| 方法     | 路径                          | 说明                     |
+| -------- | ----------------------------- | ------------------------ |
+| `GET`    | `/api/account`                | 当前账号资料与数据用量   |
+| `PATCH`  | `/api/account`                | 修改当前账号显示名称     |
+| `POST`   | `/api/account/avatar`         | 上传或替换自定义头像     |
+| `DELETE` | `/api/account/avatar`         | 恢复 OAuth 头像或首字母  |
+| `GET`    | `/api/account/recovery-codes` | 读取可用恢复码数量       |
+| `POST`   | `/api/account/recovery-codes` | 生成一组新的恢复码       |
+| `GET`    | `/api/avatars/:id`            | 读取公开的不可变头像变体 |
 
 `PATCH /api/account` 请求：
 
@@ -163,24 +179,23 @@
 
 ## 文档 CRUD 与整理
 
-| 方法     | 路径                           | 所需角色 | 说明                       |
-| -------- | ------------------------------ | -------- | -------------------------- |
-| `GET`    | `/api/documents/:id`           | `viewer` | 读取完整文档               |
-| `POST`   | `/api/documents`               | `editor` | 新建文档或子文档           |
-| `POST`   | `/api/documents/import`        | `editor` | 导入完整正文               |
-| `PATCH`  | `/api/documents/:id`           | `editor` | 保存标题或正文             |
-| `DELETE` | `/api/documents/:id`           | `owner`  | 移入回收站                 |
-| `POST`   | `/api/documents/:id/restore`   | `owner`  | 从回收站恢复               |
-| `DELETE` | `/api/documents/:id/permanent` | `owner`  | 永久删除回收站文档         |
-| `POST`   | `/api/documents/:id/duplicate` | `owner`  | 创建副本                   |
-| `POST`   | `/api/documents/batch`         | `owner`  | 批量移动、收藏、删除或恢复 |
-| `GET`    | `/api/documents/:id/children`  | `owner`  | 读取直属子文档             |
-| `GET`    | `/api/documents/:id/tree`      | `owner`  | 读取全部后代文档           |
-| `PATCH`  | `/api/documents/:id/folder`    | `owner`  | 移动到分组或其他父文档下   |
-| `PATCH`  | `/api/documents/:id/order`     | `owner`  | 在同级文档前后排序         |
-| `PATCH`  | `/api/documents/:id/favorite`  | `owner`  | 设置收藏                   |
-| `PATCH`  | `/api/documents/:id/pin`       | `owner`  | 设置置顶                   |
-| `PATCH`  | `/api/documents/:id/share`     | `owner`  | 开启或关闭只读分享         |
+| 方法     | 路径                           | 所需角色 | 说明                     |
+| -------- | ------------------------------ | -------- | ------------------------ |
+| `GET`    | `/api/documents/:id`           | `viewer` | 读取完整文档             |
+| `POST`   | `/api/documents`               | `editor` | 新建文档或子文档         |
+| `POST`   | `/api/documents/import`        | `editor` | 导入完整正文             |
+| `PATCH`  | `/api/documents/:id`           | `editor` | 保存标题或正文           |
+| `DELETE` | `/api/documents/:id`           | `owner`  | 移入回收站               |
+| `POST`   | `/api/documents/:id/restore`   | `owner`  | 从回收站恢复             |
+| `DELETE` | `/api/documents/:id/permanent` | `owner`  | 永久删除回收站文档       |
+| `POST`   | `/api/documents/:id/duplicate` | `owner`  | 创建副本                 |
+| `GET`    | `/api/documents/:id/children`  | `owner`  | 读取直属子文档           |
+| `GET`    | `/api/documents/:id/tree`      | `owner`  | 读取全部后代文档         |
+| `PATCH`  | `/api/documents/:id/folder`    | `owner`  | 移动到分组或其他父文档下 |
+| `PATCH`  | `/api/documents/:id/order`     | `owner`  | 在同级文档前后排序       |
+| `PATCH`  | `/api/documents/:id/favorite`  | `owner`  | 设置收藏                 |
+| `PATCH`  | `/api/documents/:id/pin`       | `owner`  | 设置置顶                 |
+| `PATCH`  | `/api/documents/:id/share`     | `owner`  | 开启或关闭只读分享       |
 
 新建文档请求：
 
@@ -207,20 +222,6 @@
 `version` 不一致时返回 `409` 和 `currentVersion`。实时协作编辑期间保存标题可传
 `"collaboration": true` 跳过版本检查，但不能同时提交 `content`、`contentHtml` 或
 `contentText`。
-
-批量操作请求：
-
-```json
-{
-  "ids": ["文档公开 ID"],
-  "action": "move",
-  "folderId": "分组公开 ID或 null"
-}
-```
-
-`action` 可为 `move`、`favorite`、`delete` 或 `restore`；`favorite` 需要布尔字段
-`favorite`。单次最多 200 篇文档。响应为
-`{ requestedCount, updatedCount, items }`。
 
 移动文档时同时接受 `folderId` 和可选 `parentId`；`parentId: null` 表示移动到分组的当前层级。
 子文档必须和父文档位于同一分组，不能移动到自身或自己的子文档中。同级排序请求为
@@ -390,7 +391,6 @@
 | 每文档附件数        | 20 个                  |
 | 单附件大小          | 10 MB                  |
 | 每用户附件容量      | 200 MB                 |
-| 单次批量文档操作    | 200 篇                 |
 | 评论长度 / 提及数量 | 2,000 字符 / 20 个账号 |
 | 分组最大层级        | 5 层                   |
 | 协作票据有效期      | 90 秒                  |

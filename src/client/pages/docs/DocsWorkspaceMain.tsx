@@ -60,6 +60,8 @@ export function DocsWorkspaceMain({
           loadError={workspace.loadError}
           view={view}
           onCreateDocument={() => void workspace.createDocument()}
+          onImportDocument={() => workspace.patch({ importOpen: true })}
+          onUseTemplate={(input) => void workspace.importDocument(input)}
         />
       ) : (
         <DocsDocumentView

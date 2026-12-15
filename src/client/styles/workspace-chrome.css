@@ -382,6 +382,25 @@
   background: #edf2f8;
 }
 
+.swan-history-item.is-current {
+  cursor: default;
+  background: #f6f8fb;
+}
+
+.swan-history-item.is-current:hover {
+  background: #f6f8fb;
+}
+
+.swan-history-current-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .swan-history-item-head {
   display: flex;
   align-items: center;
@@ -937,4 +956,126 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
 .swan-empty-state .ant-btn {
   margin-top: 10px;
+}
+
+.swan-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.swan-empty-actions .ant-btn {
+  margin-top: 0;
+}
+
+.swan-empty-hint {
+  margin-top: 6px;
+  color: var(--swan-text-muted);
+  font-size: 11px;
+}
+
+.swan-template-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(18, 28, 40, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+.swan-template-dialog-backdrop[hidden] {
+  display: none;
+}
+
+.swan-template-dialog {
+  width: min(680px, 100%);
+  padding: 26px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 28px 80px rgba(22, 35, 48, 0.22);
+}
+
+.swan-template-dialog header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.swan-template-dialog header span {
+  color: var(--swan-brand);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.swan-template-dialog h2 {
+  margin: 6px 0 0;
+  font-family: var(--swan-serif);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.swan-template-dialog header button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--swan-text-muted);
+  cursor: pointer;
+}
+
+.swan-template-dialog header button:hover {
+  background: var(--swan-list-hover);
+  color: var(--swan-text);
+}
+
+.swan-template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.swan-template-card {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid rgba(31, 42, 53, 0.09);
+  border-radius: 12px;
+  background: #fbfcfd;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.swan-template-card:hover {
+  border-color: rgba(47, 111, 232, 0.35);
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.swan-template-card strong {
+  font-size: 13px;
+}
+
+.swan-template-card span {
+  color: var(--swan-text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .swan-template-grid {
+    grid-template-columns: 1fr;
+  }
 }

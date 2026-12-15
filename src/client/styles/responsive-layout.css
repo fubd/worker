@@ -753,7 +753,7 @@
   .swan-editor-toolbar {
     margin-top: 22px;
     gap: 2px;
-    overflow-x: visible;
+    overflow-x: auto;
   }
 
   .swan-editor-toolbar .ant-btn {

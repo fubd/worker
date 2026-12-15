@@ -21,7 +21,14 @@ interface RegisterValues {
   confirmation: string;
 }
 
-type AuthMode = 'login' | 'register';
+interface RecoverValues {
+  username: string;
+  recoveryCode: string;
+  password: string;
+  confirmation: string;
+}
+
+type AuthMode = 'login' | 'register' | 'recover';
 
 const enableSpeedInsights = import.meta.env.PROD;
 
@@ -63,10 +70,12 @@ function LoginIllustration() {
 }
 
 export default function LoginPage() {
-  const { status, user, signIn, register, signInWithPassword } = useAuth();
+  const { status, user, signIn, register, signInWithPassword, recoverWithCode } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(() =>
+    searchParams.get('mode') === 'register' ? 'register' : 'login',
+  );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [identifierDraft, setIdentifierDraft] = useState('');
@@ -109,6 +118,23 @@ export default function LoginPage() {
     }
   };
 
+  const submitRecover = async (values: RecoverValues) => {
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await recoverWithCode({
+        username: values.username,
+        recoveryCode: values.recoveryCode,
+        password: values.password,
+      });
+      navigate('/docs', { replace: true });
+    } catch (error) {
+      setFormError(errorMessage(error, '重置密码失败，请检查恢复码后重试'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="swan-login">
       <header className="swan-public-header">
@@ -136,13 +162,17 @@ export default function LoginPage() {
         <section className="swan-login-panel">
           <div className="swan-login-card">
             <span className="swan-public-eyebrow">
-              {mode === 'login' ? '登录雨燕' : '创建雨燕账号'}
+              {mode === 'login' ? '登录雨燕' : mode === 'register' ? '创建雨燕账号' : '账号恢复'}
             </span>
-            <h2>{mode === 'login' ? '继续写作' : '从名字开始'}</h2>
+            <h2>
+              {mode === 'login' ? '继续写作' : mode === 'register' ? '从名字开始' : '重置登录密码'}
+            </h2>
             <p className="swan-login-intro">
               {mode === 'login'
                 ? '使用账号名或已验证邮箱登录，回到你的文字。'
-                : '先设置账号名和密码开始写作，之后可以绑定 Google 或 GitHub。'}
+                : mode === 'register'
+                  ? '先设置账号名和密码开始写作，之后可以绑定 Google 或 GitHub。'
+                  : '使用账号设置中生成的一次性恢复码重置密码。'}
             </p>
             {authNotice && <Alert type="warning" showIcon title={authNotice} />}
             {formError && <Alert type="error" showIcon title={formError} />}
@@ -194,8 +224,14 @@ export default function LoginPage() {
                     创建账号
                   </button>
                 </p>
+                <p className="swan-login-switch">
+                  忘记密码？
+                  <button type="button" onClick={() => changeMode('recover')}>
+                    使用恢复码重置
+                  </button>
+                </p>
               </Form>
-            ) : (
+            ) : mode === 'register' ? (
               <Form<RegisterValues>
                 key="register"
                 className="swan-login-form"
@@ -277,6 +313,95 @@ export default function LoginPage() {
                   </button>
                 </p>
               </Form>
+            ) : (
+              <Form<RecoverValues>
+                key="recover"
+                className="swan-login-form"
+                layout="vertical"
+                requiredMark={false}
+                initialValues={{ username: registrationUsername }}
+                onFinish={(values) => void submitRecover(values)}
+              >
+                <Form.Item
+                  name="username"
+                  label="账号名"
+                  normalize={(value: string) => value.trim().toLowerCase()}
+                  rules={[
+                    { required: true, message: '请输入账号名' },
+                    {
+                      pattern: /^[\p{L}\p{N}](?:[\p{L}\p{N}_-]{1,30})[\p{L}\p{N}]$/u,
+                      message: '需要 3–32 个字符，以文字或数字开头和结尾',
+                    },
+                  ]}
+                >
+                  <Input
+                    size="large"
+                    prefix={<UserRound aria-hidden="true" size={16} strokeWidth={1.8} />}
+                    autoComplete="username"
+                    placeholder="例如 yuyan_writer"
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="recoveryCode"
+                  label="恢复码"
+                  rules={[{ required: true, message: '请输入恢复码' }]}
+                >
+                  <Input
+                    size="large"
+                    prefix={<ShieldCheck aria-hidden="true" size={16} strokeWidth={1.8} />}
+                    autoComplete="one-time-code"
+                    placeholder="例如 ABCDE-FGHIJ"
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="password"
+                  label="新密码"
+                  rules={[
+                    { required: true, message: '请输入新密码' },
+                    { min: 10, message: '密码至少需要 10 个字符' },
+                    { max: 128, message: '密码不能超过 128 个字符' },
+                  ]}
+                >
+                  <Input.Password
+                    size="large"
+                    prefix={<LockKeyhole aria-hidden="true" size={16} strokeWidth={1.8} />}
+                    autoComplete="new-password"
+                    placeholder="至少 10 个字符"
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="confirmation"
+                  label="确认新密码"
+                  dependencies={['password']}
+                  rules={[
+                    { required: true, message: '请再次输入新密码' },
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        return !value || getFieldValue('password') === value
+                          ? Promise.resolve()
+                          : Promise.reject(new Error('两次输入的密码不一致'));
+                      },
+                    }),
+                  ]}
+                >
+                  <Input.Password
+                    size="large"
+                    prefix={<LockKeyhole aria-hidden="true" size={16} strokeWidth={1.8} />}
+                    autoComplete="new-password"
+                    placeholder="再次输入新密码"
+                  />
+                </Form.Item>
+                <Button type="primary" size="large" htmlType="submit" loading={submitting} block>
+                  重置密码并进入
+                  <ArrowRight aria-hidden="true" size={16} strokeWidth={1.8} />
+                </Button>
+                <p className="swan-login-switch">
+                  想起密码了？
+                  <button type="button" onClick={() => changeMode('login')}>
+                    返回登录
+                  </button>
+                </p>
+              </Form>
             )}
             <div className="swan-login-divider">
               <span>或使用已验证邮箱</span>
@@ -291,8 +416,8 @@ export default function LoginPage() {
             </div>
             <p className="swan-login-hint">
               <ShieldCheck aria-hidden="true" size={14} strokeWidth={1.8} />
-              账号名和密码目前不支持邮件找回。请绑定 Google 或 GitHub；未绑定 Google 或 GitHub
-              且忘记密码时，可能无法恢复登录。
+              账号名和密码目前不支持邮件找回。请在账号设置中生成一次性恢复码，或绑定 Google / GitHub
+              作为备用登录方式。
             </p>
           </div>
         </section>

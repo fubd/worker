@@ -245,6 +245,7 @@ export function WorkspaceTopbar({
                 />
               }
               aria-label="页面评论"
+              title="页面评论"
               onClick={() => patch({ commentsOpen: true })}
             />
           )}
@@ -267,6 +268,7 @@ export function WorkspaceTopbar({
                   />
                 }
                 aria-label={activeDocument.pinned ? '取消置顶' : '置顶文档'}
+                title={activeDocument.pinned ? '取消置顶' : '置顶文档'}
                 aria-pressed={activeDocument.pinned}
                 onClick={() => void togglePinned(activeDocument)}
               />
@@ -287,6 +289,7 @@ export function WorkspaceTopbar({
                   />
                 }
                 aria-label={activeDocument.favorite ? '取消收藏' : '收藏'}
+                title={activeDocument.favorite ? '取消收藏' : '收藏'}
                 aria-pressed={activeDocument.favorite}
                 onClick={() => void toggleFavorite(activeDocument)}
               />
@@ -312,6 +315,7 @@ export function WorkspaceTopbar({
                     />
                   }
                   aria-label="分享与权限"
+                  title="分享与权限"
                 />
               </Dropdown>
             </>
@@ -329,6 +333,7 @@ export function WorkspaceTopbar({
               />
             }
             aria-label="演示"
+            title="演示"
             onClick={onEnterPresentation}
           />
           {editable && (
@@ -374,6 +379,7 @@ export function WorkspaceTopbar({
                 />
               }
               aria-label="文档操作"
+              title="文档操作"
             />
           </Dropdown>
         </div>

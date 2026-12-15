@@ -8,6 +8,7 @@ export interface TrashRouteData {
   initialPlaceholder?: boolean;
   items: DocumentSummary[];
   nextCursor: string | null;
+  trashCounts: { today: number; earlier: number } | null;
   unauthorized: boolean;
   usage: AccountUsage | null;
   user: AuthUser | null;
@@ -20,6 +21,7 @@ function emptyTrashRouteData(): TrashRouteData {
     initialPlaceholder: true,
     items: [],
     nextCursor: null,
+    trashCounts: null,
     unauthorized: false,
     usage: null,
     user: null,
@@ -40,6 +42,7 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
       folders: workspace.folders,
       items: workspace.documents.items,
       nextCursor: workspace.documents.nextCursor,
+      trashCounts: workspace.trashCounts ?? null,
       unauthorized: false,
       usage: account?.usage ?? null,
       user: workspace.user,
@@ -51,6 +54,7 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
         folders: [],
         items: [],
         nextCursor: null,
+        trashCounts: null,
         unauthorized: true,
         usage: null,
         user: null,
@@ -62,6 +66,7 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
       folders: [],
       items: [],
       nextCursor: null,
+      trashCounts: null,
       unauthorized: false,
       usage: null,
       user: null,

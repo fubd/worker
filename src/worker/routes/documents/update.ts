@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
-import { moveDocument, setDocumentFavorite } from '../../db/documents/batch';
+import { moveDocument, setDocumentFavorite } from '../../db/documents/mutations';
 import { reorderDocument } from '../../db/documents/ordering';
 import { getDocument } from '../../db/documents/queries';
 import { setDocumentPinned } from '../../db/documents/sharing';

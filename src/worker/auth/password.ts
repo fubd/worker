@@ -4,6 +4,9 @@ import { fromBase64Url, toBase64Url } from '../../shared/base64url';
 export const PASSWORD_ITERATIONS = 100_000;
 const PASSWORD_KEY_BITS = 256;
 const PASSWORD_SALT_BYTES = 16;
+const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const RECOVERY_CODE_LENGTH = 10;
+const RECOVERY_CODE_COUNT = 8;
 const USERNAME_PATTERN = /^[\p{L}\p{N}](?:[\p{L}\p{N}_-]{1,30})[\p{L}\p{N}]$/u;
 const RESERVED_USERNAMES = new Set([
   'admin',
@@ -125,4 +128,31 @@ export async function hashRateLimitKey(identifier: string): Promise<string> {
     new TextEncoder().encode(`password:${normalizeEmail(identifier)}`),
   );
   return toBase64Url(new Uint8Array(digest));
+}
+
+export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
+  const codes = new Set<string>();
+  while (codes.size < count) {
+    const bytes = new Uint8Array(RECOVERY_CODE_LENGTH);
+    crypto.getRandomValues(bytes);
+    const chars = Array.from(
+      bytes,
+      (byte) => RECOVERY_CODE_ALPHABET[byte % RECOVERY_CODE_ALPHABET.length],
+    );
+    codes.add(`${chars.slice(0, 5).join('')}-${chars.slice(5).join('')}`);
+  }
+  return [...codes];
+}
+
+export function normalizeRecoveryCode(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export async function hashRecoveryCode(value: string): Promise<string> {
+  const normalized = normalizeRecoveryCode(value);
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`recovery:${normalized}`),
+  );
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }

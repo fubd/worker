@@ -10,6 +10,13 @@ export interface WorkspaceRequestOptions {
   recentOnly?: boolean;
   sort?: DocumentListSort;
   trash?: boolean;
+  dayStart?: string;
+}
+
+function localDayStartIso(): string {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date.toISOString();
 }
 
 export function workspaceRequestPath(options: WorkspaceRequestOptions): string {
@@ -21,7 +28,10 @@ export function workspaceRequestPath(options: WorkspaceRequestOptions): string {
   if (options.favoriteOnly) query.set('favorite', '1');
   if (options.recentOnly) query.set('recent', '1');
   if (options.sort) query.set('sort', options.sort);
-  if (options.trash) query.set('trash', '1');
+  if (options.trash) {
+    query.set('trash', '1');
+    query.set('dayStart', options.dayStart ?? localDayStartIso());
+  }
   const search = query.toString();
   return apiPath(`/workspace${search ? `?${search}` : ''}`);
 }

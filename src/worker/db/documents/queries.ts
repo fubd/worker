@@ -227,6 +227,27 @@ export async function listDeletedDocuments(
   };
 }
 
+export async function countDeletedDocuments(
+  db: D1Queryable,
+  ownerId: number,
+  dayStart: string,
+): Promise<{ today: number; earlier: number }> {
+  const row = await db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN deleted_at >= ? THEN 1 ELSE 0 END), 0) AS today,
+         COALESCE(SUM(CASE WHEN deleted_at < ? THEN 1 ELSE 0 END), 0) AS earlier
+       FROM documents
+       WHERE owner_id = ? AND deleted_at IS NOT NULL`,
+    )
+    .bind(dayStart, dayStart, ownerId)
+    .first<{ today: number; earlier: number }>();
+  return {
+    today: Number(row?.today ?? 0),
+    earlier: Number(row?.earlier ?? 0),
+  };
+}
+
 function documentSelect(db: D1Queryable, ownerId: number, id: PublicId): D1PreparedStatement {
   return db
     .prepare(

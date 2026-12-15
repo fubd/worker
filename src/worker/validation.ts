@@ -8,7 +8,6 @@ import {
 } from '../shared/limits';
 
 const MAX_CONTENT_LENGTH = 1_000_000;
-export const MAX_BATCH_DOCUMENTS = 200;
 const MAX_COMMENT_LENGTH = 2_000;
 
 const titleMessage = `标题长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 个字符之间`;
@@ -78,28 +77,6 @@ export const reorderDocumentBody = z.object({
     required_error: '请选择文档的新位置',
     invalid_type_error: '请选择文档的新位置',
   }),
-});
-
-export const batchDocumentBody = z.object({
-  ids: z
-    .array(publicIdOf('ID'), {
-      required_error: '请选择要操作的文档',
-      invalid_type_error: '请选择要操作的文档',
-    })
-    .min(1, '请选择要操作的文档'),
-  action: z
-    .string()
-    .refine(
-      (value) => ['move', 'favorite', 'delete', 'restore'].includes(value),
-      '无法执行这项批量操作',
-    ),
-  folderId: optionalPublicIdOf('folderId'),
-  favorite: z
-    .boolean({
-      required_error: '收藏设置无效，请刷新后重试',
-      invalid_type_error: '收藏设置无效，请刷新后重试',
-    })
-    .optional(),
 });
 
 export const folderNameBody = z.object({

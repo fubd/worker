@@ -1,15 +1,36 @@
+import { useState } from 'react';
 import { Button } from 'antd';
-import { CircleAlert, Clock3, FilePlus2, Plus, Star, UsersRound } from 'lucide-react';
+import {
+  CircleAlert,
+  Clock3,
+  FilePlus2,
+  FileUp,
+  LayoutTemplate,
+  Plus,
+  Star,
+  UsersRound,
+} from 'lucide-react';
 
+import type { DocumentImportInput } from '@/shared/types';
+import { DOCUMENT_TEMPLATES } from '../../document-templates';
 import type { DocumentView } from '../../workspace-utils';
 
 interface DocsWorkspaceEmptyProps {
   loadError: string | null;
   onCreateDocument: () => void;
+  onImportDocument: () => void;
+  onUseTemplate: (input: DocumentImportInput) => void;
   view: DocumentView;
 }
 
-export function DocsWorkspaceEmpty({ loadError, onCreateDocument, view }: DocsWorkspaceEmptyProps) {
+export function DocsWorkspaceEmpty({
+  loadError,
+  onCreateDocument,
+  onImportDocument,
+  onUseTemplate,
+  view,
+}: DocsWorkspaceEmptyProps) {
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   return (
     <div className="swan-workspace-empty">
       <div className="swan-empty-state">
@@ -51,17 +72,99 @@ export function DocsWorkspaceEmpty({ loadError, onCreateDocument, view }: DocsWo
               <FilePlus2 aria-hidden="true" size={22} strokeWidth={1.7} />
             </span>
             <strong>从一张空白纸开始</strong>
-            <span>新建一篇文档，开始让文字飞起来。</span>
-            <Button
-              type="primary"
-              icon={<Plus aria-hidden="true" size={16} strokeWidth={1.8} />}
-              onClick={onCreateDocument}
-            >
-              新建文档
-            </Button>
+            <span>新建一篇文档、导入已有内容，或从模板开始。</span>
+            <div className="swan-empty-actions">
+              <Button
+                type="primary"
+                icon={<Plus aria-hidden="true" size={16} strokeWidth={1.8} />}
+                onClick={onCreateDocument}
+              >
+                新建文档
+              </Button>
+              <Button
+                icon={<FileUp aria-hidden="true" size={15} strokeWidth={1.8} />}
+                onClick={onImportDocument}
+              >
+                导入文档
+              </Button>
+              <Button
+                icon={<LayoutTemplate aria-hidden="true" size={15} strokeWidth={1.8} />}
+                onClick={() => setTemplatesOpen(true)}
+              >
+                从模板开始
+              </Button>
+            </div>
+            <small className="swan-empty-hint">
+              ⌘K 快速打开 · 自动保存 · 支持 Markdown / HTML / JSON
+            </small>
           </>
         )}
       </div>
+      {templatesOpen && (
+        <TemplatesDialog
+          onClose={() => setTemplatesOpen(false)}
+          onUseTemplate={(input) => {
+            setTemplatesOpen(false);
+            onUseTemplate(input);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function TemplatesDialog({
+  onClose,
+  onUseTemplate,
+}: {
+  onClose: () => void;
+  onUseTemplate: (input: DocumentImportInput) => void;
+}) {
+  return (
+    <div
+      className="swan-template-dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="swan-template-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="swan-template-dialog-title"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <header>
+          <div>
+            <span>START WITH A SHAPE</span>
+            <h2 id="swan-template-dialog-title">选择一个模板</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="关闭模板选择">
+            关闭
+          </button>
+        </header>
+        <div className="swan-template-grid">
+          {DOCUMENT_TEMPLATES.map((template) => (
+            <button
+              type="button"
+              key={template.id}
+              className="swan-template-card"
+              onClick={() => onUseTemplate({ ...template.input, folderId: null })}
+            >
+              <LayoutTemplate
+                className="swan-icon-tone-blue"
+                aria-hidden="true"
+                size={18}
+                strokeWidth={1.7}
+              />
+              <strong>{template.name}</strong>
+              <span>{template.description}</span>
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
