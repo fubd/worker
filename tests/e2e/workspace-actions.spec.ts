@@ -266,6 +266,7 @@ test('keeps recent and favorite views selected when opening a document from thei
   await expect(recentLink).toHaveClass(/is-selected/);
   const recentRows = page.locator('.swan-sidebar-doc-list .swan-sidebar-doc');
   await expect(recentRows).toHaveCount(2);
+  await expect(recentRows.filter({ hasText: '空白文档' })).toHaveCount(0);
   await recentRows.filter({ hasText: documents[0].title }).click();
   await expect(page).toHaveURL(new RegExp(`/docs/${documents[0].id}\\?view=recent$`));
   await expect(recentLink).toHaveClass(/is-selected/);

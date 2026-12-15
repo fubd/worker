@@ -505,10 +505,6 @@
   padding: 0 8px;
 }
 
-.swan-sidebar-tree .swan-sidebar-doc-excerpt {
-  display: none;
-}
-
 .swan-sidebar-root-documents {
   position: relative;
   display: grid;
@@ -743,19 +739,12 @@
   font-weight: 620;
 }
 
-.swan-sidebar-doc.is-selected .swan-sidebar-doc-excerpt {
-  color: var(--swan-text-soft);
-}
-
-.swan-sidebar-doc-excerpt {
-  display: none;
-}
-
 .swan-sidebar-doc-shared-meta {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 6px;
+  padding-left: 22px;
   overflow: hidden;
   color: var(--swan-text-muted);
   font-size: 10.5px;
@@ -822,16 +811,6 @@
   cursor: wait;
   opacity: 0;
   pointer-events: none;
-}
-
-.swan-sidebar-doc-excerpt {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--swan-text-muted);
-  font-size: 11px;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 /* ---------- 空状态与加载更多 ---------- */

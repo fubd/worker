@@ -305,13 +305,11 @@ function SidebarDocumentRow({
             </span>
           )}
         </span>
-        {shared ? (
+        {shared && (
           <span className="swan-sidebar-doc-shared-meta">
             <span>{document.owner?.name || '协作者'}</span>
             <span>{documentRoleLabel(document.accessRole)}</span>
           </span>
-        ) : (
-          <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
         )}
       </div>
       {!shared && (
