@@ -9,6 +9,7 @@ import { Dropdown, type MenuProps } from 'antd';
 import { Check, ChevronRight, FileText, Folder, MoreHorizontal, Plus, X } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
+import { FOLDER_NAME_MAX_LENGTH } from '@/shared/limits';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 import { isFolderInSubtree, type FolderTreeNode } from '../folder-utils';
 import type { SidebarDragPayload } from '../sidebar-drag';
@@ -38,7 +39,7 @@ function FolderCreateForm({ draft, saving, onCancel, onChange, onSubmit }: Folde
       <Folder className="swan-icon-tone-amber" aria-hidden="true" size={15} strokeWidth={1.8} />
       <input
         autoFocus
-        maxLength={30}
+        maxLength={FOLDER_NAME_MAX_LENGTH}
         value={draft}
         aria-label="新分组名称"
         placeholder="分组名称"

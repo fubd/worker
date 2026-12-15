@@ -33,6 +33,21 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function sameAuthUser(left: AuthUser | null, right: AuthUser): boolean {
+  return (
+    left !== null &&
+    left.id === right.id &&
+    left.username === right.username &&
+    left.email === right.email &&
+    left.name === right.name &&
+    left.avatarUrl === right.avatarUrl &&
+    left.avatarSource === right.avatarSource &&
+    left.hasPassword === right.hasPassword &&
+    left.linkedProviders.length === right.linkedProviders.length &&
+    left.linkedProviders.every((provider, index) => provider === right.linkedProviders[index])
+  );
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useRef<Promise<AuthSessionResponse> | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
@@ -47,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await syncHomeSession(() => response);
       const result = await response;
-      setUser(result.user);
+      setUser((current) => (sameAuthUser(current, result.user) ? current : result.user));
       setStatus('authenticated');
     } catch (error) {
       session.current = null;
@@ -108,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const hydrateUser = useCallback((nextUser: AuthUser) => {
     session.current = null;
-    setUser(nextUser);
+    setUser((current) => (sameAuthUser(current, nextUser) ? current : nextUser));
     setStatus('authenticated');
   }, []);
 

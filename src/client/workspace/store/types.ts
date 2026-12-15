@@ -17,6 +17,7 @@ export type PendingContent = { docId: PublicId; content: JSONContent };
 type FolderDialogState = { folder: FolderSummary } | null;
 export type Feedback = ReturnType<typeof App.useApp>;
 type ActiveDocumentLoader = {
+  documentId: PublicId;
   listIdentity: string;
   requestId: number;
   controller: AbortController;
@@ -35,13 +36,11 @@ interface WorkspaceRoute {
   folderScope: FolderScope;
   searchQuery: string;
   searchParams: URLSearchParams;
-  loaderData: DocsRouteData | undefined;
   navigate: NavigateFunction;
 }
 
 export interface WorkspaceRuntime {
   route: WorkspaceRoute;
-  userId: number | null;
   currentUser: AuthUser | null;
   feedback: Feedback | null;
   markUnauthenticated: () => void;
@@ -84,7 +83,6 @@ export interface WorkspaceData {
   nextCursor: string | null;
   listLoading: boolean;
   loadingMore: boolean;
-  listRevision: number;
   loadError: string | null;
 
   expandedDocumentIds: Set<PublicId>;
@@ -108,8 +106,6 @@ export interface WorkspaceData {
   creating: boolean;
   moving: boolean;
   deletingDocumentId: PublicId | null;
-  purgingId: PublicId | null;
-  restoringId: PublicId | null;
   folderSaving: boolean;
   folderDeleting: boolean;
 }
@@ -135,8 +131,6 @@ export interface WorkspaceState extends WorkspaceData {
   importDocument: (input: DocumentImportInput) => Promise<void>;
   duplicateDocument: () => Promise<void>;
   deleteDocument: (document: Pick<DocumentSummary, 'id'>) => Promise<void>;
-  restoreDocument: (document: DocumentSummary) => Promise<void>;
-  permanentlyDeleteDocument: (document: DocumentSummary) => Promise<void>;
   loadMoreDocuments: () => Promise<void>;
   loadDocumentChildren: (documentId: PublicId) => Promise<DocumentSummary[]>;
   toggleDocumentExpanded: (documentId: PublicId) => Promise<void>;

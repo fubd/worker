@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Modal } from 'antd';
 import { FileText, Inbox, LoaderCircle, X } from 'lucide-react';
+import { IMPORT_FILE_BYTES_LIMIT } from '@/shared/limits';
 import type { DocumentImportInput } from '@/shared/types';
 
-const MAX_IMPORT_BYTES = 1_000_000;
 const SUPPORTED_EXTENSIONS = new Set(['md', 'markdown', 'html', 'htm', 'json', 'txt']);
 
 function fileExtension(name: string): string {
@@ -59,7 +59,7 @@ export default function ImportDocumentModal({
       setError('仅支持 Markdown、HTML、雨燕文档文件和纯文本文件');
       return;
     }
-    if (selected.size > MAX_IMPORT_BYTES) {
+    if (selected.size > IMPORT_FILE_BYTES_LIMIT) {
       setFile(null);
       setError('文件不能超过 1 MB');
       return;

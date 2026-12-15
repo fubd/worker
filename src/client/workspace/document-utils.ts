@@ -69,10 +69,6 @@ function safeExportFilename(title: string, extension: string): string {
   return `${filename || '无标题文档'}.${extension}`;
 }
 
-function downloadFile(content: string, filename: string, type: string): void {
-  downloadBlob(content, filename, type);
-}
-
 function standaloneHtml(title: string, body: string): string {
   const escapedTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return `<!doctype html>
@@ -119,11 +115,11 @@ export async function copyMarkdown(editor: Editor, title: string): Promise<void>
 
 export async function downloadMarkdown(editor: Editor, title: string): Promise<void> {
   const markdown = await editorMarkdown(editor, title);
-  downloadFile(markdown, safeExportFilename(title, 'md'), 'text/markdown;charset=utf-8');
+  downloadBlob(markdown, safeExportFilename(title, 'md'), 'text/markdown;charset=utf-8');
 }
 
 export function downloadHtml(editor: Editor, title: string): void {
-  downloadFile(
+  downloadBlob(
     standaloneHtml(title, editor.getHTML()),
     safeExportFilename(title, 'html'),
     'text/html;charset=utf-8',
@@ -141,7 +137,7 @@ export function downloadJson(editor: Editor, title: string): void {
       contentText: editor.getText(),
     },
   };
-  downloadFile(
+  downloadBlob(
     `${JSON.stringify(exported, null, 2)}\n`,
     safeExportFilename(title, 'json'),
     'application/json;charset=utf-8',

@@ -36,15 +36,13 @@ export function buildSidebarData({
       ? hasSearch
         ? '搜索结果'
         : '文档树'
-      : view === 'trash'
-        ? '已删除'
-        : view === 'favorites'
-          ? '收藏'
-          : view === 'recent'
-            ? '最近浏览'
-            : view === 'shared'
-              ? '共享给我'
-              : '文档';
+      : view === 'favorites'
+        ? '收藏'
+        : view === 'recent'
+          ? '最近浏览'
+          : view === 'shared'
+            ? '共享给我'
+            : '文档';
   const currentFolder =
     folderScope === 'all' || folderScope === 'unfiled'
       ? undefined

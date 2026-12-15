@@ -3,13 +3,12 @@ import { App, Button, Modal } from 'antd';
 import { Download, FileText, Paperclip, Trash2, Upload } from 'lucide-react';
 import type { PublicId } from '@/shared/ids';
 import { apiPath } from '@/shared/api-config';
+import { ATTACHMENT_FILE_BYTES_LIMIT } from '@/shared/limits';
 import type { DocumentAttachment } from '@/shared/types';
 import { api, ApiError } from '../api/client';
 import { downloadUrl } from '../download';
 import { errorMessage } from '../errors';
 import { formatBytes } from '../format';
-
-const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 
 function attachmentErrorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError && error.status === 413
@@ -55,7 +54,7 @@ export default function DocumentAttachmentsModal({
       message.error('不能上传空文件');
       return;
     }
-    if (file.size > MAX_ATTACHMENT_SIZE) {
+    if (file.size > ATTACHMENT_FILE_BYTES_LIMIT) {
       message.error('单个附件不能超过 10 MB');
       return;
     }

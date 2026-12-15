@@ -112,15 +112,13 @@ export function WorkspaceSidebarRail({
         <NotificationCenter onUnreadCountChange={onNotificationUnreadChange} />
       </Suspense>
 
-      {view !== 'trash' && (
-        <SidebarCreateControl
-          creating={creating}
-          saveState={saveState}
-          onCreate={onCreate}
-          onCreateFolder={onCreateFolder}
-          onImport={onImport}
-        />
-      )}
+      <SidebarCreateControl
+        creating={creating}
+        saveState={saveState}
+        onCreate={onCreate}
+        onCreateFolder={onCreateFolder}
+        onImport={onImport}
+      />
 
       <nav className="swan-sidebar-nav" aria-label="站点导航">
         <Link
@@ -208,7 +206,6 @@ export function WorkspaceSidebarRail({
           user={user}
           notificationUnread={notificationUnread}
           onSignOut={onSignOut}
-          isTrashActive={view === 'trash'}
           onNavigate={onNavigate}
         />
       </div>

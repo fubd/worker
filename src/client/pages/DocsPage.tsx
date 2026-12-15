@@ -27,7 +27,6 @@ function selectDocsPageWorkspace(state: WorkspaceState): WorkspaceState {
     revision: 0,
     savedRevision: 0,
     saveQueued: false,
-    listRevision: 0,
     requestId: 0,
     selectingDocument: false,
     loadingDocumentId: null,
@@ -95,15 +94,10 @@ function DocsPageContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [workspace.presentationOpen, workspace.patch]);
 
-  const {
-    requestDeleteDocument,
-    requestPermanentDelete,
-    documentActionItems,
-    shareActionItems,
-    runDocumentAction,
-  } = useDocumentActions({
-    onOpenCollaborationDiagnostics: () => setCollaborationDiagnosticsOpen(true),
-  });
+  const { requestDeleteDocument, documentActionItems, shareActionItems, runDocumentAction } =
+    useDocumentActions({
+      onOpenCollaborationDiagnostics: () => setCollaborationDiagnosticsOpen(true),
+    });
 
   if (isStaticRender) return <DocsHydrateFallback />;
   if (view === 'trash') return <Navigate to="/trash" replace />;
@@ -156,7 +150,6 @@ function DocsPageContent() {
         user={user}
         view={view}
         onDeleteDocument={requestDeleteDocument}
-        onPermanentlyDelete={requestPermanentDelete}
         onSignOut={() => void signOut()}
         onSidebarWidthChange={changeSidebarWidth}
         onSidebarWidthCommit={commitSidebarWidth}

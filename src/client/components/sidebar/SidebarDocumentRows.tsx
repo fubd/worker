@@ -1,12 +1,11 @@
 import { useEffect, useRef, type CSSProperties, type DragEvent as ReactDragEvent } from 'react';
-import { Button, Dropdown, type MenuProps } from 'antd';
-import { ChevronRight, FileText, MoreVertical, Pin, RotateCcw, Star, Trash2 } from 'lucide-react';
+import { Dropdown, type MenuProps } from 'antd';
+import { ChevronRight, FileText, MoreVertical, Pin, Star } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
 import {
   documentRoleLabel,
-  formatUpdatedAt,
   isSharedDocument,
   type DocumentView,
   type SaveState,
@@ -23,8 +22,6 @@ export interface SidebarRowContext {
   expandedDocumentIds: ReadonlySet<PublicId>;
   saveState: SaveState;
   deletingDocumentId: PublicId | null;
-  restoringId: PublicId | null;
-  purgingId: PublicId | null;
   draggingItem: SidebarDragPayload | null;
   documentDropTarget: {
     documentId: PublicId;
@@ -54,10 +51,8 @@ export interface SidebarRowContext {
     folderId: PublicId | null,
     parentId: PublicId | null,
   ) => void;
-  onPermanentlyDelete: (document: DocumentSummary) => void;
   onPrefetchDocument: (documentId: PublicId) => void;
   onCancelDocumentPrefetch: (documentId: PublicId) => void;
-  onRestore: (document: DocumentSummary) => void;
   onSelect: (id: PublicId) => void;
   onToggleDocumentExpanded: (documentId: PublicId) => void;
   onToggleFavorite: (document: DocumentSummary) => void;
@@ -79,8 +74,6 @@ function SidebarDocumentRow({
     expandedDocumentIds,
     saveState,
     deletingDocumentId,
-    restoringId,
-    purgingId,
     draggingItem,
     documentDropTarget,
     allowDocumentReorder,
@@ -99,10 +92,8 @@ function SidebarDocumentRow({
     onCreateChildDocument,
     onMoveDocument,
     onMoveDocumentToParent,
-    onPermanentlyDelete,
     onPrefetchDocument,
     onCancelDocumentPrefetch,
-    onRestore,
     onSelect,
     onToggleDocumentExpanded,
     onToggleFavorite,
@@ -178,55 +169,6 @@ function SidebarDocumentRow({
     if (ratio > 0.7) return 'after';
     return canNest ? 'inside' : ratio < 0.5 ? 'before' : 'after';
   };
-
-  if (view === 'trash') {
-    return (
-      <div className="swan-sidebar-doc is-trash">
-        <OverflowText text={document.title} className="swan-sidebar-doc-title" />
-        <span className="swan-sidebar-doc-excerpt">{document.excerpt || '空白文档'}</span>
-        <span className="swan-sidebar-doc-time">
-          删除于 {formatUpdatedAt(document.deletedAt ?? document.updatedAt)}
-        </span>
-        <div className="swan-sidebar-trash-actions">
-          <Button
-            size="small"
-            icon={
-              <RotateCcw
-                className="swan-icon-tone-success"
-                aria-hidden="true"
-                size={13}
-                strokeWidth={1.8}
-              />
-            }
-            loading={restoringId === document.id}
-            disabled={purgingId === document.id}
-            onClick={() => onRestore(document)}
-          >
-            恢复
-          </Button>
-          <Button
-            size="small"
-            type="text"
-            danger
-            icon={
-              <Trash2
-                className="swan-icon-tone-danger"
-                aria-hidden="true"
-                size={13}
-                strokeWidth={1.8}
-              />
-            }
-            loading={purgingId === document.id}
-            disabled={restoringId === document.id}
-            aria-label={`永久删除 ${document.title}`}
-            onClick={() => onPermanentlyDelete(document)}
-          >
-            永久删除
-          </Button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div

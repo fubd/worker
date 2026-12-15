@@ -214,7 +214,11 @@ export function createDocumentsSlice(
       const identity = listIdentity();
       const requestId = get().requestId;
       const running = runtime.loader;
-      if (running?.requestId === requestId && running.listIdentity === identity) {
+      if (
+        running?.documentId === id &&
+        running.requestId === requestId &&
+        running.listIdentity === identity
+      ) {
         return running.promise;
       }
 
@@ -245,7 +249,7 @@ export function createDocumentsSlice(
             if (get().loadingDocumentId === id) set({ loadingDocumentId: null });
           }
         });
-      runtime.loader = { listIdentity: identity, requestId, controller, promise };
+      runtime.loader = { documentId: id, listIdentity: identity, requestId, controller, promise };
       return promise;
     },
 

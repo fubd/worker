@@ -161,7 +161,7 @@ export function CollaborationDiagnosticsModal({
     setLoading(true);
     setData(null);
     api
-      .getCollaborationDiagnostics(documentId)
+      .getCollaborationDiagnostics(documentId, { signal: controller.signal })
       .then(setData)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {

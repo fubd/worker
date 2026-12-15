@@ -25,7 +25,6 @@ interface WorkspaceSidebarProps {
   user: AuthUser;
   view: DocumentView;
   onDeleteDocument: (document: DocumentSummary) => void;
-  onPermanentlyDelete: (document: DocumentSummary) => void;
   onSignOut: () => void;
   onSidebarWidthChange: (width: number) => void;
   onSidebarWidthCommit: () => void;
@@ -41,7 +40,6 @@ export function WorkspaceSidebar({
   user,
   view,
   onDeleteDocument,
-  onPermanentlyDelete,
   onSignOut,
   onSidebarWidthChange,
   onSidebarWidthCommit,
@@ -76,11 +74,8 @@ export function WorkspaceSidebar({
     openEditFolder,
     patch,
     prefetchDocument,
-    purgingId,
     reorderDocument,
     requestDeleteFolder,
-    restoreDocument,
-    restoringId,
     saveState,
     selectDocument,
     toggleDocumentExpanded,
@@ -114,11 +109,8 @@ export function WorkspaceSidebar({
       openEditFolder: state.openEditFolder,
       patch: state.patch,
       prefetchDocument: state.prefetchDocument,
-      purgingId: state.purgingId,
       reorderDocument: state.reorderDocument,
       requestDeleteFolder: state.requestDeleteFolder,
-      restoreDocument: state.restoreDocument,
-      restoringId: state.restoringId,
       saveState: state.saveState,
       selectDocument: state.selectDocument,
       toggleDocumentExpanded: state.toggleDocumentExpanded,
@@ -169,7 +161,6 @@ export function WorkspaceSidebar({
     target: DocumentSummary,
     placement: DocumentPlacement,
   ) => void reorderDocument(document, target, placement);
-  const onRestore = (document: DocumentSummary) => void restoreDocument(document);
   const onSearchChange = changeSearch;
   const onPrefetchDocument = prefetchDocument;
   const onCancelDocumentPrefetch = cancelDocumentPrefetch;
@@ -256,8 +247,6 @@ export function WorkspaceSidebar({
     expandedDocumentIds,
     saveState,
     deletingDocumentId,
-    restoringId,
-    purgingId,
     draggingItem: drag.draggingItem,
     documentDropTarget: drag.documentDropTarget,
     allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
@@ -277,10 +266,8 @@ export function WorkspaceSidebar({
     onCreateChildDocument,
     onMoveDocument,
     onMoveDocumentToParent,
-    onPermanentlyDelete,
     onPrefetchDocument,
     onCancelDocumentPrefetch,
-    onRestore,
     onSelect,
     onToggleDocumentExpanded,
     onToggleFavorite,

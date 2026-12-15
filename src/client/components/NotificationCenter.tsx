@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { App, Badge, Button, Popover } from 'antd';
 import {
   Bell,
@@ -79,6 +79,7 @@ export function NotificationCenter({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [readingAll, setReadingAll] = useState(false);
+  const loadRequestId = useRef(0);
 
   const refreshUnread = useCallback(async () => {
     try {
@@ -104,6 +105,7 @@ export function NotificationCenter({
 
   const load = useCallback(
     async (filterUnread = unreadOnly, filterType = typeFilter) => {
+      const requestId = ++loadRequestId.current;
       setLoading(true);
       try {
         const result = await api.listNotifications({
@@ -111,14 +113,17 @@ export function NotificationCenter({
           type: filterType,
           limit: PAGE_SIZE,
         });
+        if (requestId !== loadRequestId.current) return;
         setItems(result.items);
         setNextOffset(result.nextOffset);
         setUnreadCount(result.unreadCount);
         onUnreadCountChange(result.unreadCount);
       } catch (error) {
-        message.error(errorMessage(error, '通知加载失败'));
+        if (requestId === loadRequestId.current) {
+          message.error(errorMessage(error, '通知加载失败'));
+        }
       } finally {
-        setLoading(false);
+        if (requestId === loadRequestId.current) setLoading(false);
       }
     },
     [message, onUnreadCountChange, typeFilter, unreadOnly],

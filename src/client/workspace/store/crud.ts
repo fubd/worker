@@ -1,5 +1,7 @@
 import type { StoreContext } from './types';
 
+import type { PublicId } from '@/shared/ids';
+import type { DocumentSummary } from '@/shared/types';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../../errors';
@@ -14,8 +16,6 @@ export function createCrudSlice(
   | 'importDocument'
   | 'duplicateDocument'
   | 'deleteDocument'
-  | 'restoreDocument'
-  | 'permanentlyDeleteDocument'
   | 'toggleFavorite'
   | 'togglePinned'
   | 'refreshWorkspace'
@@ -65,45 +65,44 @@ export function createCrudSlice(
               childCount: 0,
             });
           }
+          const documents = [
+            ...additions,
+            ...state.documents.filter((item) => !additions.some(({ id }) => id === item.id)),
+          ];
+          const documentChildren: Record<PublicId, DocumentSummary[]> = {
+            ...state.documentChildren,
+          };
+          const key = parent?.id ?? folderId;
+          if (key) {
+            documentChildren[key] = [
+              summary,
+              ...(documentChildren[key] ?? []).filter((item) => item.id !== summary.id),
+            ];
+          }
+          if (parent) {
+            const incrementChildCount = (items: DocumentSummary[]) =>
+              items.map((item) =>
+                item.id === parent.id ? { ...item, childCount: item.childCount + 1 } : item,
+              );
+            for (const parentKey of Object.keys(documentChildren) as PublicId[]) {
+              documentChildren[parentKey] = incrementChildCount(documentChildren[parentKey] ?? []);
+            }
+            return {
+              documents: incrementChildCount(documents),
+              documentChildren,
+              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parent.id),
+              documentModes: { ...state.documentModes, [document.id]: 'edit' },
+            };
+          }
           return {
-            documents: [
-              ...additions,
-              ...state.documents.filter((item) => !additions.some(({ id }) => id === item.id)),
-            ],
-            expandedDocumentIds: parent
-              ? new Set(state.expandedDocumentIds).add(parent.id)
-              : state.expandedDocumentIds,
+            documents,
+            documentChildren,
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
         const nextSearch = searchParamsWithoutList();
         if (runtime.route.view === 'shared') nextSearch.set('view', 'shared');
         presentCreatedDocument(document, true, nextSearch);
-        if (parent || folderId) {
-          const key = parent?.id ?? folderId;
-          if (key) {
-            set((state) => ({
-              documentChildren: {
-                ...state.documentChildren,
-                [key]: [summary, ...(state.documentChildren[key] ?? [])]
-                  .filter((item) => item.id !== summary.id)
-                  .map((item) => ({
-                    ...item,
-                    childCount:
-                      item.parentId === parent?.id ? item.childCount + 1 : item.childCount,
-                  })),
-              },
-            }));
-          }
-        }
-        if (parent) {
-          set((state) => ({
-            documentChildren: {
-              ...state.documentChildren,
-              [parent.id]: [summary, ...(state.documentChildren[parent.id] ?? [])],
-            },
-          }));
-        }
         get().changeSearch('');
         feedback().message.success('已新建文档');
       } catch (error) {
@@ -216,52 +215,6 @@ export function createCrudSlice(
         feedback().message.error(errorMessage(error, '删除失败'));
       } finally {
         set({ deletingDocumentId: null });
-      }
-    },
-
-    restoreDocument: async (document) => {
-      if (get().restoringId !== null) return;
-      set({ restoringId: document.id });
-      try {
-        await api.restoreDocument(document.id);
-        set((state) => ({
-          documents: state.documents.filter((item) => item.id !== document.id),
-        }));
-        void refreshWorkspace();
-        feedback().message.success('文档已恢复');
-      } catch (error) {
-        if (isUnauthorized(error)) {
-          runtime.markUnauthenticated();
-          return;
-        }
-        feedback().message.error(errorMessage(error, '恢复失败'));
-      } finally {
-        set({ restoringId: null });
-      }
-    },
-
-    permanentlyDeleteDocument: async (document) => {
-      if (get().purgingId !== null) return;
-      set({ purgingId: document.id });
-      try {
-        const result = await api.permanentlyDeleteDocument(document.id);
-        set((state) => ({
-          documents: state.documents.filter((item) => item.id !== document.id),
-        }));
-        void refreshWorkspace();
-        feedback().message.success(
-          result.deletedAttachmentCount > 0
-            ? `文档已永久删除，同时清理 ${result.deletedAttachmentCount} 个附件`
-            : '文档已永久删除',
-        );
-      } catch (error) {
-        if (isUnauthorized(error)) {
-          runtime.markUnauthenticated();
-          return;
-        }
-        feedback().message.error(errorMessage(error, '永久删除失败'));
-      } finally {
-        set({ purgingId: null });
       }
     },
 

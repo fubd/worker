@@ -61,7 +61,6 @@ export function initialData(
     nextCursor: initial?.nextCursor ?? null,
     listLoading: !initial,
     loadingMore: false,
-    listRevision: 0,
     loadError: null,
 
     expandedDocumentIds: new Set(),
@@ -85,8 +84,6 @@ export function initialData(
     creating: false,
     moving: false,
     deletingDocumentId: null,
-    purgingId: null,
-    restoringId: null,
     folderSaving: false,
     folderDeleting: false,
   };
@@ -169,6 +166,8 @@ export function createStoreHelpers(
     }
     set((state) => ({
       folders: data.folders,
+      documents: data.documents,
+      nextCursor: data.nextCursor,
       documentChildren: { ...state.documentChildren, ...data.documentChildren },
     }));
   };

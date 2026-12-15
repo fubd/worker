@@ -30,10 +30,8 @@ export function useWorkspaceRoute() {
     folderScope,
     searchQuery,
     searchParams,
-    loaderData,
     navigate,
   };
-  workspaceRuntime.userId = user?.id ?? null;
   workspaceRuntime.currentUser = user ?? loaderData?.user ?? null;
   workspaceRuntime.feedback = feedback;
   workspaceRuntime.markUnauthenticated = markUnauthenticated;

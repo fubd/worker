@@ -74,7 +74,7 @@ export function DocumentHistoryModal({
     const controller = new AbortController();
     setPreviewLoading(true);
     api
-      .getDocumentVersion(documentId, selectedVersion)
+      .getDocumentVersion(documentId, selectedVersion, { signal: controller.signal })
       .then((version) => {
         if (!controller.signal.aborted) setPreview(version);
       })

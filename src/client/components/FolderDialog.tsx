@@ -1,4 +1,5 @@
 import { Check, FolderPen, X } from 'lucide-react';
+import { FOLDER_NAME_MAX_LENGTH } from '@/shared/limits';
 
 export default function RenameFolderDialog({
   name,
@@ -55,12 +56,12 @@ export default function RenameFolderDialog({
           <input
             id="swan-folder-name"
             autoFocus
-            maxLength={30}
+            maxLength={FOLDER_NAME_MAX_LENGTH}
             value={name}
             placeholder="例如：产品笔记"
             onChange={(event) => onChange(event.target.value)}
           />
-          <p>最多 30 个字符，同一目录下名称不能重复。</p>
+          <p>最多 {FOLDER_NAME_MAX_LENGTH} 个字符，同一目录下名称不能重复。</p>
           <div className="swan-folder-dialog-actions">
             <span />
             <button type="button" onClick={onClose}>

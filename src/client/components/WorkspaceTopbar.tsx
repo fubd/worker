@@ -200,19 +200,13 @@ export function WorkspaceTopbar({
             </>
           ) : (
             <span className="swan-editor-breadcrumb-current">
-              {view === 'trash'
-                ? '回收站'
-                : view === 'favorites'
-                  ? '收藏'
-                  : view === 'shared'
-                    ? '共享给我'
-                    : '最近浏览'}
+              {view === 'favorites' ? '收藏' : view === 'shared' ? '共享给我' : '最近浏览'}
             </span>
           )}
         </nav>
       </div>
 
-      {view !== 'trash' && activeDocument && (
+      {activeDocument && (
         <div className="swan-workspace-actions" aria-busy={actionsBusy || undefined}>
           <SaveStatus state={saveState} updatedAt={activeDocument.updatedAt} />
           {saveState === 'error' && (

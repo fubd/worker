@@ -32,13 +32,11 @@ export function useDocumentActions({
       editor: state.editor,
       editorTitle: state.editorTitle,
       deletingDocumentId: state.deletingDocumentId,
-      purgingId: state.purgingId,
       copyShareLink: state.copyShareLink,
       createShareLink: state.createShareLink,
       deleteDocument: state.deleteDocument,
       duplicateDocument: state.duplicateDocument,
       patch: state.patch,
-      permanentlyDeleteDocument: state.permanentlyDeleteDocument,
       revokeShareLink: state.revokeShareLink,
     })),
   );
@@ -55,18 +53,6 @@ export function useDocumentActions({
       cancelText: '取消',
       okButtonProps: { danger: true },
       onOk: () => ws.deleteDocument(document),
-    });
-  };
-
-  const requestPermanentDelete = (document: DocumentSummary) => {
-    if (ws.purgingId !== null) return;
-    modal.confirm({
-      title: '永久删除这篇文档？',
-      content: `“${document.title}”及其历史版本、附件都会被删除，无法恢复。`,
-      okText: '永久删除',
-      cancelText: '取消',
-      okButtonProps: { danger: true },
-      onOk: () => ws.permanentlyDeleteDocument(document),
     });
   };
 
@@ -203,7 +189,6 @@ export function useDocumentActions({
 
   return {
     requestDeleteDocument,
-    requestPermanentDelete,
     documentActionItems,
     shareActionItems,
     runDocumentAction,

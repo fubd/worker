@@ -310,9 +310,10 @@ export const api = {
       method: 'POST',
     }),
 
-  getCollaborationDiagnostics: (id: PublicId) =>
+  getCollaborationDiagnostics: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
     requestJson<CollaborationDiagnostics>(documentPath(id, '/collaboration-diagnostics'), {
       cache: 'no-store',
+      signal: options.signal,
     }),
 
   listDocumentTree: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
@@ -558,10 +559,10 @@ export const api = {
       signal: options.signal,
     }),
 
-  getDocumentVersion: (id: PublicId, version: number) =>
+  getDocumentVersion: (id: PublicId, version: number, options: { signal?: AbortSignal } = {}) =>
     requestJson<DocumentVersionRecord>(
       documentPath(id, `/versions/${encodeURIComponent(String(version))}`),
-      { cache: 'no-store' },
+      { cache: 'no-store', signal: options.signal },
     ),
 
   createDocumentCheckpoint: (id: PublicId) =>

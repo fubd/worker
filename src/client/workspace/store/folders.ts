@@ -158,7 +158,6 @@ export function createFoldersSlice(
         const deletedIds = getFolderSubtreeIds(folders, folder.id);
         set((state) => ({
           folders: state.folders.filter((item) => !deletedIds.has(item.id)),
-          listRevision: state.listRevision + 1,
         }));
         void refreshWorkspace();
         const { folderScope, searchParams } = runtime.route;
@@ -250,7 +249,6 @@ export function createFoldersSlice(
             expandedDocumentIds: updated.parentId
               ? new Set(state.expandedDocumentIds).add(updated.parentId)
               : state.expandedDocumentIds,
-            listRevision: state.listRevision + 1,
           };
         });
         void refreshWorkspace();
@@ -304,7 +302,6 @@ export function createFoldersSlice(
             expandedDocumentIds: updated.parentId
               ? new Set(state.expandedDocumentIds).add(updated.parentId)
               : state.expandedDocumentIds,
-            listRevision: state.listRevision + 1,
           };
         });
         void refreshWorkspace();

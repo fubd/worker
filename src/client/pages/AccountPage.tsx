@@ -21,6 +21,7 @@ import {
 import { Link, useOutletContext } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
+import { AVATAR_INPUT_BYTES_LIMIT, DISPLAY_NAME_MAX_LENGTH } from '@/shared/limits';
 import type { AccountUsage, AuthUser } from '@/shared/types';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
@@ -36,7 +37,6 @@ import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 const AvatarSettingsModal = lazy(
   () => import(/* webpackChunkName: "avatar-settings" */ '../components/AvatarSettingsModal'),
 );
-const MAX_AVATAR_INPUT_SIZE = 8 * 1024 * 1024;
 const AVATAR_INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ACCOUNT_SECTIONS = [
   { id: 'profile', label: '个人资料' },
@@ -216,7 +216,7 @@ function AccountPageContent() {
       message.error('请选择 JPG、PNG 或 WebP 图片');
       return;
     }
-    if (file.size > MAX_AVATAR_INPUT_SIZE) {
+    if (file.size > AVATAR_INPUT_BYTES_LIMIT) {
       message.error('图片不能超过 8 MB');
       return;
     }
@@ -323,10 +323,17 @@ function AccountPageContent() {
                   label="显示名称"
                   rules={[
                     { required: true, whitespace: true, message: '请输入显示名称' },
-                    { max: 30, message: '显示名称不能超过 30 个字符' },
+                    {
+                      max: DISPLAY_NAME_MAX_LENGTH,
+                      message: `显示名称不能超过 ${DISPLAY_NAME_MAX_LENGTH} 个字符`,
+                    },
                   ]}
                 >
-                  <Input maxLength={30} showCount prefix={<AtSign size={15} strokeWidth={1.8} />} />
+                  <Input
+                    maxLength={DISPLAY_NAME_MAX_LENGTH}
+                    showCount
+                    prefix={<AtSign size={15} strokeWidth={1.8} />}
+                  />
                 </Form.Item>
                 <div className="swan-account-profile-actions">
                   <span>账号名和邮箱用于登录，当前版本暂不支持修改。</span>

@@ -9,12 +9,15 @@ import {
   listAttachments,
 } from '../db/attachments';
 import { createPublicId } from '../db/public-ids';
+import {
+  ATTACHMENT_FILE_BYTES_LIMIT,
+  DOCUMENT_ATTACHMENT_LIMIT,
+  USER_ATTACHMENT_BYTES_LIMIT,
+} from '../../shared/limits';
 import { checkAttachmentQuota } from '../quota';
 import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
 import { parsePublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
-
-const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 
 function safeFileName(value: string): string {
   const name = value
@@ -53,7 +56,9 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const file = form?.get('file');
     if (!(file instanceof File)) return c.json({ error: '请选择要上传的文件' }, 400);
     if (file.size === 0) return c.json({ error: '不能上传空文件' }, 400);
-    if (file.size > MAX_ATTACHMENT_SIZE) return c.json({ error: '单个附件不能超过 10 MB' }, 413);
+    if (file.size > ATTACHMENT_FILE_BYTES_LIMIT) {
+      return c.json({ error: '单个附件不能超过 10 MB' }, 413);
+    }
 
     const quota = await wrapTime(
       c,
@@ -64,9 +69,9 @@ export const attachmentRoutes = new Hono<AppEnv>()
       return c.json(
         {
           error:
-            quota.limit === 200 * 1024 * 1024
+            quota.limit === USER_ATTACHMENT_BYTES_LIMIT
               ? '附件总容量已达到 200 MB，请先删除不再需要的附件'
-              : '每篇文档最多保存 20 个附件',
+              : `每篇文档最多保存 ${DOCUMENT_ATTACHMENT_LIMIT} 个附件`,
           used: quota.used,
           limit: quota.limit,
         },

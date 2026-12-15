@@ -1,14 +1,18 @@
 import { z } from 'zod';
 
 import { isPublicId } from '../shared/ids';
-import { DISPLAY_NAME_MAX_LENGTH, DOCUMENT_TITLE_MAX_LENGTH } from '../shared/limits';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  DOCUMENT_TITLE_MAX_LENGTH,
+  FOLDER_NAME_MAX_LENGTH,
+} from '../shared/limits';
 
 const MAX_CONTENT_LENGTH = 1_000_000;
 export const MAX_BATCH_DOCUMENTS = 200;
 const MAX_COMMENT_LENGTH = 2_000;
 
 const titleMessage = `标题长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 个字符之间`;
-const folderNameMessage = '分组名称需在 1~30 个字符之间';
+const folderNameMessage = `分组名称需在 1~${FOLDER_NAME_MAX_LENGTH} 个字符之间`;
 const displayNameMessage = `显示名称需在 1~${DISPLAY_NAME_MAX_LENGTH} 个字符之间`;
 
 const publicIdOf = (_field: string) =>
@@ -103,7 +107,7 @@ export const folderNameBody = z.object({
     .string({ required_error: folderNameMessage, invalid_type_error: folderNameMessage })
     .trim()
     .min(1, folderNameMessage)
-    .max(30, folderNameMessage),
+    .max(FOLDER_NAME_MAX_LENGTH, folderNameMessage),
 });
 
 export const createFolderBody = folderNameBody.extend({

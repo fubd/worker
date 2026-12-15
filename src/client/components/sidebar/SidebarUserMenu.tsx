@@ -10,13 +10,11 @@ export function SidebarUserMenu({
   user,
   notificationUnread,
   onSignOut,
-  isTrashActive,
   onNavigate,
 }: {
   user: AuthUser;
   notificationUnread: number;
   onSignOut: () => void;
-  isTrashActive: boolean;
   onNavigate: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -39,8 +37,6 @@ export function SidebarUserMenu({
 
       <div className="swan-account-panel-actions">
         <Link
-          aria-current={isTrashActive ? 'page' : undefined}
-          className={isTrashActive ? 'is-selected' : undefined}
           to="/trash"
           onClick={() => {
             closePanel();

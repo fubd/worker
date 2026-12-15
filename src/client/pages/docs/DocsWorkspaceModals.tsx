@@ -90,6 +90,7 @@ export function DocsWorkspaceModals({
       {activeDocument && workspace.commentsOpen && (
         <Suspense fallback={null}>
           <DocumentCommentsDrawer
+            key={activeDocument.id}
             documentId={activeDocument.id}
             focusCommentId={workspace.commentsFocusId}
             open={workspace.commentsOpen}

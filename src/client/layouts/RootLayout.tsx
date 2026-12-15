@@ -3,7 +3,6 @@ import { SpeedInsights } from '@vercel/speed-insights/react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { useAuth } from '../auth/AuthProvider';
-import { isServerVerifiedHome } from '../public-shell';
 import type { WorkspaceOutletContext } from './workspace-context';
 
 const enableSpeedInsights = import.meta.env.PROD;
@@ -32,9 +31,7 @@ export default function RootLayout() {
   };
 
   if (status === 'unauthenticated') {
-    if (!(location.pathname === '/' && isServerVerifiedHome())) {
-      return <Navigate to="/login" replace />;
-    }
+    return <Navigate to="/login" replace />;
   }
   if (!user) {
     return <Outlet context={context} />;
