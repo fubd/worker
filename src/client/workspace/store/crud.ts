@@ -79,6 +79,13 @@ export function createCrudSlice(
               ...(documentChildren[key] ?? []).filter((item) => item.id !== summary.id),
             ];
           }
+          const folders = folderId
+            ? state.folders.map((folder) =>
+                folder.id === folderId
+                  ? { ...folder, documentCount: folder.documentCount + 1 }
+                  : folder,
+              )
+            : state.folders;
           if (parent) {
             const incrementChildCount = (items: DocumentSummary[]) =>
               items.map((item) =>
@@ -90,6 +97,7 @@ export function createCrudSlice(
             return {
               documents: incrementChildCount(documents),
               documentChildren,
+              folders,
               expandedDocumentIds: new Set(state.expandedDocumentIds).add(parent.id),
               documentModes: { ...state.documentModes, [document.id]: 'edit' },
             };
@@ -97,6 +105,7 @@ export function createCrudSlice(
           return {
             documents,
             documentChildren,
+            folders,
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
@@ -160,6 +169,13 @@ export function createCrudSlice(
         const duplicate = await api.duplicateDocument(source.id);
         set((state) => ({
           documents: [toSummary(duplicate), ...state.documents],
+          folders: duplicate.folderId
+            ? state.folders.map((folder) =>
+                folder.id === duplicate.folderId
+                  ? { ...folder, documentCount: folder.documentCount + 1 }
+                  : folder,
+              )
+            : state.folders,
           documentModes: { ...state.documentModes, [duplicate.id]: 'edit' },
         }));
 

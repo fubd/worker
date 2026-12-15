@@ -5,7 +5,7 @@ import type { DocumentRecord } from '@/shared/types';
 import type { CollaborationSession } from '../../collaboration/session';
 import { sanitizeDocumentHtml } from '../../document-html';
 import { markPerformance } from '../../performance';
-import { formatUpdatedAt } from '../../workspace-utils';
+import { documentWordCount, formatUpdatedAt } from '../../workspace-utils';
 import { OverflowText } from '../OverflowText';
 import { CollaborationPresence } from './CollaborationPresence';
 import { DocumentTitleInput } from './DocsEditor';
@@ -59,7 +59,7 @@ export function DocumentReader({
     [activeDocument.content],
   );
   const characterCount = useMemo(
-    () => Array.from(activeDocument.contentText).length,
+    () => documentWordCount(activeDocument.contentText),
     [activeDocument.contentText],
   );
 

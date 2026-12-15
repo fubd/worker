@@ -1,4 +1,5 @@
-import type { RouteObject } from 'react-router';
+import { useEffect } from 'react';
+import { Outlet, useMatches, type RouteObject } from 'react-router';
 
 import RootLayout from './layouts/RootLayout';
 import ErrorPage from './pages/ErrorPage';
@@ -30,6 +31,18 @@ export interface InitialRouteModules {
 
 function RouteFallback() {
   return null;
+}
+
+function RouteShell() {
+  const matches = useMatches();
+  const title = [...matches]
+    .reverse()
+    .map((match) => (match.handle as { title?: unknown } | undefined)?.title)
+    .find((value): value is string => typeof value === 'string');
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
+  return <Outlet />;
 }
 
 export function createRoutes(initial: InitialRouteModules = {}): RouteObject[] {
@@ -126,6 +139,7 @@ export function createRoutes(initial: InitialRouteModules = {}): RouteObject[] {
   return [
     {
       id: 'root',
+      element: <RouteShell />,
       errorElement: <ErrorPage />,
       HydrateFallback: RouteFallback,
       children: [

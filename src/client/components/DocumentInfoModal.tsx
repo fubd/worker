@@ -1,9 +1,11 @@
 import { Modal } from 'antd';
 import { CalendarClock, CalendarPlus, Folder, GitBranch, Hash, Pilcrow, Type } from 'lucide-react';
+import { useEditorState } from '@tiptap/react';
 
 import { formatDate } from '../format';
 import { displayTitle } from '../workspace/document-utils';
 import { useWorkspaceStore } from '../workspace/store';
+import { documentWordCount } from '../workspace-utils';
 import type { Editor } from '@tiptap/react';
 import type { DocumentRecord } from '@/shared/types';
 
@@ -28,8 +30,6 @@ export function DocumentInfoModal({
   const open = useWorkspaceStore((state) => state.documentInfoOpen);
   const editorTitle = useWorkspaceStore((state) => state.editorTitle);
   const patch = useWorkspaceStore((state) => state.patch);
-
-  if (!editor) return null;
 
   return (
     <Modal
@@ -121,9 +121,30 @@ export function DocumentInfoModal({
             />
             字数
           </dt>
-          <dd>{editor.getText().trim().length} 字</dd>
+          <dd>
+            <DocumentInfoWordCount editor={editor} contentText={activeDocument.contentText} /> 字
+          </dd>
         </div>
       </dl>
     </Modal>
   );
+}
+
+function DocumentInfoWordCount({
+  editor,
+  contentText,
+}: {
+  editor: Editor | null;
+  contentText: string;
+}) {
+  if (!editor) return <>{documentWordCount(contentText)}</>;
+  return <EditorWordCount editor={editor} />;
+}
+
+function EditorWordCount({ editor }: { editor: Editor }) {
+  const count = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => currentEditor.storage.characterCount.characters(),
+  });
+  return <>{count}</>;
 }

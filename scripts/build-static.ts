@@ -195,11 +195,11 @@ writeFileSync(
   `${homeServer.visitorShell}${memberMarker}${homeServer.memberShell}`,
 );
 const pages = [
-  { path: '/login', output: 'login.html' },
-  { path: '/account', output: 'account.html' },
-  { path: '/docs', output: 'docs.html' },
-  { path: '/trash', output: 'trash.html' },
-  { path: '/share/preview', output: 'share.html' },
+  { path: '/login', output: 'login.html', title: '登录 · 雨燕' },
+  { path: '/account', output: 'account.html', title: '账号设置 · 雨燕' },
+  { path: '/docs', output: 'docs.html', title: '全部文档' },
+  { path: '/trash', output: 'trash.html', title: '回收站 · 雨燕' },
+  { path: '/share/preview', output: 'share.html', title: '只读分享 · 雨燕' },
 ] as const;
 
 writeFileSync('dist/visitor.html', homeServer.visitorShell);
@@ -208,7 +208,8 @@ console.log(`[static] wrote dist/visitor.html and dist/member.html`);
 
 for (const page of pages) {
   const output = `${DIST}/${page.output}`;
-  const html = injectRender(template, await server.renderStaticRoute({ path: page.path }));
+  const pageTemplate = template.replace(/<title>.*?<\/title>/, `<title>${page.title}</title>`);
+  const html = injectRender(pageTemplate, await server.renderStaticRoute({ path: page.path }));
   const bootstrapped = injectPageBootstrap(html, page.path);
   writeFileSync(output, bootstrapped);
   console.log(`[static] wrote dist/${page.output} (${statSync(output).size} bytes)`);

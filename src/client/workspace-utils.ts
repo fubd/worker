@@ -69,3 +69,7 @@ export function formatUpdatedAt(value: string): string {
 export function formatLastEditedAt(value: string, now: number): string {
   return (formatElapsedTime(value, now) ?? formatUpdatedAt(value)) || '未知';
 }
+
+export function documentWordCount(contentText: string): number {
+  return Array.from(contentText.replace(/\n/g, '')).length;
+}

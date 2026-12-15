@@ -3,8 +3,8 @@ import type { Context } from 'hono';
 import homeHtml from 'virtual:yuyan-home-html';
 import freshHomeHtml from 'virtual:yuyan-home-fresh-html';
 import { shellFor, shellParts } from './home-session';
-import { hashSessionToken, invalidateCurrentSession, SESSION_COOKIE } from './auth/session';
-import { getUserBySession } from './db/auth';
+import { clearSessionCookie, hashSessionToken, SESSION_COOKIE } from './auth/session';
+import { deleteSession, getUserBySession } from './db/auth';
 import type { AppEnv } from './types';
 
 const MEMBER_META = '<meta name="yuyan-home-auth" content="member">';
@@ -48,14 +48,16 @@ export async function resolveHome(c: Context<AppEnv>): Promise<Response> {
     return responseFor(c, fresh, false);
   }
 
+  const tokenHash = await hashSessionToken(apiToken);
   try {
-    const user = await getUserBySession(c.env.DB, await hashSessionToken(apiToken));
+    const user = await getUserBySession(c.env.DB, tokenHash);
     if (user) return responseFor(c, fresh, true);
   } catch (error) {
     console.error('[home] session lookup failed:', error);
     return responseFor(c, fresh, false);
   }
 
-  await invalidateCurrentSession(c);
+  await deleteSession(c.env.DB, tokenHash);
+  clearSessionCookie(c);
   return responseFor(c, fresh, false);
 }

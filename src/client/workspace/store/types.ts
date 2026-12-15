@@ -164,6 +164,7 @@ export interface WorkspaceState extends WorkspaceData {
   togglePinned: (document: Pick<DocumentSummary, 'id' | 'pinned'>) => Promise<void>;
   changeTitle: (value: string) => void;
   enterEditMode: () => void;
+  syncEditorContent: () => void;
   finishEditing: () => Promise<void>;
   changeSearch: (value: string) => void;
   refreshWorkspace: () => Promise<void>;

@@ -39,7 +39,10 @@ export function DocsWorkspaceMain({
       <WorkspaceTopbar
         {...topbar}
         onRunAction={onRunDocumentAction}
-        onEnterPresentation={() => workspace.patch({ presentationOpen: true })}
+        onEnterPresentation={() => {
+          workspace.syncEditorContent();
+          workspace.patch({ presentationOpen: true });
+        }}
         onExitPresentation={() => workspace.patch({ presentationOpen: false })}
       />
 
