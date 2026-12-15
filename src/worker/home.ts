@@ -11,24 +11,27 @@ const MEMBER_META = '<meta name="yuyan-home-auth" content="member">';
 const [visitorShell, memberShell] = shellParts(homeHtml);
 const [freshVisitorShell, freshMemberShell] = shellParts(freshHomeHtml);
 
-function responseFor(html: string, member: boolean): Response {
-  const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
-  headers.set('Vary', 'Cookie');
+function responseFor(c: Context<AppEnv>, fresh: boolean, member: boolean): Response {
+  const headers: Record<string, string> = {
+    'Content-Type': 'text/html; charset=utf-8',
+    Vary: 'Cookie',
+  };
   if (member) {
-    headers.set('Cache-Control', 'no-store');
-    headers.set('X-Yuyan-Home-Auth', 'member');
+    headers['Cache-Control'] = 'no-store';
+    headers['X-Yuyan-Home-Auth'] = 'member';
   } else {
-    headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
-    headers.set('CDN-Cache-Control', 'public, max-age=0, must-revalidate');
+    headers['Cache-Control'] = 'public, max-age=0, must-revalidate';
+    headers['CDN-Cache-Control'] = 'public, max-age=0, must-revalidate';
   }
   const shell = shellFor(
-    html === freshMemberShell ? freshVisitorShell : html,
-    html === freshVisitorShell ? freshMemberShell : html,
+    fresh ? freshVisitorShell : visitorShell,
+    fresh ? freshMemberShell : memberShell,
     member,
   );
   if (member && !shell.includes(MEMBER_META)) throw new Error('member home marker is missing');
   if (!member && shell.includes(MEMBER_META)) throw new Error('visitor home marker is invalid');
-  return new Response(shell, { status: 200, headers });
+  // 通过 Hono 的 body 构造响应，确保注销会话时写入的 Set-Cookie 不会丢失。
+  return c.body(shell, 200, headers);
 }
 
 export async function resolveHome(c: Context<AppEnv>): Promise<Response> {
@@ -42,17 +45,17 @@ export async function resolveHome(c: Context<AppEnv>): Promise<Response> {
       .map((item) => item.slice(item.indexOf('=') + 1)) ?? [];
   const apiToken = cookies.at(-1);
   if (!apiToken) {
-    return responseFor(fresh ? freshVisitorShell : visitorShell, false);
+    return responseFor(c, fresh, false);
   }
 
   try {
     const user = await getUserBySession(c.env.DB, await hashSessionToken(apiToken));
-    if (user) return responseFor(fresh ? freshMemberShell : memberShell, true);
+    if (user) return responseFor(c, fresh, true);
   } catch (error) {
     console.error('[home] session lookup failed:', error);
-    return responseFor(fresh ? freshVisitorShell : visitorShell, false);
+    return responseFor(c, fresh, false);
   }
 
   await invalidateCurrentSession(c);
-  return responseFor(fresh ? freshVisitorShell : visitorShell, false);
+  return responseFor(c, fresh, false);
 }

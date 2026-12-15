@@ -44,19 +44,37 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
   const manualOrder = order === 'manual';
   if (options.cursor) {
     if (manualOrder) {
+      const pinned = options.cursor.pinned ? 1 : 0;
+      const favorite = options.cursor.favorite ? 1 : 0;
+      const sortOrder = options.cursor.sortOrder ?? 0;
+      // 排序为 pinned DESC, favorite DESC, sort_order ASC, updated_at DESC, id DESC；
+      // 行值比较只能统一方向，这里按每一列实际方向展开。
       conditions.push(
         `(
-           d.is_pinned,
-           d.is_favorite,
-           d.sort_order,
-           d.updated_at,
-           d.id
-         ) > (?, ?, ?, ?, ?)`,
+           d.is_pinned < ?
+           OR (d.is_pinned = ? AND d.is_favorite < ?)
+           OR (d.is_pinned = ? AND d.is_favorite = ? AND d.sort_order > ?)
+           OR (d.is_pinned = ? AND d.is_favorite = ? AND d.sort_order = ? AND d.updated_at < ?)
+           OR (
+             d.is_pinned = ? AND d.is_favorite = ? AND d.sort_order = ?
+             AND d.updated_at = ? AND d.id < ?
+           )
+         )`,
       );
       params.push(
-        options.cursor.pinned ? 1 : 0,
-        options.cursor.favorite ? 1 : 0,
-        options.cursor.sortOrder ?? 0,
+        pinned,
+        pinned,
+        favorite,
+        pinned,
+        favorite,
+        sortOrder,
+        pinned,
+        favorite,
+        sortOrder,
+        options.cursor.activityAt,
+        pinned,
+        favorite,
+        sortOrder,
         options.cursor.activityAt,
         options.cursor.id,
       );

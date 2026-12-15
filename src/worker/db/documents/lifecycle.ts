@@ -72,7 +72,7 @@ export async function permanentlyDeleteDocument(
     .all<{ object_key: string }>();
   const objectKeys = (attachmentRows.results ?? []).map((row) => row.object_key);
 
-  const [, , attachmentResult, documentResult] = await db.batch([
+  const results = await db.batch([
     db
       .prepare(
         `DELETE FROM document_collaboration_projections
@@ -94,6 +94,42 @@ export async function permanentlyDeleteDocument(
       .bind(ownerId, id, ownerId),
     db
       .prepare(
+        `DELETE FROM notifications
+         WHERE document_id = (
+           SELECT id FROM documents
+           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+         )`,
+      )
+      .bind(id, ownerId),
+    db
+      .prepare(
+        `DELETE FROM document_members
+         WHERE document_id = (
+           SELECT id FROM documents
+           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+         )`,
+      )
+      .bind(id, ownerId),
+    db
+      .prepare(
+        `DELETE FROM document_comments
+         WHERE document_id = (
+           SELECT id FROM documents
+           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+         )`,
+      )
+      .bind(id, ownerId),
+    db
+      .prepare(
+        `DELETE FROM collaboration_tickets
+         WHERE document_id = (
+           SELECT id FROM documents
+           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
+         )`,
+      )
+      .bind(id, ownerId),
+    db
+      .prepare(
         `DELETE FROM document_attachments
          WHERE owner_id = ?
            AND document_id = (
@@ -110,6 +146,8 @@ export async function permanentlyDeleteDocument(
       .bind(id, ownerId),
   ]);
 
+  const attachmentResult = results[7];
+  const documentResult = results[8];
   if ((documentResult.meta.changes ?? 0) === 0) return null;
   return {
     deletedAttachmentCount: attachmentResult.meta.changes ?? 0,

@@ -64,4 +64,29 @@ describe('collaboration projection', () => {
     const projection = await projectCollaborationDocument(document);
     expect(projection.contentHtml).toBe('<p>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</p>');
   });
+
+  test('保留链接和下划线标记', async () => {
+    const document = createDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: '文档',
+              marks: [{ type: 'link', attrs: { href: 'https://deephos.com/docs' } }],
+            },
+            { type: 'text', text: '重点', marks: [{ type: 'underline' }] },
+          ],
+        },
+      ],
+    });
+
+    const projection = await projectCollaborationDocument(document);
+    expect(projection.contentHtml).toContain(
+      '<a href="https://deephos.com/docs" target="_blank" rel="noopener noreferrer nofollow">文档</a>',
+    );
+    expect(projection.contentHtml).toContain('<u>重点</u>');
+  });
 });

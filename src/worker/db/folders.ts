@@ -305,7 +305,7 @@ export async function deleteFolder(
     return { deleted: false, deletedFolderCount: 0, movedDocumentCount: 0 };
   }
 
-  const [movedDocuments, deletedFolders] = await db.batch([
+  const [movedDocuments, , , deletedFolders] = await db.batch([
     db
       .prepare(
         `WITH RECURSIVE subtree(id) AS (
@@ -323,6 +323,38 @@ export async function deleteFolder(
          WHERE owner_id = ? AND folder_id IN (SELECT id FROM subtree)`,
       )
       .bind(ownerId, folder.id, ownerId, ownerId),
+    db
+      .prepare(
+        `WITH RECURSIVE subtree(id) AS (
+           SELECT id
+           FROM folders
+           WHERE owner_id = ? AND id = ?
+           UNION ALL
+           SELECT f.id
+           FROM folders f
+           JOIN subtree ON f.parent_id = subtree.id
+           WHERE f.owner_id = ?
+         )
+         DELETE FROM folder_members
+         WHERE folder_id IN (SELECT id FROM subtree)`,
+      )
+      .bind(ownerId, folder.id, ownerId),
+    db
+      .prepare(
+        `WITH RECURSIVE subtree(id) AS (
+           SELECT id
+           FROM folders
+           WHERE owner_id = ? AND id = ?
+           UNION ALL
+           SELECT f.id
+           FROM folders f
+           JOIN subtree ON f.parent_id = subtree.id
+           WHERE f.owner_id = ?
+         )
+         DELETE FROM notifications
+         WHERE folder_id IN (SELECT id FROM subtree)`,
+      )
+      .bind(ownerId, folder.id, ownerId),
     db
       .prepare(
         `WITH RECURSIVE subtree(id) AS (

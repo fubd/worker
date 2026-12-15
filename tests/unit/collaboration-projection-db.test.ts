@@ -163,6 +163,74 @@ describe('协作正文投影栅栏', () => {
     expect(result).toEqual({ kind: 'unchanged', contentRevision: 3 });
   });
 
+  test('并发写入推进修订号后不写入错误的投影哈希', async () => {
+    const database = createSchema();
+    const baseD1 = sqliteD1(database);
+    const initial = createDocument({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: '初始正文' }] }],
+    });
+    const initialProjection = await projectCollaborationDocument(initial);
+    database
+      .query(
+        `INSERT INTO documents (
+           id, public_id, owner_id, title, content_json, content_html, content_text,
+           version, content_revision, created_at, updated_at, deleted_at
+         ) VALUES (1, ?, 7, '协作文档', ?, ?, ?, 5, 5, ?, ?, NULL)`,
+      )
+      .run(
+        DOCUMENT_ID,
+        initialProjection.contentJson,
+        initialProjection.contentHtml,
+        initialProjection.contentText,
+        '2026-12-14T00:00:00.000Z',
+        '2026-12-14T00:00:00.000Z',
+      );
+
+    const next = createDocument({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: '新的正文' }] }],
+    });
+    const nextProjection = await projectCollaborationDocument(next);
+    let advanced = false;
+    const racingD1 = {
+      prepare: (sql: string) => {
+        let statement = baseD1.prepare(sql);
+        const wrapped = {
+          bind: (...params: unknown[]) => {
+            statement = statement.bind(...params);
+            return wrapped;
+          },
+          first: () => statement.first(),
+          all: () => statement.all(),
+          run: async () => {
+            if (!advanced && sql.includes('UPDATE documents') && sql.includes('SET content_json')) {
+              advanced = true;
+              database
+                .query(
+                  `UPDATE documents
+                   SET content_json = '{"type":"doc","content":[]}',
+                       content_revision = 6,
+                       version = 6
+                   WHERE id = 1`,
+                )
+                .run();
+            }
+            return statement.run();
+          },
+        };
+        return wrapped;
+      },
+    } as unknown as D1Queryable;
+
+    const result = await projectCollaborationContent(racingD1, DOCUMENT_ID, nextProjection, 5);
+    expect(result).toEqual({ kind: 'conflict', contentRevision: 6 });
+    const projection = database
+      .query('SELECT content_hash FROM document_collaboration_projections WHERE document_id = 1')
+      .get() as { content_hash: string } | null;
+    expect(projection).toBeNull();
+  });
+
   test('迁移为已有文档建立正文修订号基线', () => {
     const database = new Database(':memory:');
     database.exec(`

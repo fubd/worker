@@ -4,6 +4,7 @@ import { wrapTime } from 'hono/timing';
 import { isPublicId } from '../../shared/ids';
 import type { NotificationTypeFilter } from '../../shared/types';
 import { requireAuth } from '../auth/session';
+import { apiWriteRateLimit } from '../rate-limit';
 import {
   getNotificationPreferences,
   getUnreadNotificationCount,
@@ -22,6 +23,7 @@ function parseTypeFilter(value: string | undefined): NotificationTypeFilter {
 
 export const notificationRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
+  .use('*', apiWriteRateLimit)
   .get('/', async (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 20) || 20, 1), 100);
     const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);

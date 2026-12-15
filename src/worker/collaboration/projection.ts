@@ -15,6 +15,7 @@ const MARK_TAGS: Record<string, string> = {
   italic: 'em',
   strike: 's',
   code: 'code',
+  underline: 'u',
 };
 
 function escapeHtml(value: string): string {
@@ -29,10 +30,29 @@ function escapeHtml(value: string): string {
 function renderText(node: JSONContent): string {
   let html = escapeHtml(typeof node.text === 'string' ? node.text : '');
   for (const mark of node.marks ?? []) {
+    if (mark.type === 'link') {
+      const href = typeof mark.attrs?.href === 'string' ? safeLinkHref(mark.attrs.href) : null;
+      if (href) {
+        html = `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer nofollow">${html}</a>`;
+      }
+      continue;
+    }
     const tag = MARK_TAGS[mark.type];
     if (tag) html = `<${tag}>${html}</${tag}>`;
   }
   return html;
+}
+
+function safeLinkHref(value: string): string | null {
+  const href = value.trim();
+  if (!href) return null;
+  if (href.startsWith('/') && !href.startsWith('//')) return href;
+  try {
+    const protocol = new URL(href).protocol;
+    return protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:' ? href : null;
+  } catch {
+    return null;
+  }
 }
 
 function renderChildren(node: JSONContent): string {

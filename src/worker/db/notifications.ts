@@ -9,6 +9,7 @@ import type {
   NotificationTypeFilter,
 } from '../../shared/types';
 import type { D1Queryable } from '../types';
+import { chunkForD1 } from '../chunk';
 import { createPublicId } from './public-ids';
 import { toIso } from './row-values';
 
@@ -142,7 +143,7 @@ function toNotification(
   row: NotificationRow,
   recipientUserId: number,
   folderRoles: ReadonlyMap<number, AssignableDocumentRole>,
-): NotificationItem {
+): NotificationItem | null {
   const payload = parsePayload(row.payload_json);
   const documentRole = accessRole(row.access_role);
   const folderRole =
@@ -179,9 +180,7 @@ function toNotification(
       },
     };
   }
-  if (!row.document_public_id) {
-    throw new Error('通知目标缺失');
-  }
+  if (!row.document_public_id) return null;
   return {
     ...common,
     target: {
@@ -201,37 +200,42 @@ async function resolveFolderRoles(
   recipientUserId: number,
   folderIds: number[],
 ): Promise<Map<number, AssignableDocumentRole>> {
-  if (folderIds.length === 0) return new Map();
-  const placeholders = folderIds.map(() => '?').join(', ');
-  const result = await db
-    .prepare(
-      `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
-         SELECT id, id, parent_id, 0
-         FROM folders
-         WHERE id IN (${placeholders})
-         UNION ALL
-         SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
-         FROM ancestors
-         JOIN folders parent ON parent.id = ancestors.parent_id
-       ),
-       ranked AS (
-         SELECT ancestors.root_id, fm.role, ancestors.depth,
-                ROW_NUMBER() OVER (
-                  PARTITION BY ancestors.root_id
-                  ORDER BY ancestors.depth ASC
-                ) AS row_number
-         FROM ancestors
-         JOIN folder_members fm
-           ON fm.folder_id = ancestors.folder_id
-          AND fm.user_id = ?
-       )
-       SELECT root_id, role
-       FROM ranked
-       WHERE row_number = 1`,
-    )
-    .bind(...folderIds, recipientUserId)
-    .all<{ root_id: number; role: AssignableDocumentRole }>();
-  return new Map((result.results ?? []).map((row) => [Number(row.root_id), row.role]));
+  const roles = new Map<number, AssignableDocumentRole>();
+  for (const chunk of chunkForD1([...new Set(folderIds)])) {
+    const placeholders = chunk.map(() => '?').join(', ');
+    const result = await db
+      .prepare(
+        `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
+           SELECT id, id, parent_id, 0
+           FROM folders
+           WHERE id IN (${placeholders})
+           UNION ALL
+           SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
+           FROM ancestors
+           JOIN folders parent ON parent.id = ancestors.parent_id
+         ),
+         ranked AS (
+           SELECT ancestors.root_id, fm.role, ancestors.depth,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY ancestors.root_id
+                    ORDER BY ancestors.depth ASC
+                  ) AS row_number
+           FROM ancestors
+           JOIN folder_members fm
+             ON fm.folder_id = ancestors.folder_id
+            AND fm.user_id = ?
+         )
+         SELECT root_id, role
+         FROM ranked
+         WHERE row_number = 1`,
+      )
+      .bind(...chunk, recipientUserId)
+      .all<{ root_id: number; role: AssignableDocumentRole }>();
+    for (const row of result.results ?? []) {
+      roles.set(Number(row.root_id), row.role);
+    }
+  }
+  return roles;
 }
 
 async function resolveDocumentRoles(
@@ -239,38 +243,43 @@ async function resolveDocumentRoles(
   recipientUserId: number,
   documentIds: number[],
 ): Promise<Map<number, AssignableDocumentRole>> {
-  if (documentIds.length === 0) return new Map();
-  const placeholders = documentIds.map(() => '?').join(', ');
-  const result = await db
-    .prepare(
-      `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
-         SELECT d.id, f.id, f.parent_id, 0
-         FROM documents d
-         JOIN folders f ON f.id = d.folder_id
-         WHERE d.id IN (${placeholders}) AND d.deleted_at IS NULL
-         UNION ALL
-         SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
-         FROM ancestors
-         JOIN folders parent ON parent.id = ancestors.parent_id
-       ),
-       ranked AS (
-         SELECT ancestors.root_id, fm.role, ancestors.depth,
-                ROW_NUMBER() OVER (
-                  PARTITION BY ancestors.root_id
-                  ORDER BY ancestors.depth ASC
-                ) AS row_number
-         FROM ancestors
-         JOIN folder_members fm
-           ON fm.folder_id = ancestors.folder_id
-          AND fm.user_id = ?
-       )
-       SELECT root_id, role
-       FROM ranked
-       WHERE row_number = 1`,
-    )
-    .bind(...documentIds, recipientUserId)
-    .all<{ root_id: number; role: AssignableDocumentRole }>();
-  return new Map((result.results ?? []).map((row) => [Number(row.root_id), row.role]));
+  const roles = new Map<number, AssignableDocumentRole>();
+  for (const chunk of chunkForD1([...new Set(documentIds)])) {
+    const placeholders = chunk.map(() => '?').join(', ');
+    const result = await db
+      .prepare(
+        `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
+           SELECT d.id, f.id, f.parent_id, 0
+           FROM documents d
+           JOIN folders f ON f.id = d.folder_id
+           WHERE d.id IN (${placeholders}) AND d.deleted_at IS NULL
+           UNION ALL
+           SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
+           FROM ancestors
+           JOIN folders parent ON parent.id = ancestors.parent_id
+         ),
+         ranked AS (
+           SELECT ancestors.root_id, fm.role, ancestors.depth,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY ancestors.root_id
+                    ORDER BY ancestors.depth ASC
+                  ) AS row_number
+           FROM ancestors
+           JOIN folder_members fm
+             ON fm.folder_id = ancestors.folder_id
+            AND fm.user_id = ?
+         )
+         SELECT root_id, role
+         FROM ranked
+         WHERE row_number = 1`,
+      )
+      .bind(...chunk, recipientUserId)
+      .all<{ root_id: number; role: AssignableDocumentRole }>();
+    for (const row of result.results ?? []) {
+      roles.set(Number(row.root_id), row.role);
+    }
+  }
+  return roles;
 }
 
 export async function listNotifications(
@@ -341,8 +350,8 @@ export async function listNotifications(
   const folderIds = [
     ...new Set(
       rows
-        .map((row) => row.folder_id)
-        .filter((id): id is number => id !== null && id !== recipientUserId),
+        .filter((row) => row.folder_id !== null && row.folder_owner_id !== recipientUserId)
+        .map((row) => row.folder_id as number),
     ),
   ];
   const inheritedDocumentIds = [
@@ -366,7 +375,10 @@ export async function listNotifications(
     }
   }
   return {
-    items: rows.slice(0, limit).map((row) => toNotification(row, recipientUserId, folderRoles)),
+    items: rows
+      .slice(0, limit)
+      .map((row) => toNotification(row, recipientUserId, folderRoles))
+      .filter((item): item is NotificationItem => item !== null),
     nextOffset: rows.length > limit ? offset + limit : null,
     unreadCount: Number(unread?.count ?? 0),
   };

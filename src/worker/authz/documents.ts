@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import type { PublicId } from '../../shared/ids';
 import type { DocumentRecord, DocumentRole, PublicUserProfile } from '../../shared/types';
 import { resolveDocumentFolderRole } from '../db/folder-members';
+import { chunkForD1 } from '../chunk';
 import type { AppEnv, D1Queryable } from '../types';
 
 const ROLE_RANK: Record<DocumentRole, number> = {
@@ -147,24 +148,26 @@ export async function authorizeOwnedDocuments(
   options: { includeDeleted?: boolean } = {},
 ): Promise<DocumentAuthorizationError | null> {
   if (publicIds.length === 0) return null;
-  const placeholders = publicIds.map(() => '?').join(', ');
-  const result = await db
-    .prepare(
-      `SELECT public_id, owner_id, deleted_at
-       FROM documents
-       WHERE public_id IN (${placeholders})`,
-    )
-    .bind(...publicIds)
-    .all<OwnedDocumentRow>();
-  const rows = new Map((result.results ?? []).map((row) => [row.public_id, row]));
+  for (const chunk of chunkForD1(publicIds)) {
+    const placeholders = chunk.map(() => '?').join(', ');
+    const result = await db
+      .prepare(
+        `SELECT public_id, owner_id, deleted_at
+         FROM documents
+         WHERE public_id IN (${placeholders})`,
+      )
+      .bind(...chunk)
+      .all<OwnedDocumentRow>();
+    const rows = new Map((result.results ?? []).map((row) => [row.public_id, row]));
 
-  for (const id of publicIds) {
-    const row = rows.get(id);
-    if (!row || (!options.includeDeleted && row.deleted_at !== null)) {
-      return { status: 404, error: '文档不存在' };
-    }
-    if (row.owner_id !== userId) {
-      return { status: 403, error: '没有权限执行此操作' };
+    for (const id of chunk) {
+      const row = rows.get(id);
+      if (!row || (!options.includeDeleted && row.deleted_at !== null)) {
+        return { status: 404, error: '文档不存在' };
+      }
+      if (row.owner_id !== userId) {
+        return { status: 403, error: '没有权限执行此操作' };
+      }
     }
   }
   return null;

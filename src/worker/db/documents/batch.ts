@@ -1,6 +1,7 @@
 import type { DocumentBatchResponse, DocumentRecord } from '../../../shared/types';
 import type { D1Queryable, DocumentRow } from '../../types';
 import type { PublicId } from '../../../shared/ids';
+import { chunkForD1 } from '../../chunk';
 import { LIST_COLUMNS, toSummary, DOCUMENT_JOINS } from './columns';
 import { getDocument } from './queries';
 
@@ -8,61 +9,45 @@ export async function batchUpdateDocuments(
   db: D1Queryable,
   ownerId: number,
   ids: PublicId[],
-  action:
-    | { kind: 'move'; folderId: PublicId | null }
-    | { kind: 'favorite'; favorite: boolean }
-    | { kind: 'delete' }
-    | { kind: 'restore' },
+  action: { kind: 'favorite'; favorite: boolean } | { kind: 'delete' } | { kind: 'restore' },
 ): Promise<DocumentBatchResponse> {
-  const placeholders = ids.map(() => '?').join(', ');
-  let statement: D1PreparedStatement;
-
-  if (action.kind === 'move') {
-    statement = db
-      .prepare(
-        `UPDATE documents
-         SET folder_id = (
-           SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
-         )
-         WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
-         RETURNING public_id`,
-      )
-      .bind(ownerId, action.folderId, ownerId, ...ids);
-  } else if (action.kind === 'favorite') {
-    statement = db
-      .prepare(
-        `UPDATE documents
-         SET is_favorite = ?
-         WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
-         RETURNING public_id`,
-      )
-      .bind(action.favorite ? 1 : 0, ownerId, ...ids);
-  } else if (action.kind === 'delete') {
-    statement = db
-      .prepare(
-        `UPDATE documents
-         SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
-             version = version + 1,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
-         RETURNING public_id`,
-      )
-      .bind(ownerId, ...ids);
-  } else {
-    statement = db
-      .prepare(
-        `UPDATE documents
-         SET deleted_at = NULL,
-             version = version + 1,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE owner_id = ? AND deleted_at IS NOT NULL AND public_id IN (${placeholders})
-         RETURNING public_id`,
-      )
-      .bind(ownerId, ...ids);
+  const updatedIds: PublicId[] = [];
+  for (const chunk of chunkForD1(ids)) {
+    const placeholders = chunk.map(() => '?').join(', ');
+    const statement =
+      action.kind === 'favorite'
+        ? db
+            .prepare(
+              `UPDATE documents
+               SET is_favorite = ?
+               WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
+               RETURNING public_id`,
+            )
+            .bind(action.favorite ? 1 : 0, ownerId, ...chunk)
+        : action.kind === 'delete'
+          ? db
+              .prepare(
+                `UPDATE documents
+                 SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+                     version = version + 1,
+                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                 WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
+                 RETURNING public_id`,
+              )
+              .bind(ownerId, ...chunk)
+          : db
+              .prepare(
+                `UPDATE documents
+                 SET deleted_at = NULL,
+                     version = version + 1,
+                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                 WHERE owner_id = ? AND deleted_at IS NOT NULL AND public_id IN (${placeholders})
+                 RETURNING public_id`,
+              )
+              .bind(ownerId, ...chunk);
+    const result = await statement.all<{ public_id: PublicId }>();
+    updatedIds.push(...(result.results ?? []).map((row) => row.public_id));
   }
-
-  const result = await statement.all<{ public_id: PublicId }>();
-  const updatedIds = (result.results ?? []).map((row) => row.public_id);
   if (updatedIds.length === 0 || action.kind === 'delete') {
     return {
       requestedCount: ids.length,
@@ -71,22 +56,27 @@ export async function batchUpdateDocuments(
     };
   }
 
-  const summaryPlaceholders = updatedIds.map(() => '?').join(', ');
-  const summaries = await db
-    .prepare(
-      `SELECT ${LIST_COLUMNS}
-       FROM documents d
-       ${DOCUMENT_JOINS}
-       WHERE d.owner_id = ? AND d.deleted_at IS NULL AND d.public_id IN (${summaryPlaceholders})
-       ORDER BY d.id ASC`,
-    )
-    .bind(ownerId, ...updatedIds)
-    .all<DocumentRow>();
+  const rows: DocumentRow[] = [];
+  for (const chunk of chunkForD1(updatedIds)) {
+    const summaryPlaceholders = chunk.map(() => '?').join(', ');
+    const summaries = await db
+      .prepare(
+        `SELECT ${LIST_COLUMNS}
+         FROM documents d
+         ${DOCUMENT_JOINS}
+         WHERE d.owner_id = ? AND d.deleted_at IS NULL AND d.public_id IN (${summaryPlaceholders})
+         ORDER BY d.id ASC`,
+      )
+      .bind(ownerId, ...chunk)
+      .all<DocumentRow>();
+    rows.push(...(summaries.results ?? []));
+  }
+  rows.sort((left, right) => left.id - right.id);
 
   return {
     requestedCount: ids.length,
     updatedCount: updatedIds.length,
-    items: (summaries.results ?? []).map(toSummary),
+    items: rows.map(toSummary),
   };
 }
 
@@ -163,51 +153,44 @@ export async function moveDocumentsToFolder(
   folderId: PublicId | null,
 ): Promise<PublicId[]> {
   if (ids.length === 0) return [];
-  const placeholders = ids.map(() => '?').join(', ');
-  const owners = await db
-    .prepare(
-      `SELECT d.id, parent.public_id AS parent_public_id
-       FROM documents d
-       LEFT JOIN documents parent ON parent.id = d.parent_document_id
-       WHERE d.owner_id = ? AND d.deleted_at IS NULL AND d.public_id IN (${placeholders})`,
-    )
-    .bind(ownerId, ...ids)
-    .all<{ id: number; parent_public_id: PublicId | null }>();
-  const movingIds = new Set(ids);
-  const detachIds = (owners.results ?? [])
-    .filter((row) => row.parent_public_id && movingIds.has(row.parent_public_id))
-    .map((row) => row.id);
-  // A group has no document hierarchy. Moved children follow their moved parent.
-  const update = db.prepare(
-    `UPDATE documents
-       SET folder_id = (
-         SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
-       )
-       WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
-       RETURNING public_id`,
-  );
-  const statements = [
-    detachIds.length > 0
-      ? db
-          .prepare(
-            `UPDATE documents SET parent_document_id = NULL
-             WHERE owner_id = ? AND id IN (${detachIds.map(() => '?').join(', ')})`,
-          )
-          .bind(ownerId, ...detachIds)
-      : null,
-    update.bind(ownerId, folderId, ownerId, ...ids),
-    folderId === null
-      ? db
-          .prepare(
-            `UPDATE documents SET parent_document_id = NULL
-             WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})`,
-          )
-          .bind(ownerId, ...ids)
-      : null,
-  ].filter((statement) => statement !== null);
-  const batchResult = await db.batch<{ public_id: PublicId }>(statements);
-  const result = batchResult[detachIds.length > 0 ? 1 : 0];
-  return (result.results ?? []).map((row) => row.public_id);
+  const movedIds: PublicId[] = [];
+  for (const chunk of chunkForD1(ids)) {
+    const placeholders = chunk.map(() => '?').join(', ');
+    // 移动选中文档及其子树，保持子文档与父文档同分组；选中文档本身移到目标分组顶层。
+    const moveSubtree = db
+      .prepare(
+        `WITH RECURSIVE selected(id) AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
+         ),
+         subtree(id) AS (
+           SELECT id FROM selected
+           UNION
+           SELECT child.id
+           FROM documents child
+           JOIN subtree ON child.parent_document_id = subtree.id
+           WHERE child.owner_id = ? AND child.deleted_at IS NULL
+         )
+         UPDATE documents
+         SET folder_id = (
+           SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
+         )
+         WHERE owner_id = ? AND deleted_at IS NULL AND id IN (SELECT id FROM subtree)`,
+      )
+      .bind(ownerId, ...chunk, ownerId, ownerId, folderId, ownerId);
+    const detachSelected = db
+      .prepare(
+        `UPDATE documents
+         SET parent_document_id = NULL
+         WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (${placeholders})
+         RETURNING public_id`,
+      )
+      .bind(ownerId, ...chunk);
+    const results = await db.batch<{ public_id: PublicId }>([moveSubtree, detachSelected]);
+    const updated = results[1]?.results ?? [];
+    movedIds.push(...updated.map((row) => row.public_id));
+  }
+  return movedIds;
 }
 
 export async function setDocumentFavorite(

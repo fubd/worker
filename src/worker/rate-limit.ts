@@ -109,18 +109,19 @@ function createRateLimitMiddleware(
   bindingName?: 'RATE_WRITE' | 'RATE_CREATE' | 'RATE_UPLOAD',
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    const subject = `user:${c.get('user').id}`;
     const edgeAllowed = await limitAtEdge(
       bindingName && c.env.ENVIRONMENT === 'production'
         ? (c.env[bindingName] as RateLimiterBinding | undefined)
         : undefined,
-      `user:${c.get('user').id}`,
+      `${policy.name}:${subject}`,
     );
     if (edgeAllowed === false) {
       c.header('Retry-After', '60');
       return c.json({ error: '请求过于频繁，请稍后再试', retryAfter: 60 }, 429);
     }
     if (edgeAllowed === true) return next();
-    const result = await consumeRateLimit(c.get('db'), `user:${c.get('user').id}`, {
+    const result = await consumeRateLimit(c.get('db'), subject, {
       key: policy.name,
       limit: policy.limit,
       windowMs: policy.windowMs,
@@ -145,18 +146,19 @@ function createPublicRateLimitMiddleware(
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const clientIp = clientIpFromHeaders(c.req.raw.headers);
+    const subject = `ip:${clientIp}`;
     const edgeAllowed = await limitAtEdge(
       bindingName && c.env.ENVIRONMENT === 'production'
         ? (c.env[bindingName] as RateLimiterBinding | undefined)
         : undefined,
-      `ip:${clientIp}`,
+      `${policy.name}:${subject}`,
     );
     if (edgeAllowed === false) {
       c.header('Retry-After', '60');
       return c.json({ error: '请求过于频繁，请稍后再试', retryAfter: 60 }, 429);
     }
     if (edgeAllowed === true) return next();
-    const result = await consumeRateLimit(c.get('db'), `ip:${clientIp}`, {
+    const result = await consumeRateLimit(c.get('db'), subject, {
       key: policy.name,
       limit: policy.limit,
       windowMs: policy.windowMs,
@@ -212,15 +214,12 @@ export const attachmentUploadRateLimit = createRateLimitMiddleware(
   'RATE_UPLOAD',
 );
 
-export const avatarUploadRateLimit = createRateLimitMiddleware(
-  {
-    name: 'avatars:upload',
-    limit: 5,
-    windowMs: 60_000,
-    blockMs: 60_000,
-  },
-  'RATE_UPLOAD',
-);
+export const avatarUploadRateLimit = createRateLimitMiddleware({
+  name: 'avatars:upload',
+  limit: 5,
+  windowMs: 60_000,
+  blockMs: 60_000,
+});
 
 export const publicShareRateLimit = createPublicRateLimitMiddleware(
   {

@@ -1,0 +1,114 @@
+import { Database } from 'bun:sqlite';
+import { describe, expect, test } from 'bun:test';
+
+import type { PublicId } from '../../src/shared/ids';
+import { decodeDocumentListCursor } from '../../src/shared/pagination';
+import { listDocuments } from '../../src/worker/db/documents/queries';
+import type { D1Queryable } from '../../src/worker/types';
+
+type SqliteStatement = {
+  bind: (...params: unknown[]) => SqliteStatement;
+  first: <T>() => Promise<T | null>;
+  all: <T>() => Promise<{ results: T[] }>;
+  run: () => Promise<{ success: true; meta: { changes: number } }>;
+};
+
+function sqliteD1(database: Database): D1Queryable {
+  const statement = (sql: string, params: unknown[] = []): SqliteStatement => ({
+    bind: (...nextParams) => statement(sql, nextParams),
+    first: async <T>() => database.query(sql).get(...params) as T | null,
+    all: async <T>() => ({ results: database.query(sql).all(...params) as T[] }),
+    run: async () => ({
+      success: true,
+      meta: { changes: database.query(sql).run(...params).changes },
+    }),
+  });
+
+  return {
+    prepare: (sql: string) => statement(sql),
+  } as unknown as D1Queryable;
+}
+
+function createSchema(): Database {
+  const database = new Database(':memory:');
+  database.exec(`
+    CREATE TABLE folders (
+      id INTEGER PRIMARY KEY,
+      public_id TEXT NOT NULL,
+      owner_id INTEGER NOT NULL
+    );
+    CREATE TABLE documents (
+      id INTEGER PRIMARY KEY,
+      public_id TEXT NOT NULL UNIQUE,
+      owner_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      content_text TEXT NOT NULL,
+      folder_id INTEGER,
+      parent_document_id INTEGER,
+      is_favorite INTEGER NOT NULL,
+      is_pinned INTEGER NOT NULL,
+      sort_order REAL NOT NULL,
+      last_viewed_at TEXT,
+      share_id TEXT,
+      version INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+  `);
+  return database;
+}
+
+function insertDocument(
+  database: Database,
+  id: number,
+  options: { pinned?: boolean; favorite?: boolean; sortOrder?: number } = {},
+): void {
+  database
+    .query(
+      `INSERT INTO documents (
+         id, public_id, owner_id, title, content_text, folder_id, parent_document_id,
+         is_favorite, is_pinned, sort_order, last_viewed_at, share_id, version,
+         created_at, updated_at, deleted_at
+       ) VALUES (?, ?, 1, ?, '', NULL, NULL, ?, ?, ?, NULL, NULL, 1, ?, ?, NULL)`,
+    )
+    .run(
+      id,
+      `Document${String(id).padStart(16, '0')}`,
+      `文档 ${id}`,
+      options.favorite ? 1 : 0,
+      options.pinned ? 1 : 0,
+      options.sortOrder ?? id * 1024,
+      '2026-12-14T00:00:00.000Z',
+      '2026-12-14T00:00:00.000Z',
+    );
+}
+
+describe('manual document list pagination', () => {
+  test('跨置顶和收藏边界时不会漏掉文档', async () => {
+    const database = createSchema();
+    insertDocument(database, 1, { pinned: true, favorite: true, sortOrder: 1024 });
+    insertDocument(database, 2, { pinned: true, favorite: false, sortOrder: 2048 });
+    insertDocument(database, 3, { pinned: false, favorite: true, sortOrder: 3072 });
+    insertDocument(database, 4, { pinned: false, favorite: false, sortOrder: 4096 });
+    insertDocument(database, 5, { pinned: false, favorite: false, sortOrder: 5120 });
+    const d1 = sqliteD1(database);
+
+    const seen: PublicId[] = [];
+    let cursor: ReturnType<typeof decodeDocumentListCursor> = null;
+    do {
+      const page = await listDocuments(d1, 1, {
+        limit: 2,
+        sort: 'manual',
+        cursor,
+      });
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor ? decodeDocumentListCursor(page.nextCursor) : null;
+    } while (cursor);
+
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen).size).toBe(5);
+    expect(seen[0]).toBe('Document0000000000000001');
+    expect(seen[4]).toBe('Document0000000000000005');
+  });
+});

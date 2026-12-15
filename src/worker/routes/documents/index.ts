@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 
 import { requireAuth } from '../../auth/session';
+import { apiWriteRateLimit } from '../../rate-limit';
 import type { AppEnv } from '../../types';
 import { collaborationRoutes } from './collaboration';
 import { commentRoutes } from './comments';
@@ -14,6 +15,7 @@ import { versionsRoutes } from './versions';
 
 export const documentRoutes = new Hono<AppEnv>()
   .use('*', requireAuth)
+  .use('*', apiWriteRateLimit)
   .route('/', listRoutes)
   .route('/', collaborationRoutes)
   .route('/', commentRoutes)
