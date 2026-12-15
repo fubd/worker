@@ -240,3 +240,13 @@ export const userLookupRateLimit = createPublicRateLimitMiddleware(
   },
   'RATE_PUBLIC',
 );
+
+export const collaborationRateLimit = createPublicRateLimitMiddleware(
+  {
+    name: 'collaboration:ws',
+    limit: PUBLIC_READS_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_PUBLIC',
+);
