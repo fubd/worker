@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { App, Badge, Button, Popover } from 'antd';
 import {
   Bell,
@@ -21,6 +21,7 @@ const NOTIFICATION_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'numeric',
   day: 'numeric',
 };
+let notificationLoadSequence = 0;
 
 function notificationText(item: NotificationItem): string {
   const { target } = item;
@@ -79,7 +80,6 @@ export function NotificationCenter({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [readingAll, setReadingAll] = useState(false);
-  const loadRequestId = useRef(0);
 
   const refreshUnread = useCallback(async () => {
     try {
@@ -105,7 +105,7 @@ export function NotificationCenter({
 
   const load = useCallback(
     async (filterUnread = unreadOnly, filterType = typeFilter) => {
-      const requestId = ++loadRequestId.current;
+      const requestId = ++notificationLoadSequence;
       setLoading(true);
       try {
         const result = await api.listNotifications({
@@ -113,17 +113,17 @@ export function NotificationCenter({
           type: filterType,
           limit: PAGE_SIZE,
         });
-        if (requestId !== loadRequestId.current) return;
+        if (requestId !== notificationLoadSequence) return;
         setItems(result.items);
         setNextOffset(result.nextOffset);
         setUnreadCount(result.unreadCount);
         onUnreadCountChange(result.unreadCount);
       } catch (error) {
-        if (requestId === loadRequestId.current) {
+        if (requestId === notificationLoadSequence) {
           message.error(errorMessage(error, '通知加载失败'));
         }
       } finally {
-        if (requestId === loadRequestId.current) setLoading(false);
+        if (requestId === notificationLoadSequence) setLoading(false);
       }
     },
     [message, onUnreadCountChange, typeFilter, unreadOnly],

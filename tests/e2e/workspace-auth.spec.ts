@@ -17,9 +17,7 @@ test('registers, edits, saves, and reloads @smoke', async ({ page }) => {
   await isolateClient(page);
   await clearSession(page);
   await page.goto('/login');
-  await expect(
-    page.getByText('未绑定 Google 或 GitHub 且忘记密码时，可能无法恢复登录。'),
-  ).toBeVisible();
+  await expect(page.getByText(/请在账号设置中生成一次性恢复码/)).toBeVisible();
   await page.getByRole('button', { name: '创建账号' }).click();
   await page.getByLabel('账号名').fill(username);
   await page.getByLabel('密码', { exact: true }).fill(password);

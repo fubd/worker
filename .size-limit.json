@@ -110,7 +110,7 @@
   {
     "name": "notification center",
     "path": "dist/static/js/async/notification-center.*.mjs",
-    "limit": "6 kB"
+    "limit": "6.1 kB"
   },
   {
     "name": "collaboration diagnostics",

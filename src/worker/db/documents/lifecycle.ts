@@ -146,8 +146,8 @@ export async function permanentlyDeleteDocument(
       .bind(id, ownerId),
   ]);
 
-  const attachmentResult = results[7];
-  const documentResult = results[8];
+  const attachmentResult = results[6];
+  const documentResult = results[7];
   if ((documentResult.meta.changes ?? 0) === 0) return null;
   return {
     deletedAttachmentCount: attachmentResult.meta.changes ?? 0,
