@@ -224,7 +224,7 @@ export function NotificationCenter({
   const content = (
     <div className="swan-notification-panel">
       <div className="swan-notification-head">
-        <div>
+        <div className="swan-notification-head-copy">
           <strong>通知</strong>
           <span>{unreadCount ? `${unreadCount} 条未读` : '没有未读通知'}</span>
         </div>
@@ -241,10 +241,11 @@ export function NotificationCenter({
           </Button>
         </div>
       </div>
-      <div className="swan-notification-filters">
+      <div className="swan-notification-filters" role="group" aria-label="按阅读状态筛选">
         <button
           type="button"
           className={!unreadOnly ? 'is-selected' : undefined}
+          aria-pressed={!unreadOnly}
           onClick={() => changeFilter(false)}
         >
           全部
@@ -252,15 +253,21 @@ export function NotificationCenter({
         <button
           type="button"
           className={unreadOnly ? 'is-selected' : undefined}
+          aria-pressed={unreadOnly}
           onClick={() => changeFilter(true)}
         >
           未读
         </button>
       </div>
-      <div className="swan-notification-filters swan-notification-type-filters">
+      <div
+        className="swan-notification-filters swan-notification-type-filters"
+        role="group"
+        aria-label="按通知类型筛选"
+      >
         <button
           type="button"
           className={typeFilter === 'all' ? 'is-selected' : undefined}
+          aria-pressed={typeFilter === 'all'}
           onClick={() => changeFilter(unreadOnly, 'all')}
         >
           全部类型
@@ -268,6 +275,7 @@ export function NotificationCenter({
         <button
           type="button"
           className={typeFilter === 'membership' ? 'is-selected' : undefined}
+          aria-pressed={typeFilter === 'membership'}
           onClick={() => changeFilter(unreadOnly, 'membership')}
         >
           成员与权限
@@ -275,6 +283,7 @@ export function NotificationCenter({
         <button
           type="button"
           className={typeFilter === 'comments' ? 'is-selected' : undefined}
+          aria-pressed={typeFilter === 'comments'}
           onClick={() => changeFilter(unreadOnly, 'comments')}
         >
           评论
@@ -282,6 +291,7 @@ export function NotificationCenter({
         <button
           type="button"
           className={typeFilter === 'mentions' ? 'is-selected' : undefined}
+          aria-pressed={typeFilter === 'mentions'}
           onClick={() => changeFilter(unreadOnly, 'mentions')}
         >
           @提醒
@@ -292,7 +302,7 @@ export function NotificationCenter({
           <div className="swan-notification-state">正在加载通知…</div>
         ) : !items.length ? (
           <div className="swan-notification-state">
-            <Bell aria-hidden="true" size={21} strokeWidth={1.7} />
+            <Bell aria-hidden="true" size={24} strokeWidth={1.6} />
             <strong>{unreadOnly ? '没有未读通知' : '还没有通知'}</strong>
           </div>
         ) : (

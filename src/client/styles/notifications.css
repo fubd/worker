@@ -5,17 +5,16 @@
 
 .swan-notification-popover .ant-popover-inner {
   overflow: hidden;
-  border: 1px solid rgba(47, 62, 78, 0.1);
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(24, 32, 42, 0.08);
+  border-radius: 16px;
+  background: #fff;
   box-shadow:
-    0 18px 46px rgba(27, 39, 55, 0.14),
-    0 2px 8px rgba(27, 39, 55, 0.05);
-  backdrop-filter: blur(20px);
+    0 18px 46px rgba(27, 39, 55, 0.15),
+    0 2px 8px rgba(27, 39, 55, 0.06);
 }
 
 .swan-notification-panel {
-  width: min(370px, calc(100vw - 34px));
+  width: min(376px, calc(100vw - 34px));
 }
 
 .swan-notification-head {
@@ -23,69 +22,90 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 17px 10px;
+  padding: 16px 18px 12px;
 }
 
-.swan-notification-head > div {
+.swan-notification-head-copy {
   display: grid;
-  gap: 2px;
+  min-width: 0;
+  gap: 3px;
 }
 
 .swan-notification-head strong {
   color: var(--swan-text);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 
-.swan-notification-head span {
+.swan-notification-head-copy span {
   color: var(--swan-text-muted);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .swan-notification-head .ant-btn {
-  height: 28px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
   color: var(--swan-text-muted);
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .swan-notification-head-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 2px;
 }
 
 .swan-notification-filters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
-  padding: 0 17px 10px;
-  border-bottom: 1px solid rgba(44, 58, 74, 0.08);
+  padding: 0 18px 10px;
 }
 
 .swan-notification-filters button {
-  height: 27px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--swan-text-muted);
-  font-size: 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .swan-notification-filters button:hover {
-  background: #f1f3f5;
+  background: #f2f4f6;
   color: var(--swan-text);
 }
 
 .swan-notification-filters button.is-selected {
+  border-color: rgba(47, 111, 232, 0.16);
   background: var(--swan-icon-blue-bg);
   color: var(--swan-icon-blue-deep);
-  font-weight: 650;
+  font-weight: 600;
+}
+
+.swan-notification-filters button:focus-visible,
+.swan-notification-head .ant-btn:focus-visible {
+  outline: 2px solid rgba(47, 111, 232, 0.42);
+  outline-offset: 1px;
 }
 
 .swan-notification-type-filters {
-  flex-wrap: wrap;
-  padding-top: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(44, 58, 74, 0.08);
 }
 
 .swan-notification-list {
@@ -97,18 +117,18 @@
 
 .swan-notification-state {
   display: flex;
-  min-height: 180px;
+  min-height: 168px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   gap: 8px;
   color: var(--swan-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .swan-notification-state strong {
   color: var(--swan-text-soft);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .swan-notification-item {
@@ -118,7 +138,7 @@
   grid-template-columns: 34px minmax(0, 1fr) 8px;
   align-items: start;
   gap: 10px;
-  padding: 11px;
+  padding: 12px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -130,7 +150,11 @@
 .swan-notification-item:hover,
 .swan-notification-item:focus-visible {
   background: #f5f7f9;
-  outline: none;
+}
+
+.swan-notification-item:focus-visible {
+  outline: 2px solid rgba(47, 111, 232, 0.42);
+  outline-offset: -2px;
 }
 
 .swan-notification-item.is-unread {
@@ -159,7 +183,7 @@
 
 .swan-notification-copy > span {
   color: var(--swan-text-soft);
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.55;
 }
 
@@ -173,7 +197,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--swan-text-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -181,7 +205,7 @@
 
 .swan-notification-copy time {
   color: #9aa2aa;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .swan-notification-item > i {
