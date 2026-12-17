@@ -195,6 +195,13 @@ test('document outline releases unused space when empty or collapsed', async ({ 
   const outline = page.locator('.swan-document-outline');
   await expect(outline).toBeVisible();
   await expect(outline.getByRole('button', { name: '一级标题' })).toBeVisible();
+  const presenceBox = await page.locator('.swan-collaboration-state').boundingBox();
+  const outlineItemBox = await outline.locator('.swan-document-outline-item').first().boundingBox();
+  expect(presenceBox).not.toBeNull();
+  expect(outlineItemBox).not.toBeNull();
+  if (presenceBox && outlineItemBox) {
+    expect(outlineItemBox.x - (presenceBox.x + presenceBox.width)).toBeGreaterThanOrEqual(16);
+  }
   await expect
     .poll(async () => {
       const mainBox = await main.boundingBox();

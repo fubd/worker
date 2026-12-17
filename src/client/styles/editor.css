@@ -103,9 +103,14 @@
   min-width: 0;
   max-height: calc(100vh - 104px);
   align-self: start;
-  padding-right: 8px;
+  padding-left: 24px;
   overflow: hidden;
   box-sizing: border-box;
+}
+
+.swan-editor-stage:has(.swan-document-outline-head button[aria-expanded='false'])
+  .swan-document-outline {
+  padding-left: 0;
 }
 
 .swan-document-outline-head {
