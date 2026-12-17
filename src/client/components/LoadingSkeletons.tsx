@@ -11,7 +11,6 @@ export function DocumentLoading({ label = '正在打开文档' }: { label?: stri
           <span>DOCUMENT</span>
         </aside>
         <article className="swan-editor-page swan-document-skeleton">
-          <span className="swan-editor-kicker">私人笔记 · 写作</span>
           <span className="swan-skeleton-bar swan-document-skeleton-title" />
           <div className="swan-document-skeleton-meta">
             <span className="swan-skeleton-bar" />

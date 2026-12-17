@@ -40,7 +40,6 @@
 }
 
 .swan-workspace.is-presenting .swan-editor-margin,
-.swan-workspace.is-presenting .swan-editor-kicker,
 .swan-workspace.is-presenting .swan-editor-submeta,
 .swan-workspace.is-presenting .swan-editor-toolbar,
 .swan-workspace.is-presenting .swan-editor-meta {
@@ -214,13 +213,6 @@
   min-width: 0;
 }
 
-.swan-editor-kicker {
-  color: var(--swan-text-muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-}
-
 .swan-doc-title-input.ant-input {
   width: 100%;
   height: auto;
@@ -298,33 +290,6 @@
 
 .swan-collaboration-state.is-fallback .swan-collaboration-dot {
   background: #d39335;
-}
-
-.swan-doc-folder {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 190px;
-  margin-left: auto;
-  align-items: center;
-  gap: 5px;
-  color: var(--swan-text-muted);
-}
-
-.swan-doc-folder > svg {
-  color: var(--swan-icon-amber);
-}
-
-.swan-doc-folder-value {
-  display: block;
-  width: 150px;
-  min-width: 0;
-  padding: 3px 5px;
-  color: var(--swan-text-soft);
-  line-height: 1.5;
-}
-
-.swan-doc-folder-label {
-  width: 100%;
 }
 
 .swan-editor-toolbar {

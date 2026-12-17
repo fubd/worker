@@ -16,7 +16,6 @@ const EditorRuntime = lazy(loadDocsEditorRuntime);
 
 type DocsDocumentViewProps = {
   activeDocument: DocumentRecord;
-  activeFolderName: string;
   autoFocusTitle: boolean;
   content: Record<string, unknown> | null;
   currentUser: AuthUser | null;
@@ -32,7 +31,6 @@ type DocsDocumentViewProps = {
 
 export default function DocsDocumentView({
   activeDocument,
-  activeFolderName,
   autoFocusTitle,
   content,
   currentUser,
@@ -133,7 +131,6 @@ export default function DocsDocumentView({
           fallback={
             <DocumentReader
               activeDocument={activeDocument}
-              activeFolderName={activeFolderName}
               collaboration={collaboration}
               editorTitle={editorTitle}
             />
@@ -141,7 +138,6 @@ export default function DocsDocumentView({
         >
           <EditorRuntime
             activeDocument={activeDocument}
-            activeFolderName={activeFolderName}
             autoFocusTitle={autoFocusTitle}
             collaboration={collaboration}
             content={content}
@@ -156,7 +152,6 @@ export default function DocsDocumentView({
       ) : (
         <DocumentReader
           activeDocument={activeDocument}
-          activeFolderName={activeFolderName}
           collaboration={collaboration}
           editorTitle={editorTitle}
         />

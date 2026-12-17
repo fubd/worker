@@ -3,7 +3,6 @@ import { Button, Dropdown } from 'antd';
 import {
   Bold,
   CodeXml,
-  Folder,
   Heading1,
   Heading2,
   Italic,
@@ -33,7 +32,6 @@ import type { CollaborationSession } from '../../collaboration/session';
 import { markPerformance } from '../../performance';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { DocumentLoading } from '../LoadingSkeletons';
-import { OverflowText } from '../OverflowText';
 import { CollaborationPresence } from './CollaborationPresence';
 import { DocumentTitleInput } from './DocsEditor';
 import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
@@ -45,7 +43,6 @@ const EMPTY_CONTENT: JSONContent = {
 
 type DocsEditorRuntimeProps = {
   activeDocument: DocumentRecord;
-  activeFolderName: string;
   autoFocusTitle: boolean;
   collaboration: CollaborationSession;
   content: JSONContent | null;
@@ -59,7 +56,6 @@ type DocsEditorRuntimeProps = {
 
 export default function DocsEditorRuntime({
   activeDocument,
-  activeFolderName,
   autoFocusTitle,
   collaboration,
   content,
@@ -151,7 +147,6 @@ export default function DocsEditorRuntime({
       </aside>
 
       <article className={`swan-editor-page is-${documentMode}-mode`}>
-        <span className="swan-editor-kicker">私人笔记 · 写作</span>
         <DocumentTitleInput
           value={editorTitle}
           mode={documentMode}
@@ -163,12 +158,6 @@ export default function DocsEditorRuntime({
           <span>
             {documentMode === 'edit' ? '最近保存 ' : ''}
             {formatUpdatedAt(activeDocument.updatedAt)}
-          </span>
-          <span className="swan-doc-folder">
-            <Folder aria-hidden="true" size={13} strokeWidth={1.8} />
-            <span className="swan-doc-folder-value">
-              <OverflowText text={activeFolderName} className="swan-doc-folder-label" />
-            </span>
           </span>
           <CollaborationPresence collaboration={collaboration} />
         </div>

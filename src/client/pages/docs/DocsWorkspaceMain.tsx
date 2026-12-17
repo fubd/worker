@@ -13,7 +13,6 @@ import { DocsWorkspaceNotices } from './DocsWorkspaceNotices';
 type WorkspaceTopbarProps = ComponentProps<typeof WorkspaceTopbar>;
 
 interface DocsWorkspaceMainProps {
-  activeFolderName: string;
   documentWaiting: boolean;
   onRunDocumentAction: (key: string) => void;
   topbar: Omit<WorkspaceTopbarProps, 'onEnterPresentation' | 'onExitPresentation' | 'onRunAction'>;
@@ -23,7 +22,6 @@ interface DocsWorkspaceMainProps {
 }
 
 export function DocsWorkspaceMain({
-  activeFolderName,
   documentWaiting,
   onRunDocumentAction,
   topbar,
@@ -67,7 +65,6 @@ export function DocsWorkspaceMain({
         <DocsDocumentView
           key={activeDocument.id}
           activeDocument={activeDocument}
-          activeFolderName={activeFolderName}
           autoFocusTitle={workspace.createdDocumentId === activeDocument.id}
           content={workspace.pendingContent?.content ?? null}
           currentUser={user}

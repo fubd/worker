@@ -166,7 +166,6 @@ function DocsPageContent() {
       )}
 
       <DocsWorkspaceMain
-        activeFolderName={activeFolderName}
         documentWaiting={documentWaiting}
         user={user}
         view={view}

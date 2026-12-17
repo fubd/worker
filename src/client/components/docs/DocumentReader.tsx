@@ -1,12 +1,10 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Folder } from 'lucide-react';
 
 import type { DocumentRecord } from '@/shared/types';
 import type { CollaborationSession } from '../../collaboration/session';
 import { sanitizeDocumentHtml } from '../../document-html';
 import { markPerformance } from '../../performance';
 import { documentWordCount, formatUpdatedAt } from '../../workspace-utils';
-import { OverflowText } from '../OverflowText';
 import { CollaborationPresence } from './CollaborationPresence';
 import { DocumentTitleInput } from './DocsEditor';
 import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
@@ -40,12 +38,10 @@ function extractDocumentOutline(content: Record<string, unknown>): DocumentOutli
 
 export function DocumentReader({
   activeDocument,
-  activeFolderName,
   collaboration,
   editorTitle,
 }: {
   activeDocument: DocumentRecord;
-  activeFolderName: string;
   collaboration: CollaborationSession;
   editorTitle: string;
 }) {
@@ -83,17 +79,10 @@ export function DocumentReader({
       </aside>
 
       <article className="swan-editor-page is-read-mode">
-        <span className="swan-editor-kicker">私人笔记 · 写作</span>
         <DocumentTitleInput value={editorTitle} mode="read" autoFocus={false} onChange={() => {}} />
         <div className="swan-editor-submeta">
           <span>最近更新</span>
           <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
-          <span className="swan-doc-folder">
-            <Folder aria-hidden="true" size={13} strokeWidth={1.8} />
-            <span className="swan-doc-folder-value">
-              <OverflowText text={activeFolderName} className="swan-doc-folder-label" />
-            </span>
-          </span>
           <CollaborationPresence collaboration={collaboration} />
         </div>
 
