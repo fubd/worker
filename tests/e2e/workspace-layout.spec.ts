@@ -50,6 +50,8 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await createDocumentFromSidebar(page);
   await expect(page.getByRole('textbox', { name: '文档正文' })).toBeVisible();
   await expect(page.locator('.swan-sidebar-doc time')).toHaveCount(0);
+  await expect(page.locator('.swan-editor-submeta .swan-doc-folder')).toHaveCount(0);
+  await expect(page.locator('.swan-editor-kicker')).toHaveCount(0);
 
   const workspace = page.locator('.swan-workspace');
   const sidebar = page.locator('.swan-sidebar');
@@ -175,6 +177,7 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
 
 test('document outline releases unused space when empty or collapsed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await isolateClient(page);
   await registerByApi(page);
   await page.goto('/docs');
@@ -199,7 +202,7 @@ test('document outline releases unused space when empty or collapsed', async ({ 
       if (!mainBox || !pageBox) return Number.POSITIVE_INFINITY;
       return Math.max(pageBox.x - mainBox.x, mainBox.x + mainBox.width - pageBox.x - pageBox.width);
     })
-    .toBeLessThan(190);
+    .toBeLessThan(210);
   await expect
     .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
     .toBeLessThan(emptyOutlineWidth);

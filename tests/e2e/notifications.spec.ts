@@ -392,8 +392,14 @@ test('filters notifications and persists notification preferences', async ({
     await expect(collaborator.page.locator('.ant-modal')).toHaveCount(0);
     await expect(settings.getByLabel('成员与权限变化')).not.toBeChecked();
     await expect(settings.getByLabel('@提醒')).not.toBeChecked();
+    const savePreferences = collaborator.page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname === '/api/notifications/preferences',
+    );
     await settings.getByLabel('成员与权限变化').click();
     await expect(settings.getByLabel('成员与权限变化')).toBeChecked();
+    expect((await savePreferences).status()).toBe(200);
     const persisted = (await (
       await collaborator.page.context().request.get('/api/notifications/preferences')
     ).json()) as { comments: boolean; mentions: boolean; memberChanges: boolean };

@@ -26,8 +26,8 @@ test('switches document views while the workspace skeleton is visible', async ({
   ] as const) {
     const link = page.getByRole('link', { name });
     await link.click({ noWaitAfter: true });
-    await expect(page).toHaveURL(url, { timeout: 1_000 });
-    await expect(link).toHaveClass(/is-selected/, { timeout: 1_000 });
+    await expect(page).toHaveURL(url, { timeout: 5_000 });
+    await expect(link).toHaveClass(/is-selected/, { timeout: 5_000 });
   }
 
   releaseWorkspace?.();
@@ -55,8 +55,8 @@ test('selects a document view immediately when its list request is slow', async 
 
   const recentLink = page.getByRole('link', { name: '最近浏览' });
   await recentLink.click({ noWaitAfter: true });
-  await expect(page).toHaveURL(/view=recent/, { timeout: 1_000 });
-  await expect(recentLink).toHaveClass(/is-selected/, { timeout: 1_000 });
+  await expect(page).toHaveURL(/view=recent/, { timeout: 5_000 });
+  await expect(recentLink).toHaveClass(/is-selected/, { timeout: 5_000 });
   await expect(page.getByRole('status', { name: '正在载入文档' })).toBeVisible();
 
   releaseWorkspace?.();

@@ -685,6 +685,12 @@ test('moves second- and third-level documents to the root by drag and drop', asy
 
   const rootTarget = page.locator('.swan-sidebar-section-head');
   const rootDocuments = page.locator('.swan-sidebar-root-documents');
+  const rootTitles = () =>
+    page
+      .locator(
+        '.swan-sidebar-root-documents > .swan-sidebar-doc-item > .swan-sidebar-doc .swan-sidebar-doc-title',
+      )
+      .allTextContents();
   const dragToRoot = async (document: { id: string; title: string }, target = rootTarget) => {
     const source = rowByTitle(document.title).locator(':scope > .swan-sidebar-doc');
     const sourceBox = await source.boundingBox();
@@ -709,10 +715,21 @@ test('moves second- and third-level documents to the root by drag and drop', asy
         response.request().method() === 'PATCH' &&
         new URL(response.url()).pathname === `/api/documents/${document.id}/folder`,
     );
+    const refreshResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/workspace',
+    );
     await page.mouse.up();
     const response = await moveResponse;
     expect(response.status()).toBe(200);
     expect(await response.json()).toMatchObject({ folderId: null, parentId: null });
+    // 移动后 store 会用服务端返回的列表刷新排序；等排序落地后再进行下一次拖拽，避免按旧坐标落点。
+    const refreshed = await refreshResponse;
+    const refreshedData = (await refreshed.json()) as {
+      documents: { items: Array<{ title: string }> };
+    };
+    await expect.poll(rootTitles).toEqual(refreshedData.documents.items.map((item) => item.title));
   };
 
   await dragToRoot(secondLevel);
