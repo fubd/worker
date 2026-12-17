@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { CollaborationSession } from '../../collaboration/session';
 
-export function CollaborationPresence({ collaboration }: { collaboration: CollaborationSession }) {
+export function useCollaborationOnlineCount(collaboration: CollaborationSession): number {
   const [onlineCount, setOnlineCount] = useState(1);
 
   useEffect(() => {
@@ -27,22 +27,28 @@ export function CollaborationPresence({ collaboration }: { collaboration: Collab
     return () => awareness.off('change', update);
   }, [collaboration.provider]);
 
-  if (collaboration.status === 'disabled') return null;
+  return onlineCount;
+}
+
+export function CollaborationPresence({
+  status,
+  onlineCount,
+}: {
+  status: CollaborationSession['status'];
+  onlineCount: number;
+}) {
+  if (status === 'disabled') return null;
   const label =
-    collaboration.status === 'active'
+    status === 'active'
       ? onlineCount > 1
         ? `实时协作 · ${onlineCount} 人在线`
         : '实时协作 · 仅你在线'
-      : collaboration.status === 'connecting'
+      : status === 'connecting'
         ? '正在开启实时协作'
         : '实时协作暂不可用 · 内容仍会保存';
 
   return (
-    <span
-      className={`swan-collaboration-state is-${collaboration.status}`}
-      title={collaboration.error ?? label}
-      aria-live="polite"
-    >
+    <span className={`swan-collaboration-state is-${status}`} title={label} aria-live="polite">
       <span className="swan-collaboration-dot" aria-hidden="true" />
       {label}
     </span>

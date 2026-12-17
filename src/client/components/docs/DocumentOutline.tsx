@@ -14,6 +14,7 @@ export function DocumentOutline({
   onJump: (index: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   if (headings.length === 0) {
     return <aside className="swan-editor-margin is-right" aria-hidden="true" />;
@@ -42,10 +43,16 @@ export function DocumentOutline({
           {headings.map((heading, index) => (
             <button
               type="button"
-              className={`swan-document-outline-item is-h${heading.level}`}
+              className={`swan-document-outline-item is-h${heading.level}${
+                index === activeIndex ? ' is-active' : ''
+              }`}
               key={`${index}-${heading.text}`}
               title={heading.text}
-              onClick={() => onJump(index)}
+              aria-current={index === activeIndex ? 'location' : undefined}
+              onClick={() => {
+                setActiveIndex(index);
+                onJump(index);
+              }}
             >
               {heading.text}
             </button>

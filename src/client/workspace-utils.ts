@@ -4,7 +4,7 @@
  */
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentRole } from '@/shared/types';
-import { formatDate, formatElapsedTime } from './format';
+import { formatDate } from './format';
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict';
 export type DocumentMode = 'read' | 'edit';
@@ -64,10 +64,6 @@ export function formatUpdatedAt(value: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-export function formatLastEditedAt(value: string, now: number): string {
-  return (formatElapsedTime(value, now) ?? formatUpdatedAt(value)) || '未知';
 }
 
 export function documentWordCount(contentText: string): number {

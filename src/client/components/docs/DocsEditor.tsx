@@ -1,20 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Input } from 'antd';
-import { CircleAlert, Clock3, CloudCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { CircleAlert, CloudCheck, LoaderCircle, TriangleAlert } from 'lucide-react';
 
 import { DOCUMENT_TITLE_MAX_LENGTH } from '@/shared/limits';
-import { formatLastEditedAt, type DocumentMode, type SaveState } from '../../workspace-utils';
+import type { DocumentMode, SaveState } from '../../workspace-utils';
 
-export function SaveStatus({ state, updatedAt }: { state: SaveState; updatedAt: string }) {
-  const [now, setNow] = useState(Date.now());
-
-  useEffect(() => {
-    if (state !== 'idle') return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, [state]);
-
+export function SaveStatus({ state }: { state: SaveState }) {
   const syncing = state === 'dirty' || state === 'saving';
   const Icon =
     state === 'error'
@@ -23,9 +13,7 @@ export function SaveStatus({ state, updatedAt }: { state: SaveState; updatedAt: 
         ? TriangleAlert
         : syncing
           ? LoaderCircle
-          : state === 'saved'
-            ? CloudCheck
-            : Clock3;
+          : CloudCheck;
   const label =
     state === 'error'
       ? '保存失败'
@@ -33,9 +21,7 @@ export function SaveStatus({ state, updatedAt }: { state: SaveState; updatedAt: 
         ? '内容已在别处更新'
         : syncing
           ? '正在保存...'
-          : state === 'saved'
-            ? '已保存'
-            : `上次编辑 ${formatLastEditedAt(updatedAt, now)}`;
+          : '已保存';
 
   return (
     <span className={`swan-save-state is-${state}`} aria-live="polite">

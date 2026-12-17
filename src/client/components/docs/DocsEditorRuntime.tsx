@@ -32,7 +32,6 @@ import type { CollaborationSession } from '../../collaboration/session';
 import { markPerformance } from '../../performance';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { DocumentLoading } from '../LoadingSkeletons';
-import { CollaborationPresence } from './CollaborationPresence';
 import { DocumentTitleInput } from './DocsEditor';
 import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
 
@@ -137,15 +136,6 @@ export default function DocsEditorRuntime({
 
   return (
     <div className="swan-editor-stage">
-      <aside className="swan-editor-margin">
-        <span>DOCUMENT</span>
-        <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
-        <span>第 {activeDocument.version} 版</span>
-        <span>
-          <EditorCharacterCount editor={editor} /> 字
-        </span>
-      </aside>
-
       <article className={`swan-editor-page is-${documentMode}-mode`}>
         <DocumentTitleInput
           value={editorTitle}
@@ -154,12 +144,16 @@ export default function DocsEditorRuntime({
           onChange={onTitleChange}
         />
         <div className="swan-editor-submeta">
-          <span>{documentMode === 'edit' ? '更改会自动保存' : '最近更新'}</span>
           <span>
-            {documentMode === 'edit' ? '最近保存 ' : ''}
+            {documentMode === 'edit' ? '最近保存' : '最近更新'}{' '}
             {formatUpdatedAt(activeDocument.updatedAt)}
           </span>
-          <CollaborationPresence collaboration={collaboration} />
+          <i aria-hidden="true">·</i>
+          <span>第 {activeDocument.version} 版</span>
+          <i aria-hidden="true">·</i>
+          <span>
+            <EditorCharacterCount editor={editor} /> 字
+          </span>
         </div>
 
         {documentMode === 'edit' && (
@@ -167,12 +161,6 @@ export default function DocsEditorRuntime({
         )}
         <div className="swan-tiptap">
           <EditorContent editor={editor} />
-        </div>
-        <div className="swan-editor-meta">
-          <span>
-            <EditorCharacterCount editor={editor} /> 字
-          </span>
-          <span>第 {activeDocument.version} 版</span>
         </div>
       </article>
 

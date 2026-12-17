@@ -54,6 +54,7 @@ export function initialData(
     editorLoading: false,
     collaborationStatus: null,
     collaborationStatusDocumentId: null,
+    collaborationOnlineCount: 1,
 
     documents: initial?.documents ?? [],
     documentChildren: initial?.documentChildren ?? {},

@@ -19,6 +19,7 @@ import {
 import { useShallow } from 'zustand/react/shallow';
 
 import { SaveStatus } from './docs/DocsEditor';
+import { CollaborationPresence } from './docs/CollaborationPresence';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
 import type { DocumentView, FolderScope } from '../workspace-utils';
@@ -66,6 +67,7 @@ export function WorkspaceTopbar({
   const collaborationStatusDocumentId = useWorkspaceStore(
     (state) => state.collaborationStatusDocumentId,
   );
+  const collaborationOnlineCount = useWorkspaceStore((state) => state.collaborationOnlineCount);
   const owner = canManageDocumentMembers(activeDocument?.accessRole);
   const editable = canEditDocument(activeDocument?.accessRole);
   const collaborationConnecting =
@@ -208,7 +210,15 @@ export function WorkspaceTopbar({
 
       {activeDocument && (
         <div className="swan-workspace-actions" aria-busy={actionsBusy || undefined}>
-          <SaveStatus state={saveState} updatedAt={activeDocument.updatedAt} />
+          {collaborationStatus &&
+            collaborationStatus !== 'disabled' &&
+            collaborationStatusDocumentId === activeDocument.id && (
+              <CollaborationPresence
+                status={collaborationStatus}
+                onlineCount={collaborationOnlineCount}
+              />
+            )}
+          <SaveStatus state={saveState} />
           {saveState === 'error' && (
             <Button
               size="small"

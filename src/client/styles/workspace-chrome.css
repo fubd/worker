@@ -831,7 +831,7 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 .swan-document-skeleton-title {
   width: min(58%, 380px);
   height: 34px;
-  margin: 20px 0 18px;
+  margin: 0 0 18px;
   border-radius: 9px;
 }
 
@@ -852,13 +852,12 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
 
 .swan-document-skeleton-meta .swan-skeleton-bar:nth-child(3) {
   width: 68px;
-  margin-left: auto;
 }
 
 .swan-document-skeleton-copy {
   display: grid;
   gap: 14px;
-  margin-top: 38px;
+  margin-top: 34px;
 }
 
 .swan-document-skeleton-copy .swan-skeleton-bar {

@@ -76,6 +76,7 @@ export interface WorkspaceData {
   editorLoading: boolean;
   collaborationStatus: 'connecting' | 'active' | 'fallback' | 'disabled' | null;
   collaborationStatusDocumentId: PublicId | null;
+  collaborationOnlineCount: number;
 
   documents: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;

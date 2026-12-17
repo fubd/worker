@@ -162,6 +162,7 @@ export function createDocumentsSlice(
         pendingContent: null,
         collaborationStatus: null,
         collaborationStatusDocumentId: null,
+        collaborationOnlineCount: 1,
       }));
       const editor = get().editor;
       if (editor && !editor.storage?.collaboration) {

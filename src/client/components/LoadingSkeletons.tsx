@@ -7,9 +7,6 @@ export function DocumentLoading({ label = '正在打开文档' }: { label?: stri
       aria-live="polite"
     >
       <div className="swan-editor-stage" aria-hidden="true">
-        <aside className="swan-editor-margin">
-          <span>DOCUMENT</span>
-        </aside>
         <article className="swan-editor-page swan-document-skeleton">
           <span className="swan-skeleton-bar swan-document-skeleton-title" />
           <div className="swan-document-skeleton-meta">

@@ -1,11 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { DocumentRecord } from '@/shared/types';
-import type { CollaborationSession } from '../../collaboration/session';
 import { sanitizeDocumentHtml } from '../../document-html';
 import { markPerformance } from '../../performance';
 import { documentWordCount, formatUpdatedAt } from '../../workspace-utils';
-import { CollaborationPresence } from './CollaborationPresence';
 import { DocumentTitleInput } from './DocsEditor';
 import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
 
@@ -38,11 +36,9 @@ function extractDocumentOutline(content: Record<string, unknown>): DocumentOutli
 
 export function DocumentReader({
   activeDocument,
-  collaboration,
   editorTitle,
 }: {
   activeDocument: DocumentRecord;
-  collaboration: CollaborationSession;
   editorTitle: string;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
@@ -71,19 +67,14 @@ export function DocumentReader({
 
   return (
     <div className="swan-editor-stage">
-      <aside className="swan-editor-margin">
-        <span>DOCUMENT</span>
-        <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
-        <span>第 {activeDocument.version} 版</span>
-        <span>{characterCount} 字</span>
-      </aside>
-
       <article className="swan-editor-page is-read-mode">
         <DocumentTitleInput value={editorTitle} mode="read" autoFocus={false} onChange={() => {}} />
         <div className="swan-editor-submeta">
-          <span>最近更新</span>
-          <span>{formatUpdatedAt(activeDocument.updatedAt)}</span>
-          <CollaborationPresence collaboration={collaboration} />
+          <span>最近更新 {formatUpdatedAt(activeDocument.updatedAt)}</span>
+          <i aria-hidden="true">·</i>
+          <span>第 {activeDocument.version} 版</span>
+          <i aria-hidden="true">·</i>
+          <span>{characterCount} 字</span>
         </div>
 
         <div className="swan-reader-body">
@@ -99,10 +90,6 @@ export function DocumentReader({
           ) : (
             <p className="swan-reader-empty">这是一篇空白文档。进入编辑后开始写作。</p>
           )}
-        </div>
-        <div className="swan-editor-meta">
-          <span>{characterCount} 字</span>
-          <span>第 {activeDocument.version} 版</span>
         </div>
       </article>
 

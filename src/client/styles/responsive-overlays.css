@@ -91,8 +91,7 @@
   .swan-workspace-notices,
   .swan-editor-margin,
   .swan-editor-submeta,
-  .swan-editor-toolbar,
-  .swan-editor-meta {
+  .swan-editor-toolbar {
     display: none !important;
   }
 

@@ -185,7 +185,6 @@ test('document outline releases unused space when empty or collapsed', async ({ 
 
   const editor = page.getByRole('textbox', { name: '文档正文' });
   const editorPage = page.locator('.swan-editor-page');
-  const main = page.locator('.swan-workspace-main');
   await expect(editor).toBeVisible();
   const emptyOutlineWidth = (await editorPage.boundingBox())?.width ?? 0;
   await expect(page.locator('.swan-document-outline')).toHaveCount(0);
@@ -195,21 +194,14 @@ test('document outline releases unused space when empty or collapsed', async ({ 
   const outline = page.locator('.swan-document-outline');
   await expect(outline).toBeVisible();
   await expect(outline.getByRole('button', { name: '一级标题' })).toBeVisible();
-  const presenceBox = await page.locator('.swan-collaboration-state').boundingBox();
-  const outlineItemBox = await outline.locator('.swan-document-outline-item').first().boundingBox();
-  expect(presenceBox).not.toBeNull();
-  expect(outlineItemBox).not.toBeNull();
-  if (presenceBox && outlineItemBox) {
-    expect(outlineItemBox.x - (presenceBox.x + presenceBox.width)).toBeGreaterThanOrEqual(16);
+  await expect(page.locator('.swan-collaboration-state')).toBeVisible();
+  const pageBox = await editorPage.boundingBox();
+  const outlineBox = await outline.boundingBox();
+  expect(pageBox).not.toBeNull();
+  expect(outlineBox).not.toBeNull();
+  if (pageBox && outlineBox) {
+    expect(outlineBox.x - (pageBox.x + pageBox.width)).toBeGreaterThanOrEqual(24);
   }
-  await expect
-    .poll(async () => {
-      const mainBox = await main.boundingBox();
-      const pageBox = await editorPage.boundingBox();
-      if (!mainBox || !pageBox) return Number.POSITIVE_INFINITY;
-      return Math.max(pageBox.x - mainBox.x, mainBox.x + mainBox.width - pageBox.x - pageBox.width);
-    })
-    .toBeLessThan(210);
   await expect
     .poll(async () => (await editorPage.boundingBox())?.width ?? 0)
     .toBeLessThan(emptyOutlineWidth);

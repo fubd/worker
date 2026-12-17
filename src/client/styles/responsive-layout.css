@@ -189,48 +189,37 @@
 
 @media (min-width: 1181px) {
   .swan-workspace.is-sidebar-collapsed .swan-editor-stage {
-    grid-template-columns:
-      64px minmax(0, clamp(920px, calc(100vw - 240px), 1440px))
-      0px;
+    --swan-editor-content: clamp(860px, calc(100vw - 240px), 1120px);
   }
 
   .swan-workspace.is-sidebar-collapsed
     .swan-editor-stage:has(> .swan-editor-margin.is-right:not(:empty)) {
-    grid-template-columns:
-      64px minmax(0, clamp(760px, calc(100vw - 400px), 1120px))
-      104px;
+    --swan-editor-content: clamp(760px, calc(100vw - 420px), 920px);
   }
 
   .swan-workspace.is-sidebar-collapsed
     .swan-editor-stage:has(.swan-document-outline-head button[aria-expanded='false']) {
-    grid-template-columns:
-      64px minmax(0, clamp(920px, calc(100vw - 240px), 1440px))
-      32px;
+    --swan-editor-content: clamp(860px, calc(100vw - 240px), 1120px);
   }
 }
 
 @media (max-width: 1180px) {
   .swan-editor-stage {
-    --swan-editor-left: 104px;
-    --swan-editor-content: 880px;
-    --swan-editor-right: 136px;
+    --swan-editor-content: 760px;
+    --swan-editor-right: 172px;
+    --swan-editor-gap: 32px;
     padding-right: 16px;
     padding-left: 16px;
   }
 
-  .swan-editor-stage:has(> .swan-editor-margin.is-right:empty) {
-    --swan-editor-content: 920px;
-    --swan-editor-right: 0px;
-  }
-
   .swan-editor-stage:has(.swan-document-outline-head button[aria-expanded='false']) {
-    --swan-editor-content: 920px;
     --swan-editor-right: 32px;
   }
 }
 
 @media (max-width: 1020px) {
-  .swan-editor-stage {
+  .swan-editor-stage,
+  .swan-editor-stage:has(> .swan-editor-margin.is-right) {
     grid-template-columns: minmax(0, var(--swan-editor-content));
     padding-right: 42px;
     padding-left: 42px;
@@ -289,6 +278,10 @@
 
   .swan-workspace-actions {
     gap: 4px;
+  }
+
+  .swan-workspace-actions .swan-collaboration-state {
+    display: none;
   }
 
   .swan-folder-item {
@@ -741,12 +734,10 @@
   }
 
   .swan-doc-title-input.ant-input {
-    margin-top: 16px;
     font-size: 36px;
   }
 
   .swan-doc-title-display {
-    margin-top: 16px;
     font-size: 36px;
   }
 

@@ -4,6 +4,7 @@ import type { AuthUser, DocumentRecord } from '@/shared/types';
 import { useCollaboration } from '../../collaboration/useCollaboration';
 import { useWorkspaceStore } from '../../workspace/store';
 import { canEditDocument, type DocumentMode } from '../../workspace-utils';
+import { useCollaborationOnlineCount } from './CollaborationPresence';
 import { DocumentReader } from './DocumentReader';
 
 type DocsEditorRuntimeComponent = (typeof import('./DocsEditorRuntime'))['default'];
@@ -48,6 +49,7 @@ export default function DocsDocumentView({
     canEditDocument(activeDocument.accessRole),
     currentUser,
   );
+  const onlineCount = useCollaborationOnlineCount(collaboration);
   const patch = useWorkspaceStore((state) => state.patch);
   const canvasRef = useRef<HTMLDivElement>(null);
   const restoreFrameRef = useRef(0);
@@ -93,6 +95,10 @@ export default function DocsDocumentView({
     };
   }, [activeDocument.id, collaboration.status, patch]);
 
+  useEffect(() => {
+    patch({ collaborationOnlineCount: onlineCount });
+  }, [onlineCount, patch]);
+
   useLayoutEffect(() => {
     restoreTargetRef.current = scrollTopRef.current;
     restoreScrollRef.current = true;
@@ -128,13 +134,7 @@ export default function DocsDocumentView({
     >
       {effectiveDocumentMode === 'edit' ? (
         <Suspense
-          fallback={
-            <DocumentReader
-              activeDocument={activeDocument}
-              collaboration={collaboration}
-              editorTitle={editorTitle}
-            />
-          }
+          fallback={<DocumentReader activeDocument={activeDocument} editorTitle={editorTitle} />}
         >
           <EditorRuntime
             activeDocument={activeDocument}
@@ -150,11 +150,7 @@ export default function DocsDocumentView({
           />
         </Suspense>
       ) : (
-        <DocumentReader
-          activeDocument={activeDocument}
-          collaboration={collaboration}
-          editorTitle={editorTitle}
-        />
+        <DocumentReader activeDocument={activeDocument} editorTitle={editorTitle} />
       )}
     </div>
   );
