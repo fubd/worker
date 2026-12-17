@@ -165,6 +165,13 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 
 交付时只报告实际执行过的验证；未执行的 CI 项目直接写「由 CI 验证」，不要为了追求完整性在本地重复执行。
 
+## 任务执行节奏
+
+- 收到较大的 UI 或架构改动时，先用设计稿或需求整理一份最小改动清单（涉及文件、状态流、样式断点和验证用例），再开始改代码。
+- 可独立完成的文件阅读和现状调研尽量并行进行，必要时交给 subagent；主 agent 保留决策和集成。
+- 本地只跑 `fmt:check`、`check` 和一个最相关的测试文件或用例（布局改动跑 `workspace-layout.spec.ts`，协作改动跑 `collaboration.spec.ts`）；不要跑全量 Chromium/WebKit，全量交给 CI。
+- 一次改动只构建一次；推送后直接交付，不必等待 Deploy/Regression 跑完再回复（除非用户明确要求等待部署结果）。
+
 ## React useEffect 使用规范（react-useeffect）
 
 React 函数组件中应优先使用「事件回调驱动」而非 useEffect 管理数据流与副作用。
