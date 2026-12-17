@@ -1,6 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
 const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME !== '0';
+// CI 每次都是全新的 D1 状态，迁移后的限流表本来就是空的，无需再花几秒执行 reset。
+const apiServerCommand = [
+  'bun run db:migrate:local',
+  ...(process.env.CI ? [] : ['bun run db:reset:e2e']),
+  'bun run dev:api',
+].join(' && ');
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -42,7 +48,7 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: 'bun run db:migrate:local && bun run db:reset:e2e && bun run dev:api',
+          command: apiServerCommand,
           url: 'http://localhost:8787/api/health',
           timeout: 120_000,
           stdout: 'ignore',

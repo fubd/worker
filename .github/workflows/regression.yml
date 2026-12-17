@@ -38,9 +38,6 @@ jobs:
       - name: Unit tests
         run: bun run test
 
-      - name: Verify system Chrome
-        run: google-chrome --version
-
       - name: Build
         run: bun run build
 
@@ -52,8 +49,41 @@ jobs:
       - name: Bundle budgets
         run: bun run perf:budget
 
-  full-regression:
-    name: Scheduled and manual full E2E
+  chromium-regression:
+    name: Chromium regression (${{ matrix.shard }}/2)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Unit coverage baseline
+        run: bun run test:coverage
+
+      - name: Build
+        run: bun run build
+
+      - name: Chromium E2E shard
+        run: bun run test:e2e:full -- --shard=${{ matrix.shard }}/2
+        env:
+          RUN_FULL_STATIC_BUILD: '1'
+
+  webkit-regression:
+    name: WebKit critical path
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -70,19 +100,13 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify system Chrome
-        run: google-chrome --version
-
       - name: Install WebKit
         run: bunx playwright install --with-deps webkit
-
-      - name: Unit coverage baseline
-        run: bun run test:coverage
 
       - name: Build
         run: bun run build
 
-      - name: Full E2E (Chromium + WebKit)
-        run: bun run test:e2e:regression
+      - name: WebKit critical path
+        run: bun run test:e2e:webkit
         env:
           RUN_FULL_STATIC_BUILD: '1'

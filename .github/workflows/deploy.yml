@@ -82,9 +82,6 @@ jobs:
       - name: Unit tests
         run: bun run test
 
-      - name: Verify system Chrome
-        run: google-chrome --version
-
       - name: Build
         run: bun run build
 
