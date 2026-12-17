@@ -73,6 +73,25 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Restore local D1 schema
+        id: d1-schema-cache
+        if: ${{ steps.e2e-skip.outputs.skip != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: .wrangler/state/v3/d1
+          key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
+
+      - name: Prepare local D1 schema
+        if: ${{ steps.e2e-skip.outputs.skip != 'true' && steps.d1-schema-cache.outputs.cache-hit != 'true' }}
+        run: bun run db:migrate:local
+
+      - name: Save local D1 schema
+        if: ${{ steps.e2e-skip.outputs.skip != 'true' && steps.d1-schema-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .wrangler/state/v3/d1
+          key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
+
       - name: Format check
         run: bun run fmt:check
 
@@ -90,6 +109,7 @@ jobs:
         run: bun run test:e2e
         env:
           RUN_FULL_STATIC_BUILD: '1'
+          SKIP_DB_MIGRATE: '1'
 
       - name: Bundle budgets
         run: bun run perf:budget

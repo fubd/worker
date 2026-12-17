@@ -1,9 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
 const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME !== '0';
+// CI 在 E2E 前用缓存恢复迁移好的本地 D1 schema，命中时跳过 wrangler migrate 的启动开销。
+const skipDbMigrate = process.env.SKIP_DB_MIGRATE === '1';
 // CI 每次都是全新的 D1 状态，迁移后的限流表本来就是空的，无需再花几秒执行 reset。
 const apiServerCommand = [
-  'bun run db:migrate:local',
+  ...(skipDbMigrate ? [] : ['bun run db:migrate:local']),
   ...(process.env.CI ? [] : ['bun run db:reset:e2e']),
   'bun run dev:api',
 ].join(' && ');

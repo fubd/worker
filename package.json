@@ -27,7 +27,7 @@
     "test": "bun test tests/unit",
     "test:coverage": "bun test --coverage tests/unit",
     "test:e2e": "bun run test:e2e:smoke",
-    "test:e2e:smoke": "playwright test --project=chromium --grep @smoke",
+    "test:e2e:smoke": "playwright test --project=chromium --grep @smoke --workers=5",
     "test:e2e:full": "playwright test --project=chromium",
     "test:e2e:webkit": "playwright test --project=webkit",
     "test:e2e:regression": "playwright test",
