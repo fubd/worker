@@ -85,7 +85,10 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveCount(0);
   expect(editorChunkRequests).toHaveLength(0);
   const editButton = page.getByRole('button', { name: '编辑', exact: true });
-  await expect(editButton).toBeDisabled();
+  await expect(editButton).toBeEnabled();
+  await editButton.click();
+  await expect(page.getByRole('button', { name: '正在准备…', exact: true })).toBeDisabled();
+  expect(editorChunkRequests).toHaveLength(0);
 
   const canvas = page.locator('.swan-editor-canvas');
   const scrollTop = await canvas.evaluate((element) => {
@@ -96,9 +99,7 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   await page.waitForTimeout(50);
 
   releaseTicket?.();
-  await expect(editButton).toBeEnabled();
   await expect(canvas).toHaveAttribute('data-collaboration-state', 'active');
-  await editButton.click();
   await expect.poll(() => editorChunkRequests.length).toBeGreaterThan(0);
   const editor = page.getByRole('textbox', { name: '文档正文' });
   await expect(editor).toBeVisible();

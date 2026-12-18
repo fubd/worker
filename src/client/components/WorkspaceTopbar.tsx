@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  LoaderCircle,
   Menu,
   MessageSquareText,
   Minimize2,
@@ -76,6 +77,7 @@ export function WorkspaceTopbar({
       collaborationStatus === null ||
       collaborationStatus === 'connecting');
   const displayedDocumentMode = collaborationConnecting ? 'read' : documentMode;
+  const editPending = editable && collaborationConnecting && documentMode === 'edit';
   const commentable = canCommentOnDocument(activeDocument?.accessRole);
   const {
     enterEditMode,
@@ -354,10 +356,17 @@ export function WorkspaceTopbar({
                   : 'swan-document-mode-button'
               }
               type="text"
-              disabled={actionsBusy || collaborationConnecting}
-              title={collaborationConnecting ? '正在准备实时编辑' : undefined}
+              disabled={actionsBusy || editPending}
+              title={editPending ? '正在准备实时编辑' : undefined}
               icon={
-                displayedDocumentMode === 'edit' ? (
+                editPending ? (
+                  <LoaderCircle
+                    className="swan-save-icon is-spinning"
+                    aria-hidden="true"
+                    size={15}
+                    strokeWidth={1.8}
+                  />
+                ) : displayedDocumentMode === 'edit' ? (
                   <Check aria-hidden="true" size={15} strokeWidth={2} />
                 ) : (
                   <PencilLine aria-hidden="true" size={15} strokeWidth={1.8} />
@@ -367,7 +376,7 @@ export function WorkspaceTopbar({
                 displayedDocumentMode === 'edit' ? void finishEditing() : enterEditMode()
               }
             >
-              {displayedDocumentMode === 'edit' ? '完成' : '编辑'}
+              {editPending ? '正在准备…' : displayedDocumentMode === 'edit' ? '完成' : '编辑'}
             </Button>
           )}
           <Dropdown
