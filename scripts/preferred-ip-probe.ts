@@ -9,6 +9,7 @@
  *   DEEPHOS_ORIGIN             默认 https://api.deephos.com
  *   PREFERRED_IP_PROBE_ID      探针标识，默认取主机名
  *   PREFERRED_IP_PROBE_ATTEMPTS 每个 IP 的尝试次数，默认 1
+ *   GLOBALPING_PROBE       1 时额外用 Globalping 中国节点辅助采样（默认开启，0 关闭）
  */
 import { randomBytes } from 'node:crypto';
 import https from 'node:https';
@@ -322,6 +323,107 @@ function probeIp(ip: string): Promise<ProbeResult> {
   });
 }
 
+interface GlobalpingResult {
+  probe?: { country?: string; city?: string; asn?: number; network?: string };
+  result?: {
+    status?: string;
+    resolvedAddress?: string;
+    timings?: { total?: number; firstByte?: number; tls?: number; tcp?: number };
+    error?: string;
+    statusCode?: number;
+  };
+}
+
+const GLOBALPING_API = 'https://api.globalping.io/v1/measurements';
+const GLOBALPING_TIMEOUT_MS = 25_000;
+
+async function fetchGlobalpingMeasurement(
+  candidateIp: string,
+  limit: number,
+): Promise<GlobalpingResult[]> {
+  const target = `c-${candidateIp.replaceAll('.', '-')}.deephos.com`;
+  const createResponse = await fetchWithRetry(
+    GLOBALPING_API,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        type: 'http',
+        target,
+        locations: [{ country: 'CN', limit }],
+        measurementOptions: { request: { method: 'GET', path: '/api/health' } },
+      }),
+    },
+    2,
+  );
+  if (!createResponse.ok) throw new Error(`globalping create ${createResponse.status}`);
+  const created = (await createResponse.json()) as { id?: string };
+  if (!created.id) throw new Error('globalping create returned no id');
+  const deadline = Date.now() + GLOBALPING_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const response = await fetch(`${GLOBALPING_API}/${created.id}`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) continue;
+    const measurement = (await response.json()) as {
+      status?: string;
+      results?: GlobalpingResult[];
+    };
+    if (measurement.status === 'finished') return measurement.results ?? [];
+  }
+  throw new Error('globalping measurement timeout');
+}
+
+/** 可选的 Globalping 中国节点辅助采样；失败不影响本机探针结果。 */
+async function collectGlobalpingResults(
+  ips: string[],
+): Promise<Array<{ probeId: string; results: ProbeResult[] }>> {
+  const batches: Array<{ probeId: string; results: ProbeResult[] }> = [];
+  // 每个候选一次 Globalping 测量，limit 控制在少量节点以免触发匿名限流。
+  for (const ip of ips) {
+    let nodes: GlobalpingResult[];
+    try {
+      nodes = await fetchGlobalpingMeasurement(ip, 2);
+    } catch (error) {
+      console.error(
+        `[globalping] ${ip} failed:`,
+        error instanceof Error ? error.message : String(error),
+      );
+      continue;
+    }
+    for (const node of nodes) {
+      const probe = node.probe ?? {};
+      const result = node.result ?? {};
+      const timings = result.timings ?? {};
+      const probeId = `globalping-${String(probe.country ?? 'xx').toLowerCase()}-${String(
+        probe.city ?? 'unknown',
+      )
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')}-${String(probe.asn ?? 'na')}`.slice(0, 64);
+      const ok = result.status === 'finished' && typeof timings.firstByte === 'number';
+      const probeResult: ProbeResult = {
+        ip,
+        ok,
+        connectMs: typeof timings.tcp === 'number' ? round(timings.tcp) : null,
+        tlsMs: typeof timings.tls === 'number' ? round(timings.tls) : null,
+        ttfbMs: typeof timings.firstByte === 'number' ? round(timings.firstByte) : null,
+        wsOpenMs: null,
+        syncMs: null,
+        error: ok ? null : (result.error ?? `status ${result.status ?? 'unknown'}`).slice(0, 120),
+      };
+      let batch = batches.find((item) => item.results[0]?.ip === ip && item.probeId === probeId);
+      if (!batch) {
+        batch = { probeId, results: [] };
+        batches.push(batch);
+      }
+      batch.results.push(probeResult);
+    }
+  }
+  return batches;
+}
+
 interface CandidateResponse {
   items?: Array<{ ip?: unknown }>;
 }
@@ -378,6 +480,26 @@ const probeResponse = await fetchWithRetry(`${origin}/api/preferred-ip/probe`, {
   body: JSON.stringify({ probeId, results }),
 });
 console.log('probe', probeResponse.status, await probeResponse.text());
+
+if (process.env.GLOBALPING_PROBE !== '0') {
+  const globalpingBatches = await collectGlobalpingResults(ips);
+  for (const batch of globalpingBatches) {
+    if (batch.results.length === 0) continue;
+    try {
+      const response = await fetchWithRetry(`${origin}/api/preferred-ip/probe`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-probe-token': probeToken },
+        body: JSON.stringify(batch),
+      });
+      console.log('globalping probe', batch.probeId, response.status);
+    } catch (error) {
+      console.error(
+        '[globalping] upload failed:',
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+}
 
 if (process.argv.includes('--evaluate')) {
   const evaluateResponse = await fetchWithRetry(`${origin}/api/preferred-ip/evaluate`, {
