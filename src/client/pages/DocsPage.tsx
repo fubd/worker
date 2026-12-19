@@ -35,6 +35,10 @@ function selectDocsPageWorkspace(state: WorkspaceState): WorkspaceState {
   };
 }
 
+function selectPresentationOpen(state: WorkspaceState): boolean {
+  return state.presentationOpen;
+}
+
 export default function DocsPage() {
   return (
     <App>
@@ -48,6 +52,7 @@ function DocsPageContent() {
   const { user: authUser, signOut } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
   const workspace = useWorkspaceStore(useShallow(selectDocsPageWorkspace));
+  const presentationOpen = useWorkspaceStore(selectPresentationOpen);
   const [collaborationDiagnosticsOpen, setCollaborationDiagnosticsOpen] = useState(false);
   const {
     changeSidebarWidth,
@@ -86,13 +91,13 @@ function DocsPageContent() {
   const documentWaiting = !workspace.loadError && (documentPending || reloadingActiveDocument);
 
   useEffect(() => {
-    if (!workspace.presentationOpen) return;
+    if (!presentationOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') workspace.patch({ presentationOpen: false });
+      if (event.key === 'Escape') useWorkspaceStore.getState().patch({ presentationOpen: false });
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [workspace.presentationOpen, workspace.patch]);
+  }, [presentationOpen]);
 
   const { requestDeleteDocument, documentActionItems, shareActionItems, runDocumentAction } =
     useDocumentActions({
@@ -134,7 +139,7 @@ function DocsPageContent() {
     'swan-workspace',
     workspace.sidebarOpen && 'is-sidebar-open',
     sidebarLayout.collapsed && 'is-sidebar-collapsed',
-    workspace.presentationOpen && 'is-presenting',
+    presentationOpen && 'is-presenting',
   ]
     .filter(Boolean)
     .join(' ');

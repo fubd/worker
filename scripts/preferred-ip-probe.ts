@@ -13,6 +13,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import https from 'node:https';
+import type { LookupAddress, LookupOptions } from 'node:dns';
 import type { Socket } from 'node:net';
 import os from 'node:os';
 
@@ -68,18 +69,26 @@ async function fetchWithRetry(
   throw lastError instanceof Error ? lastError : new Error('请求失败');
 }
 
-function lookupForIp(ip: string) {
-  return (hostname: string, options: unknown, callback: Function) => {
-    let opts = options;
-    let cb = callback;
-    if (typeof opts === 'function') {
-      cb = opts as Function;
-      opts = {};
-    }
-    const all = Boolean((opts as { all?: boolean } | null)?.all);
-    if (all) cb(null, [{ address: ip, family: 4 }]);
+type LookupCallback = (
+  error: NodeJS.ErrnoException | null,
+  address: string | LookupAddress[],
+  family?: number,
+) => void;
+
+export function lookupForIp(ip: string) {
+  function lookup(hostname: string, callback: LookupCallback): void;
+  function lookup(hostname: string, options: LookupOptions, callback: LookupCallback): void;
+  function lookup(
+    hostname: string,
+    options: LookupOptions | LookupCallback,
+    callback?: LookupCallback,
+  ): void {
+    const opts = typeof options === 'function' ? {} : options;
+    const cb = typeof options === 'function' ? options : callback!;
+    if (opts.all) cb(null, [{ address: ip, family: 4 }]);
     else cb(null, ip, 4);
-  };
+  }
+  return lookup;
 }
 
 function maskedTextFrame(text: string): Buffer {

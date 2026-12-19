@@ -115,7 +115,7 @@ export default function DocsEditorRuntime({
         spellcheck: 'false',
       },
     },
-    onUpdate: ({ transaction }) => {
+    onUpdate: () => {
       if (collaborative) return;
       onUpdateRef.current();
     },

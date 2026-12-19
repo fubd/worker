@@ -9,6 +9,11 @@ import {
 
 const MAX_CONTENT_LENGTH = 1_000_000;
 const MAX_COMMENT_LENGTH = 2_000;
+const hasControlCharacter = (value: string) =>
+  Array.from(value).some((character) => {
+    const codePoint = character.codePointAt(0)!;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
 
 const titleMessage = `标题长度需在 1~${DOCUMENT_TITLE_MAX_LENGTH} 个字符之间`;
 const folderNameMessage = `分组名称需在 1~${FOLDER_NAME_MAX_LENGTH} 个字符之间`;
@@ -31,7 +36,7 @@ const requiredText = (message: string) =>
   z
     .string({ required_error: message, invalid_type_error: message })
     .max(MAX_CONTENT_LENGTH, message);
-const optionalText = (field: string) =>
+const optionalText = () =>
   z
     .string({ invalid_type_error: '文档内容格式不正确或过长' })
     .max(MAX_CONTENT_LENGTH, '文档内容格式不正确或过长')
@@ -61,8 +66,8 @@ export const updateDocumentBody = z.object({
   ),
   title: documentTitle.optional(),
   content: documentContent.optional(),
-  contentHtml: optionalText('contentHtml'),
-  contentText: optionalText('contentText'),
+  contentHtml: optionalText(),
+  contentText: optionalText(),
   collaboration: z.boolean().optional(),
 });
 
@@ -101,7 +106,7 @@ export const accountProfileBody = z.object({
     .trim()
     .min(1, displayNameMessage)
     .max(DISPLAY_NAME_MAX_LENGTH, displayNameMessage)
-    .refine((value) => !/[\u0000-\u001f\u007f]/u.test(value), '显示名称不能包含控制字符'),
+    .refine((value) => !hasControlCharacter(value), '显示名称不能包含控制字符'),
 });
 
 export const commentBody = z.object({

@@ -19,11 +19,14 @@ import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
 import { parsePublicId } from '../../shared/ids';
 import type { AppEnv } from '../types';
 
-function safeFileName(value: string): string {
-  const name = value
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim()
-    .slice(0, 180);
+export function safeFileName(value: string): string {
+  // 去除 ASCII 控制字符（含 DEL），保留正常的 Unicode 文件名。
+  let name = '';
+  for (const character of value) {
+    const codePoint = character.codePointAt(0)!;
+    if (codePoint > 0x1f && codePoint !== 0x7f) name += character;
+  }
+  name = name.trim().slice(0, 180);
   return name || '附件';
 }
 

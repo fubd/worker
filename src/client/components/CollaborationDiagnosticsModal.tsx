@@ -109,8 +109,7 @@ function EventRow({ event }: { event: CollaborationDiagnosticEvent }) {
         displayValue = ROLE_LABELS[value] ?? '未知权限';
       } else if (key === 'reason' && typeof value === 'string') {
         const normalizedReason = value.trim().toLowerCase();
-        displayValue =
-          REASON_LABELS[normalizedReason] ?? (/^[\x00-\x7f]*$/.test(value) ? '连接已结束' : value);
+        displayValue = REASON_LABELS[normalizedReason] ?? (value.trim() ? value : '连接已结束');
       } else if (key === 'code' && typeof value === 'number') {
         displayValue = CLOSE_CODE_LABELS[value] ?? '连接已结束';
       } else if (typeof value === 'boolean') {

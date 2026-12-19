@@ -146,16 +146,17 @@ function AccountLoadingShell() {
 }
 
 export default function AccountPage() {
+  const { user } = useAuth();
   return (
     <App>
-      <AccountPageContent />
+      <AccountPageContent user={user} />
     </App>
   );
 }
 
-function AccountPageContent() {
+function AccountPageContent({ user }: { user: AuthUser | null }) {
   const { message, modal } = App.useApp();
-  const { status, user, hydrateUser, markUnauthenticated, refresh } = useAuth();
+  const { status, hydrateUser, markUnauthenticated, refresh } = useAuth();
   const { openPasswordSettings, bindProvider, signOut } =
     useOutletContext<WorkspaceOutletContext>();
   const [usage, setUsage] = useState<AccountUsage | null>(null);
@@ -169,6 +170,8 @@ function AccountPageContent() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [recoveryGenerating, setRecoveryGenerating] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const userId = user?.id;
+  const hasInitialUser = Boolean(user);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,14 +199,16 @@ function AccountPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [hydrateUser, markUnauthenticated, refresh]);
+  }, [hydrateUser, userId, markUnauthenticated, refresh]);
 
   useEffect(() => {
-    if (status === 'authenticated' && user) restoreLocationHash();
-  }, [status, user?.id]);
+    if (status !== 'authenticated' || !userId) return;
+    const frame = window.requestAnimationFrame(() => restoreLocationHash());
+    return () => window.cancelAnimationFrame(frame);
+  }, [status, userId]);
 
   useEffect(() => {
-    if (!user) return;
+    if (userId === undefined) return;
     const controller = new AbortController();
     api
       .getRecoveryCodeStatus({ signal: controller.signal })
@@ -214,10 +219,10 @@ function AccountPageContent() {
         if (!controller.signal.aborted) setRecoveryRemaining(null);
       });
     return () => controller.abort();
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!hasInitialUser) return;
     const sections = ACCOUNT_SECTIONS.map((section) => document.getElementById(section.id)).filter(
       (section): section is HTMLElement => section !== null,
     );
@@ -233,7 +238,7 @@ function AccountPageContent() {
     );
     for (const section of sections) observer.observe(section);
     return () => observer.disconnect();
-  }, [user]);
+  }, [hasInitialUser]);
 
   if (status === 'loading' || !user) return <AccountLoadingShell />;
 
