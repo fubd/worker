@@ -251,7 +251,6 @@ function probeDownload(
   ip: string,
 ): Promise<{ ok: boolean; downloadMs: number | null; error: string | null }> {
   return new Promise((resolve) => {
-    const started = performance.now();
     let settled = false;
     const finish = (value: { ok: boolean; downloadMs: number | null; error: string | null }) => {
       if (settled) return;
