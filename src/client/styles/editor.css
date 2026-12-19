@@ -288,6 +288,13 @@
   box-shadow: 0 0 0 3px rgb(50 165 117 / 12%);
 }
 
+.swan-collaboration-state.is-solo {
+  height: 20px;
+  padding: 0 6px;
+  gap: 0;
+  background: transparent;
+}
+
 .swan-collaboration-state.is-connecting .swan-collaboration-dot {
   background: #6d7f91;
   animation: swan-save-spin 1.2s ease-in-out infinite alternate;

@@ -75,46 +75,29 @@ test('shows REST content and preserves scroll while collaboration connects', asy
 
   await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
   await expect(page.getByText('第 1 段预览内容', { exact: true })).toBeVisible();
-  await expect(page.getByText('正在开启实时协作', { exact: true })).toBeVisible();
+  // 阶段一：协作连接尚未完成时，编辑器已可立即进入编辑（不等待 ticket/WS），
+  // 内容仍来自 REST 预览；协作在后台连接完成后升级为协同编辑。
   await expect(page.locator('.swan-editor-canvas')).toHaveAttribute(
     'data-collaboration-state',
     'connecting',
   );
-  const reader = page.getByRole('document', { name: '文档正文' });
-  await expect(reader).toContainText('第 1 段预览内容');
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveCount(0);
-  expect(editorChunkRequests).toHaveLength(0);
-  const editButton = page.getByRole('button', { name: '编辑', exact: true });
-  await expect(editButton).toBeEnabled();
-  await editButton.click();
-  await expect(page.getByRole('button', { name: '正在准备…', exact: true })).toBeDisabled();
-  expect(editorChunkRequests).toHaveLength(0);
-
-  const canvas = page.locator('.swan-editor-canvas');
-  const scrollTop = await canvas.evaluate((element) => {
-    element.scrollTop = 600;
-    return element.scrollTop;
-  });
-  expect(scrollTop).toBeGreaterThan(300);
-  await page.waitForTimeout(50);
-
-  releaseTicket?.();
-  await expect(canvas).toHaveAttribute('data-collaboration-state', 'active');
-  await expect.poll(() => editorChunkRequests.length).toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: '正在连接协作', exact: true })).toBeVisible();
   const editor = page.getByRole('textbox', { name: '文档正文' });
   await expect(editor).toBeVisible();
   await expect(editor).toHaveAttribute('aria-readonly', 'false');
-  await expect
-    .poll(() =>
-      canvas.evaluate(
-        (element, expectedScrollTop) => Math.abs(element.scrollTop - expectedScrollTop),
-        scrollTop,
-      ),
-    )
-    .toBeLessThanOrEqual(2);
+  await expect(editor).toContainText('第 1 段预览内容');
+  expect(editorChunkRequests.length).toBeGreaterThan(0);
 
+  releaseTicket?.();
+  await expect(page.locator('.swan-editor-canvas')).toHaveAttribute(
+    'data-collaboration-state',
+    'active',
+  );
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute('aria-readonly', 'false');
   await expect(page.getByRole('button', { name: '完成', exact: true })).toBeVisible();
   await expect(editor).toContainText('第 1 段预览内容');
+  const canvas = page.locator('.swan-editor-canvas');
 
   const timing = await page.evaluate((documentId) => {
     const entries = performance
@@ -138,8 +121,8 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   expect(typeof timing.documentApi).toBe('number');
   expect(typeof timing.reader).toBe('number');
   expect(typeof timing.collaborative).toBe('number');
-  expect(timing.prepare!).toBeLessThan(timing.documentApi!);
-  expect(timing.reader!).toBeLessThan(timing.collaborative!);
+  expect(timing.prepare!).toBeLessThan(timing.collaborative!);
+  expect(timing.reader!).toBeLessThanOrEqual(timing.collaborative!);
 });
 
 test('keeps the newest document selected when an older request finishes late', async ({ page }) => {

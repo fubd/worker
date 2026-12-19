@@ -71,13 +71,9 @@ export function WorkspaceTopbar({
   const collaborationOnlineCount = useWorkspaceStore((state) => state.collaborationOnlineCount);
   const owner = canManageDocumentMembers(activeDocument?.accessRole);
   const editable = canEditDocument(activeDocument?.accessRole);
-  const collaborationConnecting =
-    editable &&
-    (collaborationStatusDocumentId !== activeDocument?.id ||
-      collaborationStatus === null ||
-      collaborationStatus === 'connecting');
-  const displayedDocumentMode = collaborationConnecting ? 'read' : documentMode;
-  const editPending = editable && collaborationConnecting && documentMode === 'edit';
+  // 阶段一：编辑态不再等待协作连接；协作状态仅用于展示在线人数/连接提示。
+  const displayedDocumentMode = documentMode;
+  const editPending = false;
   const commentable = canCommentOnDocument(activeDocument?.accessRole);
   const {
     enterEditMode,
