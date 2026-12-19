@@ -65,6 +65,8 @@ export function DocsWorkspaceMain({
           onCreateDocument={() => void workspace.createDocument()}
           onImportDocument={() => workspace.patch({ importOpen: true })}
           onUseTemplate={(input) => void workspace.importDocument(input)}
+          onClearSearch={() => workspace.changeSearch('')}
+          searchQuery={topbar.searchQuery}
         />
       ) : (
         <DocsDocumentView

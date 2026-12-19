@@ -934,6 +934,12 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
   color: var(--swan-icon-violet);
 }
 
+.swan-empty-state-icon.is-search {
+  border-color: rgba(78, 101, 130, 0.14);
+  background: #f1f4f7;
+  color: #667587;
+}
+
 .swan-empty-state-icon.is-trash {
   border-color: rgba(206, 115, 120, 0.14);
   background: var(--swan-icon-rose-bg);

@@ -7,6 +7,7 @@ import {
   FileUp,
   LayoutTemplate,
   Plus,
+  SearchX,
   Star,
   UsersRound,
 } from 'lucide-react';
@@ -20,6 +21,8 @@ interface DocsWorkspaceEmptyProps {
   onCreateDocument: () => void;
   onImportDocument: () => void;
   onUseTemplate: (input: DocumentImportInput) => void;
+  onClearSearch?: () => void;
+  searchQuery?: string;
   view: DocumentView;
 }
 
@@ -28,6 +31,8 @@ export function DocsWorkspaceEmpty({
   onCreateDocument,
   onImportDocument,
   onUseTemplate,
+  onClearSearch,
+  searchQuery = '',
   view,
 }: DocsWorkspaceEmptyProps) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -41,6 +46,21 @@ export function DocsWorkspaceEmpty({
             </span>
             <strong>编辑器暂时无法打开</strong>
             <span>{loadError}</span>
+          </>
+        ) : searchQuery.trim() ? (
+          <>
+            <span className="swan-empty-state-icon is-search">
+              <SearchX aria-hidden="true" size={22} strokeWidth={1.7} />
+            </span>
+            <strong>没有找到匹配的文档</strong>
+            <span>
+              没有与「{searchQuery.trim()}」匹配的标题或正文。换一个关键词，或返回全部文档。
+            </span>
+            {onClearSearch && (
+              <Button type="primary" onClick={onClearSearch}>
+                清除搜索
+              </Button>
+            )}
           </>
         ) : view === 'favorites' ? (
           <>
