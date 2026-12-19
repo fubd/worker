@@ -35,6 +35,12 @@ test('document comments can be posted, edited, resolved, and deleted', async ({
 
   await comment.getByRole('button', { name: '标记为已解决' }).click();
   await expect(comment).toContainText('已解决');
+  // 阶段四：评论筛选（全部/未解决/已解决）与计数
+  await expect(page.getByRole('tab', { name: /已解决/ })).toContainText('1');
+  await page.getByRole('tab', { name: /未解决/ }).click();
+  await expect(page.getByText('没有待解决的评论')).toBeVisible();
+  await page.getByRole('tab', { name: /已解决/ }).click();
+  await expect(page.locator('.swan-comment')).toContainText('修改后的评论');
 
   await comment.getByRole('button', { name: '删除评论' }).click();
   await page

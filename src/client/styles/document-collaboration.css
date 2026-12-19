@@ -163,6 +163,37 @@
   flex-direction: column;
 }
 
+.swan-comments-toolbar {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 12px 20px 0;
+}
+
+.swan-comments-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.swan-comments-toolbar button span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.swan-comments-toolbar button.is-active {
+  background: var(--swan-icon-blue-bg);
+  color: var(--swan-icon-blue-deep);
+  font-weight: 620;
+}
+
 .swan-comments-list {
   display: flex;
   min-height: 0;
