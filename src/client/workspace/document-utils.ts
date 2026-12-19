@@ -17,6 +17,7 @@ export function toSummary(document: DocumentRecord): DocumentSummary {
     childCount: document.childCount,
     favorite: document.favorite,
     pinned: document.pinned,
+    sortOrder: document.sortOrder,
     lastViewedAt: document.lastViewedAt,
     shareId: document.shareId,
     version: document.version,
@@ -142,4 +143,27 @@ export function downloadJson(editor: Editor, title: string): void {
     safeExportFilename(title, 'json'),
     'application/json;charset=utf-8',
   );
+}
+
+/**
+ * 手动排序比较器，与 Worker 的 manual 排序完全一致：
+ * pinned DESC, favorite DESC, sort_order ASC, updatedAt DESC, id DESC。
+ * 列表、子节点与收藏视图的本地乐观更新都应使用它，避免先显示在错误位置、刷新后才跳走。
+ */
+export function compareManualDocuments(left: DocumentSummary, right: DocumentSummary): number {
+  if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
+  if (left.favorite !== right.favorite) return left.favorite ? -1 : 1;
+  const leftOrder = left.sortOrder ?? Number.POSITIVE_INFINITY;
+  const rightOrder = right.sortOrder ?? Number.POSITIVE_INFINITY;
+  if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+  if (left.updatedAt !== right.updatedAt) return left.updatedAt < right.updatedAt ? 1 : -1;
+  return left.id === right.id ? 0 : left.id < right.id ? 1 : -1;
+}
+
+/** 插入一篇新文档到 manual 顺序中的正确位置（不会越过置顶/收藏分组）。 */
+export function insertDocumentInManualOrder(
+  items: DocumentSummary[],
+  summary: DocumentSummary,
+): DocumentSummary[] {
+  return [...items.filter((item) => item.id !== summary.id), summary].sort(compareManualDocuments);
 }

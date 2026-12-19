@@ -19,10 +19,10 @@ export const removeRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
-    const ok = await wrapTime(c, 'db', deleteDocument(c.get('db'), access.ownerId, id));
-    if (!ok) return c.json({ error: '文档不存在' }, 404);
-    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
-    return c.json({ ok: true, id });
+    const deletedIds = await wrapTime(c, 'db', deleteDocument(c.get('db'), access.ownerId, id));
+    if (!deletedIds) return c.json({ error: '文档不存在' }, 404);
+    c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, deletedIds));
+    return c.json({ ok: true, id, deletedIds });
   })
   .delete('/:id/permanent', async (c) => {
     const id = parsePublicId(c.req.param('id'));

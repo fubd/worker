@@ -55,6 +55,7 @@ export function toSummary(row: DocumentRow): DocumentSummary {
     childCount: Number(row.child_count ?? 0),
     favorite: row.is_favorite === 1,
     pinned: row.is_pinned === 1,
+    sortOrder: row.sort_order,
     lastViewedAt: row.last_viewed_at ? toIso(row.last_viewed_at) : null,
     shareId: row.share_id,
     version: row.version,

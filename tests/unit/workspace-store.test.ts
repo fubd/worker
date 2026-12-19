@@ -468,3 +468,85 @@ describe('删除文档', () => {
     expect(useStore.getState().documentChildren[id('a')]).toEqual([]);
   });
 });
+
+describe('文档列表排序（产品语义）', () => {
+  test('新建文档按服务端 manual 顺序插入：不越过置顶/收藏文档', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    useStore.setState({
+      documents: [
+        summary('a', '置顶文档', { pinned: true, sortOrder: 1024 }),
+        summary('b', '收藏文档', { favorite: true, sortOrder: 1024 }),
+        summary('c', '普通旧文档', { sortOrder: 1024 }),
+      ],
+    });
+    const spy = spyOn(api, 'createDocument').mockResolvedValue(record('d', '无标题文档', 1));
+    // 服务端新建返回 sortOrder 最小值
+    (
+      api.createDocument as unknown as { mockResolvedValue: (v: unknown) => void }
+    ).mockResolvedValue({
+      ...record('d', '无标题文档', 1),
+      sortOrder: 0,
+    });
+    try {
+      await useStore.getState().createDocument();
+      const titles = useStore.getState().documents.map((doc) => doc.title);
+      expect(titles).toEqual(['置顶文档', '收藏文档', '无标题文档', '普通旧文档']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('收藏/置顶后列表立即按 manual 分组重排，不需要刷新', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    useStore.setState({
+      documents: [
+        summary('a', '置顶', { pinned: true, sortOrder: 1024 }),
+        summary('b', '普通一', { sortOrder: 1024 }),
+        summary('c', '普通二', { sortOrder: 2048 }),
+      ],
+    });
+    const spy = spyOn(api, 'setDocumentPinned').mockResolvedValue({
+      ...record('c', '普通二'),
+      pinned: true,
+      sortOrder: 2048,
+    });
+    try {
+      await useStore.getState().togglePinned({ id: id('c'), pinned: false });
+      const titles = useStore.getState().documents.map((doc) => doc.title);
+      // 置顶分组内按 sortOrder ASC：a(1024) 在 c(2048) 前
+      expect(titles).toEqual(['置顶', '普通二', '普通一']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('删除父文档级联清理', () => {
+  test('删除父文档后后代文档与子节点缓存一起移除', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { childCount: 1 });
+    const child = summary('b', '子文档', { parentId: id('a') });
+    useStore.setState({
+      documents: [parent, summary('c', '其他文档')],
+      documentChildren: { [id('a')]: [child] },
+      expandedDocumentIds: new Set([id('a')]),
+    });
+    const spy = spyOn(api, 'deleteDocument').mockResolvedValue({
+      ok: true,
+      id: id('a'),
+      deletedIds: [id('a'), id('b')],
+    } as never);
+    try {
+      await useStore.getState().deleteDocument({ id: id('a') });
+      const state = useStore.getState();
+      expect(state.documents.map((doc) => doc.id)).toEqual([id('c')]);
+      expect(state.documentChildren[id('a')]).toBeUndefined();
+      expect(state.expandedDocumentIds.has(id('a'))).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

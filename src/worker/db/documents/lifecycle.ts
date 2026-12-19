@@ -3,43 +3,107 @@ import type { DocumentRecord } from '../../../shared/types';
 import type { D1Queryable } from '../../types';
 import { getDocument } from './queries';
 
+/**
+ * 移入回收站：父文档被删除时，其未删除的后代文档作为同一批一起软删除（共享 deleted_at 时间戳），
+ * 避免留下“父文档已删除、子文档仍 active 但不可见”的孤儿；单独删除子文档不影响父文档。
+ * 返回实际被删除的 public_id 列表（根文档 + 级联后代）；文档不存在时返回 null。
+ */
 export async function deleteDocument(
   db: D1Queryable,
   ownerId: number,
   id: PublicId,
-): Promise<boolean> {
-  const result = await db
+): Promise<PublicId[] | null> {
+  const rows = await db
     .prepare(
-      `UPDATE documents
+      `WITH RECURSIVE subtree(id) AS (
+         SELECT id FROM documents
+         WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
+         UNION ALL
+         SELECT child.id
+         FROM documents child
+         JOIN subtree ON child.parent_document_id = subtree.id
+         WHERE child.owner_id = ? AND child.deleted_at IS NULL
+       )
+       UPDATE documents
        SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
            version = version + 1,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
+       WHERE owner_id = ? AND deleted_at IS NULL
+         AND id IN (SELECT id FROM subtree)
+       RETURNING public_id`,
     )
-    .bind(id, ownerId)
-    .run();
-
-  return (result.meta.changes ?? 0) > 0;
+    .bind(ownerId, id, ownerId, ownerId)
+    .all<{ public_id: PublicId }>();
+  const deleted = (rows.results ?? []).map((row) => row.public_id);
+  if (deleted.length === 0) return null;
+  return deleted;
 }
 
+/**
+ * 从回收站恢复文档。若它是随父文档一起被级联删除的，会连同同一批删除的祖先与后代一起恢复，
+ * 避免恢复后仍因父级缺失而不可见；更早被单独删除的子文档不会跟着恢复。
+ * 父文档若已被永久删除（链路已断开），按文档自身恢复为根文档。
+ */
 export async function restoreDocument(
   db: D1Queryable,
   ownerId: number,
   id: PublicId,
 ): Promise<DocumentRecord | null> {
-  const restored = await db
+  const target = await db
     .prepare(
-      `UPDATE documents
+      `SELECT id, deleted_at, parent_document_id
+       FROM documents
+       WHERE owner_id = ? AND public_id = ? AND deleted_at IS NOT NULL`,
+    )
+    .bind(ownerId, id)
+    .first<{ id: number; deleted_at: string; parent_document_id: number | null }>();
+  if (!target) return null;
+
+  const ancestors = await db
+    .prepare(
+      `WITH RECURSIVE chain(id, parent_document_id, deleted_at) AS (
+         SELECT id, parent_document_id, deleted_at FROM documents
+         WHERE owner_id = ? AND id = ?
+         UNION ALL
+         SELECT parent.id, parent.parent_document_id, parent.deleted_at
+         FROM documents parent
+         JOIN chain ON parent.id = chain.parent_document_id
+         WHERE parent.owner_id = ? AND parent.deleted_at = ?
+       )
+       SELECT id FROM chain WHERE deleted_at = ? ORDER BY id LIMIT 1`,
+    )
+    .bind(ownerId, target.id, ownerId, target.deleted_at, target.deleted_at)
+    .all<{ id: number }>();
+  // 同一删除批次（deleted_at 相同）中层级最高的祖先作为恢复根；若父文档已被永久删除，
+  // 递归自然止于当前文档。
+  const rootId = (ancestors.results ?? []).reduce(
+    (lowest, row) => (lowest === null || row.id < lowest ? row.id : lowest),
+    null as number | null,
+  );
+  const batch = target.deleted_at;
+
+  await db
+    .prepare(
+      `WITH RECURSIVE restore_tree(id) AS (
+         SELECT id FROM documents
+         WHERE owner_id = ? AND id = ? AND deleted_at = ?
+         UNION ALL
+         SELECT child.id
+         FROM documents child
+         JOIN restore_tree ON child.parent_document_id = restore_tree.id
+         WHERE child.owner_id = ? AND child.deleted_at = ?
+       )
+       UPDATE documents
        SET deleted_at = NULL,
            version = version + 1,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-       RETURNING public_id`,
+       WHERE owner_id = ? AND deleted_at = ?
+         AND id IN (SELECT id FROM restore_tree)`,
     )
-    .bind(id, ownerId)
-    .first<{ public_id: PublicId }>();
+    .bind(ownerId, rootId ?? target.id, batch, ownerId, batch, ownerId, batch)
+    .run();
 
-  return restored ? getDocument(db, ownerId, restored.public_id) : null;
+  return getDocument(db, ownerId, id);
 }
 
 export interface PermanentDeleteResult {
@@ -54,96 +118,68 @@ export async function permanentlyDeleteDocument(
 ): Promise<PermanentDeleteResult | null> {
   const document = await db
     .prepare(
-      `SELECT id
-       FROM documents
+      `SELECT id FROM documents
        WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL`,
     )
     .bind(id, ownerId)
     .first<{ id: number }>();
   if (!document) return null;
 
+  // 永久删除回收站中的父文档时，一并永久删除它下面仍在回收站中的后代，
+  // 避免留下 parent_document_id 指向已消失记录的孤儿行。
+  const descendants = await db
+    .prepare(
+      `WITH RECURSIVE subtree(id) AS (
+         SELECT id FROM documents
+         WHERE owner_id = ? AND id = ?
+         UNION ALL
+         SELECT child.id
+         FROM documents child
+         JOIN subtree ON child.parent_document_id = subtree.id
+         WHERE child.owner_id = ?
+       )
+       SELECT id FROM subtree`,
+    )
+    .bind(ownerId, document.id, ownerId)
+    .all<{ id: number }>();
+  const ids = (descendants.results ?? []).map((row) => row.id);
+  if (ids.length === 0) return null;
+  const placeholders = ids.map(() => '?').join(', ');
+
   const attachmentRows = await db
     .prepare(
-      `SELECT object_key
-       FROM document_attachments
-       WHERE owner_id = ? AND document_id = ?`,
+      `SELECT object_key FROM document_attachments
+       WHERE owner_id = ? AND document_id IN (${placeholders})`,
     )
-    .bind(ownerId, document.id)
+    .bind(ownerId, ...ids)
     .all<{ object_key: string }>();
   const objectKeys = (attachmentRows.results ?? []).map((row) => row.object_key);
 
   const results = await db.batch([
     db
       .prepare(
-        `DELETE FROM document_collaboration_projections
-         WHERE document_id = (
-           SELECT id FROM documents
-           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-         )`,
+        `DELETE FROM document_collaboration_projections WHERE document_id IN (${placeholders})`,
       )
-      .bind(id, ownerId),
+      .bind(...ids),
     db
       .prepare(
-        `DELETE FROM document_versions
-         WHERE owner_id = ?
-           AND document_id = (
-             SELECT id FROM documents
-             WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-           )`,
+        `DELETE FROM document_versions WHERE owner_id = ? AND document_id IN (${placeholders})`,
       )
-      .bind(ownerId, id, ownerId),
+      .bind(ownerId, ...ids),
+    db.prepare(`DELETE FROM notifications WHERE document_id IN (${placeholders})`).bind(...ids),
+    db.prepare(`DELETE FROM document_members WHERE document_id IN (${placeholders})`).bind(...ids),
+    db.prepare(`DELETE FROM document_comments WHERE document_id IN (${placeholders})`).bind(...ids),
+    db
+      .prepare(`DELETE FROM collaboration_tickets WHERE document_id IN (${placeholders})`)
+      .bind(...ids),
     db
       .prepare(
-        `DELETE FROM notifications
-         WHERE document_id = (
-           SELECT id FROM documents
-           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-         )`,
+        `DELETE FROM document_attachments WHERE owner_id = ? AND document_id IN (${placeholders})`,
       )
-      .bind(id, ownerId),
+      .bind(ownerId, ...ids),
     db
-      .prepare(
-        `DELETE FROM document_members
-         WHERE document_id = (
-           SELECT id FROM documents
-           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-         )`,
-      )
-      .bind(id, ownerId),
-    db
-      .prepare(
-        `DELETE FROM document_comments
-         WHERE document_id = (
-           SELECT id FROM documents
-           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-         )`,
-      )
-      .bind(id, ownerId),
-    db
-      .prepare(
-        `DELETE FROM collaboration_tickets
-         WHERE document_id = (
-           SELECT id FROM documents
-           WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-         )`,
-      )
-      .bind(id, ownerId),
-    db
-      .prepare(
-        `DELETE FROM document_attachments
-         WHERE owner_id = ?
-           AND document_id = (
-             SELECT id FROM documents
-             WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL
-           )`,
-      )
-      .bind(ownerId, id, ownerId),
-    db
-      .prepare(
-        `DELETE FROM documents
-         WHERE public_id = ? AND owner_id = ? AND deleted_at IS NOT NULL`,
-      )
-      .bind(id, ownerId),
+      .prepare(`DELETE FROM documents WHERE owner_id = ? AND id IN (${placeholders})`)
+      .bind(ownerId, ...ids),
   ]);
 
   const attachmentResult = results[6];

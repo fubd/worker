@@ -11,6 +11,8 @@ export interface DocumentSummary {
   childCount: number;
   favorite: boolean;
   pinned: boolean;
+  /** 手动排序位置（越小越靠前），与 is_pinned / is_favorite 共同决定 manual 顺序 */
+  sortOrder?: number;
   lastViewedAt: string | null;
   shareId: PublicId | null;
   version: number;
@@ -377,6 +379,8 @@ export interface OkResponse {
 export interface IdMutationResponse {
   ok: boolean;
   id: PublicId;
+  /** 移入回收站时实际删除的文档（父文档会级联带上后代） */
+  deletedIds?: PublicId[];
 }
 
 export interface PermanentDeleteDocumentResponse extends IdMutationResponse {

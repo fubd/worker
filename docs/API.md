@@ -181,23 +181,23 @@
 
 ## 文档 CRUD 与整理
 
-| 方法     | 路径                           | 所需角色 | 说明                     |
-| -------- | ------------------------------ | -------- | ------------------------ |
-| `GET`    | `/api/documents/:id`           | `viewer` | 读取完整文档             |
-| `POST`   | `/api/documents`               | `editor` | 新建文档或子文档         |
-| `POST`   | `/api/documents/import`        | `editor` | 导入完整正文             |
-| `PATCH`  | `/api/documents/:id`           | `editor` | 保存标题或正文           |
-| `DELETE` | `/api/documents/:id`           | `owner`  | 移入回收站               |
-| `POST`   | `/api/documents/:id/restore`   | `owner`  | 从回收站恢复             |
-| `DELETE` | `/api/documents/:id/permanent` | `owner`  | 永久删除回收站文档       |
-| `POST`   | `/api/documents/:id/duplicate` | `owner`  | 创建副本                 |
-| `GET`    | `/api/documents/:id/children`  | `owner`  | 读取直属子文档           |
-| `GET`    | `/api/documents/:id/tree`      | `owner`  | 读取全部后代文档         |
-| `PATCH`  | `/api/documents/:id/folder`    | `owner`  | 移动到分组或其他父文档下 |
-| `PATCH`  | `/api/documents/:id/order`     | `owner`  | 在同级文档前后排序       |
-| `PATCH`  | `/api/documents/:id/favorite`  | `owner`  | 设置收藏                 |
-| `PATCH`  | `/api/documents/:id/pin`       | `owner`  | 设置置顶                 |
-| `PATCH`  | `/api/documents/:id/share`     | `owner`  | 开启或关闭只读分享       |
+| 方法     | 路径                           | 所需角色 | 说明                         |
+| -------- | ------------------------------ | -------- | ---------------------------- |
+| `GET`    | `/api/documents/:id`           | `viewer` | 读取完整文档                 |
+| `POST`   | `/api/documents`               | `editor` | 新建文档或子文档             |
+| `POST`   | `/api/documents/import`        | `editor` | 导入完整正文                 |
+| `PATCH`  | `/api/documents/:id`           | `editor` | 保存标题或正文               |
+| `DELETE` | `/api/documents/:id`           | `owner`  | 移入回收站（父文档级联后代） |
+| `POST`   | `/api/documents/:id/restore`   | `owner`  | 从回收站恢复（同批恢复）     |
+| `DELETE` | `/api/documents/:id/permanent` | `owner`  | 永久删除回收站文档           |
+| `POST`   | `/api/documents/:id/duplicate` | `owner`  | 创建副本                     |
+| `GET`    | `/api/documents/:id/children`  | `owner`  | 读取直属子文档               |
+| `GET`    | `/api/documents/:id/tree`      | `owner`  | 读取全部后代文档             |
+| `PATCH`  | `/api/documents/:id/folder`    | `owner`  | 移动到分组或其他父文档下     |
+| `PATCH`  | `/api/documents/:id/order`     | `owner`  | 在同级文档前后排序           |
+| `PATCH`  | `/api/documents/:id/favorite`  | `owner`  | 设置收藏                     |
+| `PATCH`  | `/api/documents/:id/pin`       | `owner`  | 设置置顶                     |
+| `PATCH`  | `/api/documents/:id/share`     | `owner`  | 开启或关闭只读分享           |
 
 新建文档请求：
 
@@ -230,7 +230,15 @@
 `{ targetId, placement }`，其中 `placement` 为 `before` 或 `after`，源文档与目标文档必须
 属于同一分组、同一父文档，并具有相同的置顶和收藏状态。
 
-永久删除只接受回收站文档，会清理历史版本、附件元数据并异步删除 R2 对象。
+移入回收站会级联软删除该文档下所有未删除的后代（同一批共享 `deleted_at`），响应返回
+`{ ok, id, deletedIds }`；单独删除子文档不影响父文档。恢复时若文档随父文档一起被级联删除，
+会连同同一批删除的祖先与后代一起恢复（更早被单独删除的子文档不复活）；若父级已被永久删除，
+文档按自身恢复为根文档。永久删除只接受回收站文档，会连同其下仍在回收站的后代一起永久删除，
+清理历史版本、附件元数据并异步删除 R2 对象。
+
+文档摘要含 `sortOrder` 字段（手动排序位置）。列表 manual 顺序为
+`pinned DESC, favorite DESC, sortOrder ASC, updatedAt DESC, id DESC`；新建/导入/副本取
+`MIN(sortOrder) - 1024`（含回收站文档）排在同级最前，与前端即时插入顺序一致。
 
 ## 文档版本
 

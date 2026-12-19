@@ -5,7 +5,12 @@ import type { DocumentSummary } from '@/shared/types';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../../errors';
-import { docsRoute, toSummary } from '../document-utils';
+import {
+  compareManualDocuments,
+  docsRoute,
+  insertDocumentInManualOrder,
+  toSummary,
+} from '../document-utils';
 import type { WorkspaceState } from './types';
 
 export function createCrudSlice(
@@ -65,19 +70,19 @@ export function createCrudSlice(
               childCount: 0,
             });
           }
-          const documents = [
-            ...additions,
-            ...state.documents.filter((item) => !additions.some(({ id }) => id === item.id)),
-          ];
+          // 与 Worker 的 manual 排序保持一致（置顶 > 收藏 > sort_order），
+          // 不能简单 prepend：否则新建的普通文档会先出现在置顶文档之上，刷新后再跳走。
+          const documents = insertDocumentInManualOrder(state.documents, summary);
+          for (const addition of additions.slice(1)) documents.unshift(addition);
           const documentChildren: Record<PublicId, DocumentSummary[]> = {
             ...state.documentChildren,
           };
           const key = parent?.id ?? folderId;
           if (key) {
-            documentChildren[key] = [
+            documentChildren[key] = insertDocumentInManualOrder(
+              documentChildren[key] ?? [],
               summary,
-              ...(documentChildren[key] ?? []).filter((item) => item.id !== summary.id),
-            ];
+            );
           }
           const folders = folderId
             ? state.folders.map((folder) =>
@@ -138,7 +143,7 @@ export function createCrudSlice(
         const folderId = folderScope === 'all' || folderScope === 'unfiled' ? null : folderScope;
         const document = await api.importDocument({ ...input, folderId });
         set((state) => ({
-          documents: [toSummary(document), ...state.documents],
+          documents: insertDocumentInManualOrder(state.documents, toSummary(document)),
           documentModes: { ...state.documentModes, [document.id]: 'edit' },
         }));
         presentCreatedDocument(document, false);
@@ -168,7 +173,7 @@ export function createCrudSlice(
       try {
         const duplicate = await api.duplicateDocument(source.id);
         set((state) => ({
-          documents: [toSummary(duplicate), ...state.documents],
+          documents: insertDocumentInManualOrder(state.documents, toSummary(duplicate)),
           folders: duplicate.folderId
             ? state.folders.map((folder) =>
                 folder.id === duplicate.folderId
@@ -205,43 +210,45 @@ export function createCrudSlice(
       set({ deletingDocumentId: document.id });
       try {
         if (isActive && runtime.savePromise) await runtime.savePromise;
-        await api.deleteDocument(document.id);
+        const response = await api.deleteDocument(document.id);
+        const deletedIds = new Set<PublicId>(response.deletedIds ?? [document.id]);
         const before = get();
-        const documentSummary =
-          before.documents.find((item) => item.id === document.id) ??
-          Object.values(before.documentChildren)
-            .flat()
-            .find((item) => item.id === document.id);
-        const deletedParentId = documentSummary?.parentId ?? null;
-        const remaining = before.documents.filter((item) => item.id !== document.id);
+        const allBefore = [...before.documents, ...Object.values(before.documentChildren).flat()];
         const decrementChildCount = (items: DocumentSummary[]) =>
-          items.map((item) =>
-            item.id === deletedParentId && item.childCount > 0
-              ? { ...item, childCount: item.childCount - 1 }
-              : item,
-          );
+          items.map((item) => {
+            const removedChildren = [...deletedIds].filter(
+              (id) => allBefore.find((doc) => doc.id === id)?.parentId === item.id,
+            ).length;
+            return removedChildren > 0 && item.childCount > 0
+              ? { ...item, childCount: Math.max(0, item.childCount - removedChildren) }
+              : item;
+          });
+        const remaining = decrementChildCount(
+          before.documents.filter((item) => !deletedIds.has(item.id)),
+        );
         set((state) => {
           const documentChildren = Object.fromEntries(
             Object.entries(state.documentChildren).map(([parentId, items]) => [
               parentId,
-              decrementChildCount(items.filter((item) => item.id !== document.id)),
+              decrementChildCount(items.filter((item) => !deletedIds.has(item.id))),
             ]),
           );
-          // 被删除文档若是展开的父节点，移除其子树缓存并收起，避免留下旧子节点。
-          delete documentChildren[document.id];
+          for (const id of deletedIds) delete documentChildren[id];
           const expandedDocumentIds = new Set(state.expandedDocumentIds);
-          expandedDocumentIds.delete(document.id);
+          for (const id of deletedIds) expandedDocumentIds.delete(id);
           return {
-            documents: decrementChildCount(remaining),
+            documents: remaining,
             documentChildren,
             expandedDocumentIds,
-            documentModes: omitMode(state.documentModes, document.id),
+            documentModes: [...deletedIds].reduce(omitMode, state.documentModes),
             hydratedDocument:
-              state.hydratedDocument?.id === document.id ? null : state.hydratedDocument,
+              state.hydratedDocument && deletedIds.has(state.hydratedDocument.id)
+                ? null
+                : state.hydratedDocument,
           };
         });
 
-        if (isActive) {
+        if (isActive || (before.activeId !== null && deletedIds.has(before.activeId))) {
           const nextActiveId = remaining[0]?.id ?? null;
           set({ activeId: nextActiveId, activeDocument: null });
           const next = new URLSearchParams(runtime.route.searchParams);
@@ -272,6 +279,15 @@ export function createCrudSlice(
           }));
         } else {
           patchDocumentSummaries(updated);
+          set((state) => ({
+            documents: [...state.documents].sort(compareManualDocuments),
+            documentChildren: Object.fromEntries(
+              Object.entries(state.documentChildren).map(([parentId, items]) => [
+                parentId,
+                [...items].sort(compareManualDocuments),
+              ]),
+            ),
+          }));
         }
         feedback().message.success('已更新');
       } catch (error) {
@@ -290,6 +306,15 @@ export function createCrudSlice(
         const updated = await api.setDocumentPinned(document.id, !document.pinned);
         invalidateDocsRouteCache();
         updateActiveDocument(updated);
+        set((state) => ({
+          documents: [...state.documents].sort(compareManualDocuments),
+          documentChildren: Object.fromEntries(
+            Object.entries(state.documentChildren).map(([parentId, items]) => [
+              parentId,
+              [...items].sort(compareManualDocuments),
+            ]),
+          ),
+        }));
         feedback().message.success(updated.pinned ? '文档已置顶' : '已取消置顶');
       } catch (error) {
         if (isUnauthorized(error)) {

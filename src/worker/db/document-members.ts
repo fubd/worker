@@ -345,6 +345,7 @@ export async function listSharedDocuments(
       childCount: Number(row.child_count ?? 0),
       favorite: false,
       pinned: false,
+      sortOrder: 0,
       lastViewedAt: null,
       shareId: null,
       version: row.version,
