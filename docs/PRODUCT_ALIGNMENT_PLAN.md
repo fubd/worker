@@ -30,7 +30,7 @@
   - 新增轻量 `GET /api/documents/:id/collaboration-presence`（不签 ticket、不建 WS），房间 DO 提供只读 `GET /__presence`。
   - `useCollaboration` 先查 presence：单人返回 disabled 可走 REST 编辑；有协作者/在线才按需连接。
   - 文档成员弹窗新增协作者后触发 `collaborationPresenceVersion` 重新查询 presence 并连接。
-- [ ] ticket 接口与协作会话复用，减少 D1 写入与重复握手。
+- [x] ticket 接口与协作会话复用：客户端新增短时票缓存（同用户/文档 10s 内复用已签发票据，票据到期/连接关闭立即失效，权限被撤销仍由服务端校验拒绝），API 返回 `expiresAt` 供客户端判断复用窗口，减少重复 D1 写入与握手延迟。
 - 验收：已完成线上单人复测：无 `/collaboration-ticket` 请求、无 WebSocket、collaboration-state=disabled，点击编辑可进入编辑态。
 
 ### 阶段三：统一分享与权限面板

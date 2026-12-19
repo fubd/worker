@@ -81,5 +81,6 @@ export const collaborationRoutes = new Hono<AppEnv>()
       token: ticket.token,
       documentId: id,
       role: access.role,
+      expiresAt: ticket.expiresAt,
     });
   });

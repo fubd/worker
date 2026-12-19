@@ -142,6 +142,7 @@ export interface CollaborationTicketResponse {
   token: string;
   documentId: PublicId;
   role: 'owner' | 'editor';
+  expiresAt?: string;
 }
 
 /** 轻量协作状态查询响应（不签发 ticket，不建立 WebSocket）。 */

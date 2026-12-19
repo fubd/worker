@@ -8,6 +8,11 @@ import { api, ApiError } from '../api/client';
 import { errorMessage } from '../errors';
 import { markPerformance } from '../performance';
 import {
+  cacheCollaborationTicket,
+  forgetCollaborationTicket,
+  getCachedCollaborationTicket,
+} from './ticket-cache';
+import {
   getPreferredCollaborationHost,
   prefetchPreferredIpConfig,
   reportPreferredIpResult,
@@ -160,9 +165,18 @@ export function prepareCollaborationSession(
     connect: false,
     prefix: `/api/collaboration/${documentId}/ws`,
     params: async () => {
+      // 阶段二：同一用户/文档在短窗口内复用已签发票据，减少重复 D1 写与请求延迟；
+      // 票据期满或被消费后仍由服务端校验并拒绝，失败时重新申请。
+      const cached = getCachedCollaborationTicket(documentId, currentUser!.id);
+      if (cached) return { ticket: cached };
       const ticket = await api.getCollaborationTicket(documentId);
       if (disposed || activeCollaboration !== record) {
         throw new Error('实时协作请求已取消');
+      }
+      if (currentUser) {
+        if (ticket.expiresAt) {
+          cacheCollaborationTicket(documentId, currentUser.id, ticket.token, ticket.expiresAt);
+        }
       }
       markPerformance('collaboration.ticket.end', documentId);
       return { ticket: ticket.token };
@@ -301,6 +315,7 @@ export function prepareCollaborationSession(
 
     // 握手失败时浏览器不会暴露 HTTP 状态。连接断开后重新申请票据：
     // 403/404 表示访问权限已被撤销；网络错误则保留连接，等待 provider 自动重连。
+    if (currentUser) forgetCollaborationTicket(documentId, currentUser.id);
     window.setTimeout(() => {
       if (disposed || failed) return;
       void api.getCollaborationTicket(documentId).catch((error: unknown) => {
