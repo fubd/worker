@@ -23,15 +23,19 @@ export default function DocumentMembersModal({
   target,
   open,
   onClose,
+  shareDocument,
   onDocumentMembersChanged,
+  onShareChanged,
 }: {
   target:
     | { kind: 'document'; id: PublicId; name: string }
     | { kind: 'folder'; id: PublicId; name: string };
   open: boolean;
   onClose: () => void;
-  /** 文档成员变化通知（阶段二：新增协作者后可立即按需启用实时协作）。 */
+  /** 当前文档的只读分享状态（仅 target.kind=document 时需要）。 */
+  shareDocument?: { id: PublicId; shareId: PublicId | null };
   onDocumentMembersChanged?: () => void;
+  onShareChanged?: (updated: { id: PublicId; shareId: PublicId | null }) => void;
 }) {
   const { message, modal } = App.useApp();
   const [items, setItems] = useState<Array<DocumentMember | FolderMember>>([]);
@@ -42,6 +46,55 @@ export default function DocumentMembersModal({
   const [lookingUp, setLookingUp] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busyUsername, setBusyUsername] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const createShare = async (document: { id: PublicId; shareId: PublicId | null } | undefined) => {
+    if (!document || sharing) return;
+    setSharing(true);
+    try {
+      const updated = await api.setDocumentSharing(document.id, true);
+      onShareChanged?.({ id: updated.id, shareId: updated.shareId });
+      if (updated.shareId) {
+        const url = new URL(window.location.origin);
+        url.pathname = `/share/${updated.shareId}`;
+        try {
+          await navigator.clipboard.writeText(url.toString());
+          message.success('只读分享链接已创建并复制');
+        } catch {
+          message.success('只读分享链接已创建');
+        }
+      }
+    } catch (error) {
+      message.error(errorMessage(error, '创建分享链接失败'));
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const copyCurrentShareLink = async (shareId: PublicId) => {
+    const url = new URL(window.location.origin);
+    url.pathname = `/share/${shareId}`;
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      message.success('只读分享链接已复制');
+    } catch {
+      message.error('复制分享链接失败，请稍后重试');
+    }
+  };
+
+  const stopSharing = async (document: { id: PublicId; shareId: PublicId | null }) => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const updated = await api.setDocumentSharing(document.id, false);
+      onShareChanged?.({ id: updated.id, shareId: updated.shareId });
+      message.success('已停止分享');
+    } catch (error) {
+      message.error(errorMessage(error, '停止分享失败'));
+    } finally {
+      setSharing(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -159,7 +212,7 @@ export default function DocumentMembersModal({
       title={
         <span className="swan-members-title">
           <UsersRound className="swan-icon-tone-blue" aria-hidden="true" size={18} />
-          {target.kind === 'folder' ? '分组共享' : '文档成员'}
+          {target.kind === 'folder' ? '分组共享' : '分享与权限'}
         </span>
       }
       width={620}
@@ -219,6 +272,39 @@ export default function DocumentMembersModal({
             </div>
           )}
         </div>
+
+        {target.kind === 'document' && (
+          <div className="swan-share-section">
+            <div className="swan-share-copy">
+              <strong>只读分享链接</strong>
+              <span>任何获得链接的人都可以只读查看这篇文档。</span>
+            </div>
+            <div className="swan-share-actions">
+              {shareDocument?.shareId ? (
+                <>
+                  <Button
+                    size="small"
+                    onClick={() => void copyCurrentShareLink(shareDocument.shareId!)}
+                  >
+                    复制分享链接
+                  </Button>
+                  <Button size="small" danger onClick={() => void stopSharing(shareDocument)}>
+                    停止分享
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="small"
+                  type="primary"
+                  loading={sharing}
+                  onClick={() => void createShare(shareDocument)}
+                >
+                  创建只读分享
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="swan-members-list" aria-busy={loading || undefined}>
           {loading ? (

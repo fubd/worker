@@ -109,7 +109,18 @@ export function DocsWorkspaceModals({
             }}
             open={workspace.membersOpen}
             onClose={() => workspace.patch({ membersOpen: false })}
+            shareDocument={{
+              id: activeDocument.id,
+              shareId: activeDocument.shareId,
+            }}
             onDocumentMembersChanged={() => workspace.bumpCollaborationPresenceVersion()}
+            onShareChanged={(updated) => {
+              if (activeDocument.id === updated.id) {
+                workspace.patch({
+                  activeDocument: { ...activeDocument, shareId: updated.shareId },
+                });
+              }
+            }}
           />
         </Suspense>
       )}
