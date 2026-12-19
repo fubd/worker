@@ -23,6 +23,7 @@ import { resolveHome } from './home';
 import { d1Session } from './db/session';
 import { queue } from './queues/consumer';
 import { evaluatePreferredIps } from './preferred-ip';
+import { resolvePreferredSiteHost } from './preferred-ip-config';
 import type { AppEnv, Env } from './types';
 
 export { CollaborationRoom } from './collaboration/room';
@@ -119,6 +120,27 @@ function internalAssetPath(file: string): string {
 async function siteResponse(env: Env, request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   if (!isSiteHost(url.hostname)) return null;
+
+  // 主站 SPA 页面在 Worker 入口直接根据优选配置 302 到主站优选子域，
+  // 不必先给浏览器发完整页面、等 JS 加载后再由前端二次跳转。
+  if (
+    url.hostname === 'deephos.com' &&
+    request.method === 'GET' &&
+    (url.pathname === '/login' ||
+      url.pathname === '/account' ||
+      url.pathname === '/trash' ||
+      url.pathname === '/docs' ||
+      url.pathname.startsWith('/docs/') ||
+      url.pathname.startsWith('/share/'))
+  ) {
+    const targetHost = await resolvePreferredSiteHost(env);
+    if (targetHost && targetHost !== url.hostname) {
+      const target = new URL(request.url);
+      target.hostname = targetHost;
+      return Response.redirect(target.toString(), 302);
+    }
+  }
+
   const route = resolveSiteRoute(request.method, url.pathname);
   if (route.kind === 'api') return null;
   if (route.kind === 'redirect') {

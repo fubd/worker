@@ -3,10 +3,7 @@ import { Hono } from 'hono';
 import { preferredIpReportRateLimit } from '../rate-limit';
 
 import {
-  PREFERRED_IP_FALLBACK_HOST,
-  PREFERRED_IP_HOST,
   evaluatePreferredIps,
-  PREFERRED_IP_SITE_HOST,
   getPreferredIpClientReportSummary,
   parsePreferredIpClientReport,
   parseProbeBatch,
@@ -14,6 +11,7 @@ import {
   recordPreferredIpClientReport,
   recordProbeResults,
 } from '../preferred-ip';
+import { loadPreferredIpConfigBody } from '../preferred-ip-config';
 import type { AppEnv } from '../types';
 
 function probeTokenFromRequest(request: Request): string {
@@ -40,49 +38,11 @@ function requireProbeToken(c: { env: AppEnv['Bindings']; req: { raw: Request } }
   return tokenMatches(probeTokenFromRequest(c.req.raw), c.env.PREFERRED_IP_PROBE_TOKEN);
 }
 
-const CONFIG_CACHE_TTL_MS = 15_000;
-let configCache: { expiresAt: number; body: string } | null = null;
-
-async function loadPreferredIpConfig(env: AppEnv['Bindings']): Promise<string> {
-  const now = Date.now();
-  if (configCache && configCache.expiresAt > now) return configCache.body;
-
-  const [state, candidates, rum] = await Promise.all([
-    readPreferredIpState(env.DB),
-    env.DB.prepare('SELECT ip FROM preferred_ip_candidates WHERE enabled = 1 ORDER BY ip').all<{
-      ip: string;
-    }>(),
-    getPreferredIpClientReportSummary(env, 10),
-  ]);
-  const primaryHealth = rum.find((item) => item.host === PREFERRED_IP_HOST && item.ip === null);
-  // RUM 熔断：最近 10 分钟至少有 5 个真实用户样本且成功率低于 50% 时，
-  // 前端直接回退官方 host，等待探针和下一次评估恢复。
-  const circuitOpen = Boolean(
-    primaryHealth && primaryHealth.samples >= 5 && primaryHealth.okRate < 0.5,
-  );
-  const siteEnabled =
-    env.PREFERRED_IP_SITE_HOST === '1' && !circuitOpen && state.activeIps.length > 0;
-  const body = JSON.stringify({
-    enabled: !circuitOpen,
-    primaryHost: PREFERRED_IP_HOST,
-    fallbackHost: PREFERRED_IP_FALLBACK_HOST,
-    activeIps: state.activeIps,
-    candidates: (candidates.results ?? []).map((row) => row.ip),
-    updatedAt: state.updatedAt,
-    lastEvalAt: state.lastEvalAt ?? null,
-    circuitOpen,
-    usePreferredSiteHost: siteEnabled,
-    siteHost: PREFERRED_IP_SITE_HOST,
-  });
-  configCache = { expiresAt: now + CONFIG_CACHE_TTL_MS, body };
-  return body;
-}
-
 export const preferredIpRoutes = new Hono<AppEnv>()
   .get('/config', async (c) => {
-    const body = await loadPreferredIpConfig(c.env);
-    c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
-    c.header('CDN-Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    const body = await loadPreferredIpConfigBody(c.env);
+    c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=15');
+    c.header('CDN-Cache-Control', 'public, max-age=15');
     return c.body(body, 200, { 'content-type': 'application/json; charset=UTF-8' });
   })
   .get('/candidates', async (c) => {

@@ -45,6 +45,7 @@ src/worker/            API
   auth/session.ts        会话 Cookie（deephos.com 共享域 + 旧 host-only 懒迁移）
   site.ts                主站路由解析（首页/壳/静态资源/API/旧路径跳转）
   preferred-ip.ts        优选 IP 评分、DNS 同步（api-cn 与 www-cn）、RUM 熔断
+  preferred-ip-config.ts 配置读取（内存+Cache API 15s 缓存）与 site host 判定
   routes/preferred-ip.ts /api/preferred-ip/* 接口（config 带 15s 缓存）
   authz/                 文档与分组角色解析及权限继承
   collaboration/         Yjs Durable Object、投影、票据与权限通知
@@ -134,7 +135,8 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 所有文档、分组、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键。
 - 站点与 API 均由 Cloudflare Worker 直接提供：取访客 IP 用 `src/worker/client-ip.ts`（只信任 Cloudflare 写入的 `cf-connecting-ip`，不再读旧的 x-real-ip/x-forwarded-for，防止伪造限流）。
 - 会话 Cookie 写入 `Domain=deephos.com`，`deephos.com` 与 `www-cn.deephos.com` 共享登录态；OAuth state Cookie 也走共享域。本地 dev-home/dev-preview 代理会转发原始 `x-forwarded-host`，`requestHostname()` 依赖它还原真实域名，本地 localhost 不会拿到 Domain=deephos.com。
-- `deephos.com` 的 SPA 页面（/docs、/login 等）加载时，若 `/api/preferred-ip/config` 返回 `usePreferredSiteHost && siteHost && activeIps.length>0`，会自动用 sessionStorage 标记跳到 `www-cn.deephos.com`（防循环）。首页 `/` 是纯静态无 JS 的 shell，设计为不自动跳转。
+- `deephos.com` 的 SPA 页面（/docs、/login、/account、/trash、/share/*）在 Worker 入口直接 302 跳到 `www-cn.deephos.com`（`preferred-ip-config.ts` 的 `resolvePreferredSiteHost`，读取内存+Cache API 缓存的 config）；前端 `maybeRedirectToPreferredSiteHost` 只保留为非 Worker 兜底。首页 `/` 是纯静态无 JS 的 shell，设计为不自动跳转。
+- `/api/preferred-ip/config` 缓存顺序：isolate 内存 15s → `caches.default`（key `https://deephos.com/__cache/preferred-ip-config`，15s）→ D1；`preferred-ip-config.ts` 是配置读取的单一入口（路由与 Worker 入口共用）。
 - 优选 IP 相关：`api-cn.deephos.com` 给协作 WebSocket（`src/client/collaboration/session.ts` 的 host 选择与回退），`www-cn.deephos.com` 给主站+同源 API；两域名 A 记录都由 Worker 每 5 分钟 cron 按评分同步。探针也可用 `bun scripts/preferred-ip-probe.ts --evaluate` 手动触发。不要把 `deephos.com` 主域直接解析到优选 IP；Cloudflare 权威 DNS 不能任选第三方 anycast 节点。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
 - 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。

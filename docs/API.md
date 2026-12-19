@@ -425,6 +425,7 @@
 
 说明：
 
-- 注册评测与 `www-cn.deephos.com` 跳转由前端 `preferred-ip-config.ts` 完成；首页 `/` 为纯静态壳不跳转。
+- 主站 SPA 页面（/docs、/login、/account、/trash、/share/*）在 Worker 入口直接 302 到 `www-cn.deephos.com`（`resolvePreferredSiteHost` 读取带内存+Cache API 缓存的 config）；前端 `preferred-ip-config.ts` 仍保留跳转作为非 Worker 场景兜底。首页 `/` 为纯静态壳不跳转。
+- `/api/preferred-ip/config` 读路径：Worker 进程内 15 秒缓存 → Cloudflare Cache API（按 colo，15 秒）→ D1；缓存命中不查 D1。
 - 真实用户通过候选子域 `c-<ip>.deephos.com` 采样 RUM，仅做观测与熔断，不直接改写评分。
 - 认证 Cookie 为 `yuyan_session`，写入 `Domain=deephos.com`（`deephos.com` 与 `www-cn.deephos.com` 共享）；旧 host-only Cookie 首次鉴权时懒迁移。

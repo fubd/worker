@@ -1,5 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 
+import { PREFERRED_IP_SITE_HOST } from '../../src/worker/preferred-ip';
+import { preferredSiteHostForConfig } from '../../src/worker/preferred-ip-config';
 import { hasSessionCookie, isSiteHost, resolveSiteRoute } from '../../src/worker/site';
 
 describe('cloudflare single-origin site routing', () => {
@@ -31,5 +33,24 @@ describe('cloudflare single-origin site routing', () => {
     expect(hasSessionCookie('foo=bar; yuyan_session=abc')).toBe(true);
     expect(hasSessionCookie('foo=bar')).toBe(false);
     expect(hasSessionCookie(null)).toBe(false);
+  });
+
+  test('site host redirect only when config enabled with active IPs', () => {
+    expect(
+      preferredSiteHostForConfig({
+        enabled: true,
+        activeIps: ['1.1.1.1'],
+        usePreferredSiteHost: true,
+        siteHost: PREFERRED_IP_SITE_HOST,
+      }),
+    ).toBe(PREFERRED_IP_SITE_HOST);
+    expect(
+      preferredSiteHostForConfig({
+        enabled: false,
+        activeIps: ['1.1.1.1'],
+        usePreferredSiteHost: true,
+        siteHost: PREFERRED_IP_SITE_HOST,
+      }),
+    ).toBeNull();
   });
 });
