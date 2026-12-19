@@ -1,14 +1,14 @@
 /**
  * Stable local fixture server for the Lighthouse CI budget.
  *
- * Vercel rewrites public routes to static HTML files, so LHCI's plain static
+ * Cloudflare Worker serves public routes to static HTML files, so LHCI's plain static
  * server needs the same mappings. It also returns deterministic API data;
  * Lighthouse still owns the audit and assertions.
  */
 import { existsSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 
-const ROOT = resolve('dist/vercel');
+const ROOT = resolve('dist/cloudflare');
 const PORT = Number(process.env.PERF_PORT ?? 4173);
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -107,9 +107,6 @@ const server = Bun.serve({
         },
         { headers: { 'Cache-Control': 'no-store' } },
       );
-    }
-    if (url.pathname === '/_vercel/speed-insights/script.js') {
-      return new Response('', { headers: { 'Content-Type': MIME['.js'] } });
     }
 
     const pathname =

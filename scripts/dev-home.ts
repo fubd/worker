@@ -7,7 +7,7 @@
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 
-const bundleRoot = resolve('dist/vercel');
+const bundleRoot = resolve('dist/cloudflare');
 const workerOrigin = process.env.YUYAN_HOME_WORKER_ORIGIN ?? 'http://127.0.0.1:8787';
 function upstreamHeaders(request: Request): Headers {
   const headers = new Headers(request.headers);

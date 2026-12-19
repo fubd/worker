@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Form, Input } from 'antd';
 import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -29,8 +28,6 @@ interface RecoverValues {
 }
 
 type AuthMode = 'login' | 'register' | 'recover';
-
-const enableSpeedInsights = import.meta.env.PROD;
 
 function authErrorMessage(value: string | null): string | null {
   if (value === 'denied') return '未能确认这个账号的已验证邮箱，请换一种登录方式。';
@@ -422,7 +419,6 @@ export default function LoginPage() {
           </div>
         </section>
       </main>
-      {enableSpeedInsights && <SpeedInsights route="/login" />}
     </div>
   );
 }

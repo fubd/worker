@@ -8,17 +8,17 @@
 
 ## 技术栈
 
-| 层次     | 技术                                                          |
-| -------- | ------------------------------------------------------------- |
-| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3 |
-| 构建     | Bun、Rsbuild                                                  |
-| API      | Cloudflare Workers、Hono                                      |
-| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                     |
-| 存储     | Cloudflare R2（附件、头像）                                   |
-| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                |
-| 异步任务 | Cloudflare Queues                                             |
-| 站点     | Vercel 托管静态壳，`/api/*` rewrite 到 `api.deephos.com`      |
-| 测试     | Bun 单元测试、Playwright E2E                                  |
+| 层次     | 技术                                                              |
+| -------- | ----------------------------------------------------------------- |
+| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3     |
+| 构建     | Bun、Rsbuild                                                      |
+| API      | Cloudflare Workers、Hono                                          |
+| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                         |
+| 存储     | Cloudflare R2（附件、头像）                                       |
+| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                    |
+| 异步任务 | Cloudflare Queues                                                 |
+| 站点     | Cloudflare Workers Assets 托管静态壳，`/api/*` 由同一 Worker 处理 |
+| 测试     | Bun 单元测试、Playwright E2E                                      |
 
 ## 目录
 
@@ -49,7 +49,7 @@ src/worker/            API
   quota.ts、rate-limit.ts、client-ip.ts
 src/shared/            前后端共用的类型、常量（ids、limits、api-config）
 migrations/            D1 迁移
-scripts/               构建（build-static、build-vercel）、本地首页与预览服务
+scripts/               构建（build-static、build-cloudflare）、本地首页与预览服务
 tests/unit/            Bun 单元测试
 tests/e2e/             Playwright 关键流程测试
 .github/workflows/     Deploy、Regression 与 Performance
@@ -73,7 +73,7 @@ bun run test:e2e:regression         # Chromium 完整回归 + WebKit 关键路�
 bun run test:e2e:failed             # 只重跑上次失败的 E2E
 bun run test:coverage               # 单测覆盖率基线
 bun run prod:smoke                  # 线上只读部署冒烟
-bun run build                       # 构建 Vercel 产物
+bun run build                       # 构建 Cloudflare Workers Assets 产物
 bun run perf:budget                 # JS 体积预算
 ```
 
@@ -89,7 +89,7 @@ Playwright 自动化测试只允许无头运行独立的 Chromium/WebKit，不�
 
 ## 本地 E2E 加速
 
-Playwright 读取 `dist/vercel`，不会自动编译前端源码。修改前端后先执行 `bun run build`，再运行 E2E。
+Playwright 读取 `dist/cloudflare`，不会自动编译前端源码。修改前端后先执行 `bun run build`，再运行 E2E。
 
 连续修改同一个页面时，只启动一次测试服务。终端 A：
 
@@ -112,7 +112,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 ## 提交与部署
 
 - 提交说明用简体中文，格式 `type: 一句话`（`fix:`、`feat:`、`refactor:`、`test:`、`chore:`、`perf:`）。修复类提交要写清原因和复现方式。
-- 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → Smoke E2E → 体积预算 → D1 迁移 → Worker 部署 → Vercel 部署 → 只读生产 Smoke → 可用性探测。任何一步失败都会让任务失败。
+- 推到 `main` 会触发 Deploy：格式 → Lint → 类型 → 单测 → 构建 → Smoke E2E → 体积预算 → D1 迁移 → Worker 部署（含 Workers Assets 静态壳）→ 只读生产 Smoke → 可用性探测。任何一步失败都会让任务失败。
 - PR 运行快速门禁与 Smoke；完整 Chromium + WebKit 只在每日定时任务、里程碑验收和手动触发时运行。
 - 纯文档提交（`**/*.md`、`docs/**`）不触发 Deploy；确需在 CI 跳过 E2E 时，在提交信息里单独一行写 `[skip-e2e]`（整行匹配，正文提到该词不会触发），CI 会校验本次推送只含文档/测试/CI 文件，否则直接失败。
 - 本机若全局配置了 `hooksPath`，仓库自带的提交检查不会触发；提交前至少手动跑 `fmt:check`、`check`。
@@ -122,10 +122,10 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 
 - 代码注释和用户可见文案用中文。
 - 所有文档、分组、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键。
-- 前端拿到的 IP 可能来自 Vercel 反代：取访客 IP 用 `src/worker/client-ip.ts`，不要直接读 `cf-connecting-ip`。
+- 站点与 API 均由 Cloudflare Worker 直接提供：取访客 IP 用 `src/worker/client-ip.ts`（读取 Cloudflare 写入的 `cf-connecting-ip`）。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
 - 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。
-- E2E 用例之间靠随机 `x-real-ip` / `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
+- E2E 用例之间靠随机 `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
 
 ## 架构与 LLM 可维护性
 
@@ -159,7 +159,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 只有静态检查无法证明行为正确时，才增加一个最相关的测试文件或 `--grep` 用例。
 - 一次改动只运行一次目标测试；失败修复后再重跑，不在验证通过后重复跑同一组命令。
 - 不把 `bun run test`、`bun run test:e2e`、`bun run build`、`bun run perf:budget` 当作每次提交前的固定组合。
-- 构建只在改动影响构建产物、或目标 E2E 必须读取新 `dist/vercel` 时运行一次。
+- 构建只在改动影响构建产物、或目标 E2E 必须读取新 `dist/cloudflare` 时运行一次。
 - 完整 Regression 只在里程碑验收、发布前或明确的系统级改动时通过 CI 手动触发，本地不跑。
 - 无法确定本地测试范围时，选择最小且能复现本次问题的一项检查，其余交给 CI。
 

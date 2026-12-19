@@ -4,6 +4,8 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { timing, wrapTime } from 'hono/timing';
+
+import { hasSessionCookie, resolveSiteRoute } from './site';
 import { D1_BOOKMARK_HEADER } from '../shared/d1-bookmark';
 import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
@@ -27,8 +29,8 @@ export { CollaborationRoom } from './collaboration/room';
 export { queue };
 
 /**
- * 站点 HTML 与静态资源已由 Vercel 托管（deephos.com）；
- * Worker 只保留 api.deephos.com 上的 API，Vercel 通过 /api/* 反代过来。
+ * 站点 HTML 与静态资源由 Cloudflare Workers Assets 托管（deephos.com）；
+ * 同一个 Worker 处理 /api/*，不再需要外部反代。
  */
 const jsonBodyLimit = bodyLimit({
   maxSize: 8 * 1024 * 1024,
@@ -101,8 +103,79 @@ app.onError((err, c) => {
 
 app.notFound((c) => c.json({ error: '页面不存在' }, 404));
 
+function assetRequest(request: Request, pathname: string): Request {
+  const url = new URL(request.url);
+  url.pathname = pathname;
+  return new Request(url.toString(), request);
+}
+
+function internalAssetPath(file: string): string {
+  // html_handling 为 none 时，/docs.html 可作为原始静态文件读取，不触发平台重定向。
+  return `/${file}`;
+}
+
+async function siteResponse(env: Env, request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.hostname !== 'deephos.com') return null;
+  const route = resolveSiteRoute(request.method, url.pathname);
+  if (route.kind === 'api') return null;
+  if (route.kind === 'redirect') {
+    return Response.redirect(new URL(route.location, url), 307);
+  }
+  if (route.kind === 'home') {
+    const homeCtx = {
+      env,
+      req: {
+        header: (name: string) => request.headers.get(name) ?? undefined,
+        raw: request,
+        url: request.url,
+      },
+      body: (body: string, status?: number, headers?: Record<string, string>) =>
+        new Response(body, { status: status ?? 200, headers }),
+      header: () => {},
+    };
+    return resolveHome(homeCtx as unknown as Parameters<typeof resolveHome>[0]);
+  }
+  if (route.kind === 'asset') {
+    const response = await env.ASSETS.fetch(request);
+    if (url.pathname.startsWith('/static/')) {
+      const headers = new Headers(response.headers);
+      headers.set('cache-control', 'public, max-age=31536000, immutable');
+      headers.set('cdn-cache-control', 'public, max-age=31536000, immutable');
+      headers.set('x-content-type-options', 'nosniff');
+      return new Response(request.method === 'HEAD' ? null : response.body, {
+        status: response.status,
+        headers,
+      });
+    }
+    return response;
+  }
+  const response = await env.ASSETS.fetch(assetRequest(request, internalAssetPath(route.file)));
+  const headers = new Headers(response.headers);
+  headers.set('cache-control', 'public, max-age=0, must-revalidate');
+  headers.set('cdn-cache-control', 'public, s-maxage=60, stale-while-revalidate=300');
+  headers.set('x-content-type-options', 'nosniff');
+  if (url.pathname.startsWith('/share/')) headers.set('x-robots-tag', 'noindex, nofollow');
+  if (route.file !== 'visitor.html') {
+    headers.set('vary', 'Cookie');
+    if (hasSessionCookie(request.headers.get('cookie'))) {
+      headers.set('cdn-cache-control', 'no-store, max-age=0');
+    }
+  }
+  return new Response(request.method === 'HEAD' ? null : response.body, {
+    status: response.status,
+    headers,
+  });
+}
+
+const appRoutes = app.fetch.bind(app);
+
 export default {
-  fetch: app.fetch,
+  fetch: async (request: Request, env: Env, ctx: ExecutionContext) => {
+    const site = await siteResponse(env, request);
+    if (site) return site;
+    return appRoutes(request, env, ctx);
+  },
   queue,
   scheduled: async (_controller: ScheduledController, env: Env, ctx: ExecutionContext) => {
     ctx.waitUntil(evaluatePreferredIps(env));

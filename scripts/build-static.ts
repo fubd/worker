@@ -180,8 +180,8 @@ const template = readFileSync(indexHtml, 'utf8');
 if (!template.includes('<div id="root"></div>')) {
   throw new Error('build-static requires the untouched Rsbuild template');
 }
-// Wrangler needs its assets directory before Vercel rewrites are assembled.
-mkdirSync(`${DIST}/vercel`, { recursive: true });
+// Wrangler needs its assets directory before Cloudflare assets are assembled.
+mkdirSync(`${DIST}/cloudflare`, { recursive: true });
 const server = (await import(pathToFileURL(SERVER_ENTRY).href)) as ServerEntry;
 const homeServer = (await import(pathToFileURL(HOME_ENTRY).href)) as HomeServer;
 const memberMarker = '\n<!----yuyan-member-home---->\n';

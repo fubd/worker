@@ -1,14 +1,14 @@
 /**
- * Mirror Vercel's public rewrites for local E2E checks. The root is selected
- * from the session cookie, public pages stay static, and API traffic is
- * proxied to the Worker.
+ * Mirror the Cloudflare single-origin routing for local E2E checks. The root
+ * is selected from the session cookie, public pages stay static, and API
+ * traffic is proxied to the Worker.
  */
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 
 import { SESSION_COOKIE } from '../src/worker/auth/session';
 
-const root = resolve('dist/vercel');
+const root = resolve('dist/cloudflare');
 const worker = process.env.YUYAN_HOME_WORKER_ORIGIN ?? 'http://127.0.0.1:8787';
 
 function targetPath(pathname: string): string {

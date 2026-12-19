@@ -10,8 +10,11 @@
     },
   ],
   "assets": {
-    "directory": "./dist/vercel",
-    "run_worker_first": ["/home", "/_home/*"],
+    "directory": "./dist/cloudflare",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "404-page",
+    "run_worker_first": true,
   },
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -41,6 +44,10 @@
   },
 
   "routes": [
+    {
+      "pattern": "deephos.com/*",
+      "zone_name": "deephos.com",
+    },
     {
       "pattern": "api-cn.deephos.com/*",
       "zone_name": "deephos.com",

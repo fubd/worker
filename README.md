@@ -33,7 +33,7 @@
 | 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects   |
 | 异步任务 | Cloudflare Queues                                |
 | 存储     | Cloudflare D1、R2                                |
-| 站点     | Vercel                                           |
+| 站点     | Cloudflare Workers Assets（与 API 同一 Worker）  |
 | 部署     | GitHub Actions、Wrangler                         |
 
 ## 本地开发
@@ -88,7 +88,7 @@ https://deephos.com/api/auth/github
 
 ```bash
 bun run dev                  # Rsbuild 3000 + wrangler 8787
-bun run build                # 构建 Vercel 产物
+bun run build                # 构建 Cloudflare Workers Assets 产物
 bun run fmt                  # 格式化
 bun run fmt:check            # 格式检查
 bun run check                # 类型检查
@@ -113,41 +113,51 @@ Playwright 使用无头运行、独立安装的 Chromium/WebKit。首次运行�
 不要连接日常使用的 Chrome。
 E2E 默认使用四个 worker。日常开发先运行相关测试文件；`bun run test:e2e`
 只覆盖注册、文档树和编辑主链路，完整回归使用 `bun run test:e2e:full`。
-本地 E2E 读取 `dist/vercel`，修改前端源码后先运行 `bun run build`。已有本地服务时
+本地 E2E 读取 `dist/cloudflare`，修改前端源码后先运行 `bun run build`。已有本地服务时
 设置 `PLAYWRIGHT_REUSE_SERVER=1`，可以跳过每次启动 API 和页面服务。
 
-PR 和主分支部署运行快速门禁与 Smoke；Vercel 发布后再执行首页、登录页、API
-健康和未登录 401 的只读生产 Smoke。完整 Chromium + WebKit 在每日定时任务、
+PR 和主分支部署运行快速门禁与 Smoke；Cloudflare Worker 发布后再执行首页、登录页、API
+完整 Chromium + WebKit 在每日定时任务、
 里程碑验收和手动触发时运行。Lighthouse 在每周定时任务和手动触发时运行。
 
 ## 架构
 
 ```text
 Browser
-  ├─ /                   → Vercel 公开首页
-  ├─ /login              → Vercel 登录页
-  ├─ /docs               → Vercel 私有工作区壳（登录后）
-  ├─ /account            → Vercel 私有账号中心壳（登录后）
-  └─ /api/*              → Vercel rewrite → api.deephos.com
-                               └─ Cloudflare Worker
-                                    ├─ D1：账号、文档、权限、评论与通知
-                                    ├─ R2：附件与头像
-                                    ├─ Durable Objects：Yjs 实时协作房间
-                                    └─ Queues：通知、最近浏览索引与附件清理
+  └─ https://deephos.com（Cloudflare 代理并直达同一 Worker）
+       ├─ /                 → Cloudflare Workers Assets + Worker 选访客/成员首页
+       ├─ /login            → Workers Assets 登录页壳
+       ├─ /docs、/docs/:id   → Workers Assets 工作区壳
+       ├─ /account、/trash  → Workers Assets 账号与回收站壳
+       ├─ /share/:id        → Workers Assets 只读分享壳
+       ├─ /static/*         → Workers Assets 静态资源（不再经过 Vercel）
+       └─ /api/*            → 同一 Cloudflare Worker（Hono）
+                                ├─ D1：账号、文档、权限、评论与通知
+                                ├─ R2：附件与头像
+                                ├─ Durable Objects：Yjs 实时协作房间
+                                └─ Queues：通知、最近浏览索引与附件清理
 
 Cloudflare DNS
-  ├─ deephos.com         → 两条 Vercel A 记录，DNS only
-  └─ api.deephos.com     → Cloudflare 代理 → Cloudflare Worker
+  ├─ deephos.com         → 代理到 Cloudflare，Worker route 接管站点与 API
+  ├─ api.deephos.com     → Cloudflare Worker 自定义域名（保留作官方 API 入口与回退）
+  ├─ api-cn.deephos.com  → 优选 IP DNS-only A 记录（协作 WebSocket 加速入口）
+  └─ c-<ip>.deephos.com  → 候选 IP 子域（RUM 采样）
 ```
 
 ### 网络链路与当前决策
 
-浏览器始终使用 `https://deephos.com/api/*`。这样静态页面、JavaScript、CSS 和 API
-共享同一个 Origin，可以复用现有连接，并让 host-only 的 `yuyan_session` Cookie 自动
-参与请求。`api.deephos.com` 是 Worker 的上游入口，不作为浏览器默认 API 地址。
+站点和 API 都通过 `https://deephos.com` 同源提供，静态壳由 Cloudflare Workers Assets
+托管，与 API、协作和 D1 在同一个 Worker 部署单元内。这样不再依赖 Vercel 的 rewrite
+或 Vercel 的 TLS/下载链路，也保持了 host-only `yuyan_session` Cookie 的同源语义。
+`api.deephos.com` 仍作为 Worker 自定义域名保留（运维脚本、API 直连和回退用途）。
+协作 WebSocket 仍然使用 `api-cn.deephos.com` 优选 IP 加速（见下文）。
+
+> 2026-12-19 因本机到 Vercel sin1 的网络出现持续 TTFB 数秒、下载超时，已将站点静态资源
+> 和 API 同源入口整体迁到 Cloudflare Workers Assets。下文保留的历史 Globalping 数据
+> 仅作背景，不再代表当前部署链路。
 
 2026-12-06 使用 Globalping 的上海、北京、广州节点，对新连接做过两轮对比。健康
-接口和 D1 接口各 26 个样本，`/docs` 静态入口各 14 个样本：
+接口和 D1 接口各 26 个样本，`/docs` 静态入口各 14 个样本（当时 Vercel 仍在前置）：
 
 | 请求                                                   |        P50 |        P90 |
 | ------------------------------------------------------ | ---------: | ---------: |
@@ -158,115 +168,24 @@ Cloudflare DNS
 | `deephos.com/docs` → Vercel                            | **382 ms** | **897 ms** |
 | `api.deephos.com/docs` → Cloudflare Worker             |     777 ms |   2,628 ms |
 
-同源请求大多进入新加坡、香港或东京边缘节点；Cloudflare 直连从大陆更容易落到
-洛杉矶、阿姆斯特丹或伦敦，连接建立和 TLS 握手的尾部延迟明显更长。Vercel CNAME
-返回的另一组 IP 也在三地重复测过，没有稳定优势。因此当前决策是：
+当前决策：
 
-- 站点、静态资源和浏览器 API 保持在 `deephos.com`。
-- `/api/*` 继续由 Vercel rewrite 到 Worker，不切换到 `api.deephos.com` 直连。
+- 站点静态资源和浏览器 API 统一由 `deephos.com` 上的 Cloudflare Worker 提供。
+- 不再需要 Vercel 项目、`VERCEL_TOKEN` 或 `vercel deploy`；CI 只做 Cloudflare 部署。
+- 协作 WebSocket 继续走 `api-cn.deephos.com` 优选 IP；配置来自 `/api/preferred-ip/*`。
 - Worker 保留 Smart Placement，D1 继续使用 APAC 主库和 Sessions API。
-- 不为了理论收益把静态资源迁到 R2，也不把 `deephos.com` 改成 Cloudflare 代理。
-- 浏览器切到跨域 Worker 需要共享域 Cookie、CORS credentials 和 Cookie 迁移；只有
-  新的大陆重复测试和真实用户数据证明有明确收益时才重新评估。
-
-这不是说网络层绝对没有优化空间，而是当前免费架构下继续改链路的收益已经很小。
-剩余可观察项主要是真实用户 TTFB、Workspace API 的 P75/P90 尾延迟和 D1 查询计划。
-要推翻上述决策，应先在上海、北京、广州重复测出稳定的 P50/P90 差异，再在预览环境
-做可回退的 A/B；不能依据单次结果、本机网络或 Hobby 计划的聚合分数修改生产链路。
+- 复测时查看 `server: cloudflare` 与 `cf-ray`，不再期待 `x-vercel-id`。
 
 复测命令：
 
 ```bash
 dig +short NS deephos.com
 dig +short A deephos.com
-curl -sSI https://deephos.com/api/health \
-  | grep -Ei 'server|x-vercel-id|cf-placement|x-vercel-cache'
-curl -sSI https://api.deephos.com/api/health \
-  | grep -Ei 'server|cf-ray|cf-placement|cache-control'
-
+curl -sSI https://deephos.com/ | grep -Ei 'server|cf-ray|cache-control'
+curl -sSI https://deephos.com/api/health | grep -Ei 'server|cf-ray|cache-control'
+curl -sS https://deephos.com/api/preferred-ip/config
 API_BASE_URL=https://deephos.com bun run perf:api --runs 30
-API_BASE_URL=https://api.deephos.com bun run perf:api --runs 30
 ```
-
-关键文件：
-
-```text
-src/client/auth/AuthProvider.tsx    前端登录状态
-src/client/pages/HomePage.tsx       公开首页
-src/client/pages/LoginPage.tsx      独立登录页
-src/client/pages/AccountPage.tsx    账号资料、登录方式、用量与恢复边界
-src/client/pages/DocsPage.tsx       工作区页面骨架与弹层组合
-src/client/pages/docs/              工作区首屏、主区域与弹层组合
-src/client/workspace/store/         工作区状态（zustand，按域分 slice）
-src/client/docs-loader.ts           React Router Data Mode loader
-src/client/components/docs/         编辑器、阅读器与协作在线状态
-src/client/components/sidebar/      侧栏区块、文档行、菜单与展开状态
-src/client/collaboration/           Yjs 协作连接与编辑会话
-src/worker/routes/auth/             OAuth、密码与会话接口
-src/worker/routes/documents/        文档、版本、评论、成员与协作接口
-src/worker/routes/collaboration.ts  协作票据校验与 WebSocket 转发
-src/worker/routes/folders.ts        分组与分组成员接口
-src/worker/routes/notifications.ts  通知中心接口
-src/worker/collaboration/room.ts    每篇文档一个 Yjs Durable Object
-src/worker/queues/                  异步任务分发与消费
-src/worker/authz/                   文档与分组角色解析
-src/worker/db/documents/            文档 SQL、搜索、版本与排序
-src/worker/db/folders.ts            分组与文档计数
-src/worker/db/document-members.ts   文档成员与共享文档查询
-src/worker/db/folder-members.ts     分组成员与共享分组查询
-src/worker/db/comments.ts           评论数据访问
-src/worker/db/notifications.ts      通知与偏好设置
-src/worker/quota.ts                 文档与附件配额
-src/worker/rate-limit.ts            普通 API、认证与公开接口限流
-migrations/0004_auth_and_document_safety.sql
-migrations/0005_multi_provider_auth.sql
-migrations/0006_password_auth.sql
-migrations/0007_username_accounts.sql
-migrations/0008_folders.sql
-migrations/0009_document_favorites.sql
-migrations/0010_public_resource_ids.sql
-migrations/0011_opaque_public_ids.sql
-migrations/0032_document_content_revision.sql
-tests/unit/                         Bun 单元测试
-tests/e2e/                          Playwright 关键流程测试
-docs/API.md                         API、分页、配额与恢复限制
-```
-
-## 数据安全
-
-- 浏览器只持有随机会话令牌；D1 只保存令牌的 SHA-256 摘要。
-- Cookie 使用 `HttpOnly`、`SameSite=Lax`，线上启用 `Secure`。
-- Google OAuth 使用 state、PKCE、ID Token 和 UserInfo subject 校验。
-- GitHub OAuth 使用 state、PKCE、GitHub 用户 ID 和已验证邮箱校验。
-- 账号名由用户注册时设置，密码凭证直接绑定到该用户 ID。
-- 用户可以在账号设置中生成一次性恢复码；恢复码只保存 SHA-256 摘要，使用后立即失效，重置密码时撤销该账号其他会话。
-- 用户可以在登录后的账号菜单分别绑定尚未关联的 Google 或 GitHub，并同步其已验证邮箱。
-- 显示名称优先使用 Google 或 GitHub 返回的姓名；没有姓名时使用账号名、GitHub 用户名或邮箱。
-- 密码使用 PBKDF2-HMAC-SHA256、10 万次迭代和每个密码独立的 16 字节随机盐；这是当前 Cloudflare Workers WebCrypto 支持的上限。
-- 密码凭证按 `user_id` 绑定到现有账号，三种登录方式签发相同结构的服务端会话。
-- 修改已有密码时必须验证当前密码，成功后撤销该账号的其他会话。
-- 密码登录失败按客户端 IP 和账号双重限流，错误响应不会暴露账号是否存在。
-- 普通写、文档创建、附件上传和公开分享都有独立限流。
-- 文档的读取、更新、删除和恢复都同时匹配公开 ID、`owner_id` 和软删除状态；文档与分组共用 24 位不透明公开 ID，内部整数主键不对外暴露。
-- 文档列表使用稳定游标分页，默认每页 50 条，最大 100 条。
-- 分组的创建、改名、删除和文档移动都按 `owner_id` 隔离。
-- 删除分组只把文档移回“未归档”，不会删除文档。
-- 自动保存使用 `version` 条件更新，版本不一致返回 `409`。
-- 其他用户的文档统一返回 `404`。
-- 永久删除只接受回收站文档，并清理历史版本、附件元数据和 R2 对象。
-- 迁移前已有文档的 `owner_id` 为空，由 `OWNER_EMAIL` 对应的历史所有者首次登录时接管。
-
-## 免费多用户策略
-
-- 公开注册使用账号名和密码，不产生邮件或短信发送费用。
-- 账号名和密码是公开注册的默认入口，不需要发送验证邮件。
-- 邮箱是后续恢复和跨设备登录的可信身份，OAuth 提供的邮箱必须经过服务商验证。
-- 同一邮箱通过不同登录方式进入同一个账号，文档始终按用户 ID 隔离。
-- 账号名和密码没有邮件验证码或邮件重置入口；可以通过账号设置生成的一次性恢复码重置密码，或绑定 Google / GitHub 后使用可信服务商重新登录。
-- 未保存恢复码且未绑定可信身份的账号，忘记密码后仍无法自动证明所有权。
-- 邮箱验证码属于可选能力，只能在第三方邮件服务的免费额度内启用；额度耗尽时关闭验证码入口，不允许自动升级或产生账单。
-- 后续如需启用验证码，使用 Resend 免费额度并配置邮箱、IP、每日发送上限和 Cloudflare Turnstile。
-- 每用户最多 1,000 篇文档、200 MB 附件；每篇文档最多 20 个附件。回收站文档仍占用文档配额。
 
 ## 构建与部署
 
@@ -274,7 +193,7 @@ docs/API.md                         API、分页、配额与恢复限制
 
 1. 构建浏览器和 Node 静态渲染产物。
 2. 用 React Router 生成 `/`、`/login`、`/docs`、`/account` 静态入口壳。
-3. 组装 `dist/vercel/`，包含同源 API rewrite 和旧路径跳转。
+3. 组装 `dist/cloudflare/`（Workers Assets 静态壳，含首页、各页面壳和 404）。
 4. 校验本地静态引用和禁止使用外部静态源。
 
 公共首页的登录态和按钮跳转由 `/api/auth/me` 决定。
@@ -282,9 +201,8 @@ docs/API.md                         API、分页、配额与恢复限制
 GitHub Actions 在推送到 `main` 后执行格式、类型、单元测试、Playwright、构建和体积预算，然后按以下顺序发布：
 
 1. 应用远端 D1 迁移。
-2. 部署 Worker。
-3. 部署 Vercel 页面。
-4. 对线上 API 和 D1 健康接口执行探针。
+2. 部署 Worker（含 Workers Assets 静态壳与 `deephos.com/*` route）。
+3. 对线上 API 和 D1 健康接口执行探针。
 
 这个顺序保证数据库规则先于新页面和 API 生效。
 

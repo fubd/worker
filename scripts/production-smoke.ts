@@ -1,7 +1,7 @@
 /**
- * Read-only canary for the deployed site. It validates Vercel routing, public
- * shells, Worker health and the unauthenticated API boundary without creating
- * users or writing production data.
+ * Read-only canary for the deployed site. It validates Cloudflare Worker
+ * routing, public shells, Worker health and the unauthenticated API boundary
+ * without creating users or writing production data.
  */
 const baseUrl = (process.env.PRODUCTION_BASE_URL ?? 'https://deephos.com').replace(/\/$/, '');
 const maxAttempts = 6;

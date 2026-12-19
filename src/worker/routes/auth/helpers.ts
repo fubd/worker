@@ -72,7 +72,7 @@ function publicOrigin(c: Context<AppEnv>): string {
 
 function authDomain(c: Context<AppEnv>): string | null {
   const origin = new URL(publicOrigin(c));
-  const reserved = ['deephos.com', 'deephos-home.vercel.app', 'deephos-cn-test.vercel.app'];
+  const reserved = ['deephos.com', 'www.deephos.com'];
   return origin.protocol === 'https:' && !reserved.includes(origin.hostname)
     ? origin.hostname
     : null;

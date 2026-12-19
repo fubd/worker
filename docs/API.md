@@ -1,7 +1,8 @@
 # 雨燕 API
 
-浏览器统一通过 `https://deephos.com/api/*` 访问同源 API，由 Vercel rewrite 到 Worker 上游
-`https://api.deephos.com/api/*`。请求和响应类型以 `src/shared/types.ts` 为准。
+浏览器统一通过 `https://deephos.com/api/*` 访问同源 API，由 Cloudflare Worker 直接提供
+（与静态站点同一个 Worker）。`https://api.deephos.com/api/*` 仍保留为 API 自定义域名入口。
+请求和响应类型以 `src/shared/types.ts` 为准。
 
 ## 通用约定
 

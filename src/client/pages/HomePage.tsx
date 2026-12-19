@@ -1,4 +1,3 @@
-import { SpeedInsights } from '@vercel/speed-insights/react';
 import {
   ArrowDown,
   ArrowRight,
@@ -11,8 +10,6 @@ import {
 import { BRAND } from '@/shared/brand';
 import { BrandMark } from '../components/BrandMark';
 import { HOME_MEMBER_TEXT, HOME_VISITOR_TEXT } from '../public-shell';
-
-const enableSpeedInsights = import.meta.env.PROD;
 
 function HomePaperScene() {
   return (
@@ -174,7 +171,6 @@ export default function HomePage() {
           {homeText.footer}
         </a>
       </footer>
-      {enableSpeedInsights && <SpeedInsights route="/" />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
- * Browser API requests stay on deephos.com and Vercel proxies /api/* to the
- * Worker custom domain. Build and operational scripts still need the direct
- * upstream origin, especially when no Vercel server is available.
+ * Production traffic is same-origin on deephos.com and is served by the
+ * Cloudflare Worker. The upstream origin remains for operational scripts and
+ * the fallback WebSocket host when preferred-IP is disabled.
  */
 export const API_UPSTREAM_ORIGIN = 'https://api.deephos.com';
 const API_PREFIX = '/api';

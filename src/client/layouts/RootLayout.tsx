@@ -1,15 +1,12 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { Navigate, Outlet, useNavigate } from 'react-router';
 
 import { useAuth } from '../auth/AuthProvider';
 import type { WorkspaceOutletContext } from './workspace-context';
 
-const enableSpeedInsights = import.meta.env.PROD;
 const PasswordSettingsModal = lazy(() => import('../components/PasswordSettingsModal'));
 
 export default function RootLayout() {
-  const location = useLocation();
   const navigate = useNavigate();
   const { status, user, bindProvider, signOut } = useAuth();
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
@@ -48,7 +45,6 @@ export default function RootLayout() {
           />
         </Suspense>
       )}
-      {enableSpeedInsights && <SpeedInsights route={location.pathname} />}
     </>
   );
 }
