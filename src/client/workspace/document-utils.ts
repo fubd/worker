@@ -111,7 +111,11 @@ async function editorMarkdown(editor: Editor, title: string): Promise<string> {
 
 export async function copyMarkdown(editor: Editor, title: string): Promise<void> {
   const markdown = await editorMarkdown(editor, title);
-  await navigator.clipboard.writeText(markdown);
+  try {
+    await navigator.clipboard.writeText(markdown);
+  } catch {
+    throw new Error('clipboard_unavailable');
+  }
 }
 
 export async function downloadMarkdown(editor: Editor, title: string): Promise<void> {

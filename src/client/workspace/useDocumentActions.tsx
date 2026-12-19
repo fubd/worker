@@ -109,8 +109,14 @@ export function useDocumentActions({
           await downloadMarkdown(editor, title);
           message.success('Markdown 已下载');
         }
-      } catch {
-        message.error('生成 Markdown 失败');
+      } catch (error) {
+        message.error(
+          key === 'copy-markdown' &&
+            error instanceof Error &&
+            error.message === 'clipboard_unavailable'
+            ? '无法访问剪贴板，请允许剪贴板权限或改用导出 Markdown'
+            : '生成 Markdown 失败',
+        );
       } finally {
         hideLoading();
       }
