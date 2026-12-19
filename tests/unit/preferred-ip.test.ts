@@ -125,9 +125,12 @@ describe('preferred ip selection', () => {
     expect(result.pending).toBeNull();
   });
 
-  test('does not switch for a marginal improvement', () => {
-    const result = choosePreferredIps([stats('new', 460), stats('old', 500)], state(['old']));
-    expect(result.activeIps).toEqual(['old']);
+  test('does not switch for a marginal improvement when both slots are filled', () => {
+    const result = choosePreferredIps(
+      [stats('new', 460), stats('old', 500), stats('other', 510)],
+      state(['old', 'other']),
+    );
+    expect(result.activeIps).toEqual(['old', 'other']);
     expect(result.pending).toBeNull();
   });
 
@@ -142,6 +145,17 @@ describe('preferred ip selection', () => {
     expect(second.activeIps).toEqual(['best', 'next']);
   });
 
+  test('fills a missing slot when a single active IP is still healthy', () => {
+    const sampleStats = [stats('hkg', 709), stats('den', 662)];
+    const current = state(['den']);
+    const first = choosePreferredIps(sampleStats, current);
+    expect(first.activeIps).toEqual(['den']);
+    expect(first.pending?.activeIps).toEqual(['den', 'hkg']);
+
+    const second = choosePreferredIps(sampleStats, { ...current, pending: first.pending });
+    expect(second.activeIps).toEqual(['den', 'hkg']);
+  });
+
   test('replaces a failing current IP immediately', () => {
     const result = choosePreferredIps([stats('new', 100), stats('old', 500, 0.4)], state(['old']));
     expect(result.activeIps).toEqual(['new']);
@@ -149,10 +163,10 @@ describe('preferred ip selection', () => {
 
   test('clears pending when the better candidate is gone', () => {
     const result = choosePreferredIps(
-      [stats('new', 460), stats('old', 500)],
-      state(['old'], { activeIps: ['new'], count: 1 }),
+      [stats('new', 460), stats('other', 510), stats('old', 500)],
+      state(['old', 'other'], { activeIps: ['new', 'other'], count: 1 }),
     );
-    expect(result.activeIps).toEqual(['old']);
+    expect(result.activeIps).toEqual(['old', 'other']);
     expect(result.pending).toBeNull();
   });
 });

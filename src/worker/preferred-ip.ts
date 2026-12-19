@@ -180,7 +180,8 @@ export function choosePreferredIps(
       stat.samples < PREFERRED_IP_MIN_SAMPLES ||
       stat.successRate < PREFERRED_IP_MIN_SUCCESS_RATE,
   );
-  if (!currentUnqualified) {
+  // 只有两个以上候选都足以替换当前集合时才做迟滞比较，否则按目标集合直接确认。
+  if (!currentUnqualified && state.activeIps.length >= PREFERRED_IP_MAX_ACTIVE) {
     const activeSet = new Set(state.activeIps);
     const newTargetStats = qualified.filter(
       (stat) => target.includes(stat.ip) && !activeSet.has(stat.ip),
