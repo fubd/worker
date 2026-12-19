@@ -77,6 +77,8 @@ export interface WorkspaceData {
   collaborationStatus: 'connecting' | 'active' | 'fallback' | 'disabled' | null;
   collaborationStatusDocumentId: PublicId | null;
   collaborationOnlineCount: number;
+  /** 仅用于触发 useCollaboration 重新查询 presence（如新增协作者后） */
+  collaborationPresenceVersion: number;
 
   documents: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;
@@ -113,6 +115,7 @@ export interface WorkspaceData {
 
 export interface WorkspaceState extends WorkspaceData {
   patch: (partial: Partial<WorkspaceData>) => void;
+  bumpCollaborationPresenceVersion: () => void;
   setEditor: (editor: Editor | null, runtimeId: symbol) => void;
   applyLoaderData: (data: DocsRouteData) => void;
   leaveActiveDocument: (clearModes: boolean) => void;

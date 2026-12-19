@@ -28,6 +28,7 @@ export function useCollaboration(
   documentId: PublicId,
   enabled: boolean,
   currentUser: AuthUser | null,
+  presenceVersion = 0,
 ): CollaborationSession {
   const [session, setSession] = useState<CollaborationSession>(() =>
     initialSession(enabled, currentUser),
@@ -102,7 +103,7 @@ export function useCollaboration(
         })
         .catch(() => {});
     };
-  }, [currentUser, documentId, enabled]);
+  }, [currentUser, documentId, enabled, presenceVersion]);
 
   return session;
 }

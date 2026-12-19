@@ -44,10 +44,14 @@ export default function DocsDocumentView({
   onTitleChange,
   onUpdate,
 }: DocsDocumentViewProps) {
+  const collaborationPresenceVersion = useWorkspaceStore(
+    (state) => state.collaborationPresenceVersion,
+  );
   const collaboration = useCollaboration(
     activeDocument.id,
     canEditDocument(activeDocument.accessRole),
     currentUser,
+    collaborationPresenceVersion,
   );
   const onlineCount = useCollaborationOnlineCount(collaboration);
   const patch = useWorkspaceStore((state) => state.patch);

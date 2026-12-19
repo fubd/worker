@@ -62,6 +62,11 @@ export function createWorkspace() {
 
           patch: (partial) => set(partial),
 
+          bumpCollaborationPresenceVersion: () =>
+            set((state) => ({
+              collaborationPresenceVersion: state.collaborationPresenceVersion + 1,
+            })),
+
           setEditor: (editor, runtimeId) => {
             if (editor) {
               runtime.editorRuntimeId = runtimeId;

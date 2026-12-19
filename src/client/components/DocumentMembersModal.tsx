@@ -23,12 +23,15 @@ export default function DocumentMembersModal({
   target,
   open,
   onClose,
+  onDocumentMembersChanged,
 }: {
   target:
     | { kind: 'document'; id: PublicId; name: string }
     | { kind: 'folder'; id: PublicId; name: string };
   open: boolean;
   onClose: () => void;
+  /** 文档成员变化通知（阶段二：新增协作者后可立即按需启用实时协作）。 */
+  onDocumentMembersChanged?: () => void;
 }) {
   const { message, modal } = App.useApp();
   const [items, setItems] = useState<Array<DocumentMember | FolderMember>>([]);
@@ -90,6 +93,7 @@ export default function DocumentMembersModal({
       setUsername('');
       setLookup(null);
       setRole('viewer');
+      if (target.kind === 'document') onDocumentMembersChanged?.();
       message.success('成员已添加');
     } catch (error) {
       message.error(errorMessage(error, '成员添加失败'));

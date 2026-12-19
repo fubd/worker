@@ -109,6 +109,7 @@ export function DocsWorkspaceModals({
             }}
             open={workspace.membersOpen}
             onClose={() => workspace.patch({ membersOpen: false })}
+            onDocumentMembersChanged={() => workspace.bumpCollaborationPresenceVersion()}
           />
         </Suspense>
       )}
