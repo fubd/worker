@@ -20,11 +20,17 @@
     "prod:smoke": "bun scripts/production-smoke.ts",
     "perf:budget": "size-limit",
     "perf:lighthouse": "bun node_modules/@lhci/cli/src/cli.js autorun",
+    "compile:smoke": "bun compile scripts/production-smoke.ts --outfile dist/production-smoke",
+    "compile:verify": "bun compile scripts/verify-vercel-assets.ts --outfile dist/verify-vercel-assets",
+    "compile:probe": "bun compile scripts/preferred-ip-probe.ts --outfile dist/preferred-ip-probe",
     "perf:check": "bun run perf:budget && bun run perf:lighthouse",
     "preview": "bun run build && X_LOCAL_OBSERVABILITY=false wrangler dev --var ENVIRONMENT:development",
     "deploy": "bun run build && wrangler deploy",
-    "check": "bun check",
-    "test": "bun test tests/unit",
+    "check": "bun check --incremental",
+    "check:full": "bun check --force",
+    "lint": "bun lint",
+    "test": "bun test --parallel tests/unit",
+    "test:changed": "bun test --changed tests/unit",
     "test:coverage": "bun test --coverage tests/unit",
     "test:e2e": "bun run test:e2e:smoke",
     "test:e2e:smoke": "playwright test --project=chromium --grep @smoke --workers=5",
@@ -85,10 +91,11 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/turndown": "^5.0.6",
+    "happy-dom": "21.0.4",
     "size-limit": "^14.3.0",
     "wrangler": "^4.154.0"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   }
 }

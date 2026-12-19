@@ -135,12 +135,12 @@ for (const source of ['/', '/_home/member.html']) {
   const homeCacheHeaders = config.headers?.find((header) => header.source === source)?.headers;
   if (
     !homeCacheHeaders?.some(
-      (header) => header.key === 'Cache-Control' && /no-store/.test(header.value),
+      (header) => header.key === 'Cache-Control' && /no-store/.test(header.value ?? ''),
     ) ||
     !homeCacheHeaders?.some(
-      (header) => header.key === 'CDN-Cache-Control' && /no-store/.test(header.value),
+      (header) => header.key === 'CDN-Cache-Control' && /no-store/.test(header.value ?? ''),
     ) ||
-    !homeCacheHeaders?.some((header) => header.key === 'Vary' && /Cookie/.test(header.value))
+    !homeCacheHeaders?.some((header) => header.key === 'Vary' && /Cookie/.test(header.value ?? ''))
   ) {
     throw new Error(`${source} must not be cached across sessions`);
   }

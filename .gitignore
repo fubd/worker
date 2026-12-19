@@ -9,3 +9,4 @@ bun.lockb
 .lighthouseci/
 playwright-report/
 test-results/
+tsconfig.bun-check.tsbuildinfo
