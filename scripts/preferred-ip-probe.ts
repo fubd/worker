@@ -271,13 +271,18 @@ function probeDownload(
     // 固定 128KB 左右的编辑器 vendor chunk：测量 TTFB 看不到的下载吞吐差异。
     const request = https.request(
       {
-        hostname: probeHost,
-        servername: probeHost,
+        hostname: 'deephos.com',
+        servername: 'deephos.com',
         port: 443,
         path: '/static/js/async/document-editor-vendor.23a29230.mjs',
         method: 'GET',
         agent,
-        headers: { 'accept-encoding': 'br', 'cache-control': 'no-cache' },
+        headers: {
+          accept: 'text/javascript',
+          'accept-encoding': 'br',
+          'cache-control': 'no-cache',
+          host: 'deephos.com',
+        },
         timeout: timeoutMs,
       },
       (response) => {
