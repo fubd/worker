@@ -5,7 +5,12 @@ import { api } from '../../api/client';
 import { errorMessage, isUnauthorized } from '../../errors';
 import { getFolderSubtreeIds } from '../../folder-utils';
 import { isFolderInSubtree } from '../../folder-utils';
-import { docsRoute, toSummary } from '../document-utils';
+import {
+  compareManualDocuments,
+  docsRoute,
+  insertDocumentInManualOrder,
+  toSummary,
+} from '../document-utils';
 import type { WorkspaceState } from './types';
 
 export function createFoldersSlice(
@@ -236,12 +241,20 @@ export function createFoldersSlice(
             ]),
           );
           if (updated.parentId) {
-            documentChildren[updated.parentId] = [
-              ...(documentChildren[updated.parentId] ?? []),
+            documentChildren[updated.parentId] = insertDocumentInManualOrder(
+              documentChildren[updated.parentId] ?? [],
               summary,
-            ];
+            );
           } else {
-            documents.push(summary);
+            // 移动文档保留原 sort_order；用与 Worker manual 排序一致的比较器插入到目标位置，
+            // 不能直接 push 到末尾等刷新再跳。
+            return {
+              documents: [...documents, summary].sort(compareManualDocuments),
+              documentChildren,
+              expandedDocumentIds: updated.parentId
+                ? new Set(state.expandedDocumentIds).add(updated.parentId)
+                : state.expandedDocumentIds,
+            };
           }
           return {
             documents,

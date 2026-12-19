@@ -550,3 +550,36 @@ describe('删除父文档级联清理', () => {
     }
   });
 });
+
+describe('移动文档顺序', () => {
+  test('移动子文档到根列表后按 manual 比较器立即插入到准确位置（不 append 末尾）', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { sortOrder: 1024 });
+    const child = summary('b', '子文档', { parentId: id('a'), sortOrder: 512 });
+    useStore.setState({
+      documents: [
+        parent,
+        summary('c', '普通一', { sortOrder: 1024 }),
+        summary('d', '普通二', { sortOrder: 2048 }),
+      ],
+      documentChildren: { [id('a')]: [child] },
+    });
+    const spy = spyOn(api, 'moveDocument').mockResolvedValue({
+      ...record('b', '子文档'),
+      parentId: null,
+      folderId: null,
+      sortOrder: 512,
+    });
+    try {
+      await useStore.getState().moveDocument({ id: id('b'), folderId: null }, null, null);
+      const titles = useStore.getState().documents.map((doc) => doc.title);
+      // sortOrder 512 应在 1024 之前，而不是 append 到最后
+      // 同 sortOrder=1024 的并列项按 updatedAt DESC、id DESC，父文档 a 排在普通一 c 之后
+      expect(titles).toEqual(['子文档', '普通一', '父文档', '普通二']);
+      expect(useStore.getState().documentChildren[id('a')]).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

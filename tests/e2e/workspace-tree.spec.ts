@@ -1004,6 +1004,26 @@ test('keeps document order while browsing', async ({ page }) => {
   const recentRows = page.locator('.swan-sidebar-doc-list .swan-sidebar-doc');
   await expect(recentRows).toHaveCount(3);
   await expect(recentRows.first()).toHaveClass(/is-selected/);
+
+  // 视图特定排序（最近/搜索/收藏）不应改变全部文档的手动顺序：
+  // 切走再切回后，文档树顺序必须与最初一致，而不是被最近/搜索结果顺序污染。
+  await page.getByRole('link', { name: '全部文档' }).click();
+  await expect(rows).toHaveCount(3);
+  await expect.poll(titlesInOrder).toEqual(orderBefore);
+
+  const search = page.getByRole('searchbox', { name: '搜索文档' });
+  if (await search.isVisible()) {
+    await search.fill('第二份');
+    await expect(page).toHaveURL(/[?&]q=/);
+    await expect(page.locator('.swan-sidebar-doc-list .swan-sidebar-doc')).toHaveCount(1);
+    await page.getByRole('button', { name: '清除搜索' }).click();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(rows).toHaveCount(3);
+    await expect.poll(titlesInOrder).toEqual(orderBefore);
+  }
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+  await expect.poll(titlesInOrder).toEqual(orderBefore);
 });
 
 test('keeps order while editing and switching @smoke', async ({ page }) => {
