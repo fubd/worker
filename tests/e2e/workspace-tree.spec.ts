@@ -1060,9 +1060,11 @@ test('keeps order while editing and switching @smoke', async ({ page }) => {
   const orderBefore = await order();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.getByRole('textbox', { name: '文档正文' }).fill('验证保存不会改变列表顺序。');
-  await expect(
-    page.locator('.swan-collaboration-state[aria-label="实时协作 · 仅你在线"]'),
-  ).toBeVisible();
+  // 阶段二：单人文档默认不建立 WS，协作状态为 disabled（无在线状态徽标）；编辑仍走 REST 自动保存。
+  await expect(page.locator('[data-collaboration-state]')).toHaveAttribute(
+    'data-collaboration-state',
+    'disabled',
+  );
   await expect
     .poll(async () => {
       const response = await page.context().request.get(`/api/documents/${initialDocumentId}`, {
