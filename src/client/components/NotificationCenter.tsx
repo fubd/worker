@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 
-import type { NotificationItem, NotificationType, NotificationTypeFilter } from '@/shared/types';
+import type {
+  NotificationItem,
+  NotificationType,
+  NotificationTypeFilter,
+  NotificationUnreadCountResponse,
+} from '@/shared/types';
 import { api } from '../api/client';
 import { errorMessage } from '../errors';
 import { formatDate, formatElapsedTime } from '../format';
@@ -22,6 +27,9 @@ const NOTIFICATION_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   day: 'numeric',
 };
 let notificationLoadSequence = 0;
+// 同一窗口内合并未读计数请求：StrictMode 双挂载/重复事件可能触发两次相同 GET。
+// 这是纯辅助计数，不缓存已读/未读状态，只复用并发中的请求。
+let unreadCountInFlight: Promise<NotificationUnreadCountResponse> | null = null;
 
 function notificationText(item: NotificationItem): string {
   const { target } = item;
@@ -83,7 +91,12 @@ export function NotificationCenter({
 
   const refreshUnread = useCallback(async () => {
     try {
-      const result = await api.getUnreadNotificationCount();
+      if (!unreadCountInFlight) {
+        unreadCountInFlight = api.getUnreadNotificationCount().finally(() => {
+          unreadCountInFlight = null;
+        });
+      }
+      const result = await unreadCountInFlight;
       setUnreadCount(result.unreadCount);
       onUnreadCountChange(result.unreadCount);
     } catch {
