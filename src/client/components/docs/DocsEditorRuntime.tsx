@@ -34,6 +34,7 @@ import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { DocumentLoading } from '../LoadingSkeletons';
 import { DocumentTitleInput } from './DocsEditor';
 import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
+import { EditorInsertMenu } from './EditorInsertMenu';
 
 const EMPTY_CONTENT: JSONContent = {
   type: 'doc',
@@ -382,6 +383,7 @@ function EditorToolbar({
           aria-label="更多格式"
         />
       </Dropdown>
+      <EditorInsertMenu editor={editor} />
       <span className="swan-editor-toolbar-spacer" />
       <Button
         size="small"

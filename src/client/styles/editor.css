@@ -492,3 +492,13 @@
 .swan-editor-page.is-read-mode .swan-prosemirror p.is-editor-empty:first-child::before {
   content: none;
 }
+
+.swan-editor-toolbar .swan-editor-insert-button.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-inline: 8px;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
