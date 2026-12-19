@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Button, Dropdown, type MenuProps } from 'antd';
 import {
   Check,
@@ -18,8 +19,11 @@ import {
 
 import { useShallow } from 'zustand/react/shallow';
 
+const PresentationTopbar = lazy(() =>
+  import('./PresentationTopbar').then((module) => ({ default: module.PresentationTopbar })),
+);
+
 import { SaveStatus } from './docs/DocsEditor';
-import { PresentationTopbar } from './PresentationTopbar';
 import { CollaborationPresence } from './docs/CollaborationPresence';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
@@ -103,13 +107,15 @@ export function WorkspaceTopbar({
 
   if (presentationOpen) {
     return (
-      <PresentationTopbar
-        content={
-          (activeDocument as unknown as { content?: import('@tiptap/react').JSONContent } | null)
-            ?.content ?? null
-        }
-        onExit={onExitPresentation}
-      />
+      <Suspense fallback={<header className="swan-workspace-topbar swan-presentation-topbar" />}>
+        <PresentationTopbar
+          content={
+            (activeDocument as unknown as { content?: import('@tiptap/react').JSONContent } | null)
+              ?.content ?? null
+          }
+          onExit={onExitPresentation}
+        />
+      </Suspense>
     );
   }
 
