@@ -583,3 +583,55 @@ describe('移动文档顺序', () => {
     }
   });
 });
+
+describe('分组内新建', () => {
+  test('路由位于分组视图时，空态新建使用当前分组作为 folderId', async () => {
+    const { workspace, feedback } = setup();
+    const folderId = id('f');
+    workspace.runtime.route.folderScope = folderId;
+    workspace.useStore.setState({
+      creating: false,
+      saveState: 'idle',
+      revision: 0,
+      savedRevision: 0,
+      saveQueued: false,
+      activeDocument: null,
+      editor: null,
+    });
+    const created = record('a', '无标题文档');
+    created.folderId = folderId;
+    const spy = spyOn(api, 'createDocument').mockResolvedValue(created);
+    try {
+      await workspace.useStore.getState().createDocument();
+      expect(feedback.message.error).not.toHaveBeenCalled();
+      expect(spy).toHaveBeenCalledWith('无标题文档', folderId, null);
+      expect(workspace.useStore.getState().activeDocument?.folderId).toBe(folderId);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('全部文档/未归档视图仍创建在根目录', async () => {
+    for (const scope of ['all', 'unfiled'] as const) {
+      const { workspace } = setup();
+      workspace.runtime.route.folderScope = scope;
+      workspace.useStore.setState({
+        creating: false,
+        saveState: 'idle',
+        revision: 0,
+        savedRevision: 0,
+        saveQueued: false,
+        activeDocument: null,
+        editor: null,
+      });
+      const created = record('a', '无标题文档');
+      const spy = spyOn(api, 'createDocument').mockResolvedValue(created);
+      try {
+        await workspace.useStore.getState().createDocument();
+        expect(spy).toHaveBeenCalledWith('无标题文档', null, null);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  });
+});

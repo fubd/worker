@@ -50,7 +50,18 @@ export function createCrudSlice(
 
       set({ creating: true });
       try {
-        const folderId = targetFolderId !== undefined ? targetFolderId : (parent?.folderId ?? null);
+        // 目标分组优先用调用方传入；否则跟随当前路由的分组视图（空态/命令面板新建），
+        // 避免在分组里新建的文档悄悄落到根目录。
+        const routeFolder =
+          runtime.route.folderScope === 'all' || runtime.route.folderScope === 'unfiled'
+            ? null
+            : runtime.route.folderScope;
+        const folderId =
+          targetFolderId !== undefined
+            ? targetFolderId
+            : parent
+              ? (parent.folderId ?? null)
+              : routeFolder;
         const document = await api.createDocument('无标题文档', folderId, parent?.id ?? null);
         const summary = toSummary(document);
         set((state) => {
