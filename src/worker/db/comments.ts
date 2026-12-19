@@ -15,6 +15,8 @@ interface CommentRow {
   author_id: number;
   body_json: string;
   body_text: string;
+  kind: string;
+  quote_text: string | null;
   status: 'open' | 'resolved';
   created_at: string;
   updated_at: string;
@@ -25,7 +27,7 @@ interface CommentRow {
 }
 
 const COMMENT_COLUMNS = `
-  c.id, c.public_id, c.author_id, c.body_json, c.body_text, c.status,
+  c.id, c.public_id, c.author_id, c.body_json, c.body_text, c.kind, c.quote_text, c.status,
   c.created_at, c.updated_at, c.deleted_at,
   u.username, u.display_name, u.avatar_url
 `;
@@ -122,6 +124,8 @@ export function toDocumentComment(
     id: row.public_id,
     bodyText: deleted ? '' : row.body_text,
     mentionUsernames: deleted ? [] : extractMentionUsernames(row.body_json),
+    kind: row.kind === 'suggestion' ? 'suggestion' : 'comment',
+    quoteText: deleted ? null : (row.quote_text ?? null),
     status: row.status,
     author: toAuthor(row),
     createdAt: toIso(row.created_at),
@@ -180,16 +184,18 @@ export async function createDocumentComment(
   role: DocumentRole,
   bodyText: string,
   mentionUsernames: string[] = [],
+  kind: 'comment' | 'suggestion' = 'comment',
+  quoteText: string | null = null,
 ): Promise<DocumentComment> {
   const publicId = createPublicId();
   const bodyJson = buildCommentBodyJson(bodyText, mentionUsernames);
   await db
     .prepare(
       `INSERT INTO document_comments
-         (public_id, document_id, author_id, body_json, body_text)
-       VALUES (?, ?, ?, ?, ?)`,
+         (public_id, document_id, author_id, body_json, body_text, kind, quote_text)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(publicId, documentId, authorId, bodyJson, bodyText)
+    .bind(publicId, documentId, authorId, bodyJson, bodyText, kind, quoteText)
     .run();
 
   const row = await commentSelect(db, documentId, publicId).first<CommentRow>();
@@ -205,6 +211,8 @@ export async function updateDocumentComment(
   role: DocumentRole,
   bodyText: string,
   mentionUsernames: string[] = [],
+  kind?: 'comment' | 'suggestion',
+  quoteText?: string | null,
 ): Promise<DocumentComment | null> {
   const bodyJson = buildCommentBodyJson(bodyText, mentionUsernames);
   const updated = await db
@@ -212,6 +220,8 @@ export async function updateDocumentComment(
       `UPDATE document_comments
        SET body_json = ?,
            body_text = ?,
+           kind = COALESCE(?, kind),
+           quote_text = CASE WHEN ? IS NULL THEN quote_text ELSE ? END,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE document_id = ?
          AND public_id = ?
@@ -219,7 +229,16 @@ export async function updateDocumentComment(
          AND deleted_at IS NULL
        RETURNING public_id`,
     )
-    .bind(bodyJson, bodyText, documentId, commentId, authorId)
+    .bind(
+      bodyJson,
+      bodyText,
+      kind ?? null,
+      quoteText ?? null,
+      quoteText ?? null,
+      documentId,
+      commentId,
+      authorId,
+    )
     .first<{ public_id: PublicId }>();
   if (!updated) return null;
   const row = await commentSelect(db, documentId, updated.public_id).first<CommentRow>();

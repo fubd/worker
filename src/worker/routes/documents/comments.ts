@@ -57,6 +57,8 @@ export const commentRoutes = new Hono<AppEnv>()
         access.role,
         parsed.data.bodyText,
         parsed.data.mentionUsernames,
+        parsed.data.kind,
+        parsed.data.quoteText,
       ),
     );
     c.executionCtx.waitUntil(
@@ -96,6 +98,8 @@ export const commentRoutes = new Hono<AppEnv>()
         access.role,
         parsed.data.bodyText,
         parsed.data.mentionUsernames,
+        parsed.data.kind,
+        parsed.data.quoteText,
       ),
     );
     if (!comment) return c.json({ error: '评论不存在或不能编辑' }, 404);

@@ -99,10 +99,14 @@ export interface DocumentCommentAuthor {
   avatarUrl: string;
 }
 
+export type DocumentCommentKind = 'comment' | 'suggestion';
+
 export interface DocumentComment {
   id: PublicId;
   bodyText: string;
   mentionUsernames: string[];
+  kind: DocumentCommentKind;
+  quoteText: string | null;
   status: 'open' | 'resolved';
   author: DocumentCommentAuthor;
   createdAt: string;
@@ -115,6 +119,8 @@ export interface DocumentComment {
 export interface DocumentCommentInput {
   bodyText: string;
   mentionUsernames: string[];
+  kind?: DocumentCommentKind;
+  quoteText?: string | null;
 }
 
 export interface DocumentCommentListResponse extends OffsetPage<DocumentComment> {

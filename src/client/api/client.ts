@@ -378,8 +378,17 @@ export const api = {
     documentId: PublicId,
     bodyText: string,
     mentionUsernames: string[] = [],
+    options: {
+      kind?: import('@/shared/types').DocumentCommentKind;
+      quoteText?: string | null;
+    } = {},
   ) => {
-    const input: DocumentCommentInput = { bodyText, mentionUsernames };
+    const input: DocumentCommentInput = {
+      bodyText,
+      mentionUsernames,
+      kind: options.kind ?? 'comment',
+      quoteText: options.quoteText ?? null,
+    };
     return requestJson<DocumentComment>(documentPath(documentId, '/comments'), {
       method: 'POST',
       json: input,
