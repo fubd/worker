@@ -461,10 +461,12 @@ async function collectGlobalpingResults(
   ips: string[],
 ): Promise<Array<{ probeId: string; results: ProbeResult[] }>> {
   const batches: Array<{ probeId: string; results: ProbeResult[] }> = [];
-  // 每个候选一次 Globalping 测量，limit 控制在少量节点以免触发匿名限流。
-  for (let index = 0; index < ips.length; index += 1) {
-    const ip = ips[index]!;
-    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 300));
+  const budgetMs = Number(process.env.GLOBALPING_BUDGET_MS ?? 60_000) || 60_000;
+  const deadline = Date.now() + budgetMs;
+
+  // 候选并发上限 2，既缩短总等待，也给免费 Globalping API 留出限流余量。
+  const runOne = async (ip: string) => {
+    if (Date.now() >= deadline) return;
     let nodes: GlobalpingResult[];
     try {
       nodes = await fetchGlobalpingMeasurement(ip, 2);
@@ -473,7 +475,7 @@ async function collectGlobalpingResults(
         `[globalping] ${ip} failed:`,
         error instanceof Error ? error.message : String(error),
       );
-      continue;
+      return;
     }
     for (const node of nodes) {
       const probe = node.probe ?? {};
@@ -502,7 +504,20 @@ async function collectGlobalpingResults(
       }
       batch.results.push(probeResult);
     }
-  }
+  };
+
+  let cursor = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor++;
+      if (index >= ips.length || Date.now() >= deadline) return;
+      await runOne(ips[index]!);
+      if (cursor < ips.length && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    }
+  };
+  await Promise.all([worker(), worker()]);
   return batches;
 }
 
@@ -523,16 +538,23 @@ const ips = (candidatesJson.items ?? [])
 
 if (ips.length === 0) throw new Error('没有可探测的候选 IP');
 
+/**
+ * 本地探针分阶段执行：
+ * 1) 所有候选健康检查并行（5KB JSON，不互相抢带宽）；
+ * 2) 每个 IP 的 WS 与 128KB 下载测速仍逐 IP 串行，避免并发下载共用出口带宽导致 downloadMs 虚高、选错 IP。
+ * 健康检查失败直接得到实败样本（保留 timeout 语义），不进入后续阶段。
+ */
 const results: ProbeResult[] = [];
-for (const ip of ips) {
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const httpResult = await probeIp(ip);
+for (let attempt = 0; attempt < attempts; attempt += 1) {
+  const httpResults = await Promise.all(ips.map((ip) => probeIp(ip)));
+  for (let index = 0; index < ips.length; index += 1) {
+    const httpResult = httpResults[index]!;
     const wsResult = httpResult.ok
-      ? await probeWebSocket(ip)
+      ? await probeWebSocket(httpResult.ip)
       : { ok: false, wsOpenMs: null, syncMs: null, error: null };
     const downloadResult =
       httpResult.ok && wsResult.ok
-        ? await probeDownload(ip)
+        ? await probeDownload(httpResult.ip)
         : { ok: false, downloadMs: null, error: null };
     results.push({
       ...httpResult,
@@ -542,8 +564,9 @@ for (const ip of ips) {
       downloadMs: downloadResult.downloadMs,
       error: httpResult.error ?? wsResult.error ?? downloadResult.error ?? null,
     });
-    if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, 100));
+    if (index + 1 < ips.length) await new Promise((resolve) => setTimeout(resolve, 100));
   }
+  if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, 300));
 }
 
 for (const result of results) {

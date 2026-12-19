@@ -23,3 +23,16 @@ describe('preferred ip probe script invariants', () => {
     expect(source).toContain('.slice(0, 64)');
   });
 });
+
+describe('preferred ip probe efficiency invariants', () => {
+  test('runs health checks concurrently but keeps WS/download serialized per IP', () => {
+    expect(source).toContain('Promise.all(ips.map((ip) => probeIp(ip)))');
+    expect(source).toContain('await probeDownload(httpResult.ip)');
+    expect(source.indexOf('await probeWebSocket(httpResult.ip)')).toBeGreaterThan(-1);
+  });
+
+  test('bounds Globalping work with concurrency 2 and total budget', () => {
+    expect(source).toContain('GLOBALPING_BUDGET_MS');
+    expect(source).toContain('Promise.all([worker(), worker()])');
+  });
+});
