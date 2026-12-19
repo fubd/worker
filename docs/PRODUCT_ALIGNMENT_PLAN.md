@@ -22,13 +22,16 @@
   - 协作连接中不再强制显示只读，需要保留已编辑内容与协同 doc 合并（暂缓到有合并策略后再做）。
 - 可先独立落地：
   - [x] 协作状态轻量化：单人只显示小圆点（悬浮「仅你在线」），多人显示在线人数，连接中/回退弱化为轻提示。
-  - [ ] 协作按需连接（阶段二）。
+  - [x] 协作按需连接（阶段二）。
 
 ### 阶段二：默认协作按需启用（性能 + 产品）
 
-- [ ] 单人默认先走 REST 自动保存，不立即拉 ticket + WS；检测到多人/分享/被邀请协作者时才连接协作。
+- [x] 单人默认先走 REST 自动保存，不立即拉 ticket + WS；检测到多人/分享/被邀请协作者时才连接协作。
+  - 新增轻量 `GET /api/documents/:id/collaboration-presence`（不签 ticket、不建 WS），房间 DO 提供只读 `GET /__presence`。
+  - `useCollaboration` 先查 presence：单人返回 disabled 可走 REST 编辑；有协作者/在线才按需连接。
+  - 文档成员弹窗新增协作者后触发 `collaborationPresenceVersion` 重新查询 presence 并连接。
 - [ ] ticket 接口与协作会话复用，减少 D1 写入与重复握手。
-- 验收：单人新建/打开不产生 `/collaboration-ticket` 请求与 WS；多人编辑仍实时同步。
+- 验收：已完成线上单人复测：无 `/collaboration-ticket` 请求、无 WebSocket、collaboration-state=disabled，点击编辑可进入编辑态。
 
 ### 阶段三：统一分享与权限面板
 
@@ -48,4 +51,4 @@
 ## 当前状态
 
 - 已完成：统一手动排序比较器、文档树生命周期级联删除/恢复、主域直走优选 IP、www-cn 清理、探针加固、协作状态轻量化等（见 git log）。
-- 待实施：阶段一剩余（按需协作）、阶段二 ~ 五。
+- 待实施：阶段二剩余（ticket 复用）、阶段三 ~ 五。
