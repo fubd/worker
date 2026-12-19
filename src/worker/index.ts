@@ -13,13 +13,15 @@ import { collaborationRoutes } from './routes/collaboration';
 import { documentRoutes } from './routes/documents';
 import { folderRoutes } from './routes/folders';
 import { notificationRoutes } from './routes/notifications';
+import { preferredIpRoutes } from './routes/preferred-ip';
 import { shareRoutes } from './routes/shares';
 import { userRoutes } from './routes/users';
 import { workspaceRoutes } from './routes/workspace';
 import { resolveHome } from './home';
 import { d1Session } from './db/session';
 import { queue } from './queues/consumer';
-import type { AppEnv } from './types';
+import { evaluatePreferredIps } from './preferred-ip';
+import type { AppEnv, Env } from './types';
 
 export { CollaborationRoom } from './collaboration/room';
 export { queue };
@@ -78,6 +80,7 @@ const app = new Hono<AppEnv>()
   .route('/api/documents', documentRoutes)
   .route('/api/folders', folderRoutes)
   .route('/api/notifications', notificationRoutes)
+  .route('/api/preferred-ip', preferredIpRoutes)
   .route('/api/shares', shareRoutes)
   .route('/api/users', userRoutes)
   .route('/api/workspace', workspaceRoutes)
@@ -101,4 +104,7 @@ app.notFound((c) => c.json({ error: '页面不存在' }, 404));
 export default {
   fetch: app.fetch,
   queue,
+  scheduled: async (_controller: ScheduledController, env: Env, ctx: ExecutionContext) => {
+    ctx.waitUntil(evaluatePreferredIps(env));
+  },
 };

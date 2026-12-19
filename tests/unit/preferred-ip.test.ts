@@ -1,0 +1,158 @@
+import { describe, expect, test } from 'bun:test';
+
+import {
+  choosePreferredIps,
+  sameIpSet,
+  summarizeSamples,
+  type PreferredIpSample,
+  type PreferredIpState,
+  type PreferredIpStats,
+} from '../../src/worker/preferred-ip';
+
+function sample(ip: string, ok: boolean, ttfb: number | null): PreferredIpSample {
+  return {
+    ip,
+    probe_id: 'test-probe',
+    ok: ok ? 1 : 0,
+    connect_ms: null,
+    tls_ms: null,
+    ttfb_ms: ttfb,
+    ws_open_ms: null,
+    sync_ms: null,
+    colo: null,
+    measured_at: '2026-12-19T00:00:00.000Z',
+  };
+}
+
+function stats(ip: string, score: number, successRate = 1, samples = 3): PreferredIpStats {
+  return {
+    ip,
+    samples,
+    successes: Math.round(samples * successRate),
+    successRate,
+    medianTtfbMs: score,
+    medianWsOpenMs: null,
+    probeCount: 1,
+    score,
+  };
+}
+
+function state(activeIps: string[], pending: PreferredIpState['pending'] = null): PreferredIpState {
+  return { activeIps, updatedAt: '2026-12-19T00:00:00.000Z', pending };
+}
+
+describe('preferred ip scoring', () => {
+  test('uses median TTFB and penalizes failed samples', () => {
+    const result = summarizeSamples(
+      ['a'],
+      [sample('a', true, 100), sample('a', true, 200), sample('a', false, null)],
+    )[0]!;
+    expect(result.samples).toBe(3);
+    expect(result.successRate).toBeCloseTo(2 / 3);
+    expect(result.medianTtfbMs).toBe(150);
+    expect(result.score).toBeGreaterThan(150);
+  });
+
+  test('prefers WS handshake median when available', () => {
+    const rows: PreferredIpSample[] = [
+      { ...sample('a', true, 100), ws_open_ms: 900 },
+      { ...sample('a', true, 100), ws_open_ms: 1000 },
+      { ...sample('a', true, 100), ws_open_ms: 1100 },
+    ];
+    const result = summarizeSamples(['a'], rows)[0]!;
+    expect(result.medianWsOpenMs).toBe(1000);
+    expect(result.score).toBe(1000);
+    expect(result.probeCount).toBe(1);
+  });
+
+  test('ignores WS medians until the minimum WS sample count is reached', () => {
+    const rows: PreferredIpSample[] = [
+      { ...sample('a', true, 100), ws_open_ms: 900 },
+      { ...sample('a', true, 100), ws_open_ms: 1000 },
+    ];
+    const result = summarizeSamples(['a'], rows)[0]!;
+    expect(result.medianWsOpenMs).toBeNull();
+    expect(result.score).toBe(100);
+  });
+
+  test('ignores unknown candidates and requires enough samples', () => {
+    const result = summarizeSamples(['a', 'b'], [sample('a', true, 100), sample('c', true, 50)]);
+    expect(result.map((item) => item.ip)).toEqual(['a', 'b']);
+    expect(result[1]!.samples).toBe(0);
+    expect(result[1]!.score).toBeNull();
+  });
+
+  test('sameIpSet ignores order', () => {
+    expect(sameIpSet(['a', 'b'], ['b', 'a'])).toBe(true);
+    expect(sameIpSet(['a'], ['a', 'b'])).toBe(false);
+  });
+});
+
+describe('preferred ip selection', () => {
+  test('switches immediately from an empty state to the best two', () => {
+    const result = choosePreferredIps(
+      [stats('a', 500), stats('b', 800), stats('c', 1000)],
+      state([]),
+    );
+    expect(result.activeIps).toEqual(['a', 'b']);
+  });
+
+  test('keeps current IPs when no candidate has enough fresh data', () => {
+    const result = choosePreferredIps([stats('a', 100, 0.5)], state(['old']));
+    expect(result.activeIps).toEqual(['old']);
+  });
+
+  test('requires two confirmations before switching to a much better IP', () => {
+    const current = state(['old']);
+    const first = choosePreferredIps([stats('new', 100), stats('old', 500)], current);
+    expect(first.activeIps).toEqual(['old']);
+    expect(first.pending?.count).toBe(1);
+
+    const second = choosePreferredIps([stats('new', 100), stats('old', 500)], {
+      ...current,
+      pending: first.pending,
+    });
+    expect(second.activeIps).toEqual(['new', 'old']);
+    expect(second.pending).toBeNull();
+  });
+
+  test('does not replace the weaker active IP for a marginal improvement', () => {
+    const result = choosePreferredIps(
+      [stats('best', 600), stats('old-weak', 800), stats('new', 740)],
+      state(['best', 'old-weak']),
+    );
+    expect(result.activeIps).toEqual(['best', 'old-weak']);
+    expect(result.pending).toBeNull();
+  });
+
+  test('does not switch for a marginal improvement', () => {
+    const result = choosePreferredIps([stats('new', 460), stats('old', 500)], state(['old']));
+    expect(result.activeIps).toEqual(['old']);
+    expect(result.pending).toBeNull();
+  });
+
+  test('replaces a degraded current IP after confirmation even if the best is already active', () => {
+    const current = state(['degraded', 'best']);
+    const sampleStats = [stats('best', 100), stats('degraded', 500, 0.75), stats('next', 200)];
+    const first = choosePreferredIps(sampleStats, current);
+    expect(first.activeIps).toEqual(['degraded', 'best']);
+    expect(first.pending?.activeIps).toEqual(['best', 'next']);
+
+    const second = choosePreferredIps(sampleStats, { ...current, pending: first.pending });
+    expect(second.activeIps).toEqual(['best', 'next']);
+  });
+
+  test('replaces a failing current IP immediately', () => {
+    const result = choosePreferredIps([stats('new', 100), stats('old', 500, 0.4)], state(['old']));
+    expect(result.activeIps).toEqual(['new']);
+  });
+
+  test('clears pending when the better candidate is gone', () => {
+    const result = choosePreferredIps(
+      [stats('new', 460), stats('old', 500)],
+      state(['old'], { activeIps: ['new'], count: 1 }),
+    );
+    expect(result.activeIps).toEqual(['old']);
+    expect(result.pending).toBeNull();
+  });
+});

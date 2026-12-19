@@ -250,3 +250,13 @@ export const collaborationRateLimit = createPublicRateLimitMiddleware(
   },
   'RATE_PUBLIC',
 );
+
+export const preferredIpReportRateLimit = createPublicRateLimitMiddleware(
+  {
+    name: 'preferred-ip:report',
+    limit: PUBLIC_READS_PER_MINUTE,
+    windowMs: 60_000,
+    blockMs: 60_000,
+  },
+  'RATE_PUBLIC',
+);
