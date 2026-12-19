@@ -85,7 +85,7 @@ export class CollaborationRoom extends YServer {
         type: 'connection_open',
       }),
     );
-    await this.scheduleAlarm(Date.now() + ACCESS_CHECK_INTERVAL_MS);
+    this.ctx.waitUntil(this.scheduleAlarm(Date.now() + ACCESS_CHECK_INTERVAL_MS));
   }
 
   async onClose(
@@ -200,10 +200,11 @@ export class CollaborationRoom extends YServer {
   async onLoad(): Promise<void> {
     const documentId = this.name;
     if (!isPublicId(documentId)) return;
-    const row = await this.loadDocumentRow(documentId);
+    const [row, snapshot] = await Promise.all([
+      this.loadDocumentRow(documentId),
+      this.loadSnapshot(),
+    ]);
     if (!row) return;
-
-    const snapshot = await this.loadSnapshot();
     if (
       snapshot &&
       (snapshot.meta?.contentRevision === undefined ||

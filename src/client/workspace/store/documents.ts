@@ -94,7 +94,8 @@ export function createDocumentsSlice(
     const enabled = canEditDocument(accessRole);
     const currentUser: AuthUser | null = runtime.currentUser;
     void import('../../collaboration/session')
-      .then(({ prepareCollaborationSession }) => {
+      .then(async ({ ensureCollaborationHost, prepareCollaborationSession }) => {
+        await ensureCollaborationHost();
         if (intent === collaborationIntent) {
           prepareCollaborationSession(id, enabled, currentUser);
         }

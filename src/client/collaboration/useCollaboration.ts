@@ -37,7 +37,8 @@ export function useCollaboration(
     let unsubscribe = () => {};
 
     void import('./session')
-      .then((collaboration) => {
+      .then(async (collaboration) => {
+        await collaboration.ensureCollaborationHost();
         if (cancelled) return;
         const prepared = collaboration.prepareCollaborationSession(
           documentId,

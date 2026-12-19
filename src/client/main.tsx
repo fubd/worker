@@ -8,6 +8,7 @@ import './styles/public.css';
 
 import { AppProviders } from './app-providers';
 import { installHashNavigation } from './hash-navigation';
+import { maybeSamplePreferredIpCandidate, prefetchPreferredIpConfig } from './preferred-ip-config';
 import { createAppRouter } from './router';
 
 const container = document.getElementById('root');
@@ -17,6 +18,7 @@ if (!container) {
 }
 const rootElement = container;
 installHashNavigation();
+void prefetchPreferredIpConfig().then(() => maybeSamplePreferredIpCandidate());
 const router = await createAppRouter();
 
 const app = (

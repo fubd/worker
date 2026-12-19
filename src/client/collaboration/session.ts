@@ -7,6 +7,11 @@ import type { AuthUser } from '@/shared/types';
 import { api, ApiError } from '../api/client';
 import { errorMessage } from '../errors';
 import { markPerformance } from '../performance';
+import {
+  getPreferredCollaborationHost,
+  prefetchPreferredIpConfig,
+  reportPreferredIpResult,
+} from '../preferred-ip-config';
 
 type CollaborationStatus = 'connecting' | 'active' | 'fallback' | 'disabled';
 
@@ -50,7 +55,7 @@ interface ActiveCollaboration {
 
 let activeCollaboration: ActiveCollaboration | null = null;
 
-function collaborationHost(): string {
+function defaultCollaborationHost(): string {
   if (typeof window === 'undefined') return new URL(API_UPSTREAM_ORIGIN).host;
   if (
     window.location.hostname === 'localhost' ||
@@ -60,6 +65,14 @@ function collaborationHost(): string {
     return `${window.location.hostname}:8787`;
   }
   return new URL(API_UPSTREAM_ORIGIN).host;
+}
+
+export async function ensureCollaborationHost(): Promise<void> {
+  await prefetchPreferredIpConfig();
+}
+
+function collaborationHost(): string {
+  return getPreferredCollaborationHost() ?? defaultCollaborationHost();
 }
 
 function collaborationUser(user: AuthUser): CollaborationUser {
@@ -115,6 +128,7 @@ export function prepareCollaborationSession(
   documentId: PublicId,
   enabled: boolean,
   currentUser: AuthUser | null,
+  hostOverride?: string,
 ): CollaborationSession {
   if (!enabled || !currentUser) {
     cancelCollaborationSession();
@@ -131,11 +145,18 @@ export function prepareCollaborationSession(
   let disposed = false;
   let initialSyncSettled = false;
   let failed = false;
+  let retriedWithOfficialHost = false;
+  let reported = false;
+  let connectedAt = 0;
+  let wsStartedAt = 0;
   let connectionTimeout: number | null = null;
   let syncTimeout: number | null = null;
+  const preferredHost = getPreferredCollaborationHost();
+  const usingPreferredHost = hostOverride === undefined && preferredHost !== null;
+  const host = hostOverride ?? collaborationHost();
   const document = new Y.Doc();
   const user = collaborationUser(currentUser);
-  const provider = new YProvider(collaborationHost(), documentId, document, {
+  const provider = new YProvider(host, documentId, document, {
     connect: false,
     prefix: `/api/collaboration/${documentId}/ws`,
     params: async () => {
@@ -185,7 +206,19 @@ export function prepareCollaborationSession(
   };
   record.dispose = stopProvider;
 
-  const fallback = (error: unknown) => {
+  const reportResult = (ok: boolean, error?: string) => {
+    if (reported) return;
+    reported = true;
+    reportPreferredIpResult({
+      host,
+      ok,
+      wsOpenMs: connectedAt ? Math.round((connectedAt - wsStartedAt) * 10) / 10 : null,
+      syncMs: connectedAt ? Math.round((performance.now() - connectedAt) * 10) / 10 : null,
+      error: error ?? null,
+    });
+  };
+
+  const fallback = (error: unknown, retryable = true) => {
     if (disposed || failed) return;
     failed = true;
     initialSyncSettled = true;
@@ -197,10 +230,33 @@ export function prepareCollaborationSession(
       user,
       error: errorMessage(error, '实时协作暂时不可用'),
     });
+    reportResult(false, errorMessage(error, '实时协作暂时不可用'));
+
+    if (usingPreferredHost && retryable && !retriedWithOfficialHost) {
+      retriedWithOfficialHost = true;
+      const listeners = [...record.listeners];
+      window.setTimeout(() => {
+        if (activeCollaboration !== record) return;
+        cancelCollaborationSession(documentId);
+        const next = prepareCollaborationSession(
+          documentId,
+          enabled,
+          currentUser,
+          defaultCollaborationHost(),
+        );
+        const nextRecord = activeCollaboration;
+        if (!nextRecord) return;
+        for (const listener of listeners) {
+          nextRecord.listeners.add(listener);
+          listener(next);
+        }
+      }, 250);
+    }
   };
 
   const handleStatus = ({ status }: { status?: string }) => {
     if (status !== 'connected' || disposed || initialSyncSettled) return;
+    connectedAt = performance.now();
     markPerformance('collaboration.connected', documentId);
     if (connectionTimeout !== null) {
       window.clearTimeout(connectionTimeout);
@@ -218,6 +274,7 @@ export function prepareCollaborationSession(
     initialSyncSettled = true;
     clearTimeouts();
     markPerformance('collaboration.synced', documentId);
+    reportResult(true);
     publish(record, { status: 'active', provider, document, user, error: null });
   };
 
@@ -227,6 +284,7 @@ export function prepareCollaborationSession(
       if (payload.type === 'access-revoked') {
         fallback(
           new Error(typeof payload.message === 'string' ? payload.message : '实时编辑权限已失效'),
+          false,
         );
       }
     } catch {
@@ -236,7 +294,7 @@ export function prepareCollaborationSession(
 
   const handleConnectionClose = (event: CloseEvent) => {
     if (event.code === 4003) {
-      fallback(new Error(event.reason || '实时编辑权限已失效'));
+      fallback(new Error(event.reason || '实时编辑权限已失效'), false);
       return;
     }
     if (disposed || failed) return;
@@ -247,7 +305,7 @@ export function prepareCollaborationSession(
       if (disposed || failed) return;
       void api.getCollaborationTicket(documentId).catch((error: unknown) => {
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
-          fallback(error);
+          fallback(error, false);
         }
       });
     }, 250);
@@ -261,6 +319,7 @@ export function prepareCollaborationSession(
     () => fallback(new Error('实时协作响应超时，内容仍会保存')),
     CONNECTION_TIMEOUT_MS,
   );
+  wsStartedAt = performance.now();
   void provider.connect().catch(fallback);
 
   return record.session;
