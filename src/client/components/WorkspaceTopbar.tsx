@@ -6,7 +6,6 @@ import {
   LoaderCircle,
   Menu,
   MessageSquareText,
-  Minimize2,
   MoreVertical,
   PencilLine,
   Pin,
@@ -20,6 +19,7 @@ import {
 import { useShallow } from 'zustand/react/shallow';
 
 import { SaveStatus } from './docs/DocsEditor';
+import { PresentationTopbar } from './PresentationTopbar';
 import { CollaborationPresence } from './docs/CollaborationPresence';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
@@ -103,20 +103,13 @@ export function WorkspaceTopbar({
 
   if (presentationOpen) {
     return (
-      <header className="swan-workspace-topbar swan-presentation-topbar">
-        <div className="swan-presentation-label">
-          <Presentation className="swan-icon-tone-violet" aria-hidden="true" size={17} />
-          <span>演示模式</span>
-        </div>
-        <Button
-          className="swan-presentation-exit"
-          type="text"
-          icon={<Minimize2 aria-hidden="true" size={16} strokeWidth={1.8} />}
-          onClick={onExitPresentation}
-        >
-          退出演示
-        </Button>
-      </header>
+      <PresentationTopbar
+        content={
+          (activeDocument as unknown as { content?: import('@tiptap/react').JSONContent } | null)
+            ?.content ?? null
+        }
+        onExit={onExitPresentation}
+      />
     );
   }
 

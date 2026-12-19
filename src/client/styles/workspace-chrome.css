@@ -1078,3 +1078,64 @@ html[data-swan-sidebar-collapsed='true'] .swan-workspace-is-loading {
     grid-template-columns: 1fr;
   }
 }
+
+.swan-presentation-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--swan-text-soft);
+  font-size: 12px;
+}
+
+.swan-presentation-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #f1f3f5;
+}
+
+.swan-presentation-segment button {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--swan-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.swan-presentation-segment button.is-active {
+  background: #fff;
+  color: var(--swan-text);
+  font-weight: 620;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+}
+
+.swan-presentation-font,
+.swan-presentation-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.swan-presentation-font .ant-btn,
+.swan-presentation-pager .ant-btn {
+  min-width: 26px;
+  height: 26px;
+  padding-inline: 4px;
+}
+
+.swan-presentation-timer {
+  min-width: 44px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #f1f3f5;
+  color: var(--swan-text-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.swan-presentation-exit {
+  margin-left: 4px;
+}

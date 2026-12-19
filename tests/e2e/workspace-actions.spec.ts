@@ -97,6 +97,13 @@ test('separates frequent document actions from the more menu', async ({ page }) 
   await expect(page.locator('.swan-sidebar')).toBeHidden();
   await expect(page.getByText('演示模式', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '退出演示' })).toBeVisible();
+  // 阶段五：演示模式提供连续/分页切换、字号与计时器
+  await expect(page.getByRole('button', { name: '分页', exact: true })).toBeVisible();
+  await expect(page.locator('.swan-presentation-timer')).toBeVisible();
+  await page.getByRole('button', { name: '放大演示字号' }).click();
+  await expect(page.getByText('110%')).toBeVisible();
+  await page.getByRole('button', { name: '分页', exact: true }).click();
+  await expect(page.getByRole('button', { name: '下一页' })).toBeVisible();
   await expect(page.locator('.swan-editor-toolbar')).toHaveCount(0);
 
   await page.getByRole('button', { name: '退出演示' }).click();
