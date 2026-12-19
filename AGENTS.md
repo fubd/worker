@@ -8,18 +8,18 @@
 
 ## 技术栈
 
-| 层次     | 技术                                                                       |
-| -------- | -------------------------------------------------------------------------- |
-| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3              |
-| 构建     | Bun、Rsbuild                                                               |
-| API      | Cloudflare Workers、Hono                                                   |
-| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                                  |
-| 存储     | Cloudflare R2（附件、头像）                                                |
-| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                             |
-| 异步任务 | Cloudflare Queues                                                          |
-| 站点     | Cloudflare Workers Assets 托管静态壳，`/api/*` 由同一 Worker 处理          |
-| 网络优化 | 优选 IP 子域：`www-cn`（主站+API）、`api-cn`（协作WS）、`api`（官方/回退） |
-| 测试     | Bun 单元测试、Playwright E2E                                               |
+| 层次     | 技术                                                                   |
+| -------- | ---------------------------------------------------------------------- |
+| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3          |
+| 构建     | Bun、Rsbuild                                                           |
+| API      | Cloudflare Workers、Hono                                               |
+| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                              |
+| 存储     | Cloudflare R2（附件、头像）                                            |
+| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                         |
+| 异步任务 | Cloudflare Queues                                                      |
+| 站点     | Cloudflare Workers Assets 托管静态壳，`/api/*` 由同一 Worker 处理      |
+| 网络优化 | 主域 `deephos.com` 直走优选 IP；`api-cn`（协作WS）、`api`（官方/回退） |
+| 测试     | Bun 单元测试、Playwright E2E                                           |
 
 ## 目录
 
@@ -32,7 +32,7 @@ src/client/            前端
   components/WorkspaceSidebar.tsx、SidebarFolderTree.tsx
   components/sidebar/    侧栏区块、文档行、菜单与文件夹展开状态
   collaboration/         Yjs 协作连接与编辑会话
-  preferred-ip-config.ts 主站/协作优选入口配置、优选跳转与 RUM 采样
+  preferred-ip-config.ts 优选入口配置与 RUM 采样（无主站域名跳转）
   auth/AuthProvider.tsx  登录状态
   docs-loader.ts、route-loaders.ts  React Router loader
   api/client.ts          接口调用
@@ -44,8 +44,8 @@ src/worker/            API
                          members、notifications、shares、workspace
   auth/session.ts        会话 Cookie（deephos.com 共享域 + 旧 host-only 懒迁移）
   site.ts                主站路由解析（首页/壳/静态资源/API/旧路径跳转）
-  preferred-ip.ts        优选 IP 评分、DNS 同步（api-cn 与 www-cn）、RUM 熔断
-  preferred-ip-config.ts 配置读取（内存+Cache API 15s 缓存）与 site host 判定
+  preferred-ip.ts        优选 IP 评分、DNS 同步（apex deephos.com 与 api-cn）、RUM 熔断
+  preferred-ip-config.ts 配置读取（内存+Cache API 15s 缓存）
   routes/preferred-ip.ts /api/preferred-ip/* 接口（config 带 15s 缓存）
   authz/                 文档与分组角色解析及权限继承
   collaboration/         Yjs Durable Object、投影、票据与权限通知
@@ -134,10 +134,10 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 代码注释和用户可见文案用中文。
 - 所有文档、分组、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键。
 - 站点与 API 均由 Cloudflare Worker 直接提供：取访客 IP 用 `src/worker/client-ip.ts`（只信任 Cloudflare 写入的 `cf-connecting-ip`，不再读旧的 x-real-ip/x-forwarded-for，防止伪造限流）。
-- 会话 Cookie 写入 `Domain=deephos.com`，`deephos.com` 与 `www-cn.deephos.com` 共享登录态；OAuth state Cookie 也走共享域。本地 dev-home/dev-preview 代理会转发原始 `x-forwarded-host`，`requestHostname()` 依赖它还原真实域名，本地 localhost 不会拿到 Domain=deephos.com。
-- `deephos.com` 的首页 `/` 与 SPA 页面（/docs、/login、/account、/trash、/share/*）在 Worker 入口直接 302 跳到 `www-cn.deephos.com`（`preferred-ip-config.ts` 的 `resolvePreferredSiteHost` + `site.ts` 的 `preferredSiteRedirectTarget`，读取内存+Cache API 缓存的 config）；只对 HTML 导航（Accept 含 text/html/\*\*、sec-fetch-dest=document）生效，API/json/静态资源不跳；带 `deephos_site_fallback=1` Cookie 的用户不再自动跳转，避免死循环。前端 `maybeRedirectToPreferredSiteHost` 只保留为非 Worker 兜底。
+- 会话 Cookie 写入 `Domain=deephos.com`（主域为唯一站点入口）；OAuth state Cookie 也走共享域。本地 dev-home/dev-preview 代理会转发原始 `x-forwarded-host`，`requestHostname()` 依赖它还原真实域名，本地 localhost 不会拿到 Domain=deephos.com。
+- 主站只有 `deephos.com` 一个入口，不做任何主站域名跳转；`isSiteHost` 只认 `deephos.com`。
 - `/api/preferred-ip/config` 缓存顺序：isolate 内存 15s → `caches.default`（key `https://deephos.com/__cache/preferred-ip-config`，15s）→ D1；`preferred-ip-config.ts` 是配置读取的单一入口（路由与 Worker 入口共用）。
-- 优选 IP 相关：`api-cn.deephos.com` 给协作 WebSocket（`src/client/collaboration/session.ts` 的 host 选择与回退），`www-cn.deephos.com` 给主站+同源 API；两域名 A 记录都由 Worker 每 5 分钟 cron 按评分同步。探针也可用 `bun scripts/preferred-ip-probe.ts --evaluate` 手动触发。`deephos.com` apex 的 DNS-only A 记录也由同一评估进程同步为 active 优选 IP（`PREFERRED_IP_APEX_HOST=1`，Worker route 继续接管，关闭时只同步 www-cn/api-cn）；因此不要再认为 apex 一定走 Cloudflare 默认 anycast。
+- 优选 IP 相关：`deephos.com` apex 的 DNS-only A 记录和 `api-cn.deephos.com`（协作 WebSocket）的 A 记录都由 `syncPreferredApexDns`（`PREFERRED_IP_APEX_HOST=1`）每 5 分钟按评分同步；apex 用 Worker route 继续接管，所以主站+同源 API 直接命中优选 IP，不走默认 anycast。探针可用 `bun scripts/preferred-ip-probe.ts --evaluate` 手动触发。
 - 探针集成 Globalping：`scripts/preferred-ip-probe.ts` 默认启用（`GLOBALPING_PROBE=0` 可关闭），对每个候选的 `c-<ip>.deephos.com` 发起 Globalping HTTP 测量（中国节点，limit 2），按 `globalping-<国家>-<城市>-<ASN>` 作为独立 probeId 上报；失败自动跳过。Globalping 只是辅助信号，匿名限流与抽样不可控，不要作为评分唯一来源。
 - 工作区文档树缓存：`applyLoaderData` 和 `refreshWorkspace` 必须用服务端返回的 `documentChildren` 覆盖旧缓存（包括空数组），删除文档时同步清理 `documentChildren`/`expandedDocumentIds` 并递减父文档 `childCount`；`invalidateDocsRouteCache` 同时清掉进行中的 `routeCacheLoads` 防止旧响应写回。手动排序的 `sort_order` 创建时需按 owner 全部文档（含回收站）取 MAX，避免删除后重建和恢复时同序并列导致列表顺序变化；0038 迁移做了一次去重重排。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。

@@ -1,6 +1,6 @@
 # 雨燕 API
 
-浏览器默认通过 `https://www-cn.deephos.com/api/*`（或 `https://deephos.com/api/*`）同源访问 API，
+浏览器通过 `https://deephos.com/api/*` 同源访问 API（主域本身走优选 IP），
 均由同一个 Cloudflare Worker 直接提供，与静态站点、D1、R2、Durable Objects 同属一套部署。
 `https://api.deephos.com/api/*` 与 `https://api-cn.deephos.com/api/*` 仍保留为 API/协作的直连与回退入口。
 优选 IP 相关契约见文末「优选 IP」章节。请求和响应类型以 `src/shared/types.ts` 为准。
@@ -412,21 +412,21 @@
 
 ## 优选 IP
 
-| 方法 | 路径                           | 认证                             | 说明                                                                                                                                                                                                  |
-| ---- | ------------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET  | `/api/preferred-ip/config`     | 无                               | 返回 `enabled`、`primaryHost`(api-cn)、`fallbackHost`(api)、`activeIps`、`candidates`、`circuitOpen`、`usePreferredSiteHost`、`siteHost`(www-cn)；15 秒内存缓存 + `Cache-Control: public, max-age=15` |
-| GET  | `/api/preferred-ip/candidates` | 无                               | 启用的候选 IP 列表                                                                                                                                                                                    |
-| POST | `/api/preferred-ip/report`     | 无（按 IP 限流）                 | 前端 RUM 上报：`host`、`ip`(可选候选)、`ok`、`wsOpenMs`、`syncMs`、`ttfbMs`、`error`                                                                                                                  |
-| GET  | `/api/preferred-ip/state`      | `x-probe-token`                  | 当前 active IP、pending、最近评估时间等                                                                                                                                                               |
-| GET  | `/api/preferred-ip/rum`        | `x-probe-token`                  | RUM 汇总                                                                                                                                                                                              |
-| POST | `/api/preferred-ip/probe`      | `x-probe-token`                  | 本机/远程探针批量上报样本                                                                                                                                                                             |
-| GET  | `/api/preferred-ip/ws-probe`   | `x-probe-token` + WebSocket 升级 | Worker 侧 WS 探测端点                                                                                                                                                                                 |
-| POST | `/api/preferred-ip/evaluate`   | `x-probe-token`                  | 立即执行一次评分、更新 api-cn 与 www-cn 的 A 记录                                                                                                                                                     |
+| 方法 | 路径                           | 认证                             | 说明                                                                                                                                                      |
+| ---- | ------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET  | `/api/preferred-ip/config`     | 无                               | 返回 `enabled`、`primaryHost`(api-cn)、`fallbackHost`(api)、`activeIps`、`candidates`、`circuitOpen`；15 秒内存缓存 + `Cache-Control: public, max-age=15` |
+| GET  | `/api/preferred-ip/candidates` | 无                               | 启用的候选 IP 列表                                                                                                                                        |
+| POST | `/api/preferred-ip/report`     | 无（按 IP 限流）                 | 前端 RUM 上报：`host`、`ip`(可选候选)、`ok`、`wsOpenMs`、`syncMs`、`ttfbMs`、`error`                                                                      |
+| GET  | `/api/preferred-ip/state`      | `x-probe-token`                  | 当前 active IP、pending、最近评估时间等                                                                                                                   |
+| GET  | `/api/preferred-ip/rum`        | `x-probe-token`                  | RUM 汇总                                                                                                                                                  |
+| POST | `/api/preferred-ip/probe`      | `x-probe-token`                  | 本机/远程探针批量上报样本                                                                                                                                 |
+| GET  | `/api/preferred-ip/ws-probe`   | `x-probe-token` + WebSocket 升级 | Worker 侧 WS 探测端点                                                                                                                                     |
+| POST | `/api/preferred-ip/evaluate`   | `x-probe-token`                  | 立即执行一次评分、更新 deephos.com apex 与 api-cn 的 A 记录                                                                                               |
 
 说明：
 
-- 主站页面 `/`、`/home` 与 SPA 页面（/docs、/login、/account、/trash、/share/*）在 Worker 入口直接 302 到 `www-cn.deephos.com`（`resolvePreferredSiteHost` 读取带内存+Cache API 缓存的 config，`preferredSiteRedirectTarget` 只对 HTML 导航生效）；`deephos.com` 的 A 记录本身也由同一评估进程同步为 active 优选 IP（DNS-only，Worker route 继续接管）。前端 `preferred-ip-config.ts` 仍保留跳转作为非 Worker 场景兜底。
+- 主站只有 `deephos.com`：apex A 记录由评估进程同步为 active 优选 IP（DNS-only，Worker route 继续接管），直接提供页面/API，无任何主站域名跳转。
 - `/api/preferred-ip/config` 读路径：Worker 进程内 15 秒缓存 → Cloudflare Cache API（按 colo，15 秒）→ D1；缓存命中不查 D1。
-- DNS 同步：`syncPreferredSiteHostDns` 更新 `www-cn.deephos.com`；`PREFERRED_IP_APEX_HOST=1` 时同时把 `deephos.com` apex 的 A 记录设为 active 优选 IP（DNS only，Worker route 仍然生效），让主域本身不再命中默认慢 anycast。
+- DNS 同步：`syncPreferredApexDns` 在 `PREFERRED_IP_APEX_HOST=1` 时把 `deephos.com` apex 的 A 记录设为 active 优选 IP（DNS only，Worker route 仍然生效）。
 - 真实用户通过候选子域 `c-<ip>.deephos.com` 采样 RUM，仅做观测与熔断，不直接改写评分。
-- 认证 Cookie 为 `yuyan_session`，写入 `Domain=deephos.com`（`deephos.com` 与 `www-cn.deephos.com` 共享）；旧 host-only Cookie 首次鉴权时懒迁移。
+- 认证 Cookie 为 `yuyan_session`，写入 `Domain=deephos.com`；旧 host-only Cookie 首次鉴权时懒迁移。

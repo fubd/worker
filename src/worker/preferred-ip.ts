@@ -319,14 +319,10 @@ export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise
   });
 }
 
-export async function syncPreferredSiteHostDns(env: Env, activeIps: string[]): Promise<void> {
-  if (env.PREFERRED_IP_SITE_HOST !== '1') return;
-  await syncDnsRecord(env, PREFERRED_IP_SITE_HOST, activeIps, {
-    comment: 'deephos preferred-ip site host',
-  });
-  // Cloudflare 支持将 apex 的 A 记录设为 DNS only（橙云关闭）并仍由 Worker route 接管；
-  // 这样 apex 首页/API 同样命中优选 IP，而不是走默认 anycast。必须显式配置开关，
-  // 否则只接管 www-cn，避免无意改变 apex 权威解析。
+export async function syncPreferredApexDns(env: Env, activeIps: string[]): Promise<void> {
+  // deephos.com apex 自身走优选 IP（DNS only A 记录 + Worker route）。
+  // Cloudflare 支持将 apex 的 A 记录设为 DNS only 并仍由 Worker route 接管，
+  // 这样 apex 首页/API 命中优选 IP，而不是走默认 anycast。
   if (env.PREFERRED_IP_APEX_HOST === '1') {
     await syncDnsRecord(env, PREFERRED_IP_APEX_HOST, activeIps, {
       comment: 'deephos preferred-ip apex',
@@ -386,7 +382,7 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
   if (!sameIpSet(previousActiveIps, decision.activeIps) && decision.activeIps.length > 0) {
     try {
       await syncPreferredIpDns(env, decision.activeIps);
-      await syncPreferredSiteHostDns(env, decision.activeIps);
+      await syncPreferredApexDns(env, decision.activeIps);
       activeIps = decision.activeIps;
       switched = true;
     } catch (caught) {
@@ -395,7 +391,7 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
   } else if (activeIps.length > 0) {
     // 配置启用站点优选入口后，首次评估也需要把现有 active IP 写入站点子域。
     try {
-      await syncPreferredSiteHostDns(env, activeIps);
+      await syncPreferredApexDns(env, activeIps);
     } catch (caught) {
       error = caught instanceof Error ? caught.message : '站点优选 DNS 同步失败';
     }
@@ -624,5 +620,4 @@ export async function getPreferredIpClientReportSummary(
   });
 }
 
-export const PREFERRED_IP_SITE_HOST = 'www-cn.deephos.com';
 export const PREFERRED_IP_APEX_HOST = 'deephos.com';

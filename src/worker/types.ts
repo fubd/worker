@@ -9,7 +9,6 @@ export type Env = Cloudflare.Env & {
   OWNER_EMAIL?: string;
   PREFERRED_IP_PROBE_TOKEN?: string;
   CF_DNS_API_TOKEN?: string;
-  PREFERRED_IP_SITE_HOST?: string;
   PREFERRED_IP_APEX_HOST?: string;
 };
 

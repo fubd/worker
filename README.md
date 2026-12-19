@@ -25,17 +25,17 @@
 
 ## 技术栈
 
-| 层次     | 技术                                             |
-| -------- | ------------------------------------------------ |
-| 前端     | React 19、React Router 8、Ant Design 6、TipTap 3 |
-| 构建     | Bun、Rsbuild                                     |
-| API      | Cloudflare Workers、Hono                         |
-| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects   |
-| 异步任务 | Cloudflare Queues                                |
-| 存储     | Cloudflare D1、R2                                |
-| 站点     | Cloudflare Workers Assets（与 API 同一 Worker）  |
-| 网络优化 | 优选 IP 子域 www-cn / api-cn，D1 探针与 RUM 评分 |
-| 部署     | GitHub Actions、Wrangler                         |
+| 层次     | 技术                                                          |
+| -------- | ------------------------------------------------------------- |
+| 前端     | React 19、React Router 8、Ant Design 6、TipTap 3              |
+| 构建     | Bun、Rsbuild                                                  |
+| API      | Cloudflare Workers、Hono                                      |
+| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                |
+| 异步任务 | Cloudflare Queues                                             |
+| 存储     | Cloudflare D1、R2                                             |
+| 站点     | Cloudflare Workers Assets（与 API 同一 Worker）               |
+| 网络优化 | 主域 deephos.com 直走优选 IP，协作 api-cn，D1 探针与 RUM 评分 |
+| 部署     | GitHub Actions、Wrangler                                      |
 
 ## 本地开发
 
@@ -126,8 +126,7 @@ PR 和主分支部署运行快速门禁与 Smoke；Cloudflare Worker 发布后�
 
 ```text
 Browser
-  ├─ https://deephos.com/<SPA 路径>  ──(前端配置检测)──▶ https://www-cn.deephos.com/<同路径>
-  └─ https://www-cn.deephos.com（Cloudflare Worker route，A 记录=优选 IP active 集合）
+  └─ https://deephos.com（Cloudflare Worker route，A 记录=优选 IP active 集合，DNS-only）
        ├─ /                  → Workers Assets（Worker 按 Cookie 返回 visitor/member 静态首页）
        ├─ /login、/docs/*等  → Workers Assets 站点壳（/login /docs /account /trash /share/:id）
        ├─ /static/*          → Workers Assets 静态 JS/CSS（1 年 immutable）
@@ -140,7 +139,6 @@ Browser
 
 Cloudflare DNS（同一 zone deephos.com）
   ├─ deephos.com         → DNS only A = active 优选 IP（Worker route deephos.com/*，PREFERRED_IP_APEX_HOST=1）
-  ├─ www-cn.deephos.com  → DNS only A = active 优选 IP（Worker route www-cn.deephos.com/*）
   ├─ api-cn.deephos.com  → DNS only A = active 优选 IP（Worker route api-cn.deephos.com/*）
   ├─ api.deephos.com     → Cloudflare Worker 自定义域名（官方/回退入口，cron 探针也走这里）
   └─ c-<ip>.deephos.com  → DNS only A 指向单个候选 IP（RUM 采样子域）
@@ -148,15 +146,15 @@ Cloudflare DNS（同一 zone deephos.com）
 优选 IP 调度（Worker + D1，cron 每 5 分钟）
   本机探针（scripts/preferred-ip-probe.ts，LaunchAgent 每 5 分钟）→ /api/preferred-ip/probe
   → D1 preferred_ip_samples / preferred_ip_client_reports → /evaluate 评分
-  → 同步 api-cn 与 www-cn 的 A 记录（syncDnsRecord）→ /config 返回 activeIps/siteHost
+  → 同步 deephos.com apex 与 api-cn 的 A 记录（syncDnsRecord）→ /config 返回 activeIps
 ```
 
 ### 网络链路与当前决策
 
 - **全量 Cloudflare**：站点、API、协作、数据库、静态资源都在 Cloudflare；已删除 Vercel 项目/令牌/域名残留，CI 只执行 `wrangler deploy`。
-- **主站入口**：`deephos.com` 自身 A 记录也通过 `PREFERRED_IP_APEX_HOST=1` 同步为 active 优选 IP（DNS only，Worker route 继续接管），因此 apex 的 `/api/*` 和首页不再经过默认 anycast；首页 `/` 和 SPA 页面（/docs、/login 等）在 Worker 入口按 `/api/preferred-ip/config`（内存+Cache API 15s 缓存）直接 302 到 `www-cn.deephos.com`，只对浏览器 HTML 导航生效（API、静态资源、JSON 请求不跳）；带 `deephos_site_fallback=1` Cookie 的用户不会再次跳转。
-- **同源语义**：`www-cn.deephos.com` 上页面、静态资源和 `/api/*` 全部同源；会话 Cookie 写在 `Domain=deephos.com`，旧 host-only Cookie 会在首次鉴权时懒迁移成共享 Cookie，OAuth state Cookie 同样用共享域。`yuyan_session` 是 host-only 时代的遗留，现在由 Worker 统一管理域名。
-- **回退**：协作 WebSocket 的 `api-cn` 连接失败/超时或同步超时，会一次回退 `api.deephos.com`；`www-cn` 跳转带 sessionStorage 防循环标记，健康检查失败不会跳转。
+- **主站入口**：`deephos.com` 自身 A 记录通过 `PREFERRED_IP_APEX_HOST=1` 同步为 active 优选 IP（DNS only，Worker route 继续接管），apex 的 `/api/*`、首页和 SPA 页面直接命中优选 IP，不再经过默认 anycast，没有任何主站域名跳转。
+- **同源语义**：`deephos.com` 上页面、静态资源和 `/api/*` 全部同源；会话 Cookie 写入 `Domain=deephos.com`，旧 host-only Cookie 会在首次鉴权时懒迁移，OAuth state Cookie 同样用共享域。
+- **回退**：协作 WebSocket 的 `api-cn` 连接失败/超时或同步超时，会一次回退 `api.deephos.com`。主站若优选 IP 全部异常，可临时手动把 apex A 记录改回 Cloudflare 代理 IP。
 - **优选 IP 评分**：30 分钟窗口，WS 握手样本 ≥3 时优先用 WS 中位数，否则用 TTFB 中位数，失败罚 2000ms；保留 2 个 active，至少 3 样本且成功率 ≥80%，切换需要连续 2 次确认、对比当前最弱 IP 提升 ≥10%；active 不足 2 个时健康候选经 2 次确认补位；RUM 熔断（10 分钟内 ≥5 个 host 样本且成功率 <50% 时关闭优选开关）只影响前端 `enabled`，不会自动换 IP。
 - **Worker 配置**：`/api/preferred-ip/config` 有 15 秒 Worker 内存缓存 + `Cache-Control: public, max-age=15`；其余 `/api/*` 响应保持 `no-store`。`/api/preferred-ip/*` 的 probe/evaluate/ws-probe 需要 `x-probe-token`。
 - **探针**：本机浙江联通主探针（`mac-zhejiang-unicom`）通过 `~/Library/LaunchAgents/com.deephos.preferred-ip-probe.plist` 每 5 分钟运行编译后的 `~/.deephos/preferred-ip-probe`；同时通过 **Globalping API 免费中国节点**（`GLOBALPING_PROBE=1`，默认开启，`0` 关闭）对每个候选的 `c-<ip>.deephos.com` 子域做 HTTP 辅助采样，节点按 `globalping-<国家>-<城市>-<ASN>` 上报为独立 `probeId`。Globalping 是第三方公共探测网，匿名调用有限流、节点随机抽样；单次 poll 超时被捕获并继续轮询，整个 Globalping 阶段异常只记 `[globalping] skipped`，不影响本机主探针和最终 `/evaluate`。候选之间间隔 300ms 缓和匿名限流。手动执行：`PREFERRED_IP_PROBE_TOKEN=... bun scripts/preferred-ip-probe.ts --evaluate`。
@@ -164,8 +162,8 @@ Cloudflare DNS（同一 zone deephos.com）
 - **Smoke/复测**：
 
 ```bash
-curl -sS https://www-cn.deephos.com/api/preferred-ip/config
-curl -sSI https://www-cn.deephos.com/docs | grep -Ei 'server|cf-ray|cache-control'
+curl -sS https://deephos.com/api/preferred-ip/config
+curl -sSI https://deephos.com/docs | grep -Ei 'server|cf-ray|cache-control'
 curl -sSI https://api-cn.deephos.com/api/health | grep -Ei 'server|cf-ray'
 ```
 
@@ -183,7 +181,7 @@ curl -sSI https://api-cn.deephos.com/api/health | grep -Ei 'server|cf-ray'
 GitHub Actions 在推送到 `main` 后执行格式、lint、类型、单元测试、Playwright、构建和体积预算，然后按以下顺序发布：
 
 1. 应用远端 D1 迁移。
-2. 部署 Worker（含 Workers Assets 静态壳、`deephos.com/*` / `www-cn/*` / `api-cn/*` route）。
+2. 部署 Worker（含 Workers Assets 静态壳、`deephos.com/*` / `api-cn/*` route）。
 3. 对线上 API 和 D1 健康接口执行探针。
 
 这个顺序保证数据库规则先于新页面和 API 生效。

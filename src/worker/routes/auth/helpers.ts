@@ -73,7 +73,7 @@ function publicOrigin(c: Context<AppEnv>): string {
 function authDomain(c: Context<AppEnv>): string | null {
   const origin = new URL(publicOrigin(c));
   if (origin.protocol !== 'https:') return null;
-  if (origin.hostname === 'deephos.com' || origin.hostname === 'www-cn.deephos.com') {
+  if (origin.hostname === 'deephos.com') {
     return 'deephos.com';
   }
   return null;

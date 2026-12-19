@@ -2,7 +2,6 @@ import type { Env } from './types';
 import {
   PREFERRED_IP_FALLBACK_HOST,
   PREFERRED_IP_HOST,
-  PREFERRED_IP_SITE_HOST,
   getPreferredIpClientReportSummary,
   readPreferredIpState,
 } from './preferred-ip';
@@ -16,8 +15,6 @@ export interface PreferredIpConfigPayload {
   updatedAt: string;
   lastEvalAt: string | null;
   circuitOpen: boolean;
-  usePreferredSiteHost: boolean;
-  siteHost: string;
 }
 
 const CONFIG_MEMORY_TTL_MS = 15_000;
@@ -41,8 +38,6 @@ async function computeConfig(env: Env): Promise<string> {
   const circuitOpen = Boolean(
     primaryHealth && primaryHealth.samples >= 5 && primaryHealth.okRate < 0.5,
   );
-  const siteEnabled =
-    env.PREFERRED_IP_SITE_HOST === '1' && !circuitOpen && state.activeIps.length > 0;
   return JSON.stringify({
     enabled: !circuitOpen,
     primaryHost: PREFERRED_IP_HOST,
@@ -52,8 +47,6 @@ async function computeConfig(env: Env): Promise<string> {
     updatedAt: state.updatedAt,
     lastEvalAt: state.lastEvalAt ?? null,
     circuitOpen,
-    usePreferredSiteHost: siteEnabled,
-    siteHost: PREFERRED_IP_SITE_HOST,
   });
 }
 
@@ -104,49 +97,6 @@ export async function loadPreferredIpConfigBody(
     }
   }
   return body;
-}
-
-export interface PreferredIpConfigLite {
-  enabled: boolean;
-  activeIps: string[];
-  usePreferredSiteHost: boolean;
-  siteHost: string;
-}
-
-export function parsePreferredIpConfigPayload(body: string): PreferredIpConfigLite | null {
-  try {
-    const parsed = JSON.parse(body) as Partial<PreferredIpConfigPayload>;
-    if (
-      typeof parsed.enabled !== 'boolean' ||
-      !Array.isArray(parsed.activeIps) ||
-      !parsed.activeIps.every((ip) => typeof ip === 'string') ||
-      typeof parsed.usePreferredSiteHost !== 'boolean' ||
-      typeof parsed.siteHost !== 'string'
-    ) {
-      return null;
-    }
-    return {
-      enabled: parsed.enabled,
-      activeIps: parsed.activeIps,
-      usePreferredSiteHost: parsed.usePreferredSiteHost,
-      siteHost: parsed.siteHost,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function preferredSiteHostForConfig(config: PreferredIpConfigLite | null): string | null {
-  if (!config?.enabled || !config.usePreferredSiteHost || config.activeIps.length === 0)
-    return null;
-  return config.siteHost || null;
-}
-
-/** 读一次（内存/CDN 缓存）即可判断该不该跳主站优选入口。 */
-export async function resolvePreferredSiteHost(env: Env): Promise<string | null> {
-  return preferredSiteHostForConfig(
-    parsePreferredIpConfigPayload(await loadPreferredIpConfigBody(env)),
-  );
 }
 
 export function resetPreferredIpConfigMemoryCacheForTest(): void {

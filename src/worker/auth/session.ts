@@ -67,9 +67,9 @@ export async function readSessionUser(c: Context<AppEnv>) {
 }
 
 /**
- * 把旧版 host-only 会话 cookie 懒迁移成 deephos.com 共享 cookie，支持主站与 www-cn 共享登录态。
+ * 把旧版 host-only 会话 cookie 懒迁移成 deephos.com 共享 cookie，保证主域下登录态一致。
  * 在已鉴权请求的响应里补一次带 Domain 的 Set-Cookie 并清理旧 host-only Cookie；
- * 浏览器随后在 deephos.com 与 www-cn 两个 host 都会携带同一份共享 Cookie，只触发一次。
+ * 浏览器随后在 deephos.com 下都会携带同一份共享 Cookie。
  */
 function migrateSessionCookie(c: Context<AppEnv>, token: string): void {
   const hostname = requestHostname(c);
