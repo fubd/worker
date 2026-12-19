@@ -1,9 +1,11 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
+import { setMetric } from 'hono/timing';
 
 import { toBase64Url } from '../../shared/base64url';
 import { deleteOtherSessions, deleteSession, getUserBySession } from '../db/auth';
 import type { AppEnv } from '../types';
+import type { AuthUser } from '../../shared/types';
 
 export const SESSION_COOKIE = 'yuyan_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -61,9 +63,23 @@ function readSessionToken(c: Context<AppEnv>): string | null {
 export async function readSessionUser(c: Context<AppEnv>) {
   const token = readSessionToken(c);
   if (!token) return null;
-  const user = await getUserBySession(c.get('db'), await hashSessionToken(token));
+  const tokenHash = await hashSessionToken(token);
+  const cached = sessionUserCache.get(tokenHash);
+  if (cached && Date.now() - cached.at < SESSION_USER_CACHE_TTL_MS) {
+    return cached.user;
+  }
+  const user = await getUserBySession(c.get('db'), tokenHash);
+  sessionUserCache.set(tokenHash, { user, at: Date.now() });
   if (user) migrateSessionCookie(c, token);
   return user;
+}
+
+// 会话鉴权结果 10 秒短缓存（按 token hash），避免每个 API 请求都查 sessions+users。
+// 退出登录/改密等会主动清理该 token；缓存命中仍会在每请求校验用户当前版本逻辑保留失败回退。
+const SESSION_USER_CACHE_TTL_MS = 10_000;
+const sessionUserCache = new Map<string, { user: AuthUser | null; at: number }>();
+export function clearSessionUserCache(): void {
+  sessionUserCache.clear();
 }
 
 /**
@@ -122,7 +138,11 @@ export function clearSessionCookie(c: Context<AppEnv>): void {
 
 export async function invalidateCurrentSession(c: Context<AppEnv>): Promise<void> {
   const token = readSessionToken(c);
-  if (token) await deleteSession(c.get('db'), await hashSessionToken(token));
+  if (token) {
+    const tokenHash = await hashSessionToken(token);
+    await deleteSession(c.get('db'), tokenHash);
+    sessionUserCache.delete(tokenHash);
+  }
   clearSessionCookie(c);
 }
 
@@ -130,15 +150,34 @@ export async function invalidateOtherSessions(c: Context<AppEnv>, userId: number
   const token = readSessionToken(c);
   if (token) {
     await deleteOtherSessions(c.get('db'), userId, await hashSessionToken(token));
+    sessionUserCache.clear();
   }
 }
 
+const sessionUserRequests = new WeakMap<
+  Context<AppEnv>,
+  Promise<Awaited<ReturnType<typeof readSessionUser>>>
+>();
+
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const user = await readSessionUser(c);
+  // 某些请求可能经过多个路由层的 requireAuth；已解析过的用户直接复用，避免重复查 sessions/users。
+  const existingUser = c.get('user') as AppEnv['Variables']['user'] | undefined;
+  if (existingUser) {
+    await next();
+    return;
+  }
+  const startedAt = performance.now();
+  let pending = sessionUserRequests.get(c);
+  if (!pending) {
+    pending = readSessionUser(c);
+    sessionUserRequests.set(c, pending);
+  }
+  const user = await pending;
   if (!user) {
     clearSessionCookie(c);
     return c.json({ error: '请先登录' }, 401);
   }
   c.set('user', user);
+  setMetric(c, 'auth', performance.now() - startedAt, 'auth');
   await next();
 };

@@ -13,7 +13,7 @@ import {
   setPasswordCredential,
 } from '../../db/auth';
 import { consumeRecoveryCode } from '../../db/recovery-codes';
-import { invalidateOtherSessions, requireAuth } from '../../auth/session';
+import { clearSessionUserCache, invalidateOtherSessions, requireAuth } from '../../auth/session';
 import {
   createPasswordCredential,
   hashRecoveryCode,
@@ -198,6 +198,7 @@ export const passwordRoutes = new Hono<AppEnv>()
     const credential = await createPasswordCredential(password);
     await setPasswordCredential(c.get('db'), user.id, credential);
     await deleteUserSessions(c.get('db'), user.id);
+    clearSessionUserCache();
     await issueSession(c, user.id);
     return c.json({ user: { ...user, hasPassword: true } });
   })

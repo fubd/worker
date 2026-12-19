@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { authorizeDocument } from '../../authz/documents';
+import { authorizeDocument, clearDocumentAccessCache } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import {
   deleteDocument,
@@ -21,6 +21,7 @@ export const removeRoutes = new Hono<AppEnv>()
 
     const deletedIds = await wrapTime(c, 'db', deleteDocument(c.get('db'), access.ownerId, id));
     if (!deletedIds) return c.json({ error: '文档不存在' }, 404);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, deletedIds));
     return c.json({ ok: true, id, deletedIds });
   })
@@ -36,6 +37,7 @@ export const removeRoutes = new Hono<AppEnv>()
       permanentlyDeleteDocument(c.get('db'), access.ownerId, id),
     );
     if (!result) return c.json({ error: '回收站中没有这篇文档' }, 404);
+    clearDocumentAccessCache();
 
     if (result.objectKeys.length > 0) {
       c.executionCtx.waitUntil(
@@ -60,5 +62,6 @@ export const removeRoutes = new Hono<AppEnv>()
 
     const document = await wrapTime(c, 'db', restoreDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '回收站中没有这篇文档' }, 404);
+    clearDocumentAccessCache();
     return c.json(document);
   });

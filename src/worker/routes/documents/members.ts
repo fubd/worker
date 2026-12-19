@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
 import { normalizeValidUsername } from '../../auth/password';
-import { authorizeDocument } from '../../authz/documents';
+import { authorizeDocument, clearDocumentAccessCache } from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import {
   addDocumentMember,
@@ -83,6 +83,7 @@ export const memberRoutes = new Hono<AppEnv>()
         },
       }),
     );
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(result.member, 201);
   })
@@ -117,6 +118,7 @@ export const memberRoutes = new Hono<AppEnv>()
         },
       }),
     );
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(member);
   })
@@ -130,6 +132,7 @@ export const memberRoutes = new Hono<AppEnv>()
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const removed = await wrapTime(c, 'db', removeDocumentMember(c.get('db'), access.id, username));
     if (!removed) return c.json({ error: '成员不存在' }, 404);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json({ ok: true, username });
   });

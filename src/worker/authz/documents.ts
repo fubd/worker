@@ -40,7 +40,20 @@ export function roleAllows(actual: DocumentRole, required: DocumentRole): boolea
   return ROLE_RANK[actual] >= ROLE_RANK[required];
 }
 
-export async function resolveDocumentRole(
+interface DocumentAccessCacheEntry {
+  value: DocumentAccess | null;
+  at: number;
+}
+
+const DOCUMENT_ACCESS_CACHE_TTL_MS = 10_000;
+const documentAccessCache = new Map<string, DocumentAccessCacheEntry>();
+
+/** 成员/角色/账号/删除变更时主动作废所有文档权限短缓存。 */
+export function clearDocumentAccessCache(): void {
+  documentAccessCache.clear();
+}
+
+async function resolveDocumentRoleUncached(
   db: D1Queryable,
   userId: number,
   publicId: PublicId,
@@ -99,6 +112,20 @@ export async function resolveDocumentRole(
     deletedAt: row.deleted_at,
     owner,
   };
+}
+
+export async function resolveDocumentRole(
+  db: D1Queryable,
+  userId: number,
+  publicId: PublicId,
+  options: { includeDeleted?: boolean } = {},
+): Promise<DocumentAccess | null> {
+  const cacheKey = `${userId}:${publicId}:${options.includeDeleted ? 1 : 0}`;
+  const cached = documentAccessCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < DOCUMENT_ACCESS_CACHE_TTL_MS) return cached.value;
+  const value = await resolveDocumentRoleUncached(db, userId, publicId, options);
+  documentAccessCache.set(cacheKey, { value, at: Date.now() });
+  return value;
 }
 
 export function withDocumentAccess(

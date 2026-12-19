@@ -1,7 +1,11 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
-import { resolveDocumentRole, roleAllows } from '../../src/worker/authz/documents';
+import {
+  clearDocumentAccessCache,
+  resolveDocumentRole,
+  roleAllows,
+} from '../../src/worker/authz/documents';
 import type { D1Queryable } from '../../src/worker/types';
 
 const DOCUMENT_ID = 'VkErq0SWezxelboOgIQq80kt' as PublicId;
@@ -32,6 +36,8 @@ function fakeDatabase(
     }),
   } as unknown as D1Queryable;
 }
+
+beforeEach(() => clearDocumentAccessCache());
 
 describe('document authorization roles', () => {
   test('orders owner above editor, commenter, and viewer', () => {
@@ -160,5 +166,32 @@ describe('document authorization roles', () => {
         DOCUMENT_ID,
       ),
     ).toBeNull();
+  });
+});
+
+describe('document role short cache', () => {
+  test('reuses resolved role until cache is invalidated', async () => {
+    let calls = 0;
+    const db = {
+      prepare: (sql: string) => ({
+        bind: () => ({
+          first: async () => {
+            calls += 1;
+            return sql.includes('FROM document_members')
+              ? { role: 'editor' }
+              : { id: 12, public_id: DOCUMENT_ID, owner_id: 7, deleted_at: null };
+          },
+        }),
+      }),
+    } as unknown as D1Queryable;
+    clearDocumentAccessCache();
+    const first = await resolveDocumentRole(db, 8, DOCUMENT_ID);
+    const second = await resolveDocumentRole(db, 8, DOCUMENT_ID);
+    expect(first?.role).toBe('editor');
+    expect(second?.role).toBe('editor');
+    expect(calls).toBe(2); // 首次：文档查询 + 成员查询
+    clearDocumentAccessCache();
+    await resolveDocumentRole(db, 8, DOCUMENT_ID);
+    expect(calls).toBe(4); // 清除后重新查询
   });
 });

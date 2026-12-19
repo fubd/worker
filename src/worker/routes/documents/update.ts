@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
-import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
+import {
+  authorizeDocument,
+  clearDocumentAccessCache,
+  withDocumentAccess,
+} from '../../authz/documents';
 import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import { moveDocument, setDocumentFavorite } from '../../db/documents/mutations';
 import { reorderDocument } from '../../db/documents/ordering';
@@ -94,6 +98,7 @@ export const updateRoutes = new Hono<AppEnv>()
       moveDocument(c.get('db'), access.ownerId, id, folderId, parentId),
     );
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     return c.json(document);
   })

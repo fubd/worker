@@ -3,6 +3,7 @@ import { wrapTime } from 'hono/timing';
 import { normalizeValidUsername } from '../auth/password';
 import { requireAuth } from '../auth/session';
 import { authorizeFolder } from '../authz/folders';
+import { clearDocumentAccessCache } from '../authz/documents';
 import { notifyCollaborationAccessChanged } from '../collaboration/notify';
 import { apiWriteRateLimit } from '../rate-limit';
 import {
@@ -83,6 +84,7 @@ export const folderRoutes = new Hono<AppEnv>()
     if (result.kind === 'user_not_found') return c.json({ error: '账号不存在' }, 404);
     if (result.kind === 'owner') return c.json({ error: '分组所有者不需要添加' }, 409);
     if (result.kind === 'conflict') return c.json({ error: '该账号已经是分组成员' }, 409);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {
         kind: 'notification.folder-member',
@@ -96,6 +98,7 @@ export const folderRoutes = new Hono<AppEnv>()
       }),
     );
     const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.member, 201);
   })
@@ -117,6 +120,7 @@ export const folderRoutes = new Hono<AppEnv>()
       updateFolderMemberRole(c.get('db'), access.id, username, parsed.data.role),
     );
     if (!member) return c.json({ error: '成员不存在' }, 404);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {
         kind: 'notification.folder-member',
@@ -130,6 +134,7 @@ export const folderRoutes = new Hono<AppEnv>()
       }),
     );
     const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(member);
   })
@@ -143,6 +148,7 @@ export const folderRoutes = new Hono<AppEnv>()
     if (!username) return c.json({ error: '账号名格式不正确' }, 400);
     const removed = await wrapTime(c, 'db', removeFolderMember(c.get('db'), access.id, username));
     if (!removed) return c.json({ error: '成员不存在' }, 404);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {
         kind: 'notification.folder-member',
@@ -156,6 +162,7 @@ export const folderRoutes = new Hono<AppEnv>()
       }),
     );
     const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, username });
   })
@@ -217,6 +224,7 @@ export const folderRoutes = new Hono<AppEnv>()
     }
     if (result.kind === 'conflict') return c.json({ error: '目标目录下已有同名分组' }, 409);
     const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json(result.folder);
   })
@@ -227,6 +235,7 @@ export const folderRoutes = new Hono<AppEnv>()
     const documentIds = await listDocumentPublicIdsUnderFolder(c.get('db'), id);
     const result = await wrapTime(c, 'db', deleteFolder(c.get('db'), c.get('user').id, id));
     if (!result.deleted) return c.json({ error: '分组不存在' }, 404);
+    clearDocumentAccessCache();
     c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, documentIds));
     return c.json({ ok: true, id, ...result });
   });

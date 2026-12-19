@@ -132,7 +132,7 @@ export const listRoutes = new Hono<AppEnv>()
   .get('/:id/tree', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
-    const access = await authorizeDocument(c, id, 'owner');
+    const access = await wrapTime(c, 'authz', authorizeDocument(c, id, 'owner'));
     if (access instanceof Response) return access;
     const children = await wrapTime(
       c,
