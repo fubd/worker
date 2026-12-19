@@ -268,7 +268,12 @@ async function cloudflareApi<T>(token: string, url: string, init: RequestInit = 
   return body.result as T;
 }
 
-export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise<void> {
+async function syncDnsRecord(
+  env: Env,
+  host: string,
+  activeIps: string[],
+  comment: string,
+): Promise<void> {
   const token = env.CF_DNS_API_TOKEN;
   const zoneId = env.CF_ZONE_ID;
   if (!token || !zoneId) throw new Error('优选 IP DNS 配置缺失');
@@ -276,7 +281,7 @@ export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise
   const base = `https://api.cloudflare.com/client/v4/zones/${zoneId}/dns_records`;
   const records = await cloudflareApi<CloudflareDnsRecord[]>(
     token,
-    `${base}?type=A&name=${encodeURIComponent(PREFERRED_IP_HOST)}`,
+    `${base}?type=A&name=${encodeURIComponent(host)}`,
   );
   const existing = records ?? [];
   const existingIps = new Set(existing.map((record) => record.content));
@@ -288,11 +293,11 @@ export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise
       method: 'POST',
       body: JSON.stringify({
         type: 'A',
-        name: PREFERRED_IP_HOST,
+        name: host,
         content: ip,
         ttl: 60,
         proxied: false,
-        comment: 'deephos preferred-ip selector',
+        comment,
       }),
     });
   }
@@ -301,6 +306,15 @@ export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise
     if (desiredIps.has(record.content)) continue;
     await cloudflareApi<{ id: string }>(token, `${base}/${record.id}`, { method: 'DELETE' });
   }
+}
+
+export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise<void> {
+  await syncDnsRecord(env, PREFERRED_IP_HOST, activeIps, 'deephos preferred-ip selector');
+}
+
+export async function syncPreferredSiteHostDns(env: Env, activeIps: string[]): Promise<void> {
+  if (env.PREFERRED_IP_SITE_HOST !== '1') return;
+  await syncDnsRecord(env, PREFERRED_IP_SITE_HOST, activeIps, 'deephos preferred-ip site host');
 }
 
 export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluation> {
@@ -594,58 +608,3 @@ export async function getPreferredIpClientReportSummary(
 }
 
 export const PREFERRED_IP_SITE_HOST = 'www-cn.deephos.com';
-
-export interface PreferredIpSiteHostOptions {
-  enabled: boolean;
-  siteHost: string;
-  siteIps: string[];
-}
-
-/**
- * 读取主站优选入口：复用 api-cn 的 active 优选 IP，但独立受开关和熔断控制。
- * 入口子域需由运维预先创建为指向 active 优选 IP 的 DNS-only 记录。
- */
-export async function readPreferredIpSiteHostOptions(
-  env: Env,
-): Promise<PreferredIpSiteHostOptions> {
-  const state = await readPreferredIpState(env.DB);
-  const rum = await getPreferredIpClientReportSummary(env, 10);
-  const siteHealth = rum.find((item) => item.host === PREFERRED_IP_HOST && item.ip === null);
-  const circuitOpen = Boolean(siteHealth && siteHealth.samples >= 5 && siteHealth.okRate < 0.5);
-  const enabled = env.PREFERRED_IP_SITE_HOST === '1' && !circuitOpen && state.activeIps.length > 0;
-  return { enabled, siteHost: PREFERRED_IP_SITE_HOST, siteIps: state.activeIps };
-}
-
-export async function syncPreferredSiteHostDns(env: Env, activeIps: string[]): Promise<void> {
-  if (env.PREFERRED_IP_SITE_HOST !== '1') return;
-  const token = env.CF_DNS_API_TOKEN;
-  const zoneId = env.CF_ZONE_ID;
-  if (!token || !zoneId) return;
-  const host = PREFERRED_IP_SITE_HOST;
-  const base = `https://api.cloudflare.com/client/v4/zones/${zoneId}/dns_records`;
-  const records = await cloudflareApi<CloudflareDnsRecord[]>(
-    token,
-    `${base}?type=A&name=${encodeURIComponent(host)}`,
-  );
-  const existing = records ?? [];
-  const existingIps = new Set(existing.map((record) => record.content));
-  const desiredIps = new Set(activeIps);
-  for (const ip of desiredIps) {
-    if (existingIps.has(ip)) continue;
-    await cloudflareApi<CloudflareDnsRecord>(token, base, {
-      method: 'POST',
-      body: JSON.stringify({
-        type: 'A',
-        name: host,
-        content: ip,
-        ttl: 60,
-        proxied: false,
-        comment: 'deephos preferred-ip site host',
-      }),
-    });
-  }
-  for (const record of existing) {
-    if (desiredIps.has(record.content)) continue;
-    await cloudflareApi<{ id: string }>(token, `${base}/${record.id}`, { method: 'DELETE' });
-  }
-}

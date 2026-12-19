@@ -54,7 +54,9 @@ const app = new Hono<AppEnv>()
   })
   .use('/api/*', async (c, next) => {
     await next();
-    if (c.req.path.startsWith('/api/avatars/')) return;
+    if (c.req.path.startsWith('/api/avatars/') || c.req.path === '/api/preferred-ip/config') {
+      return;
+    }
     c.header('Cache-Control', 'no-store, max-age=0');
     c.header('CDN-Cache-Control', 'no-store');
   })

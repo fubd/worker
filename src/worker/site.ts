@@ -1,3 +1,4 @@
+import { PREFERRED_IP_SITE_HOST } from './preferred-ip';
 import { SESSION_COOKIE } from './auth/session';
 
 /**
@@ -39,10 +40,8 @@ export function resolveSiteRoute(method: string, pathname: string): SiteRoute {
   return { kind: 'asset' };
 }
 
-export const PREFERRED_SITE_HOST = 'www-cn.deephos.com';
-
 export function isSiteHost(hostname: string): boolean {
-  return hostname === 'deephos.com' || hostname === PREFERRED_SITE_HOST;
+  return hostname === 'deephos.com' || hostname === PREFERRED_IP_SITE_HOST;
 }
 
 export function hasSessionCookie(cookieHeader: string | null | undefined): boolean {

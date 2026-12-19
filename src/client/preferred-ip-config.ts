@@ -117,20 +117,6 @@ export function getPreferredCollaborationHost(): string | null {
   return config.primaryHost;
 }
 
-export function getPreferredSiteHost(): string | null {
-  ensureCacheChecked();
-  const config = cachedConfig;
-  if (
-    !config?.enabled ||
-    !config.usePreferredSiteHost ||
-    !config.siteHost ||
-    config.activeIps.length === 0
-  ) {
-    return null;
-  }
-  return config.siteHost;
-}
-
 /**
  * 主站（页面、静态资源和同源 /api）也可以跳转到优选入口子域。
  * 只在当前访问的是主域名、配置明确启用且未处于回退状态时执行；
