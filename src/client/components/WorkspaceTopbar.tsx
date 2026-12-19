@@ -24,6 +24,7 @@ const PresentationTopbar = lazy(() =>
 );
 
 import { SaveStatus } from './docs/DocsEditor';
+import { preloadDocsEditorRuntime } from './docs/preloadEditorRuntime';
 import { CollaborationPresence } from './docs/CollaborationPresence';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
@@ -393,6 +394,16 @@ export function WorkspaceTopbar({
                   <PencilLine aria-hidden="true" size={15} strokeWidth={1.8} />
                 )
               }
+              onPointerEnter={() => {
+                if (displayedDocumentMode !== 'edit' && editable && !presentationOpen) {
+                  preloadDocsEditorRuntime();
+                }
+              }}
+              onFocus={() => {
+                if (displayedDocumentMode !== 'edit' && editable && !presentationOpen) {
+                  preloadDocsEditorRuntime();
+                }
+              }}
               onClick={() =>
                 displayedDocumentMode === 'edit' ? void finishEditing() : enterEditMode()
               }
