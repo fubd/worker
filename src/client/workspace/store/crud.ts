@@ -37,6 +37,18 @@ export function createCrudSlice(
     updateActiveDocument,
   } = ctx.helpers;
 
+  /** 新建/导入后的刷新延后到空闲时执行，避开编辑器首帧与自动保存竞争网络。 */
+  const scheduleIdleRefresh = () => {
+    const run = () => {
+      void refreshWorkspace();
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 1_500 });
+    } else {
+      setTimeout(run, 300);
+    }
+  };
+
   return {
     createDocument: async (parent = null, targetFolderId) => {
       if (get().creating || get().saveState === 'conflict') return;
@@ -158,7 +170,7 @@ export function createCrudSlice(
           documentModes: { ...state.documentModes, [document.id]: 'edit' },
         }));
         presentCreatedDocument(document, false);
-        setTimeout(() => void refreshWorkspace(), 0);
+        scheduleIdleRefresh();
         get().changeSearch('');
         feedback().message.success('文档已导入');
       } catch (error) {
@@ -266,7 +278,7 @@ export function createCrudSlice(
           next.delete('id');
           runtime.route.navigate(docsRoute(nextActiveId, next), { replace: true });
         }
-        setTimeout(() => void refreshWorkspace(), 0);
+        scheduleIdleRefresh();
         feedback().message.success('文档已移入回收站');
       } catch (error) {
         if (isUnauthorized(error)) {

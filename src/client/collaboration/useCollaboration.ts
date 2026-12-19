@@ -4,6 +4,40 @@ import type { PublicId } from '@/shared/ids';
 import type { AuthUser } from '@/shared/types';
 import type { CollaborationSession } from './session';
 import { api } from '../api/client';
+import type { CollaborationPresenceResponse } from '@/shared/types';
+
+// presence 短时去重：同一用户/文档在 3 秒内重复挂载复用结果，避免新建/切换时重复请求。
+// 成员变化会通过 presenceVersion 依赖重新执行，不复用旧结果。
+const PRESENCE_CACHE_TTL_MS = 3_000;
+const presenceCache = new Map<string, { value: CollaborationPresenceResponse; at: number }>();
+const presenceInFlight = new Map<string, Promise<CollaborationPresenceResponse>>();
+
+function presenceKey(documentId: PublicId, userId: number): string {
+  return `${userId}:${documentId}`;
+}
+
+async function loadPresence(
+  documentId: PublicId,
+  userId: number,
+  force: boolean,
+): Promise<CollaborationPresenceResponse> {
+  const key = presenceKey(documentId, userId);
+  const cached = presenceCache.get(key);
+  if (!force && cached && Date.now() - cached.at < PRESENCE_CACHE_TTL_MS) return cached.value;
+  const pending = presenceInFlight.get(key);
+  if (pending) return pending;
+  const request = api
+    .getCollaborationPresence(documentId, { signal: AbortSignal.timeout(5_000) })
+    .then((value) => {
+      presenceCache.set(key, { value, at: Date.now() });
+      return value;
+    })
+    .finally(() => {
+      if (presenceInFlight.get(key) === request) presenceInFlight.delete(key);
+    });
+  presenceInFlight.set(key, request);
+  return request;
+}
 
 function initialSession(enabled: boolean, currentUser: AuthUser | null): CollaborationSession {
   if (!enabled || !currentUser) {
@@ -46,9 +80,7 @@ export function useCollaboration(
           // 只有存在其他协作者或已有在线连接时才按需建立实时协作连接。
           let shouldConnect = true;
           try {
-            const presence = await api.getCollaborationPresence(documentId, {
-              signal: AbortSignal.timeout(5_000),
-            });
+            const presence = await loadPresence(documentId, currentUser.id, presenceVersion > 0);
             shouldConnect = presence.hasCollaborators || presence.onlineCount > 1;
           } catch {
             // 状态查询失败时保守回退为连接协作，保证多人场景正常。
