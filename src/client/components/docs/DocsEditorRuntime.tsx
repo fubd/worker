@@ -102,7 +102,11 @@ export default function DocsEditorRuntime({
           ]
         : []),
     ],
-    content: collaborative ? undefined : (content ?? EMPTY_CONTENT),
+    // 挂载时优先使用待注入内容；pendingContent 已被消费或切换视图后为空时，
+    // 用当前文档的持久化正文兜底，避免编辑器以空段落挂载后一直空白。
+    content: collaborative
+      ? undefined
+      : (content ?? (activeDocument.content as JSONContent | undefined) ?? EMPTY_CONTENT),
     immediatelyRender: true,
     onCreate: ({ editor: currentEditor }) =>
       onEditorReadyRef.current(currentEditor, runtimeIdRef.current),
