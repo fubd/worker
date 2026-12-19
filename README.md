@@ -139,7 +139,7 @@ Browser
        └─ 协作 WebSocket     → wss://api-cn.deephos.com/api/collaboration/:id/ws
 
 Cloudflare DNS（同一 zone deephos.com）
-  ├─ deephos.com         → Proxied（Cloudflare anycast → Worker route deephos.com/*）
+  ├─ deephos.com         → DNS only A = active 优选 IP（Worker route deephos.com/*，PREFERRED_IP_APEX_HOST=1）
   ├─ www-cn.deephos.com  → DNS only A = active 优选 IP（Worker route www-cn.deephos.com/*）
   ├─ api-cn.deephos.com  → DNS only A = active 优选 IP（Worker route api-cn.deephos.com/*）
   ├─ api.deephos.com     → Cloudflare Worker 自定义域名（官方/回退入口，cron 探针也走这里）
@@ -154,7 +154,7 @@ Cloudflare DNS（同一 zone deephos.com）
 ### 网络链路与当前决策
 
 - **全量 Cloudflare**：站点、API、协作、数据库、静态资源都在 Cloudflare；已删除 Vercel 项目/令牌/域名残留，CI 只执行 `wrangler deploy`。
-- **主站入口**：`deephos.com` 由 Cloudflare 代理，首页 `/` 和 SPA 页面（/docs、/login 等）在 Worker 入口按 `/api/preferred-ip/config`（内存+Cache API 15s 缓存）直接 302 到 `www-cn.deephos.com` 使用优选 IP，只对浏览器 HTML 导航生效（API、静态资源、JSON 请求不跳）；带 `deephos_site_fallback=1` Cookie 的用户不会再次跳转。首页跳转后仍是同一个纯静态 visitor/member 壳。
+- **主站入口**：`deephos.com` 自身 A 记录也通过 `PREFERRED_IP_APEX_HOST=1` 同步为 active 优选 IP（DNS only，Worker route 继续接管），因此 apex 的 `/api/*` 和首页不再经过默认 anycast；首页 `/` 和 SPA 页面（/docs、/login 等）在 Worker 入口按 `/api/preferred-ip/config`（内存+Cache API 15s 缓存）直接 302 到 `www-cn.deephos.com`，只对浏览器 HTML 导航生效（API、静态资源、JSON 请求不跳）；带 `deephos_site_fallback=1` Cookie 的用户不会再次跳转。
 - **同源语义**：`www-cn.deephos.com` 上页面、静态资源和 `/api/*` 全部同源；会话 Cookie 写在 `Domain=deephos.com`，旧 host-only Cookie 会在首次鉴权时懒迁移成共享 Cookie，OAuth state Cookie 同样用共享域。`yuyan_session` 是 host-only 时代的遗留，现在由 Worker 统一管理域名。
 - **回退**：协作 WebSocket 的 `api-cn` 连接失败/超时或同步超时，会一次回退 `api.deephos.com`；`www-cn` 跳转带 sessionStorage 防循环标记，健康检查失败不会跳转。
 - **优选 IP 评分**：30 分钟窗口，WS 握手样本 ≥3 时优先用 WS 中位数，否则用 TTFB 中位数，失败罚 2000ms；保留 2 个 active，至少 3 样本且成功率 ≥80%，切换需要连续 2 次确认、对比当前最弱 IP 提升 ≥10%；active 不足 2 个时健康候选经 2 次确认补位；RUM 熔断（10 分钟内 ≥5 个 host 样本且成功率 <50% 时关闭优选开关）只影响前端 `enabled`，不会自动换 IP。

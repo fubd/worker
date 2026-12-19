@@ -73,3 +73,39 @@ describe('preferred ip config edge cache', () => {
     expect(preferredSiteHostForConfig(config)).toBe('www-cn.deephos.com');
   });
 });
+
+describe('apex preferred-ip dns sync', () => {
+  test('syncs apex, api-cn and www-cn only when apex flag is enabled', async () => {
+    const originalFetch = globalThis.fetch;
+    const { syncPreferredSiteHostDns } = await import('../../src/worker/preferred-ip');
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return Response.json({ success: true, result: [] });
+    }) as typeof fetch;
+    try {
+      const env = {
+        CF_DNS_API_TOKEN: 'test-token',
+        CF_ZONE_ID: 'zone',
+        PREFERRED_IP_SITE_HOST: '1',
+        PREFERRED_IP_APEX_HOST: '1',
+      } as never;
+      await syncPreferredSiteHostDns(env, ['1.1.1.1']);
+      const names = calls
+        .filter((call) => call.url.includes('dns_records') && call.body)
+        .map((call) => (call.body as { name: string }).name);
+      expect(names).toEqual(['www-cn.deephos.com', 'deephos.com']);
+      const www = calls.find(
+        (call) => call.body && (call.body as { name: string }).name === 'www-cn.deephos.com',
+      );
+      const apex = calls.find(
+        (call) => call.body && (call.body as { name: string }).name === 'deephos.com',
+      );
+      expect((www?.body as { proxied: boolean }).proxied).toBe(false);
+      expect((apex?.body as { proxied: boolean }).proxied).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

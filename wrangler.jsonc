@@ -42,6 +42,7 @@
     "COLLABORATION_MODE": "all",
     "CF_ZONE_ID": "0171005fbab0a7e2be342cbdf03afbc6",
     "PREFERRED_IP_SITE_HOST": "1",
+    "PREFERRED_IP_APEX_HOST": "1",
   },
 
   "routes": [

@@ -268,11 +268,16 @@ async function cloudflareApi<T>(token: string, url: string, init: RequestInit = 
   return body.result as T;
 }
 
+interface SyncDnsRecordOptions {
+  comment: string;
+  proxied?: boolean;
+}
+
 async function syncDnsRecord(
   env: Env,
   host: string,
   activeIps: string[],
-  comment: string,
+  options: SyncDnsRecordOptions,
 ): Promise<void> {
   const token = env.CF_DNS_API_TOKEN;
   const zoneId = env.CF_ZONE_ID;
@@ -296,8 +301,8 @@ async function syncDnsRecord(
         name: host,
         content: ip,
         ttl: 60,
-        proxied: false,
-        comment,
+        proxied: options.proxied ?? false,
+        comment: options.comment,
       }),
     });
   }
@@ -309,12 +314,24 @@ async function syncDnsRecord(
 }
 
 export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise<void> {
-  await syncDnsRecord(env, PREFERRED_IP_HOST, activeIps, 'deephos preferred-ip selector');
+  await syncDnsRecord(env, PREFERRED_IP_HOST, activeIps, {
+    comment: 'deephos preferred-ip selector',
+  });
 }
 
 export async function syncPreferredSiteHostDns(env: Env, activeIps: string[]): Promise<void> {
   if (env.PREFERRED_IP_SITE_HOST !== '1') return;
-  await syncDnsRecord(env, PREFERRED_IP_SITE_HOST, activeIps, 'deephos preferred-ip site host');
+  await syncDnsRecord(env, PREFERRED_IP_SITE_HOST, activeIps, {
+    comment: 'deephos preferred-ip site host',
+  });
+  // Cloudflare 支持将 apex 的 A 记录设为 DNS only（橙云关闭）并仍由 Worker route 接管；
+  // 这样 apex 首页/API 同样命中优选 IP，而不是走默认 anycast。必须显式配置开关，
+  // 否则只接管 www-cn，避免无意改变 apex 权威解析。
+  if (env.PREFERRED_IP_APEX_HOST === '1') {
+    await syncDnsRecord(env, PREFERRED_IP_APEX_HOST, activeIps, {
+      comment: 'deephos preferred-ip apex',
+    });
+  }
 }
 
 export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluation> {
@@ -608,3 +625,4 @@ export async function getPreferredIpClientReportSummary(
 }
 
 export const PREFERRED_IP_SITE_HOST = 'www-cn.deephos.com';
+export const PREFERRED_IP_APEX_HOST = 'deephos.com';
