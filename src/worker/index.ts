@@ -5,7 +5,12 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { timing, wrapTime } from 'hono/timing';
 
-import { hasSessionCookie, isSiteHost, resolveSiteRoute } from './site';
+import {
+  hasSessionCookie,
+  isSiteHost,
+  preferredSiteRedirectTarget,
+  resolveSiteRoute,
+} from './site';
 import { D1_BOOKMARK_HEADER } from '../shared/d1-bookmark';
 import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
@@ -121,23 +126,20 @@ async function siteResponse(env: Env, request: Request): Promise<Response | null
   const url = new URL(request.url);
   if (!isSiteHost(url.hostname)) return null;
 
-  // 主站 SPA 页面在 Worker 入口直接根据优选配置 302 到主站优选子域，
-  // 不必先给浏览器发完整页面、等 JS 加载后再由前端二次跳转。
-  if (
-    url.hostname === 'deephos.com' &&
-    request.method === 'GET' &&
-    (url.pathname === '/login' ||
-      url.pathname === '/account' ||
-      url.pathname === '/trash' ||
-      url.pathname === '/docs' ||
-      url.pathname.startsWith('/docs/') ||
-      url.pathname.startsWith('/share/'))
-  ) {
+  // 主站页面（首页 + SPA 壳）在 Worker 入口直接根据优选配置 302 到主站优选子域；
+  // 只对浏览器 HTML 导航生效，API、静态资源和运维探测不受影响。
+  if (url.hostname === 'deephos.com' && request.method === 'GET') {
     const targetHost = await resolvePreferredSiteHost(env);
-    if (targetHost && targetHost !== url.hostname) {
-      const target = new URL(request.url);
-      target.hostname = targetHost;
-      return Response.redirect(target.toString(), 302);
+    const redirect = preferredSiteRedirectTarget(request, targetHost);
+    if (redirect) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: redirect.toString(),
+          'cache-control': 'private, max-age=15',
+          vary: 'Cookie, Accept',
+        },
+      });
     }
   }
 

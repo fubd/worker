@@ -12,11 +12,13 @@ interface Check {
   status: number;
   contains?: string;
   jsonOk?: boolean;
+  /** 主站启用优选入口后，deephos.com 的页面会 302 到 www-cn，跟随到最终页面再校验内容。 */
+  followRedirects?: boolean;
 }
 
 const checks: Check[] = [
-  { path: '/', status: 200, contains: 'data-swan-public-home="primary"' },
-  { path: '/login', status: 200, contains: 'swan-login-card' },
+  { path: '/', status: 200, contains: 'data-swan-public-home="primary"', followRedirects: true },
+  { path: '/login', status: 200, contains: 'swan-login-card', followRedirects: true },
   { path: '/api/health', status: 200, jsonOk: true },
   { path: '/api/documents', status: 401 },
 ];
@@ -33,6 +35,7 @@ async function runCheck(check: Check): Promise<CheckResult> {
   const response = await fetch(`${baseUrl}${check.path}`, {
     headers: { accept: check.jsonOk ? 'application/json' : 'text/html' },
     cache: 'no-store',
+    redirect: check.followRedirects ? 'follow' : 'manual',
     signal: AbortSignal.timeout(10_000),
   });
   const body = await response.text();
