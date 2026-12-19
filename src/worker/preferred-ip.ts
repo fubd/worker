@@ -37,6 +37,8 @@ export interface PreferredIpStats {
   medianTtfbMs: number | null;
   medianWsOpenMs: number | null;
   medianDownloadMs?: number | null;
+  p95TtfbMs?: number | null;
+  p95DownloadMs?: number | null;
   probeCount: number;
   score: number | null;
 }
@@ -91,6 +93,13 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 0 ? (sorted[middle - 1]! + sorted[middle]!) / 2 : sorted[middle]!;
 }
 
+function percentile(values: number[], ratio: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * ratio) - 1));
+  return sorted[index]!;
+}
+
 export function sameIpSet(left: string[], right: string[]): boolean {
   if (left.length !== right.length) return false;
   const leftSorted = [...left].sort();
@@ -131,13 +140,24 @@ export function summarizeSamples(
     const primaryMs = medianWsOpenMs ?? medianTtfbMs;
     const baseScore =
       primaryMs === null ? null : primaryMs + (1 - successRate) * PREFERRED_IP_FAILURE_PENALTY_MS;
-    // 下载耗时作为廉价估算带宽：用与主分同单位的毫秒数加权，避免慢吞吐 IP 只凭低 TTFB 入选。
-    const score =
-      baseScore === null
+    // 尾部风险：中位数掩盖偶发超时/抖动；p95 与中位数取 70/30，避免单次尖峰直接颠覆选主。
+    // TTFB 基线用实际网络 TTFB 的 p95，不用 WS 握手（WS 稳定但 HTTP 抖动时不能掩盖）。
+    const p95TtfbMs = percentile(ttfbValues, 0.95);
+    const p95DownloadMs = percentile(downloadValues, 0.95);
+    const robustBase =
+      p95TtfbMs === null || baseScore === null ? baseScore : baseScore * 0.7 + p95TtfbMs * 0.3;
+    const robustDownload =
+      medianDownloadMs === null
         ? null
-        : medianDownloadMs === null
-          ? baseScore
-          : baseScore * 0.6 + medianDownloadMs * 0.4;
+        : p95DownloadMs === null
+          ? medianDownloadMs
+          : medianDownloadMs * 0.7 + p95DownloadMs * 0.3;
+    const score =
+      robustBase === null
+        ? null
+        : robustDownload === null
+          ? robustBase
+          : robustBase * 0.6 + robustDownload * 0.4;
     const probeCount = new Set(
       rows
         .map((row) => row.probe_id)
@@ -151,6 +171,8 @@ export function summarizeSamples(
       medianTtfbMs,
       medianWsOpenMs,
       medianDownloadMs,
+      p95TtfbMs,
+      p95DownloadMs,
       probeCount,
       score,
     };
@@ -175,6 +197,14 @@ export function choosePreferredIps(
   const target = qualified.slice(0, PREFERRED_IP_MAX_ACTIVE).map((stat) => stat.ip);
 
   if (target.length === 0) {
+    return { activeIps: state.activeIps, pending: null };
+  }
+  // 任何时刻至少保留 2 个可用入口（若曾经有 2 个）；只合格 1 个时继续保留原集合并等待确认，
+  // 防止瞬时 p95/成功率波动把双活 DNS 缩成单一路径，扩大可用性风险。
+  if (
+    target.length < PREFERRED_IP_MAX_ACTIVE &&
+    state.activeIps.length >= PREFERRED_IP_MAX_ACTIVE
+  ) {
     return { activeIps: state.activeIps, pending: null };
   }
   if (sameIpSet(state.activeIps, target)) {
@@ -368,14 +398,20 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
     .all<PreferredIpSample>();
   const rumRows = await db
     .prepare(
-      `SELECT ip, ok, ttfb_ms, created_at
+      `SELECT ip, ok, ttfb_ms, duration_ms, created_at
        FROM preferred_ip_client_reports
        WHERE ip IS NOT NULL AND created_at >= ?
        ORDER BY created_at DESC
        LIMIT 2000`,
     )
     .bind(since)
-    .all<{ ip: string; ok: number; ttfb_ms: number | null; created_at: string }>();
+    .all<{
+      ip: string;
+      ok: number;
+      ttfb_ms: number | null;
+      duration_ms?: number | null;
+      created_at: string;
+    }>();
   const rumSamples: PreferredIpSample[] = (rumRows.results ?? []).map((row) => ({
     ip: row.ip,
     probe_id: 'rum',
@@ -385,7 +421,7 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
     ttfb_ms: row.ttfb_ms,
     ws_open_ms: null,
     sync_ms: null,
-    download_ms: null,
+    download_ms: row.duration_ms ?? null,
     colo: null,
     measured_at: row.created_at,
   }));
@@ -535,6 +571,11 @@ export interface PreferredIpClientReport {
   wsOpenMs: number | null;
   syncMs: number | null;
   ttfbMs: number | null;
+  durationMs?: number | null;
+  status?: number | null;
+  apiMethod?: string | null;
+  apiPath?: string | null;
+  bytes?: number | null;
   error: string | null;
 }
 
@@ -543,9 +584,24 @@ export function parsePreferredIpClientReport(body: unknown): PreferredIpClientRe
   const record = body as Record<string, unknown>;
   const host = typeof record.host === 'string' ? record.host.trim() : '';
   const hostIsKnown = host === PREFERRED_IP_HOST || host === PREFERRED_IP_FALLBACK_HOST;
+  const hostIsApex = host === PREFERRED_IP_APEX_HOST;
   const ip = typeof record.ip === 'string' ? record.ip.trim() : '';
   const hostIsCandidate = ip.length > 0 && ip.length <= 64 && host === preferredIpCandidateHost(ip);
-  if (!hostIsKnown && !hostIsCandidate) return null;
+  if (!hostIsKnown && !hostIsApex && !hostIsCandidate) return null;
+  const apiMethodRaw =
+    typeof record.apiMethod === 'string' ? record.apiMethod.trim().toUpperCase() : '';
+  const apiMethod = /^(GET|PATCH|POST|PUT|DELETE|HEAD)$/.test(apiMethodRaw) ? apiMethodRaw : null;
+  const apiPathRaw = typeof record.apiPath === 'string' ? record.apiPath.trim() : '';
+  const apiPath =
+    apiMethod && apiPathRaw.startsWith('/api/') && apiPathRaw.length <= 240 ? apiPathRaw : null;
+  const statusRaw = record.status;
+  const status =
+    typeof statusRaw === 'number' &&
+    Number.isInteger(statusRaw) &&
+    statusRaw >= 100 &&
+    statusRaw <= 599
+      ? statusRaw
+      : null;
   return {
     host,
     ip: hostIsCandidate ? ip : null,
@@ -553,6 +609,11 @@ export function parsePreferredIpClientReport(body: unknown): PreferredIpClientRe
     wsOpenMs: toFiniteNumber(record.wsOpenMs),
     syncMs: toFiniteNumber(record.syncMs),
     ttfbMs: toFiniteNumber(record.ttfbMs),
+    durationMs: toFiniteNumber(record.durationMs),
+    status,
+    apiMethod,
+    apiPath,
+    bytes: toFiniteNumber(record.bytes),
     error: toStringOrNull(record.error, 120),
   };
 }
@@ -564,8 +625,8 @@ export async function recordPreferredIpClientReport(
 ): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO preferred_ip_client_reports
-       (host, ip, country, colo, ok, ws_open_ms, sync_ms, ttfb_ms, error)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (host, ip, country, colo, ok, ws_open_ms, sync_ms, ttfb_ms, error, api_method, api_path, api_status, duration_ms, bytes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       report.host,
@@ -577,6 +638,11 @@ export async function recordPreferredIpClientReport(
       report.syncMs,
       report.ttfbMs,
       report.error,
+      report.apiMethod ?? null,
+      report.apiPath ?? null,
+      report.status ?? null,
+      report.durationMs ?? null,
+      report.bytes ?? null,
     )
     .run();
 }
@@ -590,6 +656,10 @@ export interface PreferredIpClientReportSummary {
   medianWsOpenMs: number | null;
   medianSyncMs: number | null;
   medianTtfbMs: number | null;
+  p95TtfbMs?: number | null;
+  p95DurationMs?: number | null;
+  failureRate?: number;
+  sampleCount?: number;
 }
 
 export async function getPreferredIpClientReportSummary(
@@ -598,7 +668,7 @@ export async function getPreferredIpClientReportSummary(
 ): Promise<PreferredIpClientReportSummary[]> {
   const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
   const result = await env.DB.prepare(
-    `SELECT host, ip, ok, ws_open_ms, sync_ms, ttfb_ms
+    `SELECT host, ip, ok, ws_open_ms, sync_ms, ttfb_ms, duration_ms, api_status
      FROM preferred_ip_client_reports
      WHERE created_at >= ?
      ORDER BY created_at DESC
@@ -612,6 +682,8 @@ export async function getPreferredIpClientReportSummary(
       ws_open_ms: number | null;
       sync_ms: number | null;
       ttfb_ms: number | null;
+      duration_ms?: number | null;
+      api_status?: number | null;
     }>();
   const rowsByHost = new Map<string, typeof result.results>();
   for (const row of result.results ?? []) {
@@ -635,6 +707,14 @@ export async function getPreferredIpClientReportSummary(
       ),
       medianTtfbMs: median(
         rows.flatMap((row) => (typeof row.ttfb_ms === 'number' ? [row.ttfb_ms] : [])),
+      ),
+      p95TtfbMs: percentile(
+        rows.flatMap((row) => (typeof row.ttfb_ms === 'number' ? [row.ttfb_ms] : [])),
+        0.95,
+      ),
+      p95DurationMs: percentile(
+        rows.flatMap((row) => (typeof row.duration_ms === 'number' ? [row.duration_ms] : [])),
+        0.95,
       ),
     };
   });

@@ -64,6 +64,7 @@ import type {
   CollaborationPresenceResponse,
 } from '@/shared/types';
 import { takePageBootstrap } from '../page-bootstrap';
+import { maybeReportApiRum } from '../preferred-ip-config';
 import { workspaceRequestPath } from '../workspace-request';
 
 export class ApiError extends Error {
@@ -149,8 +150,15 @@ interface JsonRequestInit extends Omit<ApiFetchInit, 'body'> {
   json?: unknown;
 }
 
+const apiRumPending = new WeakMap<
+  Response,
+  { path: string; method: string; status: number; bytes: number | null; startedAt: number }
+>();
+
 function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
   const { headers, ...requestInit } = init;
+  const method = (requestInit.method ?? 'GET').toUpperCase();
+  const startedAt = performance.now();
   return fetch(path, {
     credentials: 'same-origin',
     ...requestInit,
@@ -159,6 +167,12 @@ function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
       ...bookmarkHeaders(),
       ...headers,
     },
+  }).then((response) => {
+    const size = Number(response.headers.get('content-length') ?? 0) || null;
+    // 不 clone/读取响应体：只用 ResourceTiming 的 responseStart/duration 估算网络，避免复制正文拖慢保存。
+    // ResourceTiming 条目要到响应体消费完才出现，延迟到正文读完后由 unwrap 触发采样。
+    apiRumPending.set(response, { path, method, status: response.status, bytes: size, startedAt });
+    return response;
   });
 }
 
@@ -197,6 +211,16 @@ async function unwrap<T>(
     text = await response.text();
   } catch {
     throw new ApiError('网络连接中断，请稍后重试', 0);
+  }
+  const rumPending = apiRumPending.get(response as Response);
+  if (rumPending) {
+    apiRumPending.delete(response as Response);
+    maybeReportApiRum(rumPending.path, rumPending.method, {
+      ttfbMs: null,
+      durationMs: Math.round((performance.now() - rumPending.startedAt) * 10) / 10,
+      status: rumPending.status,
+      bytes: rumPending.bytes,
+    });
   }
 
   let data: unknown = null;

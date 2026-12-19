@@ -61,7 +61,8 @@ describe('preferred ip scoring', () => {
     ];
     const result = summarizeSamples(['a'], rows)[0]!;
     expect(result.medianWsOpenMs).toBe(1000);
-    expect(result.score).toBe(1000);
+    expect(result.p95TtfbMs).toBe(100);
+    expect(result.score).toBeCloseTo(1000 * 0.7 + 100 * 0.3, 3);
     expect(result.probeCount).toBe(1);
   });
 
@@ -180,7 +181,8 @@ describe('preferred ip download throughput', () => {
     ];
     const result = summarizeSamples(['a'], rows)[0]!;
     expect(result.medianDownloadMs).toBe(1000);
-    expect(result.score).toBeCloseTo(500 * 0.6 + 1000 * 0.4, 3);
+    expect(result.p95DownloadMs).toBe(1200);
+    expect(result.score).toBeCloseTo(500 * 0.6 + (1000 * 0.7 + 1200 * 0.3) * 0.4, 3);
 
     const few: PreferredIpSample[] = [
       { ...sample('b', true, 500), download_ms: 1000 },
@@ -197,5 +199,32 @@ describe('preferred ip download throughput', () => {
       [...data('fast', 900), ...data('slow', 3000)],
     );
     expect((result[0]!.score ?? Infinity) < (result[1]!.score ?? Infinity)).toBe(true);
+  });
+});
+
+describe('preferred ip API RUM parsing', () => {
+  test('accepts same-origin API timing metadata and rejects arbitrary hosts', async () => {
+    const { parsePreferredIpClientReport } = await import('../../src/worker/preferred-ip');
+    const report = parsePreferredIpClientReport({
+      host: 'deephos.com',
+      ok: true,
+      wsOpenMs: null,
+      syncMs: null,
+      ttfbMs: 150,
+      durationMs: 480,
+      status: 200,
+      apiMethod: 'PATCH',
+      apiPath: '/api/documents/:id',
+      bytes: 900,
+    });
+    expect(report).toMatchObject({
+      host: 'deephos.com',
+      durationMs: 480,
+      status: 200,
+      apiMethod: 'PATCH',
+      apiPath: '/api/documents/:id',
+      bytes: 900,
+    });
+    expect(parsePreferredIpClientReport({ host: 'evil.example', ok: true })).toBeNull();
   });
 });

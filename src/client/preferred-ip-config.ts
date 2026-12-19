@@ -212,13 +212,51 @@ export interface PreferredIpClientReportInput {
   wsOpenMs: number | null;
   syncMs: number | null;
   ttfbMs?: number | null;
+  durationMs?: number | null;
+  status?: number | null;
+  apiMethod?: string | null;
+  apiPath?: string | null;
+  bytes?: number | null;
   ip?: string | null;
   error?: string | null;
+}
+
+let apiRumCount = 0;
+const API_RUM_MAX_PER_PAGE = 8;
+
+/** 真实用户 API 请求采样：约 8% 请求、每页最多 8 条，仅上报不含正文的时序元数据。 */
+export function maybeReportApiRum(
+  path: string,
+  method: string,
+  timing: { ttfbMs: number | null; durationMs: number; status: number; bytes: number | null },
+): void {
+  if (typeof window === 'undefined' || apiRumCount >= API_RUM_MAX_PER_PAGE) return;
+  if (!path.startsWith('/api/') || path.startsWith('/api/preferred-ip/')) return;
+  if (!shouldForceCandidateSample() && Math.random() >= 0.08) return;
+  apiRumCount += 1;
+  const cleanPath = path
+    .split('?')[0]!
+    .replace(/[0-9A-Za-z]{24}/g, ':id')
+    .slice(0, 200);
+  reportPreferredIpResult({
+    host: 'deephos.com',
+    ok: timing.status < 500,
+    wsOpenMs: null,
+    syncMs: null,
+    ttfbMs: timing.ttfbMs,
+    durationMs: timing.durationMs,
+    status: timing.status,
+    apiMethod: method.toUpperCase(),
+    apiPath: cleanPath,
+    bytes: timing.bytes,
+    error: timing.status >= 500 ? `status ${timing.status}` : null,
+  });
 }
 
 export function reportPreferredIpResult(report: PreferredIpClientReportInput): void {
   if (typeof window === 'undefined') return;
   const hostAllowed =
+    report.host === 'deephos.com' ||
     report.host === 'api-cn.deephos.com' ||
     report.host === 'api.deephos.com' ||
     (Boolean(report.ip) && report.host === candidateProbeHost(report.ip ?? ''));
@@ -234,6 +272,11 @@ export function reportPreferredIpResult(report: PreferredIpClientReportInput): v
         wsOpenMs: report.wsOpenMs,
         syncMs: report.syncMs,
         ttfbMs: report.ttfbMs ?? null,
+        durationMs: report.durationMs ?? null,
+        status: report.status ?? null,
+        apiMethod: report.apiMethod ?? null,
+        apiPath: report.apiPath ?? null,
+        bytes: report.bytes ?? null,
         error: report.error?.slice(0, 120) ?? null,
       }),
       keepalive: true,
