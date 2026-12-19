@@ -11,11 +11,16 @@ export interface PreferredIpConfig {
   updatedAt: string | null;
   lastEvalAt: string | null;
   circuitOpen?: boolean;
+  /** 主站（页面 + /api）是否也应该跳转到优选入口，默认 false。 */
+  usePreferredSiteHost?: boolean;
+  /** 主站优选入口 host，如 www-cn.deephos.com。 */
+  siteHost?: string;
 }
 
 const CACHE_KEY = 'deephos:preferred-ip-config:v1';
 const CACHE_TTL_MS = 5 * 60_000;
 const SAMPLE_FLAG_KEY = 'deephos:preferred-ip-force-sample';
+const SITE_REDIRECT_FLAG_KEY = 'deephos:site-host-redirect';
 
 let cachedConfig: PreferredIpConfig | null = null;
 let cacheChecked = false;
@@ -47,6 +52,8 @@ function parsePreferredIpConfig(value: unknown): PreferredIpConfig | null {
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : null,
     lastEvalAt: typeof record.lastEvalAt === 'string' ? record.lastEvalAt : null,
     circuitOpen: record.circuitOpen === true,
+    usePreferredSiteHost: record.usePreferredSiteHost === true,
+    siteHost: typeof record.siteHost === 'string' ? record.siteHost : undefined,
   };
 }
 
@@ -93,6 +100,7 @@ function rememberConfig(config: PreferredIpConfig | null): void {
   cachedConfig = config;
   cacheChecked = true;
   if (config?.enabled && config.activeIps.length > 0) preconnect(config.primaryHost);
+  if (config?.siteHost) preconnect(config.siteHost);
 }
 
 function ensureCacheChecked(): void {
@@ -107,6 +115,50 @@ export function getPreferredCollaborationHost(): string | null {
   const config = cachedConfig;
   if (!config?.enabled || config.activeIps.length === 0) return null;
   return config.primaryHost;
+}
+
+export function getPreferredSiteHost(): string | null {
+  ensureCacheChecked();
+  const config = cachedConfig;
+  if (
+    !config?.enabled ||
+    !config.usePreferredSiteHost ||
+    !config.siteHost ||
+    config.activeIps.length === 0
+  ) {
+    return null;
+  }
+  return config.siteHost;
+}
+
+/**
+ * 主站（页面、静态资源和同源 /api）也可以跳转到优选入口子域。
+ * 只在当前访问的是主域名、配置明确启用且未处于回退状态时执行；
+ * 跳转前写入 sessionStorage 标记，避免配置未及时更新造成循环跳转。
+ */
+export function maybeRedirectToPreferredSiteHost(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (window.sessionStorage.getItem(SITE_REDIRECT_FLAG_KEY) === '1') return;
+    if (window.location.protocol !== 'https:') return;
+    if (window.location.hostname !== 'deephos.com') return;
+    const config = cachedConfig;
+    if (
+      !config?.enabled ||
+      !config.usePreferredSiteHost ||
+      !config.siteHost ||
+      config.activeIps.length === 0
+    ) {
+      return;
+    }
+    const target = new URL(window.location.href);
+    if (target.hostname === config.siteHost) return;
+    target.hostname = config.siteHost;
+    window.sessionStorage.setItem(SITE_REDIRECT_FLAG_KEY, '1');
+    window.location.replace(target.toString());
+  } catch {
+    // 地址栏或 storage 不可用时保持当前主域访问。
+  }
 }
 
 export function prefetchPreferredIpConfig(): Promise<PreferredIpConfig | null> {

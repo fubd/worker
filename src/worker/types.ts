@@ -9,6 +9,7 @@ export type Env = Cloudflare.Env & {
   OWNER_EMAIL?: string;
   PREFERRED_IP_PROBE_TOKEN?: string;
   CF_DNS_API_TOKEN?: string;
+  PREFERRED_IP_SITE_HOST?: string;
 };
 
 /** D1 数据库与会话共同支持的最小查询接口。 */

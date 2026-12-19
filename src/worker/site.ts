@@ -39,6 +39,12 @@ export function resolveSiteRoute(method: string, pathname: string): SiteRoute {
   return { kind: 'asset' };
 }
 
+export const PREFERRED_SITE_HOST = 'www-cn.deephos.com';
+
+export function isSiteHost(hostname: string): boolean {
+  return hostname === 'deephos.com' || hostname === PREFERRED_SITE_HOST;
+}
+
 export function hasSessionCookie(cookieHeader: string | null | undefined): boolean {
   if (!cookieHeader) return false;
   return cookieHeader.split(';').some((part) => part.trim().startsWith(`${SESSION_COOKIE}=`));

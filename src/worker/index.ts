@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { timing, wrapTime } from 'hono/timing';
 
-import { hasSessionCookie, resolveSiteRoute } from './site';
+import { hasSessionCookie, isSiteHost, resolveSiteRoute } from './site';
 import { D1_BOOKMARK_HEADER } from '../shared/d1-bookmark';
 import { accountRoutes } from './routes/account';
 import { attachmentRoutes } from './routes/attachments';
@@ -116,13 +116,14 @@ function internalAssetPath(file: string): string {
 
 async function siteResponse(env: Env, request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.hostname !== 'deephos.com') return null;
+  if (!isSiteHost(url.hostname)) return null;
   const route = resolveSiteRoute(request.method, url.pathname);
   if (route.kind === 'api') return null;
   if (route.kind === 'redirect') {
     return Response.redirect(new URL(route.location, url), 307);
   }
   if (route.kind === 'home') {
+    const responseHeaders = new Headers();
     const homeCtx = {
       env,
       req: {
@@ -130,11 +131,23 @@ async function siteResponse(env: Env, request: Request): Promise<Response | null
         raw: request,
         url: request.url,
       },
-      body: (body: string, status?: number, headers?: Record<string, string>) =>
-        new Response(body, { status: status ?? 200, headers }),
-      header: () => {},
+      body: (body: string, status?: number, headers?: Record<string, string>) => {
+        responseHeaders.set('content-type', 'text/html; charset=utf-8');
+        for (const [key, value] of Object.entries(headers ?? {})) responseHeaders.set(key, value);
+        return new Response(body, { status: status ?? 200, headers: responseHeaders });
+      },
+      header: (name: string, value?: string, options?: { append?: boolean }) => {
+        if (value !== undefined) {
+          if (options?.append) responseHeaders.append(name, value);
+          else responseHeaders.set(name, value);
+        }
+        return responseHeaders.get(name);
+      },
     };
-    return resolveHome(homeCtx as unknown as Parameters<typeof resolveHome>[0]);
+    const response = await resolveHome(homeCtx as unknown as Parameters<typeof resolveHome>[0]);
+    for (const cookie of responseHeaders.getSetCookie())
+      response.headers.append('set-cookie', cookie);
+    return response;
   }
   if (route.kind === 'asset') {
     const response = await env.ASSETS.fetch(request);

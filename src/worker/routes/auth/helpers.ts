@@ -72,10 +72,11 @@ function publicOrigin(c: Context<AppEnv>): string {
 
 function authDomain(c: Context<AppEnv>): string | null {
   const origin = new URL(publicOrigin(c));
-  const reserved = ['deephos.com', 'www.deephos.com'];
-  return origin.protocol === 'https:' && !reserved.includes(origin.hostname)
-    ? origin.hostname
-    : null;
+  if (origin.protocol !== 'https:') return null;
+  if (origin.hostname === 'deephos.com' || origin.hostname === 'www-cn.deephos.com') {
+    return 'deephos.com';
+  }
+  return null;
 }
 
 export function clientIp(c: Context<AppEnv>): string {

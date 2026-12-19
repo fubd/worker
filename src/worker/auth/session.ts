@@ -7,6 +7,21 @@ import type { AppEnv } from '../types';
 
 export const SESSION_COOKIE = 'yuyan_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const SHARED_COOKIE_DOMAIN = 'deephos.com';
+
+function cookieDomainFor(hostname: string): string | undefined {
+  return hostname === SHARED_COOKIE_DOMAIN || hostname.endsWith(`.${SHARED_COOKIE_DOMAIN}`)
+    ? SHARED_COOKIE_DOMAIN
+    : undefined;
+}
+
+function requestHostname(c: Context<AppEnv>): string {
+  try {
+    return new URL(c.req.url).hostname;
+  } catch {
+    return '';
+  }
+}
 
 function bytesToHex(bytes: Uint8Array): string {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -38,22 +53,43 @@ export async function readSessionUser(c: Context<AppEnv>) {
 }
 
 export function setSessionCookie(c: Context<AppEnv>, token: string): void {
+  const hostname = requestHostname(c);
+  const domain = cookieDomainFor(hostname);
+  const secure = new URL(c.req.url).protocol === 'https:';
   const options = {
     httpOnly: true,
-    secure: new URL(c.req.url).protocol === 'https:',
+    secure,
     sameSite: 'Lax',
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
+    ...(domain ? { domain } : {}),
   } as const;
   setCookie(c, SESSION_COOKIE, token, options);
+  // 旧版 host-only Cookie 在切换共享 Cookie 后需要一并清理，防止同源请求携带两份同名 Cookie。
+  if (domain) {
+    deleteCookie(c, SESSION_COOKIE, {
+      path: '/',
+      secure,
+    });
+  }
 }
 
 export function clearSessionCookie(c: Context<AppEnv>): void {
+  const hostname = requestHostname(c);
+  const domain = cookieDomainFor(hostname);
   const options = {
     path: '/',
     secure: new URL(c.req.url).protocol === 'https:',
+    ...(domain ? { domain } : {}),
   } as const;
   deleteCookie(c, SESSION_COOKIE, options);
+  // 同时清理旧版 host-only cookie，避免登出后仍被同源请求携带。
+  if (domain) {
+    deleteCookie(c, SESSION_COOKIE, {
+      path: '/',
+      secure: options.secure,
+    });
+  }
 }
 
 export async function invalidateCurrentSession(c: Context<AppEnv>): Promise<void> {

@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import { hasSessionCookie, resolveSiteRoute } from '../../src/worker/site';
+import { hasSessionCookie, isSiteHost, resolveSiteRoute } from '../../src/worker/site';
 
 describe('cloudflare single-origin site routing', () => {
+  test('accepts the preferred site subdomain as a site host', () => {
+    expect(isSiteHost('deephos.com')).toBe(true);
+    expect(isSiteHost('www-cn.deephos.com')).toBe(true);
+    expect(isSiteHost('api-cn.deephos.com')).toBe(false);
+    expect(isSiteHost('evil-deephos.com')).toBe(false);
+  });
+
   test('homepage and shell routes are selected for GET and HEAD', () => {
     expect(resolveSiteRoute('GET', '/')).toEqual({ kind: 'home' });
     expect(resolveSiteRoute('HEAD', '/docs')).toEqual({ kind: 'html', file: 'docs.html' });

@@ -6,6 +6,7 @@ import {
   PREFERRED_IP_FALLBACK_HOST,
   PREFERRED_IP_HOST,
   evaluatePreferredIps,
+  readPreferredIpSiteHostOptions,
   getPreferredIpClientReportSummary,
   parsePreferredIpClientReport,
   parseProbeBatch,
@@ -54,6 +55,7 @@ export const preferredIpRoutes = new Hono<AppEnv>()
     const circuitOpen = Boolean(
       primaryHealth && primaryHealth.samples >= 5 && primaryHealth.okRate < 0.5,
     );
+    const site = await readPreferredIpSiteHostOptions(c.env);
     return c.json({
       enabled: !circuitOpen,
       primaryHost: PREFERRED_IP_HOST,
@@ -63,6 +65,8 @@ export const preferredIpRoutes = new Hono<AppEnv>()
       updatedAt: state.updatedAt,
       lastEvalAt: state.lastEvalAt ?? null,
       circuitOpen,
+      usePreferredSiteHost: site.enabled,
+      siteHost: site.siteHost,
     });
   })
   .get('/candidates', async (c) => {
