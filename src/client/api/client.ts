@@ -78,14 +78,59 @@ export class ApiError extends Error {
   }
 }
 
+const D1_BOOKMARK_STORAGE_KEY = 'deephos:d1-bookmark:v1';
 let d1Bookmark = '';
+let d1BookmarkLoaded = false;
+
+function loadD1Bookmark(): void {
+  if (d1BookmarkLoaded) return;
+  d1BookmarkLoaded = true;
+  if (typeof window === 'undefined') return;
+  try {
+    d1Bookmark = window.sessionStorage.getItem(D1_BOOKMARK_STORAGE_KEY) ?? '';
+  } catch {
+    d1Bookmark = '';
+  }
+}
 
 function bookmarkHeaders(): Record<string, string> {
+  loadD1Bookmark();
   return d1Bookmark ? { [D1_BOOKMARK_HEADER]: d1Bookmark } : {};
 }
 
 function rememberBookmark(response: { headers: Pick<Headers, 'get'> }): void {
-  d1Bookmark = newerD1Bookmark(d1Bookmark, response.headers.get(D1_BOOKMARK_HEADER));
+  loadD1Bookmark();
+  const next = newerD1Bookmark(d1Bookmark, response.headers.get(D1_BOOKMARK_HEADER));
+  if (next === d1Bookmark) return;
+  d1Bookmark = next;
+  if (typeof window === 'undefined') return;
+  try {
+    if (d1Bookmark) window.sessionStorage.setItem(D1_BOOKMARK_STORAGE_KEY, d1Bookmark);
+    else window.sessionStorage.removeItem(D1_BOOKMARK_STORAGE_KEY);
+  } catch {
+    // 无痕或存储不可用时只保留内存书签。
+  }
+}
+
+function clearD1Bookmark(): void {
+  d1BookmarkLoaded = true;
+  d1Bookmark = '';
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(D1_BOOKMARK_STORAGE_KEY);
+  } catch {
+    // 忽略存储异常。
+  }
+}
+
+function takeBootstrapResponse(key: 'workspace' | 'session' | 'account' | 'share', path: string) {
+  const bootstrap = takePageBootstrap(key, path);
+  return bootstrap
+    ? bootstrap.then((response) => {
+        rememberBookmark(response);
+        return response;
+      })
+    : null;
 }
 
 interface ApiResponseLike {
@@ -221,7 +266,7 @@ function folderPath(id: PublicId, suffix = ''): string {
 export const api = {
   getSession: () => {
     const path = apiPath('/auth/me');
-    const bootstrap = takePageBootstrap('session', path);
+    const bootstrap = takeBootstrapResponse('session', path);
     return bootstrap
       ? unwrap<AuthSessionResponse>(bootstrap)
       : requestJson<AuthSessionResponse>('/auth/me', { cache: 'no-store' });
@@ -244,11 +289,12 @@ export const api = {
   recoverWithRecoveryCode: (input: AuthRecoverInput) =>
     requestJson<AuthSessionResponse>('/auth/recover', { method: 'POST', json: input }),
 
-  logout: () => requestJson<OkResponse>('/auth/logout', { method: 'POST' }),
+  logout: () =>
+    requestJson<OkResponse>('/auth/logout', { method: 'POST' }).finally(clearD1Bookmark),
 
   getAccountSummary: () => {
     const path = apiPath('/account');
-    const bootstrap = takePageBootstrap('account', path);
+    const bootstrap = takeBootstrapResponse('account', path);
     return bootstrap
       ? unwrap<AccountSummaryResponse>(bootstrap)
       : requestJson<AccountSummaryResponse>('/account', { cache: 'no-store' });
@@ -584,7 +630,7 @@ export const api = {
 
   getSharedDocument: (shareId: PublicId, options: { signal?: AbortSignal } = {}) => {
     const path = apiPath(`/shares/${encodeURIComponent(shareId)}`);
-    const bootstrap = takePageBootstrap('share', path);
+    const bootstrap = takeBootstrapResponse('share', path);
     return bootstrap
       ? unwrap<SharedDocument>(bootstrap)
       : requestJson<SharedDocument>(`/shares/${encodeURIComponent(shareId)}`, {
@@ -665,7 +711,7 @@ export const api = {
     signal?: AbortSignal;
   }) => {
     const path = workspaceRequestPath(options);
-    const bootstrap = takePageBootstrap('workspace', path);
+    const bootstrap = takeBootstrapResponse('workspace', path);
     return bootstrap
       ? unwrap<WorkspaceBootstrapResponse>(bootstrap)
       : unwrap<WorkspaceBootstrapResponse>(

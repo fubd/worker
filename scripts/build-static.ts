@@ -86,10 +86,14 @@ function injectPageBootstrap(html: string, path: string): string {
     }`;
   const shared = `
     const start = (key, path) => {
+      let bookmark = '';
+      try { bookmark = sessionStorage.getItem('deephos:d1-bookmark:v1') || ''; } catch {}
       const response = fetch(path, {
         cache: 'no-store',
         credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
+        headers: bookmark
+          ? { Accept: 'application/json', 'X-D1-Bookmark': bookmark }
+          : { Accept: 'application/json' },
         priority: 'high',
       });
       response.catch(() => undefined);
