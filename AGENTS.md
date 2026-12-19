@@ -8,17 +8,18 @@
 
 ## 技术栈
 
-| 层次     | 技术                                                              |
-| -------- | ----------------------------------------------------------------- |
-| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3     |
-| 构建     | Bun、Rsbuild                                                      |
-| API      | Cloudflare Workers、Hono                                          |
-| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                         |
-| 存储     | Cloudflare R2（附件、头像）                                       |
-| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                    |
-| 异步任务 | Cloudflare Queues                                                 |
-| 站点     | Cloudflare Workers Assets 托管静态壳，`/api/*` 由同一 Worker 处理 |
-| 测试     | Bun 单元测试、Playwright E2E                                      |
+| 层次     | 技术                                                                       |
+| -------- | -------------------------------------------------------------------------- |
+| 前端     | React 19、React Router 8（Data Mode）、Ant Design 6、TipTap 3              |
+| 构建     | Bun、Rsbuild                                                               |
+| API      | Cloudflare Workers、Hono                                                   |
+| 数据库   | Cloudflare D1（SQL 迁移在 `migrations/`）                                  |
+| 存储     | Cloudflare R2（附件、头像）                                                |
+| 实时协作 | Yjs、y-partyserver、Cloudflare Durable Objects                             |
+| 异步任务 | Cloudflare Queues                                                          |
+| 站点     | Cloudflare Workers Assets 托管静态壳，`/api/*` 由同一 Worker 处理          |
+| 网络优化 | 优选 IP 子域：`www-cn`（主站+API）、`api-cn`（协作WS）、`api`（官方/回退） |
+| 测试     | Bun 单元测试、Playwright E2E                                               |
 
 ## 目录
 
@@ -31,6 +32,7 @@ src/client/            前端
   components/WorkspaceSidebar.tsx、SidebarFolderTree.tsx
   components/sidebar/    侧栏区块、文档行、菜单与文件夹展开状态
   collaboration/         Yjs 协作连接与编辑会话
+  preferred-ip-config.ts 主站/协作优选入口配置、优选跳转与 RUM 采样
   auth/AuthProvider.tsx  登录状态
   docs-loader.ts、route-loaders.ts  React Router loader
   api/client.ts          接口调用
@@ -40,7 +42,10 @@ src/worker/            API
   index.ts               入口与全局中间件
   routes/                auth、documents、folders、attachments、comments、
                          members、notifications、shares、workspace
-  auth/session.ts        会话 Cookie
+  auth/session.ts        会话 Cookie（deephos.com 共享域 + 旧 host-only 懒迁移）
+  site.ts                主站路由解析（首页/壳/静态资源/API/旧路径跳转）
+  preferred-ip.ts        优选 IP 评分、DNS 同步（api-cn 与 www-cn）、RUM 熔断
+  routes/preferred-ip.ts /api/preferred-ip/* 接口（config 带 15s 缓存）
   authz/                 文档与分组角色解析及权限继承
   collaboration/         Yjs Durable Object、投影、票据与权限通知
   queues/                Cloudflare Queues 任务定义、分发与消费
@@ -49,7 +54,9 @@ src/worker/            API
   quota.ts、rate-limit.ts、client-ip.ts
 src/shared/            前后端共用的类型、常量（ids、limits、api-config）
 migrations/            D1 迁移
-scripts/               构建（build-static、build-cloudflare）、本地首页与预览服务
+scripts/               构建（build-static、build-cloudflare、verify-cloudflare-assets）、
+                       preferred-ip-probe.ts（本机优选 IP 探针）、dev-home/dev-preview（本地代理，
+                       转发 x-forwarded-host 供 Cookie 域名判断）
 tests/unit/            Bun 单元测试
 tests/e2e/             Playwright 关键流程测试
 .github/workflows/     Deploy、Regression 与 Performance
@@ -64,7 +71,10 @@ bun run db:migrate:local
 bun run dev                         # Rsbuild 3000 + wrangler 8787
 bun run fmt                         # 格式化（提交前跑）
 bun run fmt:check
-bun run check                       # 类型检查
+bun run lint                        # Bun 内置 lint（0 error / 11 既有 warning）
+bun run check                       # 增量类型检查（--incremental，产物已在 .gitignore）
+bun run check:full                  # 全量类型检查（--force）
+bun run compile:probe               # 编译优选 IP 探针为独立二进制
 bun run test                        # 单元测试
 PLAYWRIGHT_USE_SYSTEM_CHROME=0 bun run test:e2e # Playwright 核心 E2E，无头 Chromium、四个 worker
 bun run test:e2e:full               # Playwright Chromium 完整 E2E
@@ -122,7 +132,10 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 
 - 代码注释和用户可见文案用中文。
 - 所有文档、分组、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键。
-- 站点与 API 均由 Cloudflare Worker 直接提供：取访客 IP 用 `src/worker/client-ip.ts`（读取 Cloudflare 写入的 `cf-connecting-ip`）。
+- 站点与 API 均由 Cloudflare Worker 直接提供：取访客 IP 用 `src/worker/client-ip.ts`（只信任 Cloudflare 写入的 `cf-connecting-ip`，不再读旧的 x-real-ip/x-forwarded-for，防止伪造限流）。
+- 会话 Cookie 写入 `Domain=deephos.com`，`deephos.com` 与 `www-cn.deephos.com` 共享登录态；OAuth state Cookie 也走共享域。本地 dev-home/dev-preview 代理会转发原始 `x-forwarded-host`，`requestHostname()` 依赖它还原真实域名，本地 localhost 不会拿到 Domain=deephos.com。
+- `deephos.com` 的 SPA 页面（/docs、/login 等）加载时，若 `/api/preferred-ip/config` 返回 `usePreferredSiteHost && siteHost && activeIps.length>0`，会自动用 sessionStorage 标记跳到 `www-cn.deephos.com`（防循环）。首页 `/` 是纯静态无 JS 的 shell，设计为不自动跳转。
+- 优选 IP 相关：`api-cn.deephos.com` 给协作 WebSocket（`src/client/collaboration/session.ts` 的 host 选择与回退），`www-cn.deephos.com` 给主站+同源 API；两域名 A 记录都由 Worker 每 5 分钟 cron 按评分同步。探针也可用 `bun scripts/preferred-ip-probe.ts --evaluate` 手动触发。不要把 `deephos.com` 主域直接解析到优选 IP；Cloudflare 权威 DNS 不能任选第三方 anycast 节点。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
 - 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。

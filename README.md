@@ -34,6 +34,7 @@
 | 异步任务 | Cloudflare Queues                                |
 | 存储     | Cloudflare D1、R2                                |
 | 站点     | Cloudflare Workers Assets（与 API 同一 Worker）  |
+| 网络优化 | 优选 IP 子域 www-cn / api-cn，D1 探针与 RUM 评分 |
 | 部署     | GitHub Actions、Wrangler                         |
 
 ## 本地开发
@@ -98,6 +99,7 @@ bun run test:e2e:full        # 完整 Chromium E2E，里程碑或发布前使用
 bun run test:e2e:regression  # Chromium 完整回归 + WebKit 关键路径
 bun run test:e2e:failed      # 只重跑上次失败的 E2E
 bun run test:e2e:ui          # Playwright 交互式调试
+bun run compile:probe        # 编译优选 IP 探针二进制
 bun run perf:budget          # JS 体积预算
 bun run perf:lighthouse      # Lighthouse
 bun run perf:api             # 线上 API 探针
@@ -124,67 +126,47 @@ PR 和主分支部署运行快速门禁与 Smoke；Cloudflare Worker 发布后�
 
 ```text
 Browser
-  └─ https://deephos.com（Cloudflare 代理并直达同一 Worker）
-       ├─ /                 → Cloudflare Workers Assets + Worker 选访客/成员首页
-       ├─ /login            → Workers Assets 登录页壳
-       ├─ /docs、/docs/:id   → Workers Assets 工作区壳
-       ├─ /account、/trash  → Workers Assets 账号与回收站壳
-       ├─ /share/:id        → Workers Assets 只读分享壳
-       ├─ /static/*         → Workers Assets 静态资源（不再经过 Vercel）
-       └─ /api/*            → 同一 Cloudflare Worker（Hono）
-                                ├─ D1：账号、文档、权限、评论与通知
-                                ├─ R2：附件与头像
-                                ├─ Durable Objects：Yjs 实时协作房间
-                                └─ Queues：通知、最近浏览索引与附件清理
+  ├─ https://deephos.com/<SPA 路径>  ──(前端配置检测)──▶ https://www-cn.deephos.com/<同路径>
+  └─ https://www-cn.deephos.com（Cloudflare Worker route，A 记录=优选 IP active 集合）
+       ├─ /                  → Workers Assets（Worker 按 Cookie 返回 visitor/member 静态首页）
+       ├─ /login、/docs/*等  → Workers Assets 站点壳（/login /docs /account /trash /share/:id）
+       ├─ /static/*          → Workers Assets 静态 JS/CSS（1 年 immutable）
+       ├─ /api/*             → 同一个 Cloudflare Worker（Hono，同源，无跨域）
+       │                         ├─ D1：账号、文档、权限、评论、通知
+       │                         ├─ R2：附件、头像
+       │                         ├─ Durable Objects：Yjs 实时协作房间
+       │                         └─ Queues：通知、异步投影、附件清理
+       └─ 协作 WebSocket     → wss://api-cn.deephos.com/api/collaboration/:id/ws
 
-Cloudflare DNS
-  ├─ deephos.com         → 代理到 Cloudflare，Worker route 接管站点与 API
-  ├─ api.deephos.com     → Cloudflare Worker 自定义域名（保留作官方 API 入口与回退）
-  ├─ api-cn.deephos.com  → 优选 IP DNS-only A 记录（协作 WebSocket 加速入口）
-  └─ c-<ip>.deephos.com  → 候选 IP 子域（RUM 采样）
+Cloudflare DNS（同一 zone deephos.com）
+  ├─ deephos.com         → Proxied（Cloudflare anycast → Worker route deephos.com/*）
+  ├─ www-cn.deephos.com  → DNS only A = active 优选 IP（Worker route www-cn.deephos.com/*）
+  ├─ api-cn.deephos.com  → DNS only A = active 优选 IP（Worker route api-cn.deephos.com/*）
+  ├─ api.deephos.com     → Cloudflare Worker 自定义域名（官方/回退入口，cron 探针也走这里）
+  └─ c-<ip>.deephos.com  → DNS only A 指向单个候选 IP（RUM 采样子域）
+
+优选 IP 调度（Worker + D1，cron 每 5 分钟）
+  本机探针（scripts/preferred-ip-probe.ts，LaunchAgent 每 5 分钟）→ /api/preferred-ip/probe
+  → D1 preferred_ip_samples / preferred_ip_client_reports → /evaluate 评分
+  → 同步 api-cn 与 www-cn 的 A 记录（syncDnsRecord）→ /config 返回 activeIps/siteHost
 ```
 
 ### 网络链路与当前决策
 
-站点和 API 都通过 `https://deephos.com` 同源提供，静态壳由 Cloudflare Workers Assets
-托管，与 API、协作和 D1 在同一个 Worker 部署单元内。这样不再依赖 Vercel 的 rewrite
-或 Vercel 的 TLS/下载链路，也保持了 host-only `yuyan_session` Cookie 的同源语义。
-`api.deephos.com` 仍作为 Worker 自定义域名保留（运维脚本、API 直连和回退用途）。
-协作 WebSocket 仍然使用 `api-cn.deephos.com` 优选 IP 加速（见下文）。
-
-> 2026-12-19 因本机到 Vercel sin1 的网络出现持续 TTFB 数秒、下载超时，已将站点静态资源
-> 和 API 同源入口整体迁到 Cloudflare Workers Assets。下文保留的历史 Globalping 数据
-> 仅作背景，不再代表当前部署链路。
-
-2026-12-06 使用 Globalping 的上海、北京、广州节点，对新连接做过两轮对比。健康
-接口和 D1 接口各 26 个样本，`/docs` 静态入口各 14 个样本（当时 Vercel 仍在前置）：
-
-| 请求                                                   |        P50 |        P90 |
-| ------------------------------------------------------ | ---------: | ---------: |
-| `deephos.com/api/health` → Vercel → Worker             | **429 ms** | **951 ms** |
-| `api.deephos.com/api/health` → Cloudflare 直连         |     870 ms |   6,027 ms |
-| `deephos.com/api/health/db` → Vercel → Worker → D1     | **356 ms** | **937 ms** |
-| `api.deephos.com/api/health/db` → Cloudflare 直连 → D1 |   1,292 ms |   6,456 ms |
-| `deephos.com/docs` → Vercel                            | **382 ms** | **897 ms** |
-| `api.deephos.com/docs` → Cloudflare Worker             |     777 ms |   2,628 ms |
-
-当前决策：
-
-- 站点静态资源和浏览器 API 统一由 `deephos.com` 上的 Cloudflare Worker 提供。
-- 不再需要 Vercel 项目、`VERCEL_TOKEN` 或 `vercel deploy`；CI 只做 Cloudflare 部署。
-- 协作 WebSocket 继续走 `api-cn.deephos.com` 优选 IP；配置来自 `/api/preferred-ip/*`。
-- Worker 保留 Smart Placement，D1 继续使用 APAC 主库和 Sessions API。
-- 复测时查看 `server: cloudflare` 与 `cf-ray`，不再期待 `x-vercel-id`。
-
-复测命令：
+- **全量 Cloudflare**：站点、API、协作、数据库、静态资源都在 Cloudflare；已删除 Vercel 项目/令牌/域名残留，CI 只执行 `wrangler deploy`。
+- **主站入口**：`deephos.com` 由 Cloudflare 代理，SPA 页面（/docs、/login 等）加载时会读取 `/api/preferred-ip/config`，启用时自动跳到 `www-cn.deephos.com` 使用优选 IP；静态首页 `/` 是无 JS 的壳，不自动跳转。
+- **同源语义**：`www-cn.deephos.com` 上页面、静态资源和 `/api/*` 全部同源；会话 Cookie 写在 `Domain=deephos.com`，旧 host-only Cookie 会在首次鉴权时懒迁移成共享 Cookie，OAuth state Cookie 同样用共享域。`yuyan_session` 是 host-only 时代的遗留，现在由 Worker 统一管理域名。
+- **回退**：协作 WebSocket 的 `api-cn` 连接失败/超时或同步超时，会一次回退 `api.deephos.com`；`www-cn` 跳转带 sessionStorage 防循环标记，健康检查失败不会跳转。
+- **优选 IP 评分**：30 分钟窗口，WS 握手样本 ≥3 时优先用 WS 中位数，否则用 TTFB 中位数，失败罚 2000ms；保留 2 个 active，至少 3 样本且成功率 ≥80%，切换需要连续 2 次确认、对比当前最弱 IP 提升 ≥10%；active 不足 2 个时健康候选经 2 次确认补位；RUM 熔断（10 分钟内 ≥5 个 host 样本且成功率 <50% 时关闭优选开关）只影响前端 `enabled`，不会自动换 IP。
+- **Worker 配置**：`/api/preferred-ip/config` 有 15 秒 Worker 内存缓存 + `Cache-Control: public, max-age=15`；其余 `/api/*` 响应保持 `no-store`。`/api/preferred-ip/*` 的 probe/evaluate/ws-probe 需要 `x-probe-token`。
+- **探针**：当前只有本机浙江联通一个探针（`probeCount=1`），通过 `~/Library/LaunchAgents/com.deephos.preferred-ip-probe.plist` 每 5 分钟运行编译后的 `~/.deephos/preferred-ip-probe`。可用 `PREFERRED_IP_PROBE_TOKEN=... bun scripts/preferred-ip-probe.ts --evaluate` 手动执行。
+- **IP 提取**：直接信任 Cloudflare 写入的 `cf-connecting-ip`，不信任 `x-real-ip`/`x-forwarded-for`。
+- **Smoke/复测**：
 
 ```bash
-dig +short NS deephos.com
-dig +short A deephos.com
-curl -sSI https://deephos.com/ | grep -Ei 'server|cf-ray|cache-control'
-curl -sSI https://deephos.com/api/health | grep -Ei 'server|cf-ray|cache-control'
-curl -sS https://deephos.com/api/preferred-ip/config
-API_BASE_URL=https://deephos.com bun run perf:api --runs 30
+curl -sS https://www-cn.deephos.com/api/preferred-ip/config
+curl -sSI https://www-cn.deephos.com/docs | grep -Ei 'server|cf-ray|cache-control'
+curl -sSI https://api-cn.deephos.com/api/health | grep -Ei 'server|cf-ray'
 ```
 
 ## 构建与部署
@@ -196,12 +178,12 @@ API_BASE_URL=https://deephos.com bun run perf:api --runs 30
 3. 组装 `dist/cloudflare/`（Workers Assets 静态壳，含首页、各页面壳和 404）。
 4. 校验本地静态引用和禁止使用外部静态源。
 
-公共首页的登录态和按钮跳转由 `/api/auth/me` 决定。
+公共首页 `/` 是纯静态 HTML（服务端按 Cookie 返回 visitor/member 版本，无 JS）；SPA 页面在应用启动时获取 `/api/auth/me` 与优选配置。
 
-GitHub Actions 在推送到 `main` 后执行格式、类型、单元测试、Playwright、构建和体积预算，然后按以下顺序发布：
+GitHub Actions 在推送到 `main` 后执行格式、lint、类型、单元测试、Playwright、构建和体积预算，然后按以下顺序发布：
 
 1. 应用远端 D1 迁移。
-2. 部署 Worker（含 Workers Assets 静态壳与 `deephos.com/*` route）。
+2. 部署 Worker（含 Workers Assets 静态壳、`deephos.com/*` / `www-cn/*` / `api-cn/*` route）。
 3. 对线上 API 和 D1 健康接口执行探针。
 
 这个顺序保证数据库规则先于新页面和 API 生效。
