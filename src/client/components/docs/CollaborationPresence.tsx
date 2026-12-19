@@ -38,14 +38,25 @@ export function CollaborationPresence({
   onlineCount: number;
 }) {
   if (status === 'disabled') return null;
+  // 轻量协作状态：单人时只显示小圆点（悬浮可见「仅你在线」），多人时才展示人数；
+  // 连接中/回退状态弱化为非打扰提示，保存状态由顶栏 SaveStatus 单独负责。
+  if (status === 'active' && onlineCount <= 1) {
+    return (
+      <span
+        className="swan-collaboration-state is-active is-solo"
+        title="仅你在线"
+        aria-label="实时协作 · 仅你在线"
+      >
+        <span className="swan-collaboration-dot" aria-hidden="true" />
+      </span>
+    );
+  }
   const label =
     status === 'active'
-      ? onlineCount > 1
-        ? `实时协作 · ${onlineCount} 人在线`
-        : '实时协作 · 仅你在线'
+      ? `实时协作 · ${onlineCount} 人在线`
       : status === 'connecting'
-        ? '正在开启实时协作'
-        : '实时协作暂不可用 · 内容仍会保存';
+        ? '正在连接协作'
+        : '离线 · 内容仍会保存';
 
   return (
     <span className={`swan-collaboration-state is-${status}`} title={label} aria-live="polite">
