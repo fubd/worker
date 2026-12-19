@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { deleteCookie, setCookie } from 'hono/cookie';
 
 import { toBase64Url } from '../../shared/base64url';
 import { deleteOtherSessions, deleteSession, getUserBySession } from '../db/auth';
@@ -43,7 +43,14 @@ export function sessionExpiresAt(): string {
 }
 
 function readSessionToken(c: Context<AppEnv>): string | null {
-  return getCookie(c, SESSION_COOKIE) ?? null;
+  const cookieHeader = c.req.header('cookie');
+  if (!cookieHeader) return null;
+  const matches = [...cookieHeader.matchAll(/(?:^|;\s*)yuyan_session=([^;]+)/g)].map((m) => m[1]!);
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0]!;
+  // 同请求可能同时带有共享 domain cookie 与旧 host-only cookie。优先取共享 Cookie；
+  // 两个 Token 都不可用的情况交给调用方按无效会话处理，避免旧值覆盖新登录态。
+  return matches[matches.length - 1] ?? matches[0]!;
 }
 
 export async function readSessionUser(c: Context<AppEnv>) {
