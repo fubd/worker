@@ -419,8 +419,11 @@ export function createDocumentsSlice(
         });
         return;
       }
+      // 会话树/展开过的 children 已在 store 缓存时先本地展开，避免每次展开都等 /tree 请求。
       try {
-        await loadDocumentChildren(documentId);
+        if (get().documentChildren[documentId] === undefined) {
+          await loadDocumentChildren(documentId);
+        }
         set((state) => ({
           expandedDocumentIds: new Set(state.expandedDocumentIds).add(documentId),
         }));

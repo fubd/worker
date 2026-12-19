@@ -635,3 +635,36 @@ describe('分组内新建', () => {
     }
   });
 });
+
+describe('展开子文档缓存', () => {
+  test('documentChildren 已有缓存时立即展开，不请求 /tree', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const child = summary('b', '子文档', { parentId: id('a') });
+    useStore.setState({ documentChildren: { [id('a')]: [child] } });
+    const treeSpy = spyOn(api, 'listDocumentTree').mockImplementation(unexpected);
+    try {
+      await useStore.getState().toggleDocumentExpanded(id('a'));
+      expect(useStore.getState().expandedDocumentIds.has(id('a'))).toBe(true);
+      expect(treeSpy).not.toHaveBeenCalled();
+    } finally {
+      treeSpy.mockRestore();
+    }
+  });
+
+  test('未缓存的父文档正常请求 /tree 并缓存', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    useStore.setState({ documents: [summary('a', '父文档', { childCount: 1 })] });
+    const child = summary('b', '子文档', { parentId: id('a') });
+    const treeSpy = spyOn(api, 'listDocumentTree').mockResolvedValue({ items: [child] });
+    try {
+      await useStore.getState().toggleDocumentExpanded(id('a'));
+      expect(treeSpy).toHaveBeenCalledWith(id('a'));
+      expect(useStore.getState().documentChildren[id('a')]).toEqual([child]);
+      expect(useStore.getState().expandedDocumentIds.has(id('a'))).toBe(true);
+    } finally {
+      treeSpy.mockRestore();
+    }
+  });
+});
