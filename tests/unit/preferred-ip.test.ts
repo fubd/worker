@@ -170,3 +170,32 @@ describe('preferred ip selection', () => {
     expect(result.pending).toBeNull();
   });
 });
+
+describe('preferred ip download throughput', () => {
+  test('includes median download time in score only once minimum samples are available', () => {
+    const rows: PreferredIpSample[] = [
+      { ...sample('a', true, 500), download_ms: 800 },
+      { ...sample('a', true, 500), download_ms: 1000 },
+      { ...sample('a', true, 500), download_ms: 1200 },
+    ];
+    const result = summarizeSamples(['a'], rows)[0]!;
+    expect(result.medianDownloadMs).toBe(1000);
+    expect(result.score).toBeCloseTo(500 * 0.6 + 1000 * 0.4, 3);
+
+    const few: PreferredIpSample[] = [
+      { ...sample('b', true, 500), download_ms: 1000 },
+      { ...sample('b', true, 500), download_ms: 1100 },
+    ];
+    expect(summarizeSamples(['b'], few)[0]!.score).toBe(500);
+  });
+
+  test('penalizes a slow download IP even when TTFB looks good', () => {
+    const data = (ip: string, download: number) =>
+      [0, 1, 2].map(() => ({ ...sample(ip, true, 100), download_ms: download }));
+    const result = summarizeSamples(
+      ['fast', 'slow'],
+      [...data('fast', 900), ...data('slow', 3000)],
+    );
+    expect((result[0]!.score ?? Infinity) < (result[1]!.score ?? Infinity)).toBe(true);
+  });
+});

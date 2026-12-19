@@ -24,6 +24,7 @@ export interface PreferredIpSample {
   ttfb_ms: number | null;
   ws_open_ms: number | null;
   sync_ms: number | null;
+  download_ms?: number | null;
   colo: string | null;
   measured_at: string;
 }
@@ -35,6 +36,7 @@ export interface PreferredIpStats {
   successRate: number;
   medianTtfbMs: number | null;
   medianWsOpenMs: number | null;
+  medianDownloadMs?: number | null;
   probeCount: number;
   score: number | null;
 }
@@ -72,6 +74,7 @@ export interface ProbeResultInput {
   ttfbMs?: number | null;
   wsOpenMs?: number | null;
   syncMs?: number | null;
+  downloadMs?: number | null;
   colo?: string | null;
   error?: string | null;
 }
@@ -116,12 +119,25 @@ export function summarizeSamples(
     const wsValues = rows.flatMap((row) =>
       row.ok === 1 && typeof row.ws_open_ms === 'number' ? [row.ws_open_ms] : [],
     );
+    const downloadValues = rows.flatMap((row) =>
+      row.ok === 1 && typeof row.download_ms === 'number' ? [row.download_ms] : [],
+    );
     const medianTtfbMs = median(ttfbValues);
     // 只有攒够最小样本数才用 WS 握手数据评分，避免单次样本造成抖动。
     const medianWsOpenMs = wsValues.length >= PREFERRED_IP_MIN_SAMPLES ? median(wsValues) : null;
+    // 新探针补充大文件下载耗时；旧探针/Globalping/RUM 没有该字段时保持原有公式。
+    const medianDownloadMs =
+      downloadValues.length >= PREFERRED_IP_MIN_SAMPLES ? median(downloadValues) : null;
     const primaryMs = medianWsOpenMs ?? medianTtfbMs;
-    const score =
+    const baseScore =
       primaryMs === null ? null : primaryMs + (1 - successRate) * PREFERRED_IP_FAILURE_PENALTY_MS;
+    // 下载耗时作为廉价估算带宽：用与主分同单位的毫秒数加权，避免慢吞吐 IP 只凭低 TTFB 入选。
+    const score =
+      baseScore === null
+        ? null
+        : medianDownloadMs === null
+          ? baseScore
+          : baseScore * 0.6 + medianDownloadMs * 0.4;
     const probeCount = new Set(
       rows
         .map((row) => row.probe_id)
@@ -134,6 +150,7 @@ export function summarizeSamples(
       successRate,
       medianTtfbMs,
       medianWsOpenMs,
+      medianDownloadMs,
       probeCount,
       score,
     };
@@ -341,7 +358,7 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
   const since = new Date(now.getTime() - PREFERRED_IP_SAMPLE_WINDOW_MINUTES * 60_000).toISOString();
   const samples = await db
     .prepare(
-      `SELECT ip, probe_id, ok, connect_ms, tls_ms, ttfb_ms, ws_open_ms, sync_ms, colo, measured_at
+      `SELECT ip, probe_id, ok, connect_ms, tls_ms, ttfb_ms, ws_open_ms, sync_ms, download_ms, colo, measured_at
        FROM preferred_ip_samples
        WHERE measured_at >= ?
        ORDER BY measured_at DESC
@@ -368,6 +385,7 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
     ttfb_ms: row.ttfb_ms,
     ws_open_ms: null,
     sync_ms: null,
+    download_ms: null,
     colo: null,
     measured_at: row.created_at,
   }));
@@ -459,6 +477,7 @@ export function parseProbeBatch(body: unknown): ProbeBatchInput | null {
       ttfbMs: toFiniteNumber(row.ttfbMs),
       wsOpenMs: toFiniteNumber(row.wsOpenMs),
       syncMs: toFiniteNumber(row.syncMs),
+      downloadMs: toFiniteNumber(row.downloadMs),
       colo: toStringOrNull(row.colo, 16),
       error: toStringOrNull(row.error, 200),
     });
@@ -486,8 +505,8 @@ export async function recordProbeResults(
     statements.push(
       env.DB.prepare(
         `INSERT INTO preferred_ip_samples
-           (ip, probe_id, measured_at, ok, connect_ms, tls_ms, ttfb_ms, ws_open_ms, sync_ms, colo, error)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (ip, probe_id, measured_at, ok, connect_ms, tls_ms, ttfb_ms, ws_open_ms, sync_ms, download_ms, colo, error)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         result.ip,
         batch.probeId,
@@ -498,6 +517,7 @@ export async function recordProbeResults(
         result.ttfbMs ?? null,
         result.wsOpenMs ?? null,
         result.syncMs ?? null,
+        result.downloadMs ?? null,
         result.colo ?? null,
         result.error ?? null,
       ),

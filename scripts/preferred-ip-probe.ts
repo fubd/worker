@@ -36,6 +36,7 @@ interface ProbeResult {
   ttfbMs: number | null;
   wsOpenMs: number | null;
   syncMs: number | null;
+  downloadMs?: number | null;
   error: string | null;
 }
 
@@ -242,6 +243,67 @@ function probeWebSocket(ip: string): Promise<WsProbeResult> {
       });
     });
     request.on('timeout', () => request.destroy(new Error('timeout')));
+    request.end();
+  });
+}
+
+function probeDownload(
+  ip: string,
+): Promise<{ ok: boolean; downloadMs: number | null; error: string | null }> {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    let settled = false;
+    const finish = (value: { ok: boolean; downloadMs: number | null; error: string | null }) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const agent = new https.Agent({
+      keepAlive: false,
+      lookup: (_hostname, options, callback) => {
+        if (typeof options === 'function') {
+          callback = options;
+          options = {};
+        }
+        if (options.all) callback(null, [{ address: ip, family: 4 }]);
+        else callback(null, ip, 4);
+      },
+    });
+    // 固定 128KB 左右的编辑器 vendor chunk：测量 TTFB 看不到的下载吞吐差异。
+    const request = https.request(
+      {
+        hostname: probeHost,
+        servername: probeHost,
+        port: 443,
+        path: '/static/js/async/document-editor-vendor.23a29230.mjs',
+        method: 'GET',
+        agent,
+        headers: { 'accept-encoding': 'br', 'cache-control': 'no-cache' },
+        timeout: timeoutMs,
+      },
+      (response) => {
+        const startedAt = performance.now();
+        let received = 0;
+        response.on('data', (chunk: Buffer) => {
+          received += chunk.length;
+        });
+        response.on('end', () => {
+          const ok = response.statusCode === 200 && received >= 20_000;
+          finish({
+            ok,
+            downloadMs: ok ? round(performance.now() - startedAt) : null,
+            error: ok ? null : `status ${response.statusCode ?? 0} size ${received}`,
+          });
+        });
+        response.on('error', (error) =>
+          finish({ ok: false, downloadMs: null, error: error.message.slice(0, 120) }),
+        );
+      },
+    );
+    request.on('timeout', () => request.destroy(new Error('download timeout')));
+    request.on('error', (error) => {
+      finish({ ok: false, downloadMs: null, error: error.message.slice(0, 120) });
+    });
     request.end();
   });
 }
@@ -464,12 +526,17 @@ for (const ip of ips) {
     const wsResult = httpResult.ok
       ? await probeWebSocket(ip)
       : { ok: false, wsOpenMs: null, syncMs: null, error: null };
+    const downloadResult =
+      httpResult.ok && wsResult.ok
+        ? await probeDownload(ip)
+        : { ok: false, downloadMs: null, error: null };
     results.push({
       ...httpResult,
-      ok: httpResult.ok && wsResult.ok,
+      ok: httpResult.ok && wsResult.ok && downloadResult.ok,
       wsOpenMs: wsResult.wsOpenMs,
       syncMs: wsResult.syncMs,
-      error: httpResult.error ?? wsResult.error ?? null,
+      downloadMs: downloadResult.downloadMs,
+      error: httpResult.error ?? wsResult.error ?? downloadResult.error ?? null,
     });
     if (attempt + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -485,6 +552,7 @@ for (const result of results) {
       ttfbMs: result.ttfbMs,
       wsOpenMs: result.wsOpenMs,
       syncMs: result.syncMs,
+      downloadMs: result.downloadMs,
       error: result.error,
     }),
   );
