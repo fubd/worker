@@ -31,12 +31,20 @@ function fakeEnv() {
 }
 
 describe('D1 request session', () => {
-  test('anchors a new session at the primary and returns its bookmark', async () => {
+  test('anchors a new GET session unconstrained and returns its bookmark', async () => {
     const { env, constraints } = fakeEnv();
     const response = await testApp().request('/', {}, env);
 
-    expect(constraints).toEqual(['first-primary']);
+    expect(constraints).toEqual(['first-unconstrained']);
     expect(response.headers.get(D1_BOOKMARK_HEADER)).toBe('next-bookmark');
+  });
+
+  test('anchors a new write session at the primary', async () => {
+    const { env, constraints } = fakeEnv();
+    const app = new Hono<AppEnv>().use('*', d1Session).post('/', (c) => c.json({ ok: true }));
+    await app.request('/', { method: 'POST' }, env);
+
+    expect(constraints).toEqual(['first-primary']);
   });
 
   test('continues from the bookmark supplied by the browser', async () => {
@@ -59,6 +67,6 @@ describe('D1 request session', () => {
       env,
     );
 
-    expect(constraints).toEqual(['first-primary']);
+    expect(constraints).toEqual(['first-unconstrained']);
   });
 });
