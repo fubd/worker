@@ -49,7 +49,20 @@ function readSessionToken(c: Context<AppEnv>): string | null {
 export async function readSessionUser(c: Context<AppEnv>) {
   const token = readSessionToken(c);
   if (!token) return null;
-  return getUserBySession(c.get('db'), await hashSessionToken(token));
+  const user = await getUserBySession(c.get('db'), await hashSessionToken(token));
+  if (user) migrateSessionCookie(c, token);
+  return user;
+}
+
+/**
+ * 把旧版 host-only 会话 cookie 懒迁移成 deephos.com 共享 cookie，支持主站与 www-cn 共享登录态。
+ * 在已鉴权请求的响应里补一次带 Domain 的 Set-Cookie 并清理旧 host-only Cookie；
+ * 浏览器随后在 deephos.com 与 www-cn 两个 host 都会携带同一份共享 Cookie，只触发一次。
+ */
+function migrateSessionCookie(c: Context<AppEnv>, token: string): void {
+  const hostname = requestHostname(c);
+  if (cookieDomainFor(hostname) !== SHARED_COOKIE_DOMAIN) return;
+  setSessionCookie(c, token);
 }
 
 export function setSessionCookie(c: Context<AppEnv>, token: string): void {
