@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
 import { decodeDocumentListCursor } from '../../src/shared/pagination';
+import { createDocument } from '../../src/worker/db/documents/create';
 import { listDocuments } from '../../src/worker/db/documents/queries';
 import type { D1Queryable } from '../../src/worker/types';
 
@@ -45,14 +46,14 @@ function createSchema(): Database {
       content_text TEXT NOT NULL,
       folder_id INTEGER,
       parent_document_id INTEGER,
-      is_favorite INTEGER NOT NULL,
-      is_pinned INTEGER NOT NULL,
-      sort_order REAL NOT NULL,
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      sort_order REAL NOT NULL DEFAULT 0,
       last_viewed_at TEXT,
       share_id TEXT,
-      version INTEGER NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT '2026-12-14T00:00:00.000Z',
+      updated_at TEXT NOT NULL DEFAULT '2026-12-14T00:00:00.000Z',
       deleted_at TEXT
     );
   `);
@@ -110,5 +111,25 @@ describe('manual document list pagination', () => {
     expect(new Set(seen).size).toBe(5);
     expect(seen[0]).toBe('Document0000000000000001');
     expect(seen[4]).toBe('Document0000000000000005');
+  });
+});
+
+describe('新建文档排序（与前端 prepend 一致）', () => {
+  test('createDocument uses MIN(sort_order)-1024 so newly created root doc is first in manual order', async () => {
+    const database = createSchema();
+    insertDocument(database, 1, { sortOrder: 1024 });
+    insertDocument(database, 2, { sortOrder: 2048 });
+    const d1 = sqliteD1(database);
+    database.exec('ALTER TABLE folders ADD COLUMN name TEXT;');
+    database.exec("ALTER TABLE documents ADD COLUMN content_json TEXT NOT NULL DEFAULT '{}';");
+    database.exec("ALTER TABLE documents ADD COLUMN content_html TEXT NOT NULL DEFAULT '';");
+    const created = await createDocument(d1, 1, '新根文档', null, null);
+    const page = await listDocuments(d1, 1, { sort: 'manual' });
+    expect(page.items[0]?.id).toBe(created.id);
+    expect(page.items.map((item) => item.title)).toContain('新根文档');
+    const row = database
+      .query('SELECT sort_order FROM documents WHERE public_id = ?')
+      .get(created.id) as { sort_order: number };
+    expect(row.sort_order).toBe(0);
   });
 });
