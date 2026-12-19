@@ -362,16 +362,21 @@ async function fetchGlobalpingMeasurement(
   const deadline = Date.now() + GLOBALPING_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 1_500));
-    const response = await fetch(`${GLOBALPING_API}/${created.id}`, {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) continue;
-    const measurement = (await response.json()) as {
-      status?: string;
-      results?: GlobalpingResult[];
-    };
-    if (measurement.status === 'finished') return measurement.results ?? [];
+    // 单次 poll 也可能超时或被限流；这里必须捕获，不能让辅助采样让整轮探针在 evaluate 前崩溃。
+    try {
+      const response = await fetch(`${GLOBALPING_API}/${created.id}`, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) continue;
+      const measurement = (await response.json()) as {
+        status?: string;
+        results?: GlobalpingResult[];
+      };
+      if (measurement.status === 'finished') return measurement.results ?? [];
+    } catch {
+      continue;
+    }
   }
   throw new Error('globalping measurement timeout');
 }
@@ -382,7 +387,9 @@ async function collectGlobalpingResults(
 ): Promise<Array<{ probeId: string; results: ProbeResult[] }>> {
   const batches: Array<{ probeId: string; results: ProbeResult[] }> = [];
   // 每个候选一次 Globalping 测量，limit 控制在少量节点以免触发匿名限流。
-  for (const ip of ips) {
+  for (let index = 0; index < ips.length; index += 1) {
+    const ip = ips[index]!;
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 300));
     let nodes: GlobalpingResult[];
     try {
       nodes = await fetchGlobalpingMeasurement(ip, 2);
@@ -482,7 +489,12 @@ const probeResponse = await fetchWithRetry(`${origin}/api/preferred-ip/probe`, {
 console.log('probe', probeResponse.status, await probeResponse.text());
 
 if (process.env.GLOBALPING_PROBE !== '0') {
-  const globalpingBatches = await collectGlobalpingResults(ips);
+  let globalpingBatches: Array<{ probeId: string; results: ProbeResult[] }> = [];
+  try {
+    globalpingBatches = await collectGlobalpingResults(ips);
+  } catch (error) {
+    console.error('[globalping] skipped:', error instanceof Error ? error.message : String(error));
+  }
   for (const batch of globalpingBatches) {
     if (batch.results.length === 0) continue;
     try {

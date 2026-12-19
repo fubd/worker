@@ -159,7 +159,7 @@ Cloudflare DNS（同一 zone deephos.com）
 - **回退**：协作 WebSocket 的 `api-cn` 连接失败/超时或同步超时，会一次回退 `api.deephos.com`；`www-cn` 跳转带 sessionStorage 防循环标记，健康检查失败不会跳转。
 - **优选 IP 评分**：30 分钟窗口，WS 握手样本 ≥3 时优先用 WS 中位数，否则用 TTFB 中位数，失败罚 2000ms；保留 2 个 active，至少 3 样本且成功率 ≥80%，切换需要连续 2 次确认、对比当前最弱 IP 提升 ≥10%；active 不足 2 个时健康候选经 2 次确认补位；RUM 熔断（10 分钟内 ≥5 个 host 样本且成功率 <50% 时关闭优选开关）只影响前端 `enabled`，不会自动换 IP。
 - **Worker 配置**：`/api/preferred-ip/config` 有 15 秒 Worker 内存缓存 + `Cache-Control: public, max-age=15`；其余 `/api/*` 响应保持 `no-store`。`/api/preferred-ip/*` 的 probe/evaluate/ws-probe 需要 `x-probe-token`。
-- **探针**：本机浙江联通主探针（`mac-zhejiang-unicom`）通过 `~/Library/LaunchAgents/com.deephos.preferred-ip-probe.plist` 每 5 分钟运行编译后的 `~/.deephos/preferred-ip-probe`；同时通过 **Globalping API 免费中国节点**（`GLOBALPING_PROBE=1`，默认开启，`0` 关闭）对每个候选的 `c-<ip>.deephos.com` 子域做 HTTP 辅助采样，节点按 `globalping-<国家>-<城市>-<ASN>` 上报为独立 `probeId`。Globalping 是第三方公共探测网，匿名调用有限流、节点随机抽样，失败时自动跳过，不影响本机主探针。手动执行：`PREFERRED_IP_PROBE_TOKEN=... bun scripts/preferred-ip-probe.ts --evaluate`。
+- **探针**：本机浙江联通主探针（`mac-zhejiang-unicom`）通过 `~/Library/LaunchAgents/com.deephos.preferred-ip-probe.plist` 每 5 分钟运行编译后的 `~/.deephos/preferred-ip-probe`；同时通过 **Globalping API 免费中国节点**（`GLOBALPING_PROBE=1`，默认开启，`0` 关闭）对每个候选的 `c-<ip>.deephos.com` 子域做 HTTP 辅助采样，节点按 `globalping-<国家>-<城市>-<ASN>` 上报为独立 `probeId`。Globalping 是第三方公共探测网，匿名调用有限流、节点随机抽样；单次 poll 超时被捕获并继续轮询，整个 Globalping 阶段异常只记 `[globalping] skipped`，不影响本机主探针和最终 `/evaluate`。候选之间间隔 300ms 缓和匿名限流。手动执行：`PREFERRED_IP_PROBE_TOKEN=... bun scripts/preferred-ip-probe.ts --evaluate`。
 - **IP 提取**：直接信任 Cloudflare 写入的 `cf-connecting-ip`，不信任 `x-real-ip`/`x-forwarded-for`。
 - **Smoke/复测**：
 
