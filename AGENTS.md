@@ -139,6 +139,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - `/api/preferred-ip/config` 缓存顺序：isolate 内存 15s → `caches.default`（key `https://deephos.com/__cache/preferred-ip-config`，15s）→ D1；`preferred-ip-config.ts` 是配置读取的单一入口（路由与 Worker 入口共用）。
 - 优选 IP 相关：`api-cn.deephos.com` 给协作 WebSocket（`src/client/collaboration/session.ts` 的 host 选择与回退），`www-cn.deephos.com` 给主站+同源 API；两域名 A 记录都由 Worker 每 5 分钟 cron 按评分同步。探针也可用 `bun scripts/preferred-ip-probe.ts --evaluate` 手动触发。不要把 `deephos.com` 主域直接解析到优选 IP；Cloudflare 权威 DNS 不能任选第三方 anycast 节点。
 - 探针集成 Globalping：`scripts/preferred-ip-probe.ts` 默认启用（`GLOBALPING_PROBE=0` 可关闭），对每个候选的 `c-<ip>.deephos.com` 发起 Globalping HTTP 测量（中国节点，limit 2），按 `globalping-<国家>-<城市>-<ASN>` 作为独立 probeId 上报；失败自动跳过。Globalping 只是辅助信号，匿名限流与抽样不可控，不要作为评分唯一来源。
+- 工作区文档树缓存：`applyLoaderData` 和 `refreshWorkspace` 必须用服务端返回的 `documentChildren` 覆盖旧缓存（包括空数组），删除文档时同步清理 `documentChildren`/`expandedDocumentIds` 并递减父文档 `childCount`；`invalidateDocsRouteCache` 同时清掉进行中的 `routeCacheLoads` 防止旧响应写回。手动排序的 `sort_order` 创建时需按 owner 全部文档（含回收站）取 MAX，避免删除后重建和恢复时同序并列导致列表顺序变化；0038 迁移做了一次去重重排。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
 - 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。

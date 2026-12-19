@@ -29,7 +29,7 @@ export async function createDocument(
          COALESCE((
            SELECT MAX(sort_order) + 1024
            FROM documents
-           WHERE owner_id = ? AND deleted_at IS NULL
+           WHERE owner_id = ?
          ), 1024)
        )`,
     )
@@ -73,7 +73,7 @@ export async function createImportedDocument(
          COALESCE((
            SELECT MAX(sort_order) + 1024
            FROM documents
-           WHERE owner_id = ? AND deleted_at IS NULL
+           WHERE owner_id = ?
          ), 1024)
        )`,
     )
@@ -126,7 +126,6 @@ export async function duplicateDocument(
            SELECT MAX(existing.sort_order) + 1024
            FROM documents existing
            WHERE existing.owner_id = source.owner_id
-             AND existing.deleted_at IS NULL
          ), 1024)
        FROM documents source
        WHERE source.public_id = ? AND source.owner_id = ? AND source.deleted_at IS NULL`,

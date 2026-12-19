@@ -169,7 +169,17 @@ export function createStoreHelpers(
       folders: data.folders,
       documents: data.documents,
       nextCursor: data.nextCursor,
-      documentChildren: { ...state.documentChildren, ...data.documentChildren },
+      // 刷新后的服务端文档树是权威数据：丢弃旧缓存，避免已删除子文档仍留在树里。
+      documentChildren: { ...data.documentChildren },
+      expandedDocumentIds: new Set(
+        [...state.expandedDocumentIds].filter(
+          (id) =>
+            data.documents.some((doc) => doc.id === id) ||
+            Object.values(data.documentChildren).some((items) =>
+              items.some((doc) => doc.id === id),
+            ),
+        ),
+      ),
     }));
   };
 

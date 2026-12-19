@@ -100,11 +100,13 @@ function readDocsRouteCache(query: DocsRouteQuery): DocsRouteData | null {
 export function invalidateDocsRouteCache(view?: DocumentView): void {
   if (!view) {
     routeCache.clear();
-    return;
+  } else {
+    for (const [key, entry] of routeCache) {
+      if (entry.data.view === view) routeCache.delete(key);
+    }
   }
-  for (const [key, entry] of routeCache) {
-    if (entry.data.view === view) routeCache.delete(key);
-  }
+  // 进行中的旧请求不能把过期列表写回缓存（例如删除后恰好有 loader 在飞行中）。
+  routeCacheLoads.clear();
 }
 
 export function emptyDocsRouteData(request: Request): DocsRouteData {

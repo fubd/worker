@@ -119,11 +119,10 @@ export function createDocumentsSlice(
   return {
     applyLoaderData: (data) => {
       set((state) => {
+        // 空数组也必须覆盖旧缓存：否则删除最后一个子文档后，旧的子节点会一直残留。
         const merged = { ...state.documentChildren };
         for (const [parentId, items] of Object.entries(data.documentChildren)) {
-          if (isPublicId(parentId) && (items.length > 0 || merged[parentId] === undefined)) {
-            merged[parentId] = items;
-          }
+          if (isPublicId(parentId)) merged[parentId] = items;
         }
         const nextActiveId = state.activeId ?? data.document?.id ?? null;
         return {

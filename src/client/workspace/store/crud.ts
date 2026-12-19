@@ -206,13 +206,40 @@ export function createCrudSlice(
       try {
         if (isActive && runtime.savePromise) await runtime.savePromise;
         await api.deleteDocument(document.id);
-        const remaining = get().documents.filter((item) => item.id !== document.id);
-        set((state) => ({
-          documents: remaining,
-          documentModes: omitMode(state.documentModes, document.id),
-          hydratedDocument:
-            state.hydratedDocument?.id === document.id ? null : state.hydratedDocument,
-        }));
+        const before = get();
+        const documentSummary =
+          before.documents.find((item) => item.id === document.id) ??
+          Object.values(before.documentChildren)
+            .flat()
+            .find((item) => item.id === document.id);
+        const deletedParentId = documentSummary?.parentId ?? null;
+        const remaining = before.documents.filter((item) => item.id !== document.id);
+        const decrementChildCount = (items: DocumentSummary[]) =>
+          items.map((item) =>
+            item.id === deletedParentId && item.childCount > 0
+              ? { ...item, childCount: item.childCount - 1 }
+              : item,
+          );
+        set((state) => {
+          const documentChildren = Object.fromEntries(
+            Object.entries(state.documentChildren).map(([parentId, items]) => [
+              parentId,
+              decrementChildCount(items.filter((item) => item.id !== document.id)),
+            ]),
+          );
+          // 被删除文档若是展开的父节点，移除其子树缓存并收起，避免留下旧子节点。
+          delete documentChildren[document.id];
+          const expandedDocumentIds = new Set(state.expandedDocumentIds);
+          expandedDocumentIds.delete(document.id);
+          return {
+            documents: decrementChildCount(remaining),
+            documentChildren,
+            expandedDocumentIds,
+            documentModes: omitMode(state.documentModes, document.id),
+            hydratedDocument:
+              state.hydratedDocument?.id === document.id ? null : state.hydratedDocument,
+          };
+        });
 
         if (isActive) {
           const nextActiveId = remaining[0]?.id ?? null;

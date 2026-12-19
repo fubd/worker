@@ -423,3 +423,48 @@ describe('搜索', () => {
     expect(navigate).toHaveBeenLastCalledWith({ pathname: '/docs', search: '' }, { replace: true });
   });
 });
+describe('删除文档', () => {
+  test('删除子文档后立即从文档树移除并同步父节点计数', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { childCount: 1 });
+    const child = summary('b', '子文档', { parentId: id('a'), childCount: 0 });
+    useStore.setState({
+      documents: [parent],
+      documentChildren: { [id('a')]: [child] },
+      expandedDocumentIds: new Set([id('a')]),
+    });
+    const spy = spyOn(api, 'deleteDocument').mockResolvedValue({ ok: true, id: id('b') } as never);
+    try {
+      await useStore.getState().deleteDocument({ id: id('b') });
+      const state = useStore.getState();
+      expect(state.documentChildren[id('a')]).toEqual([]);
+      expect(state.documents[0]?.childCount).toBe(0);
+      expect(state.expandedDocumentIds.has(id('a'))).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('applyLoaderData 用服务端空子节点覆盖旧缓存', () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    useStore.setState({
+      documents: [summary('a', '父文档')],
+      documentChildren: { [id('a')]: [summary('b', '已删除子文档', { parentId: id('a') })] },
+    });
+    useStore.getState().applyLoaderData({
+      activeId: id('a'),
+      document: null,
+      documentChildren: { [id('a')]: [] },
+      documents: [summary('a', '父文档')],
+      error: null,
+      folders: [],
+      nextCursor: null,
+      unauthorized: false,
+      user: null,
+      view: 'documents',
+    });
+    expect(useStore.getState().documentChildren[id('a')]).toEqual([]);
+  });
+});
