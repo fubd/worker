@@ -144,6 +144,13 @@ export interface CollaborationTicketResponse {
   role: 'owner' | 'editor';
 }
 
+/** 轻量协作状态查询响应（不签发 ticket，不建立 WebSocket）。 */
+export interface CollaborationPresenceResponse {
+  hasCollaborators: boolean;
+  collaboratorCount: number;
+  onlineCount: number;
+}
+
 export type CollaborationEventType =
   | 'ticket_issued'
   | 'ticket_rejected'

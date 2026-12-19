@@ -123,9 +123,21 @@ export class CollaborationRoom extends YServer {
   }
 
   async onRequest(request: Request): Promise<Response> {
-    if (request.method === 'POST' && new URL(request.url).pathname === '/revalidate') {
+    const pathname = new URL(request.url).pathname;
+    if (request.method === 'POST' && pathname === '/revalidate') {
       await this.revalidateConnections();
       return new Response(null, { status: 204 });
+    }
+    if (request.method === 'GET' && pathname === '/__presence') {
+      // 只读在线人数：不签发票据、不建立 WebSocket，用于前端按需决定是否连接协作。
+      const userIds = new Set<number>();
+      for (const connection of this.getConnections() as Array<
+        Connection<CollaborationConnectionState>
+      >) {
+        const userId = connection.state?.userId;
+        if (typeof userId === 'number') userIds.add(userId);
+      }
+      return Response.json({ onlineCount: userIds.size });
     }
     return new Response('Not Found', { status: 404 });
   }

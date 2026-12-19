@@ -93,12 +93,19 @@ export function createDocumentsSlice(
     const intent = ++collaborationIntent;
     const enabled = canEditDocument(accessRole);
     const currentUser: AuthUser | null = runtime.currentUser;
+    // 阶段二：store 只在状态查询判断有协作者/在线后才连接，避免单人文档在打开时
+    // 就签发 ticket 并建立 WebSocket；真正的协作连接由 useCollaboration 统一管理。
+    if (!enabled || !currentUser) {
+      void import('../../collaboration/session')
+        .then(({ cancelCollaborationSession }) => {
+          if (intent === collaborationIntent) cancelCollaborationSession(id);
+        })
+        .catch(() => {});
+      return;
+    }
     void import('../../collaboration/session')
-      .then(async ({ ensureCollaborationHost, prepareCollaborationSession }) => {
+      .then(async ({ ensureCollaborationHost }) => {
         await ensureCollaborationHost();
-        if (intent === collaborationIntent) {
-          prepareCollaborationSession(id, enabled, currentUser);
-        }
       })
       .catch(() => {
         // 协作模块加载失败时保留 REST 文档，不影响阅读和普通保存。

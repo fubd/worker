@@ -61,6 +61,7 @@ import type {
   UpdateMemberRoleInput,
   UserLookupResponse,
   WorkspaceBootstrapResponse,
+  CollaborationPresenceResponse,
 } from '@/shared/types';
 import { takePageBootstrap } from '../page-bootstrap';
 import { workspaceRequestPath } from '../workspace-request';
@@ -316,6 +317,12 @@ export const api = {
 
   getDocument: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
     requestJson<DocumentRecord>(documentPath(id), {
+      cache: 'no-store',
+      signal: options.signal,
+    }),
+
+  getCollaborationPresence: (id: PublicId, options: { signal?: AbortSignal } = {}) =>
+    requestJson<CollaborationPresenceResponse>(documentPath(id, '/collaboration-presence'), {
       cache: 'no-store',
       signal: options.signal,
     }),

@@ -4,6 +4,7 @@ import { requireAuth } from '../../auth/session';
 import { apiWriteRateLimit } from '../../rate-limit';
 import type { AppEnv } from '../../types';
 import { collaborationRoutes } from './collaboration';
+import { collaborationPresenceRoutes } from '../collaboration-presence';
 import { commentRoutes } from './comments';
 import { createRoutes } from './create';
 import { listRoutes } from './list';
@@ -18,6 +19,7 @@ export const documentRoutes = new Hono<AppEnv>()
   .use('*', apiWriteRateLimit)
   .route('/', listRoutes)
   .route('/', collaborationRoutes)
+  .route('/', collaborationPresenceRoutes)
   .route('/', commentRoutes)
   .route('/', memberRoutes)
   .route('/', createRoutes)
