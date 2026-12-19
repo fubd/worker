@@ -49,8 +49,10 @@ function initialSession(enabled: boolean, currentUser: AuthUser | null): Collabo
       error: null,
     };
   }
+  // 连接前先保持安静的 disabled 状态：presence 查询期间不向用户显示
+  // “正在连接协作”这类技术过程提示；确认有协作者/在线人数后才进入 connecting。
   return {
-    status: 'connecting',
+    status: 'disabled',
     provider: null,
     document: null,
     user: null,
@@ -99,6 +101,14 @@ export function useCollaboration(
             return;
           }
         }
+        if (cancelled) return;
+        setSession({
+          status: 'connecting',
+          provider: null,
+          document: null,
+          user: null,
+          error: null,
+        });
         await collaboration.ensureCollaborationHost();
         if (cancelled) return;
         const prepared = collaboration.prepareCollaborationSession(
