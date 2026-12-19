@@ -78,53 +78,48 @@ export default function DocsEditorRuntime({
     onUpdateRef.current = onUpdate;
   }, [onUpdate]);
 
-  const editor = useEditor(
-    {
-      extensions: [
-        StarterKit.configure({
-          undoRedo: collaborative ? false : undefined,
-        }),
-        CharacterCount,
-        Placeholder.configure({
-          placeholder: '开始写点什么，内容会自动保存。',
-        }),
-        ...(collaborative && collaboration.document
-          ? [
-              Collaboration.configure({
-                document: collaboration.document,
-                field: 'default',
-                provider: collaboration.provider,
-              }),
-              CollaborationCaret.configure({
-                provider: collaboration.provider,
-                user: collaboration.user ?? { name: '协作者', color: '#2f6fe8' },
-              }),
-            ]
-          : []),
-      ],
-      content: collaborative ? undefined : (content ?? EMPTY_CONTENT),
-      immediatelyRender: true,
-      onCreate: ({ editor: currentEditor }) => {
-        markPerformance('document.reader-ready', activeDocument.id);
-        onEditorReadyRef.current(currentEditor, runtimeIdRef.current);
-      },
-      onDestroy: () => onEditorReadyRef.current(null, runtimeIdRef.current),
-      shouldRerenderOnTransaction: false,
-      editorProps: {
-        attributes: {
-          class: 'swan-prosemirror',
-          role: 'textbox',
-          'aria-label': '文档正文',
-          spellcheck: 'false',
-        },
-      },
-      onUpdate: () => {
-        if (collaborative) return;
-        onUpdateRef.current();
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        undoRedo: collaborative ? false : undefined,
+      }),
+      CharacterCount,
+      Placeholder.configure({
+        placeholder: '开始写点什么，内容会自动保存。',
+      }),
+      ...(collaborative && collaboration.document
+        ? [
+            Collaboration.configure({
+              document: collaboration.document,
+              field: 'default',
+              provider: collaboration.provider,
+            }),
+            CollaborationCaret.configure({
+              provider: collaboration.provider,
+              user: collaboration.user ?? { name: '协作者', color: '#2f6fe8' },
+            }),
+          ]
+        : []),
+    ],
+    content: collaborative ? undefined : (content ?? EMPTY_CONTENT),
+    immediatelyRender: true,
+    onCreate: ({ editor: currentEditor }) =>
+      onEditorReadyRef.current(currentEditor, runtimeIdRef.current),
+    onDestroy: () => onEditorReadyRef.current(null, runtimeIdRef.current),
+    shouldRerenderOnTransaction: false,
+    editorProps: {
+      attributes: {
+        class: 'swan-prosemirror',
+        role: 'textbox',
+        'aria-label': '文档正文',
+        spellcheck: 'false',
       },
     },
-    [collaborative, collaboration.document],
-  );
+    onUpdate: () => {
+      if (collaborative) return;
+      onUpdateRef.current();
+    },
+  });
 
   useLayoutEffect(() => {
     if (!editor) return;

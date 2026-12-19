@@ -57,9 +57,8 @@ export default function DocsDocumentView({
   const restoreTargetRef = useRef(0);
   const restoreScrollRef = useRef(false);
   const [editorReadyRevision, setEditorReadyRevision] = useState(0);
-  // 阶段一：不等待协作连接即可进入编辑（REST 先可编辑、自动保存）；协作在后台连接完成后
-  // 再无缝升级为协同编辑器。只读成员/评论者仍然不可进入编辑。
-  const effectiveDocumentMode = documentMode === 'edit' ? 'edit' : 'read';
+  const effectiveDocumentMode =
+    documentMode === 'edit' && collaboration.status !== 'connecting' ? 'edit' : 'read';
   const handleEditorReady = useCallback(
     (editor: import('@tiptap/react').Editor | null, runtimeId: symbol) => {
       onEditorReady(editor, runtimeId);
