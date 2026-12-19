@@ -11,7 +11,9 @@ const bundleRoot = resolve('dist/cloudflare');
 const workerOrigin = process.env.YUYAN_HOME_WORKER_ORIGIN ?? 'http://127.0.0.1:8787';
 function upstreamHeaders(request: Request): Headers {
   const headers = new Headers(request.headers);
+  const host = request.headers.get('host');
   headers.delete('host');
+  if (host) headers.set('x-forwarded-host', host);
   headers.delete('connection');
   headers.delete('content-length');
   headers.delete('accept-encoding');

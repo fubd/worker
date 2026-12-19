@@ -16,6 +16,11 @@ function cookieDomainFor(hostname: string): string | undefined {
 }
 
 function requestHostname(c: Context<AppEnv>): string {
+  // 本地代理（dev-home / dev-preview）转发到 wrangler dev 时 URL 的 host 固定为 127.0.0.1，
+  // 用代理写入的 x-forwarded-host 还原浏览器实际访问域名；线上环境该头由边缘覆盖。
+  const forwarded = c.req.header('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwarded || c.req.header('host');
+  if (host) return host.split(':')[0]!.toLowerCase();
   try {
     return new URL(c.req.url).hostname;
   } catch {
@@ -76,17 +81,19 @@ export function setSessionCookie(c: Context<AppEnv>, token: string): void {
   const hostname = requestHostname(c);
   const domain = cookieDomainFor(hostname);
   const secure = new URL(c.req.url).protocol === 'https:';
+  // 本地开发/E2E 的 localhost 请求不能设置 Domain=deephos.com，否则浏览器会拒收 Cookie。
+  const shareDomain = domain === SHARED_COOKIE_DOMAIN && hostname.endsWith(SHARED_COOKIE_DOMAIN);
   const options = {
     httpOnly: true,
     secure,
     sameSite: 'Lax',
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
-    ...(domain ? { domain } : {}),
+    ...(shareDomain ? { domain: SHARED_COOKIE_DOMAIN } : {}),
   } as const;
   setCookie(c, SESSION_COOKIE, token, options);
   // 旧版 host-only Cookie 在切换共享 Cookie 后需要一并清理，防止同源请求携带两份同名 Cookie。
-  if (domain) {
+  if (shareDomain) {
     deleteCookie(c, SESSION_COOKIE, {
       path: '/',
       secure,
@@ -97,10 +104,11 @@ export function setSessionCookie(c: Context<AppEnv>, token: string): void {
 export function clearSessionCookie(c: Context<AppEnv>): void {
   const hostname = requestHostname(c);
   const domain = cookieDomainFor(hostname);
+  const shareDomain = domain === SHARED_COOKIE_DOMAIN && hostname.endsWith(SHARED_COOKIE_DOMAIN);
   const options = {
     path: '/',
     secure: new URL(c.req.url).protocol === 'https:',
-    ...(domain ? { domain } : {}),
+    ...(shareDomain ? { domain: SHARED_COOKIE_DOMAIN } : {}),
   } as const;
   deleteCookie(c, SESSION_COOKIE, options);
   // 同时清理旧版 host-only cookie，避免登出后仍被同源请求携带。

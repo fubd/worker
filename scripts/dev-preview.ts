@@ -22,7 +22,9 @@ function targetPath(pathname: string): string {
 
 function headers(request: Request): Headers {
   const result = new Headers(request.headers);
+  const host = request.headers.get('host');
   for (const key of ['host', 'connection', 'content-length', 'accept-encoding']) result.delete(key);
+  if (host) result.set('x-forwarded-host', host);
   return result;
 }
 
