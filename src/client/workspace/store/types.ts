@@ -101,6 +101,9 @@ export interface WorkspaceData {
   membersOpen: boolean;
   folderMembersOpen: FolderSummary | null;
   presentationOpen: boolean;
+  presentationPaged: boolean;
+  presentationFontScale: number;
+  presentationPageIndex: number;
   folderDialog: FolderDialogState;
   folderName: string;
   creatingFolder: boolean;

@@ -55,6 +55,9 @@ export default function DocsDocumentView({
   );
   const onlineCount = useCollaborationOnlineCount(collaboration);
   const patch = useWorkspaceStore((state) => state.patch);
+  const presentationPaged = useWorkspaceStore((state) => state.presentationPaged);
+  const presentationFontScale = useWorkspaceStore((state) => state.presentationFontScale);
+  const presentationPageIndex = useWorkspaceStore((state) => state.presentationPageIndex);
   const canvasRef = useRef<HTMLDivElement>(null);
   const restoreFrameRef = useRef(0);
   const scrollTopRef = useRef(0);
@@ -138,7 +141,15 @@ export default function DocsDocumentView({
     >
       {effectiveDocumentMode === 'edit' ? (
         <Suspense
-          fallback={<DocumentReader activeDocument={activeDocument} editorTitle={editorTitle} />}
+          fallback={
+            <DocumentReader
+              activeDocument={activeDocument}
+              editorTitle={editorTitle}
+              presentationPaged={presentationPaged}
+              presentationFontScale={presentationFontScale}
+              presentationPageIndex={presentationPageIndex}
+            />
+          }
         >
           <EditorRuntime
             activeDocument={activeDocument}
@@ -154,7 +165,13 @@ export default function DocsDocumentView({
           />
         </Suspense>
       ) : (
-        <DocumentReader activeDocument={activeDocument} editorTitle={editorTitle} />
+        <DocumentReader
+          activeDocument={activeDocument}
+          editorTitle={editorTitle}
+          presentationPaged={presentationPaged}
+          presentationFontScale={presentationFontScale}
+          presentationPageIndex={presentationPageIndex}
+        />
       )}
     </div>
   );

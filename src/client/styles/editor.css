@@ -52,6 +52,18 @@
   padding-top: 42px;
 }
 
+.swan-workspace.is-presenting .swan-editor-page.is-read-mode {
+  --swan-presentation-scale: 1;
+}
+
+.swan-workspace.is-presenting .swan-editor-page.is-read-mode .swan-prosemirror {
+  font-size: calc(18px * var(--swan-presentation-scale, 1));
+}
+
+.swan-workspace.is-presenting .swan-editor-page.is-read-mode .swan-doc-title-display {
+  font-size: calc(46px * var(--swan-presentation-scale, 1));
+}
+
 .swan-editor-stage:has(> .swan-editor-margin.is-right:empty) {
   grid-template-columns: minmax(0, var(--swan-editor-content));
 }

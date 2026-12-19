@@ -149,6 +149,7 @@ export default function DocumentCommentsDrawer({
         comment.id,
         bodyText,
         editingMentions,
+        { kind: comment.kind, quoteText: comment.quoteText },
       );
       setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setEditingId(null);

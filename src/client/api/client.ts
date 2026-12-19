@@ -400,8 +400,17 @@ export const api = {
     commentId: PublicId,
     bodyText: string,
     mentionUsernames: string[] = [],
+    options: {
+      kind?: import('@/shared/types').DocumentCommentKind;
+      quoteText?: string | null;
+    } = {},
   ) => {
-    const input: DocumentCommentInput = { bodyText, mentionUsernames };
+    const input: DocumentCommentInput = {
+      bodyText,
+      mentionUsernames,
+      kind: options.kind,
+      quoteText: options.quoteText,
+    };
     return requestJson<DocumentComment>(
       documentPath(documentId, `/comments/${encodeURIComponent(commentId)}`),
       { method: 'PATCH', json: input },

@@ -68,6 +68,9 @@ export function WorkspaceTopbar({
   const saveState = useWorkspaceStore((state) => state.saveState);
   const documentMode = useWorkspaceStore(selectDocumentMode);
   const presentationOpen = useWorkspaceStore((state) => state.presentationOpen);
+  const presentationPaged = useWorkspaceStore((state) => state.presentationPaged);
+  const presentationFontScale = useWorkspaceStore((state) => state.presentationFontScale);
+  const presentationPageIndex = useWorkspaceStore((state) => state.presentationPageIndex);
   const collaborationStatus = useWorkspaceStore((state) => state.collaborationStatus);
   const collaborationStatusDocumentId = useWorkspaceStore(
     (state) => state.collaborationStatusDocumentId,
@@ -112,6 +115,25 @@ export function WorkspaceTopbar({
           content={
             (activeDocument as unknown as { content?: import('@tiptap/react').JSONContent } | null)
               ?.content ?? null
+          }
+          paged={presentationPaged}
+          fontScale={presentationFontScale}
+          pageIndex={presentationPageIndex}
+          onPagedChange={(paged) =>
+            useWorkspaceStore.setState({ presentationPaged: paged, presentationPageIndex: 0 })
+          }
+          onFontScaleChange={(fontScale) =>
+            useWorkspaceStore.setState({ presentationFontScale: fontScale })
+          }
+          onPageIndexChange={(pageIndex) =>
+            useWorkspaceStore.setState({ presentationPageIndex: pageIndex })
+          }
+          onReset={() =>
+            useWorkspaceStore.setState({
+              presentationFontScale: 1,
+              presentationPageIndex: 0,
+              presentationPaged: false,
+            })
           }
           onExit={onExitPresentation}
         />

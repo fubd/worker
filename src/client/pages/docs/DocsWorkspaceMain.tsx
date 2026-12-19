@@ -39,7 +39,12 @@ export function DocsWorkspaceMain({
         onRunAction={onRunDocumentAction}
         onEnterPresentation={() => {
           workspace.syncEditorContent();
-          workspace.patch({ presentationOpen: true });
+          workspace.patch({
+            presentationOpen: true,
+            presentationPaged: false,
+            presentationFontScale: 1,
+            presentationPageIndex: 0,
+          });
         }}
         onExitPresentation={() => workspace.patch({ presentationOpen: false })}
       />

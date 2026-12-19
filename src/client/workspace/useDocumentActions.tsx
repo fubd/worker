@@ -170,7 +170,12 @@ export function useDocumentActions({
     }
 
     if (key === 'present') {
-      ws.patch({ presentationOpen: true });
+      ws.patch({
+        presentationOpen: true,
+        presentationPaged: false,
+        presentationFontScale: 1,
+        presentationPageIndex: 0,
+      });
       return;
     }
 

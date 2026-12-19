@@ -6,6 +6,13 @@ import type { JSONContent } from '@tiptap/react';
 
 interface PresentationTopbarProps {
   content: JSONContent | null;
+  paged: boolean;
+  fontScale: number;
+  pageIndex: number;
+  onPagedChange: (paged: boolean) => void;
+  onFontScaleChange: (fontScale: number) => void;
+  onPageIndexChange: (pageIndex: number) => void;
+  onReset: () => void;
   onExit: () => void;
 }
 
@@ -66,13 +73,21 @@ function formatElapsed(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
 }
 
-export function PresentationTopbar({ content, onExit }: PresentationTopbarProps) {
-  const [paged, setPaged] = useState(false);
-  const [fontScale, setFontScale] = useState(1);
+export function PresentationTopbar({
+  content,
+  paged,
+  fontScale,
+  pageIndex,
+  onPagedChange,
+  onFontScaleChange,
+  onPageIndexChange,
+  onReset,
+  onExit,
+}: PresentationTopbarProps) {
   const [elapsed, setElapsed] = useState(0);
-  const [pageIndex, setPageIndex] = useState(0);
   const slides = useMemo(() => extractHeadingsAndParagraphs(content), [content]);
   const totalPages = slides.length;
+  const safePageIndex = Math.min(pageIndex, totalPages - 1);
 
   useEffect(() => {
     const timer = window.setInterval(() => setElapsed((value) => value + 1), 1000);
@@ -80,23 +95,19 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
   }, []);
 
   useEffect(() => {
-    setPageIndex(0);
-  }, [content]);
-
-  useEffect(() => {
     if (!paged) return;
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
         event.preventDefault();
-        setPageIndex((index) => Math.min(index + 1, totalPages - 1));
+        onPageIndexChange(Math.min(safePageIndex + 1, totalPages - 1));
       } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
         event.preventDefault();
-        setPageIndex((index) => Math.max(index - 1, 0));
+        onPageIndexChange(Math.max(safePageIndex - 1, 0));
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [paged, totalPages]);
+  }, [onPageIndexChange, paged, safePageIndex, totalPages]);
 
   return (
     <header className="swan-workspace-topbar swan-presentation-topbar">
@@ -110,7 +121,7 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
             type="button"
             className={!paged ? 'is-active' : undefined}
             aria-pressed={!paged}
-            onClick={() => setPaged(false)}
+            onClick={() => onPagedChange(false)}
           >
             连续
           </button>
@@ -118,7 +129,7 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
             type="button"
             className={paged ? 'is-active' : undefined}
             aria-pressed={paged}
-            onClick={() => setPaged(true)}
+            onClick={() => onPagedChange(true)}
           >
             分页
           </button>
@@ -129,9 +140,7 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
             size="small"
             aria-label="缩小演示字号"
             icon={<Minus aria-hidden="true" size={14} strokeWidth={2} />}
-            onClick={() =>
-              setFontScale((value) => Math.max(0.85, Number((value - 0.1).toFixed(2))))
-            }
+            onClick={() => onFontScaleChange(Math.max(0.85, Number((fontScale - 0.1).toFixed(2))))}
           />
           <span>{Math.round(fontScale * 100)}%</span>
           <Button
@@ -139,7 +148,7 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
             size="small"
             aria-label="放大演示字号"
             icon={<Plus aria-hidden="true" size={14} strokeWidth={2} />}
-            onClick={() => setFontScale((value) => Math.min(1.5, Number((value + 0.1).toFixed(2))))}
+            onClick={() => onFontScaleChange(Math.min(1.5, Number((fontScale + 0.1).toFixed(2))))}
           />
         </div>
         <span className="swan-presentation-timer" aria-label={`演示计时 ${formatElapsed(elapsed)}`}>
@@ -151,20 +160,20 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
               type="text"
               size="small"
               aria-label="上一页"
-              disabled={pageIndex <= 0}
-              onClick={() => setPageIndex((index) => Math.max(index - 1, 0))}
+              disabled={safePageIndex <= 0}
+              onClick={() => onPageIndexChange(Math.max(safePageIndex - 1, 0))}
             >
               ‹
             </Button>
             <span>
-              {Math.min(pageIndex + 1, totalPages)} / {totalPages}
+              {safePageIndex + 1} / {totalPages}
             </span>
             <Button
               type="text"
               size="small"
               aria-label="下一页"
-              disabled={pageIndex >= totalPages - 1}
-              onClick={() => setPageIndex((index) => Math.min(index + 1, totalPages - 1))}
+              disabled={safePageIndex >= totalPages - 1}
+              onClick={() => onPageIndexChange(Math.min(safePageIndex + 1, totalPages - 1))}
             >
               ›
             </Button>
@@ -178,8 +187,7 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
           icon={<RotateCcw aria-hidden="true" size={14} strokeWidth={1.8} />}
           onClick={() => {
             setElapsed(0);
-            setPageIndex(0);
-            setFontScale(1);
+            onReset();
           }}
         />
         <Dropdown
@@ -189,7 +197,7 @@ export function PresentationTopbar({ content, onExit }: PresentationTopbarProps)
               { key: 'continuous', label: '连续滚动' },
               { key: 'paged', label: '分页阅读' },
             ],
-            onClick: ({ key }) => setPaged(key === 'paged'),
+            onClick: ({ key }) => onPagedChange(key === 'paged'),
           }}
         >
           <Button
