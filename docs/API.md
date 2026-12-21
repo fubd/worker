@@ -148,11 +148,12 @@
 
 ## 文档列表
 
-| 方法  | 路径                            | 说明                         |
-| ----- | ------------------------------- | ---------------------------- |
-| `GET` | `/api/documents`                | 当前账号的文档列表           |
-| `GET` | `/api/documents/trash`          | 回收站列表                   |
-| `GET` | `/api/documents/shared-with-me` | 其他账号共享给当前用户的文档 |
+| 方法  | 路径                            | 说明                             |
+| ----- | ------------------------------- | -------------------------------- |
+| `GET` | `/api/documents`                | 当前账号的文档列表               |
+| `GET` | `/api/documents/move-targets`   | 当前账号全部活跃文档作为移动目标 |
+| `GET` | `/api/documents/trash`          | 回收站列表                       |
+| `GET` | `/api/documents/shared-with-me` | 其他账号共享给当前用户的文档     |
 
 `GET /api/documents` 查询参数：
 
@@ -177,6 +178,10 @@
 ```
 
 `GET /api/documents/trash` 使用相同的稳定游标分页结构。回收站文档仍占用账号文档配额。
+
+`GET /api/documents/move-targets` 返回 `{ items }`，包含全部活跃文档（不受侧栏分页或展开状态
+限制），供“移动到”菜单选择未展开的深层父节点；每项带 `ancestorTitles` 路径。搜索、收藏、
+最近浏览和共享列表中的嵌套文档同样返回可访问的 `ancestorTitles`，不泄露未共享父级标题。
 
 `GET /api/documents/shared-with-me` 支持 `q`、`limit`（默认 30，最大 100）和 `offset`，
 返回 `{ items, nextOffset }`。

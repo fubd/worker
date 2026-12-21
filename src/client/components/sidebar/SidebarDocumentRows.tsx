@@ -26,6 +26,10 @@ export interface SidebarRowContext {
   draggingItem: SidebarDragPayload | null;
   /** 扁平视图（搜索、收藏、最近、共享）里文档的父级/分组位置提示 */
   flatDocumentLocations: ReadonlyMap<PublicId, string>;
+  /** 搜索/收藏/最近/共享是扁平结果，不再按 expandedDocumentIds 递归渲染子节点 */
+  flat: boolean;
+  moveTargets: DocumentSummary[] | null;
+  onLoadDocumentMoveTargets: () => void;
   allowDocumentReorder: boolean;
   documents: DocumentSummary[];
   allChildDocuments: DocumentSummary[];
@@ -72,6 +76,9 @@ function SidebarDocumentRow({
     deletingDocumentId,
     draggingItem,
     flatDocumentLocations,
+    flat,
+    moveTargets,
+    onLoadDocumentMoveTargets,
     allowDocumentReorder,
     documents,
     allChildDocuments,
@@ -110,6 +117,7 @@ function SidebarDocumentRow({
     dragSource?.pinned === document.pinned &&
     dragSource?.favorite === document.favorite;
   const canNest =
+    !flat &&
     view === 'documents' &&
     !shared &&
     Boolean(dragSource) &&
@@ -181,7 +189,7 @@ function SidebarDocumentRow({
         .join(' ')}
       style={depth ? ({ '--swan-doc-depth': depth } as CSSProperties) : undefined}
     >
-      {document.childCount > 0 && (
+      {!flat && document.childCount > 0 && (
         <button
           type="button"
           className={
@@ -205,7 +213,7 @@ function SidebarDocumentRow({
         ref={rowRef}
         role="button"
         tabIndex={documentDisabled ? -1 : 0}
-        draggable={!shared}
+        draggable={!shared && !flat}
         aria-current={document.id === activeId ? 'page' : undefined}
         aria-disabled={documentDisabled || undefined}
         className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
@@ -304,6 +312,9 @@ function SidebarDocumentRow({
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
+            onOpenChange={(open) => {
+              if (open) onLoadDocumentMoveTargets();
+            }}
             menu={{
               items: getDocumentMenuItems(document),
               onClick: ({ key }) => {
@@ -332,7 +343,7 @@ function SidebarDocumentRow({
                   if (isPublicId(folderId)) onMoveDocument(document, folderId);
                 } else if (target.startsWith('document:')) {
                   const parentId = target.slice('document:'.length);
-                  const parent = [...documents, ...allChildDocuments].find(
+                  const parent = [...(moveTargets ?? []), ...documents, ...allChildDocuments].find(
                     (item) => item.id === parentId,
                   );
                   if (parent) onMoveDocumentToParent(document, parent.folderId, parent.id);
@@ -345,6 +356,8 @@ function SidebarDocumentRow({
               className="swan-sidebar-doc-more"
               aria-label={`更多操作 ${document.title}`}
               disabled={saveState === 'saving' || deletingDocumentId === document.id}
+              onPointerEnter={onLoadDocumentMoveTargets}
+              onFocus={onLoadDocumentMoveTargets}
             >
               <MoreVertical
                 className="swan-icon-tone-slate"
@@ -356,7 +369,7 @@ function SidebarDocumentRow({
           </Dropdown>
         </div>
       )}
-      {expandedDocumentIds.has(document.id) && (
+      {!flat && expandedDocumentIds.has(document.id) && (
         <div
           className="swan-document-children"
           // 展开的子行是父节点的一部分：命中期间仍由父节点结算，不能把内部子行误当投放目标。

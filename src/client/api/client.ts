@@ -34,6 +34,7 @@ import type {
   DocumentPlacement,
   DocumentRecord,
   DocumentReorderInput,
+  DocumentSummary,
   DocumentUpdateInput,
   DocumentVersionListResponse,
   DocumentVersionRecord,
@@ -373,6 +374,11 @@ export const api = {
       }),
       { cache: 'no-store', signal: options.signal },
     ),
+
+  listDocumentMoveTargets: () =>
+    requestJson<{ items: DocumentSummary[] }>('/documents/move-targets', {
+      cache: 'no-store',
+    }),
 
   listTrashDocuments: (options: { signal?: AbortSignal; cursor?: string } = {}) =>
     requestJson<DocumentListResponse>(queryPath('/documents/trash', { cursor: options.cursor }), {

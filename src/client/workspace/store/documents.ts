@@ -39,9 +39,9 @@ export function createDocumentsSlice(
     searchParamsWithoutList,
     patchDocumentSummaries,
     loadDocumentChildren,
+    revealDocumentBranch,
   } = ctx.helpers;
   let collaborationIntent = 0;
-  let revealIntent = 0;
 
   const clearPrefetchTimer = () => {
     if (runtime.prefetchTimer === null) return;
@@ -124,50 +124,6 @@ export function createDocumentsSlice(
       });
   };
 
-  /**
-   * 刷新、直达链接或从搜索结果打开嵌套文档时，展开其文档父链并补齐兄弟列表，
-   * 让侧栏能真正定位到当前文档；只影响文档树视图，收藏/最近等扁平视图保持原样。
-   */
-  const revealDocumentAncestors = async (documentId: PublicId): Promise<void> => {
-    if (runtime.route.view !== 'documents') return;
-    const intent = ++revealIntent;
-    const stillActive = () => intent === revealIntent && get().activeId === documentId;
-    const chain: PublicId[] = [];
-    const visited = new Set<PublicId>();
-    let current = documentSummary(documentId) ?? get().activeDocument;
-    while (current?.parentId && !visited.has(current.id)) {
-      visited.add(current.id);
-      const parentId = current.parentId;
-      chain.unshift(parentId);
-      let parent = documentSummary(parentId);
-      if (!parent) {
-        try {
-          parent = await api.getDocument(parentId);
-        } catch {
-          return;
-        }
-      }
-      if (!stillActive()) return;
-      current = parent;
-    }
-    for (const ancestorId of chain) {
-      if (!stillActive()) return;
-      if (get().documentChildren[ancestorId] === undefined) {
-        try {
-          await loadDocumentChildren(ancestorId);
-        } catch {
-          return;
-        }
-      }
-      if (!stillActive()) return;
-      if (!get().expandedDocumentIds.has(ancestorId)) {
-        set((state) => ({
-          expandedDocumentIds: new Set(state.expandedDocumentIds).add(ancestorId),
-        }));
-      }
-    }
-  };
-
   return {
     applyLoaderData: (data) => {
       set((state) => {
@@ -191,7 +147,7 @@ export function createDocumentsSlice(
           selectingDocument: false,
         };
       });
-      if (data.document) void revealDocumentAncestors(data.document.id);
+      if (data.document) void revealDocumentBranch(data.document.id);
     },
 
     leaveActiveDocument: (clearModes) => {
@@ -260,7 +216,7 @@ export function createDocumentsSlice(
           : { ...state.documentChildren, [document.id]: [] },
       });
       patchDocumentSummaries(document);
-      void revealDocumentAncestors(document.id);
+      void revealDocumentBranch(document.id);
     },
 
     loadActiveDocument: async (id) => {

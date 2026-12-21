@@ -970,6 +970,86 @@ test('reveals a directly opened nested document and warns before cascading delet
   await expect(sidebar.getByText('根文档', { exact: true })).toHaveCount(0);
 });
 
+test('move menu lists unloaded nested documents with full paths and reveals the moved document', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const create = async (title: string, parentId: string | null = null) => {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null, parentId },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; title: string };
+  };
+  const root = await create('归档根文档');
+  const middle = await create('归档父文档', root.id);
+  const deep = await create('未展开的深层目标', middle.id);
+  const source = await create('待移动源文档');
+
+  await page.goto('/docs');
+  const sidebar = page.locator('.swan-sidebar');
+  await expect(sidebar.getByText('待移动源文档', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('未展开的深层目标', { exact: true })).toHaveCount(0);
+
+  const targetsLoaded = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/documents/move-targets',
+  );
+  await page.getByRole('button', { name: '更多操作 待移动源文档' }).click();
+  expect((await targetsLoaded).status()).toBe(200);
+  await page.getByRole('menuitem', { name: '移动到' }).hover();
+  const targetItem = page.getByRole('menuitem', {
+    name: '根目录 / 归档根文档 / 归档父文档 / 未展开的深层目标',
+  });
+  await expect(targetItem).toBeVisible();
+  await targetItem.click();
+
+  await expect(sidebar.getByText('未展开的深层目标', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('待移动源文档', { exact: true })).toBeVisible();
+  const children = await page.context().request.get(`/api/documents/${deep.id}/children`);
+  expect(children.status()).toBe(200);
+  expect(
+    ((await children.json()) as { items: Array<{ id: string }> }).items.map((item) => item.id),
+  ).toEqual([source.id]);
+});
+
+test('flat search and favorites results show folder and parent document paths', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '产品', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  const folder = (await folderResponse.json()) as { id: string };
+  const parentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '同名文档', folderId: folder.id },
+  });
+  expect(parentResponse.status()).toBe(201);
+  const parent = (await parentResponse.json()) as { id: string };
+  const childResponse = await page.context().request.post('/api/documents', {
+    data: { title: '同名文档', folderId: folder.id, parentId: parent.id },
+  });
+  expect(childResponse.status()).toBe(201);
+  const child = (await childResponse.json()) as { id: string };
+
+  await page.goto('/docs');
+  await page.getByRole('searchbox', { name: '搜索文档' }).fill('同名文档');
+  await expect(page).toHaveURL(/[?&]q=/);
+  const locations = page.locator('.swan-sidebar-doc-location');
+  await expect(locations).toHaveCount(2);
+  expect((await locations.allTextContents()).sort()).toEqual(['产品', '产品 / 同名文档'].sort());
+
+  const favorited = await page
+    .context()
+    .request.patch(`/api/documents/${child.id}/favorite`, { data: { favorite: true } });
+  expect(favorited.status()).toBe(200);
+  await page.goto('/docs?view=favorites');
+  await expect(page.locator('.swan-sidebar-doc-list')).toContainText('同名文档');
+  await expect(page.locator('.swan-sidebar-doc-location')).toHaveText('产品 / 同名文档');
+});
+
 test('keeps document order while browsing', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

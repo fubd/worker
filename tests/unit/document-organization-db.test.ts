@@ -14,6 +14,7 @@ import { moveDocument, setDocumentFavorite } from '../../src/worker/db/documents
 import { reorderDocument } from '../../src/worker/db/documents/ordering';
 import {
   getDocument,
+  listDocumentMoveTargets,
   listDocuments,
   markDocumentViewed,
 } from '../../src/worker/db/documents/queries';
@@ -269,5 +270,22 @@ describe('文档整理：父子关系、搜索与生命周期', () => {
     expect(await moveDocument(d1, ownerId, parent.id, null, child.id)).toBeNull();
     expect((await getDocument(d1, ownerId, parent.id))?.parentId).toBeNull();
     expect((await getDocument(d1, ownerId, child.id))?.parentId).toBe(parent.id);
+  });
+
+  test('移动目标列表包含全部活跃嵌套文档及父级路径，排除回收站和其他账号', async () => {
+    const { d1 } = createDatabase();
+    const root = await createDocument(d1, ownerId, '根文档');
+    const child = await createDocument(d1, ownerId, '父文档', null, root.id);
+    const grandchild = await createDocument(d1, ownerId, '深层目标', null, child.id);
+    const trashed = await createDocument(d1, ownerId, '回收站目标', null, root.id);
+    await deleteDocument(d1, ownerId, trashed.id);
+    await createDocument(d1, 2, '其他账号文档');
+
+    const { items } = await listDocumentMoveTargets(d1, ownerId);
+    expect(items.map((item) => item.title).sort()).toEqual(['根文档', '父文档', '深层目标'].sort());
+    expect(items.find((item) => item.id === grandchild.id)).toMatchObject({
+      parentId: child.id,
+      ancestorTitles: ['根文档', '父文档'],
+    });
   });
 });

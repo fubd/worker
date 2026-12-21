@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
+import { api } from '../api/client';
 import { buildFlatDocumentLocations, buildSidebarData } from '../sidebar/sidebar-data';
 import { useSidebarDrag } from '../sidebar/useSidebarDrag';
 import { useSidebarResize } from '../sidebar/useSidebarResize';
@@ -175,6 +176,21 @@ export function WorkspaceSidebar({
 
   const hasSearch = searchValue.trim().length > 0;
   const [notificationUnread, setNotificationUnread] = useState(0);
+  const [moveTargets, setMoveTargets] = useState<DocumentSummary[] | null>(null);
+  const moveTargetsLoadingRef = useRef(false);
+  const loadDocumentMoveTargets = () => {
+    if (moveTargetsLoadingRef.current) return;
+    moveTargetsLoadingRef.current = true;
+    void api
+      .listDocumentMoveTargets()
+      .then(({ items }) => setMoveTargets(items))
+      .catch(() => {
+        // 请求失败时继续使用已加载的文档作为可选目标，下次打开菜单会重试。
+      })
+      .finally(() => {
+        moveTargetsLoadingRef.current = false;
+      });
+  };
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { expandedFolderIds, setExpandedFolderIds, setFolderExpanded } = useSidebarFolders({
     activeFolderId,
@@ -262,12 +278,15 @@ export function WorkspaceSidebar({
     deletingDocumentId,
     draggingItem: drag.draggingItem,
     flatDocumentLocations,
+    flat: hasSearch || view !== 'documents',
+    moveTargets,
+    onLoadDocumentMoveTargets: loadDocumentMoveTargets,
     allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
     documents,
     allChildDocuments: sidebarData.allChildDocuments,
     documentChildren,
     getDocumentMenuItems: (document) =>
-      documentMenuItems(folders, documents, sidebarData.allChildDocuments, document),
+      documentMenuItems(folders, documents, sidebarData.allChildDocuments, document, moveTargets),
     onBeginDrag: drag.beginDrag,
     onDropDocument: drag.finishDocumentDrop,
     onDropRoot: (event) => drag.finishDrop(event, null),

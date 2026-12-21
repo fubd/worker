@@ -37,7 +37,7 @@ export function createFoldersSlice(
     feedback,
     hasUnsavedChanges,
     refreshWorkspace,
-    loadDocumentChildren,
+    revealDocumentBranch,
     savePendingForCommandPalette,
     updateActiveDocument,
   } = ctx.helpers;
@@ -265,7 +265,12 @@ export function createFoldersSlice(
           };
         });
         void refreshWorkspace();
-        if (updated.parentId) void loadDocumentChildren(updated.parentId);
+        if (updated.parentId) {
+          void revealDocumentBranch(updated.parentId, {
+            requireActive: false,
+            expandDocument: true,
+          });
+        }
         feedback().message.success(folderId === null ? '文档已移到根目录' : '文档已移动');
       } catch (error) {
         if (isUnauthorized(error)) {
@@ -318,7 +323,12 @@ export function createFoldersSlice(
           };
         });
         void refreshWorkspace();
-        if (updated.parentId) void loadDocumentChildren(updated.parentId);
+        if (updated.parentId) {
+          void revealDocumentBranch(updated.parentId, {
+            requireActive: false,
+            expandDocument: true,
+          });
+        }
       } catch (error) {
         if (isUnauthorized(error)) {
           runtime.markUnauthenticated();

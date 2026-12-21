@@ -8,6 +8,7 @@ import {
   getDocument,
   listDeletedDocuments,
   listDescendantDocuments,
+  listDocumentMoveTargets,
   listDocumentChildren,
   listDocuments,
 } from '../../db/documents/queries';
@@ -96,6 +97,10 @@ export const listRoutes = new Hono<AppEnv>()
         query,
       }),
     );
+    return c.json(result);
+  })
+  .get('/move-targets', async (c) => {
+    const result = await wrapTime(c, 'db', listDocumentMoveTargets(c.get('db'), c.get('user').id));
     return c.json(result);
   })
   .get('/:id/children', async (c) => {

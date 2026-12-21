@@ -243,6 +243,77 @@ export function createStoreHelpers(
     return items;
   };
 
+  let revealIntent = 0;
+  const findDocumentSummary = (id: PublicId): DocumentSummary | null => {
+    const state = get();
+    if (state.activeDocument?.id === id) return state.activeDocument;
+    if (state.hydratedDocument?.id === id) return state.hydratedDocument.data;
+    const listed = state.documents.find((document) => document.id === id);
+    if (listed) return listed;
+    for (const items of Object.values(state.documentChildren)) {
+      const child = items.find((document) => document.id === id);
+      if (child) return child;
+    }
+    return null;
+  };
+
+  /**
+   * 展开指定文档的父链并补齐兄弟缓存。默认只对当前活动文档生效，避免旧请求覆盖新页面；
+   * 移动操作可传 requireActive:false 并展开目标父节点自身，让刚移入的文档立刻可见。
+   */
+  const revealDocumentBranch = async (
+    documentId: PublicId,
+    options: { requireActive?: boolean; expandDocument?: boolean } = {},
+  ): Promise<void> => {
+    if (runtime.route.view !== 'documents') return;
+    const intent = ++revealIntent;
+    const requireActive = options.requireActive ?? true;
+    const stillValid = () =>
+      intent === revealIntent && (!requireActive || get().activeId === documentId);
+    const chain: PublicId[] = [];
+    const visited = new Set<PublicId>();
+    let current = findDocumentSummary(documentId);
+    if (!current) {
+      try {
+        current = await api.getDocument(documentId);
+      } catch {
+        return;
+      }
+    }
+    while (current?.parentId && !visited.has(current.id)) {
+      visited.add(current.id);
+      const parentId = current.parentId;
+      chain.unshift(parentId);
+      let parent = findDocumentSummary(parentId);
+      if (!parent) {
+        try {
+          parent = await api.getDocument(parentId);
+        } catch {
+          return;
+        }
+      }
+      if (!stillValid()) return;
+      current = parent;
+    }
+    if (options.expandDocument) chain.push(documentId);
+    for (const ancestorId of chain) {
+      if (!stillValid()) return;
+      if (get().documentChildren[ancestorId] === undefined) {
+        try {
+          await loadDocumentChildren(ancestorId);
+        } catch {
+          return;
+        }
+      }
+      if (!stillValid()) return;
+      if (!get().expandedDocumentIds.has(ancestorId)) {
+        set((state) => ({
+          expandedDocumentIds: new Set(state.expandedDocumentIds).add(ancestorId),
+        }));
+      }
+    }
+  };
+
   const savePendingForCommandPalette = async (): Promise<boolean> => {
     if (get().saveState === 'conflict') {
       feedback().message.error('请先重新加载最新内容，再继续操作');
@@ -275,6 +346,7 @@ export function createStoreHelpers(
     refreshWorkspace,
     presentCreatedDocument,
     loadDocumentChildren,
+    revealDocumentBranch,
     savePendingForCommandPalette,
     updateActiveDocument,
   };

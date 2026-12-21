@@ -199,6 +199,10 @@ export interface StoreHelpers {
     search?: URLSearchParams,
   ) => void;
   loadDocumentChildren: (documentId: PublicId) => Promise<DocumentSummary[]>;
+  revealDocumentBranch: (
+    documentId: PublicId,
+    options?: { requireActive?: boolean; expandDocument?: boolean },
+  ) => Promise<void>;
   savePendingForCommandPalette: () => Promise<boolean>;
   updateActiveDocument: (updated: DocumentRecord) => void;
 }

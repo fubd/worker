@@ -419,3 +419,30 @@ export async function listDescendantDocuments(
     items: rows.filter((row) => row.tree_depth > 0).map(toSummary),
   };
 }
+
+/** 移动到菜单需要全部活跃文档作为可选父节点，不受侧栏分页和展开缓存限制。 */
+export async function listDocumentMoveTargets(
+  db: D1Queryable,
+  ownerId: number,
+): Promise<{ items: DocumentSummary[] }> {
+  const result = await db
+    .prepare(
+      `SELECT ${LIST_COLUMNS}
+       FROM documents d
+       ${DOCUMENT_JOINS}
+       WHERE d.owner_id = ? AND d.deleted_at IS NULL
+       ORDER BY d.is_pinned DESC,
+                d.is_favorite DESC,
+                d.sort_order ASC,
+                d.updated_at DESC,
+                d.id DESC`,
+    )
+    .bind(ownerId)
+    .all<DocumentRow>();
+  const rows = result.results ?? [];
+  const titlesByDocument = await loadDocumentAncestorTitles(
+    db,
+    rows.filter((row) => row.parent_document_public_id !== null).map((row) => row.id),
+  );
+  return { items: rows.map((row) => withAncestorTitles(row, titlesByDocument)) };
+}

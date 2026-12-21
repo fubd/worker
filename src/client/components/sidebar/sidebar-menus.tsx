@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 
 import { getFolderPathLabel, isFolderInSubtree } from '../../folder-utils';
-import { isDocumentInSubtree } from '../../workspace/document-utils';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
+import { documentMoveTargets } from '../../sidebar/document-move-targets';
 
 function folderMoveTargets(folders: FolderSummary[], folder: FolderSummary) {
   if (folder.parentId === null) return [];
@@ -107,41 +107,20 @@ export function folderMenuItems(
   ];
 }
 
-function documentMoveTargets(
-  folders: FolderSummary[],
-  documents: DocumentSummary[],
-  allChildDocuments: DocumentSummary[],
-  document: DocumentSummary,
-) {
-  const allDocuments = [
-    ...new Map(
-      [...documents, ...allChildDocuments].map((target) => [target.id, target] as const),
-    ).values(),
-  ];
-  return [
-    ...(document.parentId === null && document.folderId === null
-      ? []
-      : [{ key: 'move:none', label: '根目录' }]),
-    ...folders.map((folder) => ({
-      key: `move:folder:${folder.id}`,
-      label: getFolderPathLabel(folders, folder.id),
-    })),
-    ...allDocuments
-      .filter(
-        (target) =>
-          target.id !== document.id && !isDocumentInSubtree(allDocuments, document.id, target.id),
-      )
-      .map((target) => ({ key: `move:document:${target.id}`, label: target.title })),
-  ];
-}
-
 export function documentMenuItems(
   folders: FolderSummary[],
   documents: DocumentSummary[],
   allChildDocuments: DocumentSummary[],
   document: DocumentSummary,
+  allMoveTargets?: DocumentSummary[] | null,
 ): MenuProps['items'] {
-  const moveTargets = documentMoveTargets(folders, documents, allChildDocuments, document);
+  const moveTargets = documentMoveTargets(
+    folders,
+    documents,
+    allChildDocuments,
+    document,
+    allMoveTargets,
+  );
 
   return [
     {
