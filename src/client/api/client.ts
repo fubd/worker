@@ -497,16 +497,6 @@ export const api = {
     );
   },
 
-  setDocumentCommentStatus: (
-    documentId: PublicId,
-    commentId: PublicId,
-    status: DocumentComment['status'],
-  ) =>
-    requestJson<DocumentComment>(
-      documentPath(documentId, `/comments/${encodeURIComponent(commentId)}/status`),
-      { method: 'PATCH', json: { status } },
-    ),
-
   deleteDocumentComment: (documentId: PublicId, commentId: PublicId) =>
     requestJson<IdMutationResponse>(
       documentPath(documentId, `/comments/${encodeURIComponent(commentId)}`),

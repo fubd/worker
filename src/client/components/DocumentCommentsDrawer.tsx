@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Drawer, Dropdown, Input, type MenuProps } from 'antd';
-import {
-  Check,
-  CheckCircle2,
-  LoaderCircle,
-  MessageSquareText,
-  Pencil,
-  RotateCcw,
-  Trash2,
-  UserRoundPlus,
-} from 'lucide-react';
+import { Check, LoaderCircle, Pencil, Trash2, UserRoundPlus } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentComment, PublicUserProfile } from '@/shared/types';
@@ -43,7 +34,6 @@ export default function DocumentCommentsDrawer({
   const [items, setItems] = useState<DocumentComment[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [canComment, setCanComment] = useState(false);
-  const [canResolve, setCanResolve] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [posting, setPosting] = useState(false);
@@ -56,32 +46,18 @@ export default function DocumentCommentsDrawer({
   const [editingMentions, setEditingMentions] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<PublicId | null>(null);
   const [mentionCandidates, setMentionCandidates] = useState<PublicUserProfile[]>([]);
-  const [filter, setFilter] = useState<'all' | 'open' | 'resolved'>('all');
-
-  const visibleItems =
-    filter === 'all'
-      ? items
-      : items.filter((comment) =>
-          filter === 'resolved'
-            ? comment.status === 'resolved'
-            : comment.status !== 'resolved' && !comment.deleted,
-        );
-  const openCount = items.filter((item) => item.status !== 'resolved' && !item.deleted).length;
-  const resolvedCount = items.filter((item) => item.status === 'resolved' && !item.deleted).length;
 
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     setLoading(true);
     setEditingId(null);
-    setFilter('all');
     api
       .listDocumentComments(documentId, { limit: PAGE_SIZE, signal: controller.signal })
       .then((result) => {
         setItems(result.items);
         setNextOffset(result.nextOffset);
         setCanComment(result.canComment);
-        setCanResolve(result.canResolve);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -196,20 +172,6 @@ export default function DocumentCommentsDrawer({
     });
   };
 
-  const toggleResolved = async (comment: DocumentComment) => {
-    if (!canResolve || busyId) return;
-    setBusyId(comment.id);
-    try {
-      const status = comment.status === 'resolved' ? 'open' : 'resolved';
-      const updated = await api.setDocumentCommentStatus(documentId, comment.id, status);
-      setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-    } catch (error) {
-      message.error(errorMessage(error, '评论状态更新失败'));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const insertMention = (target: 'draft' | 'edit', user: PublicUserProfile) => {
     const token = `@${user.username}`;
     if (target === 'draft') {
@@ -246,50 +208,14 @@ export default function DocumentCommentsDrawer({
   return (
     <Drawer
       open={open}
-      title={
-        <span className="swan-comments-title">
-          <MessageSquareText className="swan-icon-tone-blue" aria-hidden="true" size={18} />
-          页面评论
-        </span>
-      }
-      width={440}
+      title="评论"
+      width={400}
       placement="right"
       rootClassName="swan-comments-drawer"
       destroyOnHidden
       onClose={onClose}
     >
       <div className="swan-comments-shell">
-        {!loading && items.length > 0 && (
-          <div className="swan-comments-toolbar" role="tablist" aria-label="评论筛选">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === 'all'}
-              className={filter === 'all' ? 'is-active' : undefined}
-              onClick={() => setFilter('all')}
-            >
-              全部 <span>{items.filter((item) => !item.deleted).length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === 'open'}
-              className={filter === 'open' ? 'is-active' : undefined}
-              onClick={() => setFilter('open')}
-            >
-              未解决 <span>{openCount}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filter === 'resolved'}
-              className={filter === 'resolved' ? 'is-active' : undefined}
-              onClick={() => setFilter('resolved')}
-            >
-              已解决 <span>{resolvedCount}</span>
-            </button>
-          </div>
-        )}
         <div className="swan-comments-list" aria-busy={loading || undefined}>
           {loading ? (
             <div className="swan-comments-state">
@@ -300,39 +226,25 @@ export default function DocumentCommentsDrawer({
               />
               正在加载评论
             </div>
-          ) : visibleItems.length === 0 ? (
+          ) : items.length === 0 ? (
             <div className="swan-comments-state">
-              <span className="swan-comments-state-icon">
-                <MessageSquareText aria-hidden="true" size={22} strokeWidth={1.7} />
-              </span>
-              <strong>
-                {items.length === 0
-                  ? '还没有评论'
-                  : filter === 'resolved'
-                    ? '还没有已解决的评论'
-                    : '没有待解决的评论'}
-              </strong>
-              <span>
-                {items.length === 0
-                  ? '记录想法、待确认的问题，或给未来的自己留一条备注。'
-                  : '切换上方筛选查看全部评论。'}
-              </span>
+              <strong>还没有评论</strong>
+              <span>写下第一条评论，和协作者一起讨论。</span>
             </div>
           ) : (
             <>
-              {visibleItems.map((comment) => (
+              {items.map((comment) => (
                 <article
                   className={[
                     'swan-comment',
                     comment.id === focusCommentId && 'is-focused',
                     comment.deleted && 'is-deleted',
-                    comment.status === 'resolved' && 'is-resolved',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   key={comment.id}
                 >
-                  <UserAvatar user={comment.author} size={32} />
+                  <UserAvatar user={comment.author} size={28} />
                   <div className="swan-comment-main">
                     <header className="swan-comment-head">
                       <div>
@@ -341,38 +253,9 @@ export default function DocumentCommentsDrawer({
                           <span className="swan-comment-kind">修改建议</span>
                         )}
                         <time>{formatDate(comment.createdAt, COMMENT_TIME_FORMAT, '刚刚')}</time>
-                        {comment.status === 'resolved' && (
-                          <span className="swan-comment-status">已解决</span>
-                        )}
                       </div>
                       {!comment.deleted && (
                         <div className="swan-comment-actions">
-                          {canResolve && (
-                            <Button
-                              type="text"
-                              size="small"
-                              loading={busyId === comment.id}
-                              icon={
-                                comment.status === 'resolved' ? (
-                                  <RotateCcw
-                                    className="swan-icon-tone-teal"
-                                    aria-hidden="true"
-                                    size={14}
-                                  />
-                                ) : (
-                                  <CheckCircle2
-                                    className="swan-icon-tone-success"
-                                    aria-hidden="true"
-                                    size={14}
-                                  />
-                                )
-                              }
-                              aria-label={
-                                comment.status === 'resolved' ? '重新打开评论' : '标记为已解决'
-                              }
-                              onClick={() => void toggleResolved(comment)}
-                            />
-                          )}
                           {comment.canEdit && (
                             <Button
                               type="text"
@@ -524,15 +407,15 @@ export default function DocumentCommentsDrawer({
                     提及
                   </Button>
                 </Dropdown>
-                {draft.length}/2000 · ⌘ Enter 发布
               </span>
               <Button
                 type="primary"
+                aria-label="发布评论"
                 loading={posting}
                 disabled={!draft.trim()}
                 onClick={() => void postComment()}
               >
-                发布评论
+                发布
               </Button>
             </div>
           </div>
