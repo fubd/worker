@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
-import { buildSidebarData } from '../sidebar/sidebar-data';
+import { buildFlatDocumentLocations, buildSidebarData } from '../sidebar/sidebar-data';
 import { useSidebarDrag } from '../sidebar/useSidebarDrag';
 import { useSidebarResize } from '../sidebar/useSidebarResize';
 import { SidebarDocumentRows, type SidebarRowContext } from './sidebar/SidebarDocumentRows';
@@ -207,6 +207,10 @@ export function WorkspaceSidebar({
     hasSearch,
     view,
   });
+  const flatDocumentLocations =
+    hasSearch || view !== 'documents'
+      ? buildFlatDocumentLocations(documents, folders)
+      : new Map<PublicId, string>();
 
   const toggleSidebar = (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.currentTarget.blur();
@@ -257,6 +261,7 @@ export function WorkspaceSidebar({
     saveState,
     deletingDocumentId,
     draggingItem: drag.draggingItem,
+    flatDocumentLocations,
     allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
     documents,
     allChildDocuments: sidebarData.allChildDocuments,

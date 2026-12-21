@@ -124,6 +124,65 @@ function documentListOrder(order: DocumentListSort): string {
     d.id DESC`;
 }
 
+/**
+ * 批量读取文档的父级标题链（根 → 直接父文档）。D1 单次绑定参数有限，
+ * 因此按 80 个文档一组查询，避免一页 200 条文档超过参数上限。
+ */
+export async function loadDocumentAncestorTitles(
+  db: D1Queryable,
+  documentIds: number[],
+): Promise<Map<number, string[]>> {
+  const titlesByDocument = new Map<number, string[]>();
+  const uniqueIds = [...new Set(documentIds)];
+  for (let start = 0; start < uniqueIds.length; start += 80) {
+    const chunk = uniqueIds.slice(start, start + 80);
+    const placeholders = chunk.map(() => '?').join(', ');
+    const result = await db
+      .prepare(
+        `WITH RECURSIVE ancestors(start_id, owner_id, parent_document_id, title, depth) AS (
+           SELECT child.id, child.owner_id, parent.parent_document_id, parent.title, 0
+           FROM documents child
+           JOIN documents parent
+             ON parent.id = child.parent_document_id
+            AND parent.owner_id = child.owner_id
+            AND parent.deleted_at IS NULL
+           WHERE child.id IN (${placeholders})
+           UNION ALL
+           SELECT ancestors.start_id,
+                  ancestors.owner_id,
+                  parent.parent_document_id,
+                  parent.title,
+                  ancestors.depth + 1
+           FROM ancestors
+           JOIN documents parent
+             ON parent.id = ancestors.parent_document_id
+            AND parent.owner_id = ancestors.owner_id
+            AND parent.deleted_at IS NULL
+         )
+         SELECT start_id, title
+         FROM ancestors
+         ORDER BY start_id ASC, depth DESC`,
+      )
+      .bind(...chunk)
+      .all<{ start_id: number; title: string }>();
+    for (const row of result.results ?? []) {
+      const titles = titlesByDocument.get(row.start_id) ?? [];
+      titles.push(row.title);
+      titlesByDocument.set(row.start_id, titles);
+    }
+  }
+  return titlesByDocument;
+}
+
+function withAncestorTitles(
+  row: DocumentRow,
+  titlesByDocument: ReadonlyMap<number, string[]>,
+): DocumentSummary {
+  const summary = toSummary(row);
+  const ancestorTitles = titlesByDocument.get(row.id);
+  return ancestorTitles?.length ? { ...summary, ancestorTitles } : summary;
+}
+
 export async function listDocuments(
   db: D1Queryable,
   ownerId: number,
@@ -147,8 +206,12 @@ export async function listDocuments(
   const rows = result.results ?? [];
   const pageRows = rows.slice(0, limit);
   const last = pageRows.at(-1);
+  const titlesByDocument = await loadDocumentAncestorTitles(
+    db,
+    pageRows.filter((row) => row.parent_document_public_id !== null).map((row) => row.id),
+  );
   return {
-    items: pageRows.map(toSummary),
+    items: pageRows.map((row) => withAncestorTitles(row, titlesByDocument)),
     nextCursor:
       rows.length > limit && last
         ? encodeDocumentListCursor(

@@ -26,6 +26,7 @@ export function toSummary(document: DocumentRecord): DocumentSummary {
     deletedAt: document.deletedAt,
     accessRole: document.accessRole,
     owner: document.owner,
+    ...(document.ancestorTitles?.length ? { ancestorTitles: document.ancestorTitles } : {}),
   };
 }
 

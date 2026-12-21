@@ -21,6 +21,8 @@ export interface DocumentSummary {
   deletedAt: string | null;
   accessRole?: DocumentRole;
   owner?: PublicUserProfile;
+  /** 仅扁平列表按需返回：从根父文档到直接父文档的标题链，用于区分同名或深层文档 */
+  ancestorTitles?: string[];
 }
 
 export type DocumentListSort = 'manual' | 'activity' | 'edited';

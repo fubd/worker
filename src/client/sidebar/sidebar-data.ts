@@ -1,6 +1,6 @@
 import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
-import { buildFolderTree, type FolderTreeNode } from '../folder-utils';
+import { buildFolderTree, getFolderPathLabel, type FolderTreeNode } from '../folder-utils';
 import type { DocumentView, FolderScope } from '../workspace-utils';
 
 interface SidebarDataOptions {
@@ -21,6 +21,27 @@ export interface SidebarData {
   sectionSummary: string | null;
   sectionTitle: string;
   showDocumentTree: boolean;
+}
+
+/** 扁平结果行只显示标题时无法区分同名/深层文档，这里生成“分组 / 父文档 / …”位置提示。 */
+export function buildFlatDocumentLocations(
+  documents: DocumentSummary[],
+  folders: FolderSummary[],
+): Map<PublicId, string> {
+  const locations = new Map<PublicId, string>();
+  const folderIds = new Set(folders.map((folder) => folder.id));
+  for (const document of documents) {
+    if (!document.parentId && !document.folderId) continue;
+    const parts: string[] = [];
+    if (document.folderId && folderIds.has(document.folderId)) {
+      parts.push(getFolderPathLabel(folders, document.folderId));
+    }
+    if (document.parentId && document.ancestorTitles?.length) {
+      parts.push(...document.ancestorTitles);
+    }
+    if (parts.length > 0) locations.set(document.id, parts.join(' / '));
+  }
+  return locations;
 }
 
 export function buildSidebarData({

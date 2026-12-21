@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
+import { listSharedDocuments } from '../../src/worker/db/document-members';
 import { createDocument, duplicateDocument } from '../../src/worker/db/documents/create';
 import {
   deleteDocument,
@@ -99,26 +100,88 @@ describe('文档整理：父子关系、搜索与生命周期', () => {
     });
     expect(updated.kind).toBe('updated');
     expect((await listDocuments(d1, ownerId)).items.map((item) => item.title)).toEqual(['根文档']);
-    expect(
-      (await listDocuments(d1, ownerId, { query: '独特子标题' })).items.map((item) => item.title),
-    ).toEqual(['独特子标题']);
-    expect(
-      (await listDocuments(d1, ownerId, { query: '正文独有词' })).items.map((item) => item.title),
-    ).toEqual(['独特子标题']);
-    expect(
-      (await listDocuments(d1, ownerId, { query: '孙辈' })).items.map((item) => item.title),
-    ).toEqual(['孙辈文档']);
+    const byTitle = async (options: Parameters<typeof listDocuments>[2]) =>
+      (await listDocuments(d1, ownerId, options)).items;
+    const childMatches = await byTitle({ query: '独特子标题' });
+    expect(childMatches).toHaveLength(1);
+    expect(childMatches[0]).toMatchObject({ title: '独特子标题', ancestorTitles: ['根文档'] });
+    const contentMatches = await byTitle({ query: '正文独有词' });
+    expect(contentMatches).toHaveLength(1);
+    expect(contentMatches[0]).toMatchObject({
+      title: '独特子标题',
+      ancestorTitles: ['根文档'],
+    });
+    const grandchildMatches = await byTitle({ query: '孙辈' });
+    expect(grandchildMatches).toHaveLength(1);
+    expect(grandchildMatches[0]).toMatchObject({
+      title: '孙辈文档',
+      ancestorTitles: ['根文档', '独特子标题'],
+    });
 
     await setDocumentFavorite(d1, ownerId, grandchild.id, true);
-    expect(
-      (await listDocuments(d1, ownerId, { favoriteOnly: true })).items.map((item) => item.title),
-    ).toEqual(['孙辈文档']);
+    const favoriteMatches = await byTitle({ favoriteOnly: true });
+    expect(favoriteMatches).toHaveLength(1);
+    expect(favoriteMatches[0]).toMatchObject({
+      title: '孙辈文档',
+      ancestorTitles: ['根文档', '独特子标题'],
+    });
     await markDocumentViewed(d1, ownerId, child.id);
+    const recentMatches = await byTitle({ recentOnly: true, sort: 'activity' });
+    expect(recentMatches).toHaveLength(1);
+    expect(recentMatches[0]).toMatchObject({
+      title: '独特子标题',
+      ancestorTitles: ['根文档'],
+    });
+  });
+
+  test('共享列表只对可访问父链返回标题路径，不泄露未共享的私有父文档', async () => {
+    const { database, d1 } = createDatabase();
+    database.exec(`
+      INSERT INTO users (id, username, display_name) VALUES
+        (1, 'owner', '所有者'),
+        (2, 'viewer', '查看者');
+    `);
+    const sharedFolder = await createFolder(d1, ownerId, '共享分组', null);
+    const privateFolder = await createFolder(d1, ownerId, '私有分组', null);
+    if (sharedFolder.kind !== 'created' || privateFolder.kind !== 'created') {
+      throw new Error('folder not created');
+    }
+    const sharedRoot = await createDocument(d1, ownerId, '共享父文档', sharedFolder.folder.id);
+    await createDocument(d1, ownerId, '共享子文档', sharedFolder.folder.id, sharedRoot.id);
+    const privateRoot = await createDocument(d1, ownerId, '私有父文档', privateFolder.folder.id);
+    const privateChild = await createDocument(
+      d1,
+      ownerId,
+      '仅直接共享的子文档',
+      privateFolder.folder.id,
+      privateRoot.id,
+    );
+    database
+      .query(
+        `INSERT INTO folder_members (folder_id, user_id, role, created_by)
+         VALUES ((SELECT id FROM folders WHERE public_id = ?), 2, 'viewer', 1)`,
+      )
+      .run(sharedFolder.folder.id);
+    database
+      .query(
+        `INSERT INTO document_members (document_id, user_id, role, created_by)
+         VALUES ((SELECT id FROM documents WHERE public_id = ?), 2, 'viewer', 1)`,
+      )
+      .run(privateChild.id);
+
+    const shared = await listSharedDocuments(d1, 2);
+    expect(shared.items.map((item) => item.title).sort()).toEqual(
+      ['共享父文档', '共享子文档', '仅直接共享的子文档'].sort(),
+    );
+    expect(shared.items.find((item) => item.title === '共享子文档')).toMatchObject({
+      parentId: sharedRoot.id,
+      ancestorTitles: ['共享父文档'],
+    });
+    const directOnly = shared.items.find((item) => item.title === '仅直接共享的子文档');
+    expect(directOnly?.ancestorTitles).toBeUndefined();
     expect(
-      (await listDocuments(d1, ownerId, { recentOnly: true, sort: 'activity' })).items.map(
-        (item) => item.title,
-      ),
-    ).toEqual(['独特子标题']);
+      shared.items.find((item) => item.title === '共享父文档')?.ancestorTitles,
+    ).toBeUndefined();
   });
 
   test('父文档仍在回收站时恢复单独删除的子文档，会脱离旧父级且不会被父级永久删除误删', async () => {

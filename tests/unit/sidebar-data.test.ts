@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
 import type { DocumentSummary, FolderSummary } from '../../src/shared/types';
-import { buildSidebarData } from '../../src/client/sidebar/sidebar-data';
+import {
+  buildFlatDocumentLocations,
+  buildSidebarData,
+} from '../../src/client/sidebar/sidebar-data';
 
 const id = (char: string) => char.repeat(24) as PublicId;
 const now = '2026-12-21T00:00:00.000Z';
@@ -78,5 +81,31 @@ describe('侧栏共享视图整理', () => {
       view: 'documents',
     });
     expect(data.rootDocuments.map((item) => item.id)).toEqual([root.id]);
+  });
+});
+
+describe('扁平结果的位置提示', () => {
+  test('同时显示可访问的分组路径和父文档链，顶层未归档文档不显示冗余提示', () => {
+    const rootFolder = folder('f', '产品');
+    const childFolder = folder('g', '规划', { parentId: rootFolder.id });
+    const inFolder = document('a', '同名文档', {
+      folderId: childFolder.id,
+      parentId: id('p'),
+      ancestorTitles: ['根文档', '父文档'],
+    });
+    const unfiledChild = document('b', '未归档子文档', {
+      parentId: id('p'),
+      ancestorTitles: ['根文档', '父文档'],
+    });
+    const unfiledRoot = document('c', '顶层文档');
+    const privateFolderDoc = document('d', '私有分组文档', { folderId: id('x') });
+    const locations = buildFlatDocumentLocations(
+      [inFolder, unfiledChild, unfiledRoot, privateFolderDoc],
+      [rootFolder, childFolder],
+    );
+    expect(locations.get(inFolder.id)).toBe('产品 / 规划 / 根文档 / 父文档');
+    expect(locations.get(unfiledChild.id)).toBe('根文档 / 父文档');
+    expect(locations.has(unfiledRoot.id)).toBe(false);
+    expect(locations.has(privateFolderDoc.id)).toBe(false);
   });
 });

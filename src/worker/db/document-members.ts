@@ -9,6 +9,7 @@ import type {
 import type { D1Queryable } from '../types';
 import { toIso } from './row-values';
 import { buildDocumentSearchClause } from './documents/search';
+import { loadDocumentAncestorTitles } from './documents/queries';
 
 interface MemberRow {
   username: string | null;
@@ -203,6 +204,7 @@ export async function removeDocumentMember(
 
 interface SharedDocumentRow {
   role: AssignableDocumentRole;
+  numeric_id: number;
   public_id: PublicId;
   title: string;
   content_text: string;
@@ -231,7 +233,7 @@ export async function listSharedDocuments(
     db
       .prepare(
         `SELECT m.role,
-                d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
+                d.id AS numeric_id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
                 f.public_id AS folder_public_id,
                 parent.public_id AS parent_public_id,
                 (
@@ -285,7 +287,7 @@ export async function listSharedDocuments(
            WHERE row_number = 1
          )
          SELECT effective.role,
-                d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
+                d.id AS numeric_id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
                 f.public_id AS folder_public_id,
                 parent.public_id AS parent_public_id,
                 (
@@ -332,33 +334,44 @@ export async function listSharedDocuments(
   );
   const accessibleIds = new Set(rows.map((row) => row.public_id));
   const pageRows = rows.slice(offset, offset + limit);
+  const titlesByDocument = await loadDocumentAncestorTitles(
+    db,
+    pageRows
+      .filter((row) => row.parent_public_id !== null && accessibleIds.has(row.parent_public_id))
+      .map((row) => row.numeric_id),
+  );
   return {
-    items: pageRows.map((row) => ({
-      id: row.public_id,
-      title: row.title,
-      excerpt: row.content_text.trim(),
-      folderId: row.folder_public_id,
-      parentId:
+    items: pageRows.map((row) => {
+      const parentId =
         row.parent_public_id && accessibleIds.has(row.parent_public_id)
           ? row.parent_public_id
-          : null,
-      childCount: Number(row.child_count ?? 0),
-      favorite: false,
-      pinned: false,
-      sortOrder: 0,
-      lastViewedAt: null,
-      shareId: null,
-      version: row.version,
-      createdAt: toIso(row.created_at),
-      updatedAt: toIso(row.updated_at),
-      deletedAt: null,
-      accessRole: row.role,
-      owner: {
-        username: row.owner_username ?? '',
-        name: row.owner_name,
-        avatarUrl: row.owner_avatar_url,
-      },
-    })),
+          : null;
+      const ancestorTitles = parentId ? titlesByDocument.get(row.numeric_id) : undefined;
+      return {
+        id: row.public_id,
+        title: row.title,
+        excerpt: row.content_text.trim(),
+        folderId: row.folder_public_id,
+        parentId,
+        ...(ancestorTitles?.length ? { ancestorTitles } : {}),
+        childCount: Number(row.child_count ?? 0),
+        favorite: false,
+        pinned: false,
+        sortOrder: 0,
+        lastViewedAt: null,
+        shareId: null,
+        version: row.version,
+        createdAt: toIso(row.created_at),
+        updatedAt: toIso(row.updated_at),
+        deletedAt: null,
+        accessRole: row.role,
+        owner: {
+          username: row.owner_username ?? '',
+          name: row.owner_name,
+          avatarUrl: row.owner_avatar_url,
+        },
+      };
+    }),
     nextOffset: rows.length > offset + limit ? offset + limit : null,
   };
 }

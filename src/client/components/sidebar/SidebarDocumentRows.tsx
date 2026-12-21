@@ -24,6 +24,8 @@ export interface SidebarRowContext {
   saveState: SaveState;
   deletingDocumentId: PublicId | null;
   draggingItem: SidebarDragPayload | null;
+  /** 扁平视图（搜索、收藏、最近、共享）里文档的父级/分组位置提示 */
+  flatDocumentLocations: ReadonlyMap<PublicId, string>;
   allowDocumentReorder: boolean;
   documents: DocumentSummary[];
   allChildDocuments: DocumentSummary[];
@@ -69,6 +71,7 @@ function SidebarDocumentRow({
     saveState,
     deletingDocumentId,
     draggingItem,
+    flatDocumentLocations,
     allowDocumentReorder,
     documents,
     allChildDocuments,
@@ -90,6 +93,7 @@ function SidebarDocumentRow({
     onTogglePinned,
   } = ctx;
   const shared = isSharedDocument(document.accessRole);
+  const location = flatDocumentLocations.get(document.id);
   const dragging = draggingItem?.kind === 'document' && draggingItem.id === document.id;
   const dragSource =
     draggingItem?.kind === 'document'
@@ -282,6 +286,11 @@ function SidebarDocumentRow({
             </span>
           )}
         </span>
+        {location && (
+          <span className="swan-sidebar-doc-location">
+            <OverflowText text={location} />
+          </span>
+        )}
         {shared && (
           <span className="swan-sidebar-doc-shared-meta">
             <span>{document.owner?.name || '协作者'}</span>
