@@ -50,6 +50,7 @@ export function createWorkspace() {
     searchTimer: null,
     childrenActivity: new Map(),
     workspaceRefreshRequestId: 0,
+    workspaceRefreshGeneration: 0,
   };
 
   const useStore = create<WorkspaceState>()(

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Alert, App, Button, Form, Input, Progress } from 'antd';
 import {
   ArrowLeft,
@@ -22,9 +22,10 @@ import { Link, useOutletContext } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
 import { AVATAR_INPUT_BYTES_LIMIT, DISPLAY_NAME_MAX_LENGTH } from '@/shared/limits';
-import type { AccountUsage, AuthUser } from '@/shared/types';
+import type { AccountSummaryResponse, AuthUser } from '@/shared/types';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import { invalidateDocsRouteCache } from '../docs-loader';
 import { BrandMark } from '../components/BrandMark';
 import { GithubIcon, GoogleIcon } from '../components/BrandIcons';
 import { UserAvatar } from '../components/UserAvatar';
@@ -159,9 +160,8 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
   const { status, hydrateUser, markUnauthenticated, refresh } = useAuth();
   const { openPasswordSettings, bindProvider, signOut } =
     useOutletContext<WorkspaceOutletContext>();
-  const [usage, setUsage] = useState<AccountUsage | null>(null);
-  const [summaryError, setSummaryError] = useState<string | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryUnavailable, setSummaryUnavailable] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [resettingAvatar, setResettingAvatar] = useState(false);
@@ -169,20 +169,23 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
   const [recoveryRemaining, setRecoveryRemaining] = useState<number | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [recoveryGenerating, setRecoveryGenerating] = useState(false);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [summary, setSummary] = useState<AccountSummaryResponse | null>(null);
+  const [profileUpdate, setProfileUpdate] = useState(0);
   const userId = user?.id;
   const hasInitialUser = Boolean(user);
 
   useEffect(() => {
     let cancelled = false;
-    setSummaryLoading(true);
-    setSummaryError(null);
+    setSummary(null);
+    setSummaryUnavailable(false);
     void api
       .getAccountSummary()
-      .then((summary) => {
+      .then((next) => {
         if (cancelled) return;
-        setUsage(summary.usage);
-        hydrateUser(summary.user);
+        if (next.user.id !== userId) return;
+        setSummary(next);
+        // 首屏资料由当前会话恢复；此处只补全使用量，不写入另一份旧快照。
+        setSummaryLoading(false);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -190,16 +193,42 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
           markUnauthenticated();
           return;
         }
-        setSummaryError(errorMessage(error, '使用情况加载失败'));
+        setSummaryUnavailable(true);
+        setSummaryLoading(false);
         void refresh();
-      })
-      .finally(() => {
-        if (!cancelled) setSummaryLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [hydrateUser, userId, markUnauthenticated, refresh]);
+  }, [userId, markUnauthenticated, refresh]);
+
+  useEffect(() => {
+    if (!userId || profileUpdate === 0) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const version = profileUpdate;
+    const syncUsage = async (attempt: number) => {
+      if (cancelled || version !== profileUpdate || attempt > 3) return;
+      timer = setTimeout(
+        async () => {
+          try {
+            const next = await api.getAccountSummary();
+            if (cancelled || version !== profileUpdate) return;
+            setSummary(next);
+            setSummaryUnavailable(false);
+          } catch {
+            void syncUsage(attempt + 1);
+          }
+        },
+        200 * (attempt + 1),
+      );
+    };
+    void syncUsage(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [profileUpdate, userId]);
 
   useEffect(() => {
     if (status !== 'authenticated' || !userId) return;
@@ -242,6 +271,8 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
 
   if (status === 'loading' || !user) return <AccountLoadingShell />;
 
+  const methods = loginMethodCount(user);
+  const usage = summary?.usage ?? null;
   const documentUsed = usage ? usage.documents.active + usage.documents.trash : 0;
   const documentPercent = usage
     ? Math.min(100, Math.round((documentUsed / usage.documents.limit) * 100))
@@ -249,13 +280,14 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
   const attachmentPercent = usage
     ? Math.min(100, Math.round((usage.attachments.bytes / usage.attachments.limitBytes) * 100))
     : 0;
-  const methods = loginMethodCount(user);
 
   const submitProfile = async (values: ProfileValues) => {
     setSavingProfile(true);
     try {
       const response = await api.updateAccountProfile({ displayName: values.displayName });
       hydrateUser(response.user);
+      invalidateDocsRouteCache();
+      setProfileUpdate((value) => value + 1);
       message.success('显示名称已更新');
     } catch (error) {
       message.error(errorMessage(error, '显示名称保存失败'));
@@ -320,6 +352,8 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
     try {
       const response = await api.resetAccountAvatar();
       hydrateUser(response.user);
+      invalidateDocsRouteCache();
+      setProfileUpdate((value) => value + 1);
       message.success('已恢复默认头像');
     } catch (error) {
       message.error(errorMessage(error, '恢复默认头像失败'));
@@ -335,7 +369,6 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
       <main className="swan-account-main">
         <section className="swan-account-hero">
           <input
-            ref={avatarInputRef}
             className="swan-account-avatar-input"
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -351,7 +384,9 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
             className="swan-account-avatar-button"
             aria-label="更换头像"
             title="更换头像"
-            onClick={() => avatarInputRef.current?.click()}
+            onClick={() =>
+              document.querySelector<HTMLInputElement>('.swan-account-avatar-input')?.click()
+            }
           >
             <UserAvatar user={user} size={76} className="swan-account-avatar" />
             <span className="swan-account-avatar-edit" aria-hidden="true">
@@ -550,8 +585,13 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
                 </div>
               </div>
 
-              {summaryError && (
-                <Alert type="error" showIcon title={summaryError} className="swan-account-alert" />
+              {summaryUnavailable && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="使用情况暂时无法更新，账号资料仍可保存"
+                  className="swan-account-alert"
+                />
               )}
 
               <div className="swan-account-usage-grid" aria-busy={summaryLoading}>
@@ -684,6 +724,9 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
             onClose={() => setAvatarFile(null)}
             onUpdated={(nextUser) => {
               hydrateUser(nextUser);
+              invalidateDocsRouteCache();
+              setProfileUpdate((value) => value + 1);
+              if (nextUser.id !== userId) return;
               setAvatarFile(null);
             }}
           />

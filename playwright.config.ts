@@ -1,18 +1,15 @@
 import { defineConfig } from '@playwright/test';
 
 const useSystemChrome = process.env.PLAYWRIGHT_USE_SYSTEM_CHROME !== '0';
-// CI 在 E2E 前用缓存恢复迁移好的本地 D1 schema，命中时跳过 wrangler migrate 的启动开销。
-const skipDbMigrate = process.env.SKIP_DB_MIGRATE === '1';
-// CI 每次都是全新的 D1 状态，迁移后的限流表本来就是空的，无需再花几秒执行 reset。
+// 每次运行都迁移当前工作区；不能假设缓存里的限流表是空的。CI 只依赖真实构建产物。
 const apiServerCommand = [
-  ...(skipDbMigrate ? [] : ['bun run db:migrate:local']),
-  ...(process.env.CI ? [] : ['bun run db:reset:e2e']),
+  'bun run db:migrate:local',
+  'bun run db:reset:e2e',
   'bun run dev:api',
 ].join(' && ');
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testIgnore: ['**/*.verify.spec.ts'],
   fullyParallel: true,
   workers: 4,
   timeout: 45_000,
@@ -32,8 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      // Project-level ignore replaces the top-level pattern, so keep both exclusions here.
-      testIgnore: /(?:\.webkit|\.verify)\.spec\.ts$/,
+      testIgnore: /\.webkit\.spec\.ts$/,
       use: {
         // Use the browser already installed on the host. Set
         // PLAYWRIGHT_USE_SYSTEM_CHROME=0 to fall back to Playwright's bundled Chromium.

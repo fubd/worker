@@ -254,7 +254,6 @@ export function WorkspaceSidebar({
     saveState,
     deletingDocumentId,
     draggingItem: drag.draggingItem,
-    documentDropTarget: drag.documentDropTarget,
     allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
     documents,
     allChildDocuments: sidebarData.allChildDocuments,
@@ -262,9 +261,6 @@ export function WorkspaceSidebar({
     getDocumentMenuItems: (document) =>
       documentMenuItems(folders, documents, sidebarData.allChildDocuments, document),
     onBeginDrag: drag.beginDrag,
-    onDocumentDragLeave: drag.handleDocumentDragLeave,
-    onDocumentDragOver: drag.handleDocumentDragOver,
-    onDragOverRoot: () => drag.handleDragOverTarget('folder-root'),
     onDropDocument: drag.finishDocumentDrop,
     onDropRoot: (event) => drag.finishDrop(event, null),
     onDragEnd: drag.resetDrag,

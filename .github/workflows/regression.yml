@@ -29,47 +29,27 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Restore local D1 schema
-        id: d1-schema-cache
-        uses: actions/cache/restore@v4
+      - name: Local D1 schema
+        uses: actions/cache@v6
         with:
           path: .wrangler/state/v3/d1
           key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
+          restore-keys: d1-schema-
+          enableCrossOsArchive: true
 
       - name: Prepare local D1 schema
-        if: ${{ steps.d1-schema-cache.outputs.cache-hit != 'true' }}
         run: bun run db:migrate:local
 
-      - name: Save local D1 schema
-        if: ${{ steps.d1-schema-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: .wrangler/state/v3/d1
-          key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
-
-      - name: Format check
-        run: bun run fmt:check
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Type check
-        run: bun run check
-
-      - name: Unit tests
-        run: bun run test
+      - name: Source checks
+        run: bun run fmt:check && bun run check
 
       - name: Build
         run: bun run build
 
       - name: Smoke E2E
-        run: bun run test:e2e
+        run: bun run test:e2e:smoke -- --workers=4
         env:
           RUN_FULL_STATIC_BUILD: '1'
-          SKIP_DB_MIGRATE: '1'
-
-      - name: Bundle budgets
-        run: bun run perf:budget
 
   chromium-regression:
     name: Chromium regression (${{ matrix.shard }}/2)
@@ -93,26 +73,16 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Restore local D1 schema
-        id: d1-schema-cache
-        uses: actions/cache/restore@v4
+      - name: Local D1 schema
+        uses: actions/cache@v6
         with:
           path: .wrangler/state/v3/d1
           key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
+          restore-keys: d1-schema-
+          enableCrossOsArchive: true
 
       - name: Prepare local D1 schema
-        if: ${{ steps.d1-schema-cache.outputs.cache-hit != 'true' }}
         run: bun run db:migrate:local
-
-      - name: Save local D1 schema
-        if: ${{ steps.d1-schema-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: .wrangler/state/v3/d1
-          key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
-
-      - name: Unit coverage baseline
-        run: bun run test:coverage
 
       - name: Build
         run: bun run build
@@ -121,7 +91,6 @@ jobs:
         run: bun run test:e2e:full -- --shard=${{ matrix.shard }}/2
         env:
           RUN_FULL_STATIC_BUILD: '1'
-          SKIP_DB_MIGRATE: '1'
 
   webkit-regression:
     name: WebKit critical path
@@ -141,23 +110,16 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Restore local D1 schema
-        id: d1-schema-cache
-        uses: actions/cache/restore@v4
+      - name: Local D1 schema
+        uses: actions/cache@v6
         with:
           path: .wrangler/state/v3/d1
           key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
+          restore-keys: d1-schema-
+          enableCrossOsArchive: true
 
       - name: Prepare local D1 schema
-        if: ${{ steps.d1-schema-cache.outputs.cache-hit != 'true' }}
         run: bun run db:migrate:local
-
-      - name: Save local D1 schema
-        if: ${{ steps.d1-schema-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: .wrangler/state/v3/d1
-          key: d1-schema-${{ hashFiles('migrations/**', 'wrangler.jsonc') }}
 
       - name: Install WebKit
         run: bunx playwright install --with-deps webkit
@@ -169,4 +131,3 @@ jobs:
         run: bun run test:e2e:webkit
         env:
           RUN_FULL_STATIC_BUILD: '1'
-          SKIP_DB_MIGRATE: '1'

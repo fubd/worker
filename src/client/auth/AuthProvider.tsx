@@ -59,10 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     setStatus((current) => (current === 'authenticated' ? current : 'loading'));
-    const response = (session.current ??= api.getSession());
+    const pending = (session.current ??= api.getSession());
     try {
-      await syncHomeSession(() => response);
-      const result = await response;
+      await syncHomeSession(() => pending);
+      const result = await pending;
+      window.__swanActiveUserId = result.user.id;
       setUser((current) => (sameAuthUser(current, result.user) ? current : result.user));
       setStatus('authenticated');
     } catch (error) {
@@ -89,12 +90,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (input: { username: string; password: string }) => {
     const session = await api.register(input);
+    window.__swanActiveUserId = session.user.id;
+    invalidateDocsRouteCache();
     setUser(session.user);
     setStatus('authenticated');
   }, []);
 
   const signInWithPassword = useCallback(async (identifier: string, password: string) => {
     const session = await api.loginWithPassword(identifier, password);
+    window.__swanActiveUserId = session.user.id;
+    invalidateDocsRouteCache();
     setUser(session.user);
     setStatus('authenticated');
   }, []);
@@ -115,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } finally {
+      window.__swanActiveUserId = null;
       invalidateDocsRouteCache();
       setUser(null);
       setStatus('unauthenticated');
@@ -123,12 +129,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const markUnauthenticated = useCallback(() => {
     session.current = null;
+    window.__swanActiveUserId = null;
     invalidateDocsRouteCache();
     setUser(null);
     setStatus('unauthenticated');
   }, []);
 
   const hydrateUser = useCallback((nextUser: AuthUser) => {
+    if (window.__swanActiveUserId != null && window.__swanActiveUserId !== nextUser.id) return;
+    window.__swanActiveUserId = nextUser.id;
     session.current = null;
     setUser((current) => (sameAuthUser(current, nextUser) ? current : nextUser));
     setStatus('authenticated');

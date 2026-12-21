@@ -153,6 +153,8 @@ export function createStoreHelpers(
   const refreshWorkspace = async () => {
     const requestId = ++runtime.workspaceRefreshRequestId;
     invalidateDocsRouteCache();
+    const generation = (runtime.workspaceRefreshGeneration ?? 0) + 1;
+    runtime.workspaceRefreshGeneration = generation;
     const { folderScope, searchQuery, view } = runtime.route;
     const data = await fetchDocsRouteData({
       activeId: get().activeId,
@@ -169,6 +171,13 @@ export function createStoreHelpers(
       feedback().message.error(data.error);
       return;
     }
+    if (
+      runtime.workspaceRefreshGeneration !== generation ||
+      (data.user && runtime.currentUser && data.user.id !== runtime.currentUser.id)
+    ) {
+      return;
+    }
+    if (data.user) runtime.currentUser = data.user;
     set((state) => ({
       folders: data.folders,
       documents: data.documents,

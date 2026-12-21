@@ -316,12 +316,15 @@ export const api = {
   logout: () =>
     requestJson<OkResponse>('/auth/logout', { method: 'POST' }).finally(clearD1Bookmark),
 
-  getAccountSummary: () => {
+  getAccountSummary: (options: { cache?: RequestCache; signal?: AbortSignal } = {}) => {
     const path = apiPath('/account');
     const bootstrap = takeBootstrapResponse('account', path);
     return bootstrap
       ? unwrap<AccountSummaryResponse>(bootstrap)
-      : requestJson<AccountSummaryResponse>('/account', { cache: 'no-store' });
+      : requestJson<AccountSummaryResponse>('/account', {
+          cache: options.cache ?? 'no-store',
+          signal: options.signal,
+        });
   },
 
   updateAccountProfile: (input: AccountProfileUpdateInput) =>

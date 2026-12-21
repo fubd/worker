@@ -11,6 +11,7 @@ import {
   type SaveState,
 } from '../../workspace-utils';
 import { isDocumentInSubtree } from '../../workspace/document-utils';
+import { documentDropPlacement } from '../../document-drop-zone';
 import { OverflowText } from '../OverflowText';
 import type { DocumentDropPlacement, SidebarDragPayload } from '../../sidebar-drag';
 
@@ -23,19 +24,12 @@ export interface SidebarRowContext {
   saveState: SaveState;
   deletingDocumentId: PublicId | null;
   draggingItem: SidebarDragPayload | null;
-  documentDropTarget: {
-    documentId: PublicId;
-    placement: DocumentDropPlacement;
-  } | null;
   allowDocumentReorder: boolean;
   documents: DocumentSummary[];
   allChildDocuments: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;
   getDocumentMenuItems: (document: DocumentSummary) => MenuProps['items'];
   onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
-  onDocumentDragLeave: (documentId: PublicId) => void;
-  onDocumentDragOver: (documentId: PublicId, placement: DocumentDropPlacement) => void;
-  onDragOverRoot: () => void;
   onDropDocument: (
     event: ReactDragEvent<HTMLElement>,
     target: DocumentSummary,
@@ -75,16 +69,12 @@ function SidebarDocumentRow({
     saveState,
     deletingDocumentId,
     draggingItem,
-    documentDropTarget,
     allowDocumentReorder,
     documents,
     allChildDocuments,
     documentChildren: initialDocumentChildren,
     getDocumentMenuItems,
     onBeginDrag: beginDrag,
-    onDocumentDragLeave,
-    onDocumentDragOver,
-    onDragOverRoot,
     onDropDocument,
     onDropRoot,
     onDragEnd: resetDrag,
@@ -119,11 +109,11 @@ function SidebarDocumentRow({
     dragSource?.id !== document.id &&
     !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id);
   const canDropOnDocument = canReorder || canNest;
-  const dropPlacement =
-    documentDropTarget?.documentId === document.id ? documentDropTarget.placement : null;
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefetchStartedRef = useRef(false);
+  const itemRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
 
   const cancelPrefetchIntent = () => {
     if (prefetchTimerRef.current !== null) {
@@ -163,23 +153,22 @@ function SidebarDocumentRow({
   const placementAt = (event: ReactDragEvent<HTMLElement>): DocumentDropPlacement | null => {
     if (!canDropOnDocument) return null;
     if (!canReorder) return canNest ? 'inside' : null;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientY - bounds.top) / bounds.height;
-    if (ratio < 0.3) return 'before';
-    if (ratio > 0.7) return 'after';
-    return canNest ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+    const row = rowRef.current?.getBoundingClientRect();
+    if (!row) return null;
+    // 已展开的子文档也属于这个节点。按整个节点判断上下边缘，中央只保留给当前行/嵌套区。
+    const expandedContainer = itemRef.current?.getBoundingClientRect();
+    const bounds = canReorder && expandedContainer?.height ? expandedContainer : row;
+    return documentDropPlacement(event.clientY, bounds.top, bounds.height, canReorder, canNest);
   };
 
   return (
     <div
+      ref={itemRef}
       className={[
         'swan-sidebar-doc-item',
         document.childCount > 0 ? 'has-children' : '',
         expandedDocumentIds.has(document.id) ? 'is-expanded' : '',
         dragging ? 'is-dragging' : '',
-        dropPlacement === 'before' ? 'is-drop-before' : '',
-        dropPlacement === 'inside' ? 'is-drop-inside' : '',
-        dropPlacement === 'after' ? 'is-drop-after' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -206,6 +195,7 @@ function SidebarDocumentRow({
         </button>
       )}
       <div
+        ref={rowRef}
         role="button"
         tabIndex={documentDisabled ? -1 : 0}
         draggable={!shared}
@@ -230,40 +220,24 @@ function SidebarDocumentRow({
         onFocus={schedulePrefetchIntent}
         onBlur={cancelPrefetchIntent}
         onDragOver={(event) => {
-          const placement = placementAt(event);
-          if (!placement) {
-            if (depth === 0 && draggingItem) {
-              event.preventDefault();
-              event.stopPropagation();
-              event.dataTransfer.dropEffect = 'move';
-              onDragOverRoot();
-            }
-            return;
-          }
+          if (!canDropOnDocument) return;
           event.preventDefault();
           event.stopPropagation();
           event.dataTransfer.dropEffect = 'move';
-          onDocumentDragOver(document.id, placement);
-        }}
-        onDragLeave={(event) => {
-          if (!canDropOnDocument) return;
-          const next = event.relatedTarget;
-          if (next instanceof Node && event.currentTarget.contains(next)) return;
-          onDocumentDragLeave(document.id);
         }}
         onDrop={(event) => {
           const placement = placementAt(event);
-          if (!placement) {
-            if (depth === 0 && draggingItem) {
-              event.preventDefault();
-              event.stopPropagation();
-              onDropRoot(event);
-            }
+          if (placement) {
+            event.preventDefault();
+            event.stopPropagation();
+            onDropDocument(event, document, placement);
             return;
           }
-          event.preventDefault();
-          event.stopPropagation();
-          onDropDocument(event, document, placement);
+          if (depth === 0 && draggingItem) {
+            event.preventDefault();
+            event.stopPropagation();
+            onDropRoot(event);
+          }
         }}
         onClick={() => {
           if (!documentDisabled) onSelect(document.id);
@@ -371,7 +345,26 @@ function SidebarDocumentRow({
         </div>
       )}
       {expandedDocumentIds.has(document.id) && (
-        <div className="swan-document-children">
+        <div
+          className="swan-document-children"
+          // 展开的子行是父节点的一部分：命中期间仍由父节点结算，不能把内部子行误当投放目标。
+          onDragOverCapture={(event) => {
+            if (!draggingItem || !canDropOnDocument) return;
+            if (event.target instanceof Node && rowRef.current?.contains(event.target)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = 'move';
+          }}
+          onDropCapture={(event) => {
+            if (!draggingItem || !canDropOnDocument) return;
+            if (event.target instanceof Node && rowRef.current?.contains(event.target)) return;
+            const placement = placementAt(event);
+            if (!placement) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onDropDocument(event, document, placement);
+          }}
+        >
           {(initialDocumentChildren[document.id] ?? [])
             .filter((child) => child.parentId === document.id)
             .map((child) => (

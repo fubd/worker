@@ -13,6 +13,8 @@ const ROUTE_CACHE_TTL_MS = 30_000;
 const ROUTE_CACHE_LIMIT = 12;
 const routeCache = new Map<string, { data: DocsRouteData; cachedAt: number }>();
 const routeCacheLoads = new Map<string, Promise<DocsRouteData>>();
+// 已返回的读取不随缓存失效撤销，但不能再被旧组件提交到当前页面。
+let routeDataGeneration = 0;
 
 export interface DocsRouteData {
   activeId: PublicId | null;
@@ -74,6 +76,7 @@ function forQuery(data: DocsRouteData, query: DocsRouteQuery): DocsRouteData {
 
 function cacheDocsRouteData(query: DocsRouteQuery, data: DocsRouteData): void {
   if (data.initialPlaceholder || data.unauthorized || data.error) return;
+  if (data.user && data.user.id !== activeUserId()) return;
   const key = routeCacheKey(query);
   routeCache.delete(key);
   routeCache.set(key, { data, cachedAt: Date.now() });
@@ -97,7 +100,16 @@ function readDocsRouteCache(query: DocsRouteQuery): DocsRouteData | null {
   return forQuery(entry.data, query);
 }
 
+function activeUserId(): number | null {
+  return typeof window === 'undefined' ? null : (window.__swanActiveUserId ?? null);
+}
+
+function docsRouteDataCurrent(data: DocsRouteData): boolean {
+  return !data.user || data.user.id === activeUserId();
+}
+
 export function invalidateDocsRouteCache(view?: DocumentView): void {
+  routeDataGeneration += 1;
   if (!view) {
     routeCache.clear();
   } else {
@@ -130,6 +142,10 @@ export function readCachedDocsRouteData(request: Request): DocsRouteData | null 
   return readDocsRouteCache(docsRouteQueryFromRequest(request));
 }
 
+export function readDocsRouteGeneration(): number {
+  return routeDataGeneration;
+}
+
 export async function loadDocsRouteData(
   request: Request,
   signal?: AbortSignal,
@@ -137,15 +153,24 @@ export async function loadDocsRouteData(
   const query = docsRouteQueryFromRequest(request);
   const cacheKey = routeCacheKey(query);
   const cached = readDocsRouteCache(query);
-  if (cached) return cached;
+  if (cached && docsRouteDataCurrent(cached)) return cached;
+  if (cached) invalidateDocsRouteCache();
+  const generation = routeDataGeneration;
   const pending = routeCacheLoads.get(cacheKey);
-  if (pending) return pending.then((data) => forQuery(data, query));
+  if (pending) {
+    const data = await pending;
+    if (generation !== routeDataGeneration && docsRouteDataCurrent(data)) {
+      return loadDocsRouteData(request, signal);
+    }
+    return forQuery(data, query);
+  }
 
-  const load = fetchDocsRouteData(query, signal);
+  const load = fetchDocsRouteData(query, signal, generation);
   routeCacheLoads.set(cacheKey, load);
   try {
     const data = await load;
-    cacheDocsRouteData(query, data);
+    if (generation === routeDataGeneration) cacheDocsRouteData(query, data);
+    else if (docsRouteDataCurrent(data)) return loadDocsRouteData(request, signal);
     return data;
   } finally {
     if (routeCacheLoads.get(cacheKey) === load) routeCacheLoads.delete(cacheKey);
@@ -163,6 +188,7 @@ export function prefetchDocsRouteData(href: string): void {
 export async function fetchDocsRouteData(
   query: DocsRouteQuery,
   signal?: AbortSignal,
+  generation = routeDataGeneration,
 ): Promise<DocsRouteData> {
   const { activeId, folderScope, offset, searchQuery, view: routeView } = query;
   const folderId =
@@ -217,6 +243,9 @@ export async function fetchDocsRouteData(
       user: response.user,
       view: routeView,
     };
+    if (generation !== routeDataGeneration && docsRouteDataCurrent(data)) {
+      return fetchDocsRouteData(query, signal, generation);
+    }
     return data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {

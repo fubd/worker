@@ -43,8 +43,14 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   });
   expect(updated.status()).toBe(200);
 
+  // 协作用第二篇文档，另行确认它也是默认打开的最新文档。
   await page.goto('/docs');
-  await expect(page.getByRole('heading', { name: '已有文档' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/docs/${document.id}$`));
+  await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
+  await expect(page.getByText('第 1 段预览内容', { exact: true })).toBeVisible();
+  const canvas = page.locator('.swan-editor-canvas');
+  // 单人不建 WebSocket，先确定走按需启用路径；要测试的连接由管理员/编辑者在另一页实际加入。
+  await expect(canvas).toHaveAttribute('data-collaboration-state', 'disabled');
   const editorChunkRequests: string[] = [];
   page.on('request', (request) => {
     if (/\/document-editor(?:-vendor)?\.[a-z0-9]+\.mjs/.test(request.url())) {
@@ -66,11 +72,18 @@ test('shows REST content and preserves scroll while collaboration connects', asy
     await route.continue();
   });
 
-  await page
-    .locator('.swan-sidebar-doc-item')
-    .filter({ hasText: '协作连接前的预览' })
-    .locator('.swan-sidebar-doc')
-    .click();
+  await page.getByRole('button', { name: '分享与权限' }).click();
+  const membersDialog = page.getByRole('dialog');
+  const member = await registerByApi(page);
+  await membersDialog.getByPlaceholder('输入账号名').fill(member.username);
+  await membersDialog.getByRole('button', { name: '查找', exact: true }).click();
+  await expect(membersDialog.getByText(`@${member.username}`, { exact: true })).toBeVisible();
+  await membersDialog.getByRole('combobox').click();
+  await page.getByRole('option', { name: '可编辑' }).click();
+  await membersDialog.getByRole('button', { name: '添加', exact: true }).click();
+  await expect(membersDialog.getByText(`@${member.username}`, { exact: true })).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(membersDialog).toHaveCount(0);
   await ticketRequested;
 
   await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
@@ -90,7 +103,6 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   await expect(page.getByRole('button', { name: '正在准备…', exact: true })).toBeDisabled();
   expect(editorChunkRequests).toHaveLength(0);
 
-  const canvas = page.locator('.swan-editor-canvas');
   const scrollTop = await canvas.evaluate((element) => {
     element.scrollTop = 600;
     return element.scrollTop;
@@ -179,7 +191,8 @@ test('keeps the newest document selected when an older request finishes late', a
   const secondDocument = (await second.json()) as { id: string };
 
   await page.goto('/docs');
-  await expect(page.getByRole('heading', { name: '初始文档' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/docs/${secondDocument.id}$`));
+  await expect(page.getByRole('heading', { name: '最新文档', exact: true })).toBeVisible();
 
   let releaseFirst: (() => void) | undefined;
   const firstHeld = new Promise<void>((resolve) => {
@@ -255,6 +268,26 @@ test('two editors receive live document updates and presence', async ({
       page.goto(`/docs/${document.id}`),
       collaborator.page.goto(`/docs/${document.id}`),
     ]);
+    // 默认仅按需连接；先确认邀请已显示在页面上，再触发成员变化重新查询在线状态。
+    await Promise.all([
+      page.getByRole('button', { name: '分享与权限' }).click(),
+      collaborator.page.getByRole('button', { name: '分享与权限' }).click(),
+    ]);
+    const closeMembers = async () => {
+      await Promise.all([
+        page.keyboard.press('Escape'),
+        collaborator.page.keyboard.press('Escape'),
+      ]);
+      await Promise.all([
+        expect(page.getByRole('dialog')).toHaveCount(0),
+        expect(collaborator.page.getByRole('dialog')).toHaveCount(0),
+      ]);
+    };
+    await Promise.all([
+      expect(page.getByRole('dialog')).toContainText(member.username),
+      expect(collaborator.page.getByRole('dialog')).toContainText('e2e_'),
+    ]);
+    await closeMembers();
     await Promise.all([
       page.getByRole('button', { name: '编辑', exact: true }).click(),
       collaborator.page.getByRole('button', { name: '编辑', exact: true }).click(),

@@ -54,6 +54,7 @@ export interface WorkspaceRuntime {
   searchTimer: ReturnType<typeof setTimeout> | null;
   childrenActivity: Map<PublicId, number>;
   workspaceRefreshRequestId: number;
+  workspaceRefreshGeneration: number;
 }
 
 export interface WorkspaceData {

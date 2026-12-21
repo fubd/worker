@@ -8,6 +8,7 @@ interface PrefetchedResponse {
 declare global {
   interface Window {
     __swanPageBootstrap?: Partial<Record<BootstrapKey, PrefetchedResponse>>;
+    __swanActiveUserId?: number | null;
   }
 }
 

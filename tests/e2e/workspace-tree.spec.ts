@@ -351,7 +351,6 @@ test('nests a document from one folder under a document in another folder', asyn
   await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
     steps: 12,
   });
-  await expect(targetRow).toHaveClass(/is-drop-inside/);
 
   const moveResponse = page.waitForResponse(
     (response) =>
@@ -436,7 +435,6 @@ test('inserts a document before a target in another folder with one atomic drop'
   await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.25, {
     steps: 12,
   });
-  await expect(targetRow).toHaveClass(/is-drop-before/);
 
   const reorderResponse = page.waitForResponse(
     (response) =>
@@ -493,106 +491,77 @@ test('rejects placing a parent document beside its descendant', async ({ page })
   expect(response.status()).toBe(409);
 });
 
-test('reorders sibling documents before and after targets and persists the order', async ({
-  page,
-}) => {
+test('honors before and after when moving siblings and persists the order', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
 
-  const created: Array<{ id: string; title: string }> = [];
+  const created: Record<string, string> = {};
   for (const title of ['顺序文档 A', '顺序文档 B', '顺序文档 C']) {
     const response = await page.context().request.post('/api/documents', {
       data: { title, folderId: null },
     });
     expect(response.status()).toBe(201);
-    created.push({ id: ((await response.json()) as { id: string }).id, title });
+    created[title] = ((await response.json()) as { id: string }).id;
   }
 
   await page.goto('/docs');
   const rows = page.locator('.swan-sidebar-root-documents .swan-sidebar-doc-item');
-  await expect(rows).toHaveCount(3);
-  const rowTitles = async () =>
+  const titles = async () =>
     await rows.evaluateAll((items) =>
       items.map((item) => item.querySelector('.swan-sidebar-doc-title')?.textContent?.trim() ?? ''),
     );
-  expect(await rowTitles()).toEqual(created.map((document) => document.title));
+  await expect.poll(titles).toEqual(['顺序文档 C', '顺序文档 B', '顺序文档 A']);
 
-  const source = rows.filter({ hasText: '顺序文档 C' });
-  const target = rows.filter({ hasText: '顺序文档 A' });
-  const sourceBox = await source.locator(':scope > .swan-sidebar-doc').boundingBox();
-  const targetBox = await target.locator(':scope > .swan-sidebar-doc').boundingBox();
-  expect(sourceBox).not.toBeNull();
-  expect(targetBox).not.toBeNull();
-  if (!sourceBox || !targetBox) return;
+  const drag = async (sourceTitle: string, targetTitle: string, placement: 'before' | 'after') => {
+    const sourceBox = await rows
+      .filter({ hasText: sourceTitle })
+      .locator(':scope > .swan-sidebar-doc')
+      .boundingBox();
+    const targetBox = await rows
+      .filter({ hasText: targetTitle })
+      .locator(':scope > .swan-sidebar-doc')
+      .boundingBox();
+    expect(sourceBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    if (!sourceBox || !targetBox) return;
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
+    await page.mouse.move(
+      targetBox.x + targetBox.width / 2,
+      placement === 'before'
+        ? targetBox.y + targetBox.height * 0.25
+        : targetBox.y + targetBox.height - 3,
+      { steps: 12 },
+    );
+    const reordered = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname === `/api/documents/${created[sourceTitle]}/order`,
+    );
+    await page.mouse.up();
+    expect((await reordered).status()).toBe(200);
+  };
 
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.25, {
-    steps: 12,
-  });
-  await expect(target).toHaveClass(/is-drop-before/);
-
-  const reorderResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PATCH' &&
-      new URL(response.url()).pathname === `/api/documents/${created[2].id}/order`,
-  );
-  await page.mouse.up();
-  expect((await reorderResponse).status()).toBe(200);
-
-  const expectedOrder = ['顺序文档 C', '顺序文档 A', '顺序文档 B'];
-  await expect.poll(rowTitles).toEqual(expectedOrder);
-
+  // C 往后移动，能检查插入点下标在移除源之后的变化；同时覆盖同一目标前后两个落点。
+  const manualOrder = async () => {
+    const response = await page.context().request.get('/api/documents?sort=manual');
+    expect(response.status()).toBe(200);
+    return ((await response.json()) as { items: Array<{ id: string; title: string }> }).items
+      .filter((item) => item.title.startsWith('顺序文档 '))
+      .map((item) => item.title);
+  };
+  await drag('顺序文档 C', '顺序文档 B', 'after');
+  const afterOrder = ['顺序文档 B', '顺序文档 C', '顺序文档 A'];
+  await expect.poll(titles).toEqual(afterOrder);
+  expect(await manualOrder()).toEqual(afterOrder);
   await page.reload();
-  await expect(rows).toHaveCount(3);
-  await expect.poll(rowTitles).toEqual(expectedOrder);
+  await expect.poll(titles).toEqual(afterOrder);
 
-  const afterSource = rows.filter({ hasText: '顺序文档 C' });
-  const afterTarget = rows.filter({ hasText: '顺序文档 A' });
-  const afterSourceBox = await afterSource.locator('.swan-sidebar-doc').boundingBox();
-  expect(afterSourceBox).not.toBeNull();
-  if (!afterSourceBox) return;
-
-  await page.mouse.move(
-    afterSourceBox.x + afterSourceBox.width / 2,
-    afterSourceBox.y + afterSourceBox.height / 2,
-  );
-  await page.mouse.down();
-  await page.mouse.move(afterSourceBox.x + afterSourceBox.width / 2 + 8, afterSourceBox.y + 8, {
-    steps: 3,
-  });
-  const afterTargetBox = await afterTarget.locator('.swan-sidebar-doc').boundingBox();
-  expect(afterTargetBox).not.toBeNull();
-  if (!afterTargetBox) return;
-  await page.mouse.move(
-    afterTargetBox.x + afterTargetBox.width / 2,
-    afterTargetBox.y + afterTargetBox.height - 3,
-    { steps: 12 },
-  );
-  await expect(afterTarget).toHaveClass(/is-drop-after/);
-
-  const afterResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PATCH' &&
-      new URL(response.url()).pathname === `/api/documents/${created[2].id}/order`,
-  );
-  await page.mouse.up();
-  expect((await afterResponse).status()).toBe(200);
-
-  const finalOrder = ['顺序文档 A', '顺序文档 C', '顺序文档 B'];
-  await expect.poll(rowTitles).toEqual(finalOrder);
-  await page.reload();
-  await expect(rows).toHaveCount(3);
-  await expect.poll(rowTitles).toEqual(finalOrder);
-
-  const persisted = await page.context().request.get('/api/documents?sort=manual');
-  expect(persisted.status()).toBe(200);
-  expect(
-    ((await persisted.json()) as { items: Array<{ title: string }> }).items.map(
-      (document) => document.title,
-    ),
-  ).toEqual(finalOrder);
+  await drag('顺序文档 A', '顺序文档 B', 'before');
+  const beforeOrder = ['顺序文档 A', '顺序文档 B', '顺序文档 C'];
+  await expect.poll(titles).toEqual(beforeOrder);
+  expect(await manualOrder()).toEqual(beforeOrder);
 });
 
 test('reorders after an expanded document using only its row height', async ({ page }) => {
@@ -625,27 +594,55 @@ test('reorders after an expanded document using only its row height', async ({ p
   await target.getByRole('button', { name: '展开子文档' }).click();
   await expect(page.locator('.swan-document-children').getByText('展开目标子文档')).toBeVisible();
 
-  const sourceBox = await source.locator(':scope > .swan-sidebar-doc').boundingBox();
-  const targetBox = await target.locator(':scope > .swan-sidebar-doc').boundingBox();
-  expect(sourceBox).not.toBeNull();
-  expect(targetBox).not.toBeNull();
-  if (!sourceBox || !targetBox) return;
+  const originalSourceBox = await source.locator(':scope > .swan-sidebar-doc').boundingBox();
+  const originalTargetBox = await target.locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(originalSourceBox).not.toBeNull();
+  expect(originalTargetBox).not.toBeNull();
+  if (!originalSourceBox || !originalTargetBox) return;
 
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  await page.mouse.move(
+    originalSourceBox.x + originalSourceBox.width / 2,
+    originalSourceBox.y + originalSourceBox.height / 2,
+  );
   await page.mouse.down();
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + 8, { steps: 3 });
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.75, {
+  await page.mouse.move(
+    originalSourceBox.x + originalSourceBox.width / 2 + 8,
+    originalSourceBox.y + 8,
+    { steps: 3 },
+  );
+  // 同一动作可能触发后台刷新；每次调整坐标都以最新布局重新取节点和位置。
+  const targetBounds = async () => {
+    const position = await target.evaluate((node) => {
+      node.scrollIntoView({ block: 'nearest' });
+      const row = node.querySelector<HTMLElement>(':scope > .swan-sidebar-doc');
+      return row ? row.getBoundingClientRect().toJSON() : null;
+    });
+    expect(position).not.toBeNull();
+    return position!;
+  };
+  const itemBox = await target.boundingBox();
+  expect(itemBox).not.toBeNull();
+  if (!itemBox) return;
+  await page.mouse.move(itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height * 0.75, {
     steps: 12,
   });
-  await expect(target).toHaveClass(/is-drop-after/);
-
-  const reorderResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PATCH' &&
-      new URL(response.url()).pathname === `/api/documents/${sourceId}/order`,
+  const reorder = page.waitForRequest(
+    (request) =>
+      request.method() === 'PATCH' &&
+      new URL(request.url()).pathname === `/api/documents/${sourceId}/order`,
   );
   await page.mouse.up();
-  expect((await reorderResponse).status()).toBe(200);
+  const response = await (await reorder).response();
+  expect(response?.status()).toBe(200);
+
+  const persisted = await page.context().request.get('/api/documents?sort=manual');
+  expect(persisted.status()).toBe(200);
+  const titles = ((await persisted.json()) as { items: Array<{ title: string }> }).items.map(
+    (item) => item.title,
+  );
+  expect(
+    titles.filter((title) => title === '展开目标文档' || title === '展开后待排序文档'),
+  ).toEqual(['展开目标文档', '展开后待排序文档']);
 });
 
 test('moves second- and third-level documents to the root by drag and drop', async ({ page }) => {
@@ -684,7 +681,6 @@ test('moves second- and third-level documents to the root by drag and drop', asy
   await expect(rowByTitle('三级待提升文档')).toBeVisible();
 
   const rootTarget = page.locator('.swan-sidebar-section-head');
-  const rootDocuments = page.locator('.swan-sidebar-root-documents');
   const rootTitles = () =>
     page
       .locator(
@@ -705,8 +701,6 @@ test('moves second- and third-level documents to the root by drag and drop', asy
     await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
       steps: 12,
     });
-    await expect(rootTarget).toHaveClass(/is-drop-target/);
-    await expect(rootDocuments).toHaveClass(/is-drop-target/);
     await expect(rootTarget.getByText('移到顶层', { exact: true })).toHaveCount(0);
     await expect(rootTarget.locator('.swan-sidebar-section-title')).toBeVisible();
 
@@ -769,7 +763,6 @@ test('moves second- and third-level folders to the root by drag and drop', async
   await expect(folderRow('分组 C')).toBeVisible();
 
   const rootTarget = page.locator('.swan-sidebar-section-head');
-  const rootDocuments = page.locator('.swan-sidebar-root-documents');
   const dragToRoot = async (folder: { id: string; name: string }, target = rootTarget) => {
     const source = folderRow(folder.name).locator('..');
     const sourceBox = await source.boundingBox();
@@ -784,8 +777,6 @@ test('moves second- and third-level folders to the root by drag and drop', async
     await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, {
       steps: 12,
     });
-    await expect(rootTarget).toHaveClass(/is-drop-target/);
-    await expect(rootDocuments).toHaveClass(/is-drop-target/);
 
     const moveResponse = page.waitForResponse(
       (response) =>

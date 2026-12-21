@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-function useFullHomeBuild(): void {
-  test.skip(
-    !process.env.RUN_FULL_STATIC_BUILD,
-    'Run Playwright after `bun run build`; the serial E2E build cannot rebuild the browser shell.',
-  );
-}
-
 async function trackPrimaryLabelChanges(page: import('@playwright/test').Page): Promise<void> {
   await page.locator('.swan-home-actions .swan-public-button.is-primary').waitFor();
   await page.evaluate(() => {
@@ -79,7 +72,6 @@ async function trackInitialMemberAction(page: import('@playwright/test').Page): 
 }
 
 test('home action renders the final state without changing its label', async ({ browser }) => {
-  useFullHomeBuild();
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto('/');
@@ -95,7 +87,6 @@ test('home action renders the final state without changing its label', async ({ 
 });
 
 test('signed-in home keeps the action stable after session resolution', async ({ browser }) => {
-  useFullHomeBuild();
   const context = await browser.newContext();
   const page = await context.newPage();
   const registration = await context.request.post('/api/auth/register', {
@@ -112,6 +103,7 @@ test('signed-in home keeps the action stable after session resolution', async ({
   await page.goto('/');
   const primary = page.locator('.swan-home-actions .swan-public-button.is-primary');
   await expect(primary).toHaveText('进入文档');
+  await expect(page.locator('.swan-public-login')).toHaveText('进入文档');
   await trackPrimaryLabelChanges(page);
   await page.waitForTimeout(1_000);
   await expect(primary).toHaveText('进入文档');
@@ -121,7 +113,6 @@ test('signed-in home keeps the action stable after session resolution', async ({
 });
 
 test('signed-in home keeps its member action after a full refresh', async ({ browser }) => {
-  useFullHomeBuild();
   const context = await browser.newContext();
   const page = await context.newPage();
   const registration = await context.request.post('/api/auth/register', {

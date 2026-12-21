@@ -39,10 +39,6 @@ export function useSidebarDrag({
 }: SidebarDragOptions) {
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
-  const [documentDropTarget, setDocumentDropTarget] = useState<{
-    documentId: PublicId;
-    placement: DocumentDropPlacement;
-  } | null>(null);
   const allDocuments = [...documents, ...Object.values(documentChildren).flat()];
   const findDocument = (id: PublicId) => allDocuments.find((document) => document.id === id);
 
@@ -54,7 +50,6 @@ export function useSidebarDrag({
   const resetDrag = () => {
     setDraggingItem(null);
     setDropTargetId(null);
-    setDocumentDropTarget(null);
   };
 
   const finishDrop = (event: ReactDragEvent<HTMLElement>, parentId: PublicId | null) => {
@@ -83,25 +78,11 @@ export function useSidebarDrag({
   };
 
   const handleDragOverTarget = (targetId: string) => {
-    setDocumentDropTarget(null);
     if (dropTargetId !== targetId) setDropTargetId(targetId);
   };
 
   const handleDragLeaveTarget = (targetId: string) => {
     setDropTargetId((current) => (current === targetId ? null : current));
-  };
-
-  const handleDocumentDragOver = (documentId: PublicId, placement: DocumentDropPlacement) => {
-    setDropTargetId(null);
-    setDocumentDropTarget((current) =>
-      current?.documentId === documentId && current.placement === placement
-        ? current
-        : { documentId, placement },
-    );
-  };
-
-  const handleDocumentDragLeave = (documentId: PublicId) => {
-    setDocumentDropTarget((current) => (current?.documentId === documentId ? null : current));
   };
 
   const finishDocumentDrop = (
@@ -133,13 +114,10 @@ export function useSidebarDrag({
 
   return {
     beginDrag,
-    documentDropTarget,
     draggingItem,
     dropTargetId,
     finishDocumentDrop,
     finishDrop,
-    handleDocumentDragLeave,
-    handleDocumentDragOver,
     handleDragLeaveTarget,
     handleDragOverTarget,
     resetDrag,

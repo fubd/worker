@@ -92,6 +92,8 @@ export async function reorderDocument(
 
   const remaining = siblings.filter((document) => document.public_id !== id);
   const remainingTargetIndex = remaining.findIndex((document) => document.public_id === targetId);
+  // 先摘除源再定位目标：源在目标之前时，目标下标已经左移。
+  // 例如 A、C、B 中把 C 放到 A 后面，仍得到 A、C、B，避免按原始下标重复加一。
   const insertionIndex = remainingTargetIndex + (placement === 'after' ? 1 : 0);
   const previous = remaining[insertionIndex - 1];
   const next = remaining[insertionIndex];

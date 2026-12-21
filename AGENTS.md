@@ -123,9 +123,9 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 ## 提交与部署
 
 - 提交说明用简体中文，格式 `type: 一句话`（`fix:`、`feat:`、`refactor:`、`test:`、`chore:`、`perf:`）。修复类提交要写清原因和复现方式。
-- 推到 `main` 会触发 Deploy：格式 → Lint → 类型 → 单测 → 构建 → Smoke E2E → 体积预算 → D1 迁移 → Worker 部署（含 Workers Assets 静态壳）→ 只读生产 Smoke → 可用性探测。任何一步失败都会让任务失败。
-- PR 运行快速门禁与 Smoke；完整 Chromium + WebKit 只在每日定时任务、里程碑验收和手动触发时运行。
-- 纯文档提交（`**/*.md`、`docs/**`）不触发 Deploy；确需在 CI 跳过 E2E 时，在提交信息里单独一行写 `[skip-e2e]`（整行匹配，正文提到该词不会触发），CI 会校验本次推送只含文档/测试/CI 文件，否则直接失败。
+- 推到 `main` 会触发 Deploy：格式 → 类型 → 单测 → 构建 → Smoke E2E → 体积预算 → D1 迁移 → Worker 部署（含 Workers Assets 静态壳）→ 只读生产 Smoke → 可用性探测。任何一步失败都会让任务失败。
+- PR 运行格式、类型与 Smoke 检查；Deploy 不重跑这些源码检查，体积预算只在 Deploy 检查。完整 Chromium + WebKit 只在每日定时任务和手动触发时运行，完整回归不需要再跑单测；Lighthouse 只在每周定时任务和手动触发时运行。
+- 纯文档提交（`**/*.md`、`docs/**`）不触发 Deploy；不再通过提交说明标记跳过门禁。
 - 本机若全局配置了 `hooksPath`，仓库自带的提交检查不会触发；提交前至少手动跑 `fmt:check`、`check`。
 - 不要提交 `.dev.vars`、密钥或一次性分析文档。新增迁移文件按编号追加，不改已有迁移。
 

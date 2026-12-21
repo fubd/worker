@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { PublicId } from '@/shared/ids';
 import type { AuthStatus } from '../auth/AuthProvider';
-import { loadDocsRouteData, type DocsRouteData } from '../docs-loader';
+import { loadDocsRouteData, readDocsRouteGeneration, type DocsRouteData } from '../docs-loader';
 import { errorMessage } from '../errors';
 import { resetWorkspace, useWorkspaceStore } from './store';
 
@@ -51,12 +51,14 @@ export function useWorkspaceLoaderEffects({
   useEffect(() => {
     if (!loaderData || loaderData.initialPlaceholder) return;
     if (loaderData.unauthorized) return;
+    if (loaderData.user && loaderData.user.id !== window.__swanActiveUserId) return;
     useWorkspaceStore.getState().applyLoaderData(loaderData);
   }, [loaderData]);
 
   useEffect(() => {
     if (!loaderData?.initialPlaceholder) return;
     let cancelled = false;
+    const generation = readDocsRouteGeneration();
     useWorkspaceStore.setState({
       documents: [],
       folders: [],
@@ -67,7 +69,7 @@ export function useWorkspaceLoaderEffects({
 
     void loadDocsRouteData(new Request(window.location.href))
       .then((data) => {
-        if (cancelled) return;
+        if (cancelled || generation !== readDocsRouteGeneration()) return;
         if (data.unauthorized) {
           markUnauthenticated();
           return;
