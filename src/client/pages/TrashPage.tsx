@@ -19,6 +19,7 @@ import { BrandMark } from '../components/BrandMark';
 import { UserAvatar } from '../components/UserAvatar';
 import { errorMessage } from '../errors';
 import { formatDate, isSameLocalDay } from '../format';
+import { groupTrashBatches } from '../trash-batches';
 import { loadTrashRouteData, type TrashRouteData } from '../trash-loader';
 import { BRAND } from '@/shared/brand';
 import { USER_DOCUMENT_LIMIT } from '@/shared/limits';
@@ -287,61 +288,91 @@ function TrashPageContent() {
     return folderNames.get(document.folderId) ?? '原分组已删除';
   };
 
-  const renderRows = (documents: DocumentSummary[], earlier: boolean) =>
-    documents.map((document) => (
-      <article className="swan-trash-document" key={document.id}>
-        <span className="swan-trash-document-icon" aria-hidden="true">
-          <FileText size={18} strokeWidth={1.7} />
-        </span>
-        <div className="swan-trash-document-copy">
-          <h3>{document.title}</h3>
-          <p>{document.excerpt || '空白文档'}</p>
-          <div className="swan-trash-document-meta">
-            <span>删除于 {deletedAtLabel(document.deletedAt ?? document.updatedAt)}</span>
-            {earlier && (
-              <>
-                <i aria-hidden="true" />
-                <span>原位置：{originalLocation(document)}</span>
-              </>
-            )}
-          </div>
+  const renderDocumentCard = (document: DocumentSummary, earlier: boolean) => (
+    <article className="swan-trash-document" key={document.id}>
+      <span className="swan-trash-document-icon" aria-hidden="true">
+        <FileText size={18} strokeWidth={1.7} />
+      </span>
+      <div className="swan-trash-document-copy">
+        <h3>{document.title}</h3>
+        <p>{document.excerpt || '空白文档'}</p>
+        <div className="swan-trash-document-meta">
+          <span>删除于 {deletedAtLabel(document.deletedAt ?? document.updatedAt)}</span>
+          {earlier && (
+            <>
+              <i aria-hidden="true" />
+              <span>原位置：{originalLocation(document)}</span>
+            </>
+          )}
         </div>
-        <div className="swan-trash-document-actions">
+      </div>
+      <div className="swan-trash-document-actions">
+        <button
+          type="button"
+          className="swan-trash-restore"
+          disabled={restoringId !== null || purgingId !== null}
+          onClick={() => void restoreDocument(document)}
+        >
+          <RotateCcw aria-hidden="true" size={14} strokeWidth={1.8} />
+          {restoringId === document.id ? '恢复中' : '恢复'}
+        </button>
+        <Dropdown
+          placement="bottomRight"
+          trigger={['click']}
+          menu={{
+            items: [
+              {
+                key: 'delete',
+                danger: true,
+                label: '永久删除',
+                onClick: () => requestPermanentDelete(document),
+              },
+            ],
+          }}
+        >
           <button
             type="button"
-            className="swan-trash-restore"
+            className="swan-trash-more"
+            aria-label={`更多操作 ${document.title}`}
             disabled={restoringId !== null || purgingId !== null}
-            onClick={() => void restoreDocument(document)}
           >
-            <RotateCcw aria-hidden="true" size={14} strokeWidth={1.8} />
-            {restoringId === document.id ? '恢复中' : '恢复'}
+            <MoreHorizontal aria-hidden="true" size={17} strokeWidth={1.8} />
           </button>
-          <Dropdown
-            placement="bottomRight"
-            trigger={['click']}
-            menu={{
-              items: [
-                {
-                  key: 'delete',
-                  danger: true,
-                  label: '永久删除',
-                  onClick: () => requestPermanentDelete(document),
-                },
-              ],
-            }}
-          >
+        </Dropdown>
+      </div>
+    </article>
+  );
+
+  const renderRows = (documents: DocumentSummary[], earlier: boolean) => {
+    return groupTrashBatches(documents).map(({ id: batchId, documents: batch }) => {
+      if (batch.length === 1) return renderDocumentCard(batch[0], earlier);
+      const batchRestoring = batch.some((document) => document.id === restoringId);
+      return (
+        <section
+          className="swan-trash-batch"
+          key={batchId}
+          aria-label={`同一批删除的 ${batch.length} 篇文档`}
+        >
+          <header className="swan-trash-batch-head">
+            <div>
+              <strong>同一批删除 · {batch.length} 篇文档</strong>
+              <span>随父文档一起删除；恢复任意一篇会整批恢复。</span>
+            </div>
             <button
               type="button"
-              className="swan-trash-more"
-              aria-label={`更多操作 ${document.title}`}
+              className="swan-trash-batch-restore"
               disabled={restoringId !== null || purgingId !== null}
+              onClick={() => void restoreDocument(batch[0])}
             >
-              <MoreHorizontal aria-hidden="true" size={17} strokeWidth={1.8} />
+              <RotateCcw aria-hidden="true" size={13} strokeWidth={1.8} />
+              {batchRestoring ? '恢复中…' : '恢复整批'}
             </button>
-          </Dropdown>
-        </div>
-      </article>
-    ));
+          </header>
+          {batch.map((document) => renderDocumentCard(document, earlier))}
+        </section>
+      );
+    });
+  };
 
   const documentUsage = usage ? usage.documents.active + usage.documents.trash : totalCount;
   const documentLimit = usage?.documents.limit ?? USER_DOCUMENT_LIMIT;

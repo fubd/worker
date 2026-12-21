@@ -61,6 +61,45 @@ test('opens the standalone trash page and restores a document', async ({ page })
   await expect(page.getByText('回收站是空的')).toBeVisible();
 });
 
+test('groups cascading deletions by batch and restores the whole batch', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '批次父文档', folderId: null },
+  });
+  expect(parentResponse.status()).toBe(201);
+  const parent = (await parentResponse.json()) as { id: string };
+  const childResponse = await page.context().request.post('/api/documents', {
+    data: { title: '批次子文档', folderId: null, parentId: parent.id },
+  });
+  expect(childResponse.status()).toBe(201);
+  const deleted = await page.context().request.delete(`/api/documents/${parent.id}`);
+  expect(deleted.status()).toBe(200);
+  expect(((await deleted.json()) as { deletedIds: string[] }).deletedIds).toHaveLength(2);
+
+  await page.goto('/trash');
+  const batch = page.locator('.swan-trash-batch');
+  await expect(batch).toHaveCount(1);
+  await expect(batch).toContainText('同一批删除 · 2 篇文档');
+  await expect(batch.locator('.swan-trash-document')).toHaveCount(2);
+  await batch.getByRole('button', { name: '恢复整批' }).click();
+  await expect(page.getByText('已恢复 2 篇文档')).toBeVisible();
+  await expect(page.getByText('回收站是空的')).toBeVisible();
+
+  const roots = await page.context().request.get('/api/documents?sort=edited');
+  expect(roots.status()).toBe(200);
+  expect(
+    ((await roots.json()) as { items: Array<{ title: string }> }).items.map((item) => item.title),
+  ).toContain('批次父文档');
+  const children = await page.context().request.get(`/api/documents/${parent.id}/children`);
+  expect(children.status()).toBe(200);
+  expect(
+    ((await children.json()) as { items: Array<{ title: string }> }).items.map(
+      (item) => item.title,
+    ),
+  ).toEqual(['批次子文档']);
+});
+
 test('filters trash documents and keeps the mobile layout usable', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
