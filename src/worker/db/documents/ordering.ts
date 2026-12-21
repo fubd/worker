@@ -55,7 +55,7 @@ export async function reorderDocument(
            SELECT child.id
            FROM documents child
            JOIN subtree ON child.parent_document_id = subtree.id
-           WHERE child.owner_id = ?
+         WHERE child.owner_id = ?
          )
          SELECT 1 AS found FROM subtree WHERE id = ? LIMIT 1`,
       )
@@ -125,7 +125,7 @@ export async function reorderDocument(
          SELECT child.id
          FROM documents child
          JOIN subtree ON child.parent_document_id = subtree.id
-         WHERE child.owner_id = ? AND child.deleted_at IS NULL
+           WHERE child.owner_id = ?
        )
        UPDATE documents
        SET folder_id = ?,
@@ -137,8 +137,7 @@ export async function reorderDocument(
              WHEN id = ? THEN ?
              ELSE sort_order
            END
-       WHERE owner_id = ? AND deleted_at IS NULL
-         AND id IN (SELECT id FROM subtree)
+       WHERE owner_id = ? AND id IN (SELECT id FROM subtree)
        RETURNING public_id`,
     )
     .bind(

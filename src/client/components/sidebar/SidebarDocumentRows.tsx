@@ -99,6 +99,9 @@ function SidebarDocumentRow({
     allowDocumentReorder &&
     Boolean(dragSource) &&
     dragSource?.id !== document.id &&
+    // 收藏视图可能同时列出不同层级的文档；在那里拖拽只调整同级顺序，不能改变父子或分组。
+    (view !== 'favorites' ||
+      (dragSource?.folderId === document.folderId && dragSource?.parentId === document.parentId)) &&
     !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id) &&
     dragSource?.pinned === document.pinned &&
     dragSource?.favorite === document.favorite;

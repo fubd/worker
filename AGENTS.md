@@ -140,7 +140,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 优选 IP 相关：`deephos.com` apex 的 DNS-only A 记录和 `api-cn.deephos.com`（协作 WebSocket）的 A 记录都由 `syncPreferredApexDns`（`PREFERRED_IP_APEX_HOST=1`）每 5 分钟按评分同步；apex 用 Worker route 继续接管，所以主站+同源 API 直接命中优选 IP，不走默认 anycast。探针可用 `bun scripts/preferred-ip-probe.ts --evaluate` 手动触发。
 - 探针集成 Globalping：`scripts/preferred-ip-probe.ts` 默认启用（`GLOBALPING_PROBE=0` 可关闭），对每个候选的 `c-<ip>.deephos.com` 发起 Globalping HTTP 测量（中国节点，limit 2），按 `globalping-<国家>-<城市>-<ASN>` 作为独立 probeId 上报；失败自动跳过。Globalping 只是辅助信号，匿名限流与抽样不可控，不要作为评分唯一来源。
 - 工作区文档树缓存：`applyLoaderData` 和 `refreshWorkspace` 必须用服务端返回的 `documentChildren` 覆盖旧缓存（包括空数组），删除文档时同步清理 `documentChildren`/`expandedDocumentIds` 并递减父文档 `childCount`；`invalidateDocsRouteCache` 同时清掉进行中的 `routeCacheLoads` 防止旧响应写回。
-- 文档树生命周期：删除父文档会级联软删除全部后代（共享 `deleted_at`，接口返回 `deletedIds`）；恢复按同一 `deleted_at` 批次恢复祖先+后代，不复活更早单独删除的子文档；永久删除父文档会连同回收站中的后代一起删除，避免孤儿行。
+- 文档树生命周期：删除父文档会级联软删除全部后代（共享 `deleted_at`，接口返回 `deletedIds`）；恢复按同一 `deleted_at` 批次恢复祖先+后代，不复活更早单独删除的子文档，父级仍不可用（已删除或已不存在）时恢复根脱离父级成为顶层节点；永久删除父文档只连同仍在回收站中的后代一起删除，不能误删活跃子节点。
 - 手动排序：列表/子节点/收藏视图的本地即时更新必须与 Worker manual 顺序一致（`compareManualDocuments`：`pinned DESC, favorite DESC, sortOrder ASC, updatedAt DESC, id DESC`），新建/导入/副本服务端取 `MIN(sort_order)-1024`（按 owner 全部文档含回收站取极值，避免删除后重建/恢复同序并列），前端用 `insertDocumentInManualOrder` 而不是 raw prepend（避免越过置顶/收藏分组）；0038 迁移已做一次去重重排。
 - 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
 - 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。

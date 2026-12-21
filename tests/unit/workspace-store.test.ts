@@ -636,7 +636,122 @@ describe('分组内新建', () => {
   });
 });
 
+describe('子文档新建与副本', () => {
+  test('在父文档下新建子文档时只进入 children 缓存，不污染顶层 documents 列表', async () => {
+    const { workspace, navigate } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { childCount: 1 });
+    const existingChild = summary('b', '已有子文档', { parentId: id('a') });
+    useStore.setState({
+      documents: [parent],
+      documentChildren: { [id('a')]: [existingChild] },
+      expandedDocumentIds: new Set([id('a')]),
+    });
+    const created = { ...record('c', '无标题文档'), parentId: id('a'), sortOrder: 0 };
+    const spy = spyOn(api, 'createDocument').mockResolvedValue(created);
+
+    try {
+      await useStore.getState().createDocument(parent);
+
+      const state = useStore.getState();
+      expect(state.documents.map((document) => document.id)).toEqual([id('a')]);
+      expect(state.documents[0]?.childCount).toBe(2);
+      expect(state.documentChildren[id('a')]?.map((document) => document.id)).toEqual([
+        id('c'),
+        id('b'),
+      ]);
+      expect(state.activeDocument?.id).toBe(id('c'));
+      expect(state.expandedDocumentIds.has(id('a'))).toBe(true);
+      expect(navigate).toHaveBeenCalledWith(
+        { pathname: `/docs/${id('c')}`, search: '' },
+        { replace: true },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('为子文档创建副本后副本仍在同一父节点下，父节点计数与 children 缓存同步', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { childCount: 1 });
+    const child = summary('b', '子文档', { parentId: id('a') });
+    const duplicate = {
+      ...record('c', '子文档 副本'),
+      parentId: id('a'),
+      sortOrder: 0,
+    };
+    const spy = spyOn(api, 'duplicateDocument').mockResolvedValue(duplicate);
+    useStore.setState({
+      activeId: id('b'),
+      activeDocument: { ...record('b', '子文档'), parentId: id('a') },
+      hydratedDocument: { id: id('b'), data: { ...record('b', '子文档'), parentId: id('a') } },
+      documents: [parent],
+      documentChildren: { [id('a')]: [child] },
+      expandedDocumentIds: new Set([id('a')]),
+    });
+
+    try {
+      await useStore.getState().duplicateDocument();
+
+      const state = useStore.getState();
+      expect(spy).toHaveBeenCalledWith(id('b'));
+      expect(state.documents.map((document) => document.id)).toEqual([id('a')]);
+      expect(state.documents[0]?.childCount).toBe(2);
+      expect(state.documentChildren[id('a')]?.map((document) => document.id)).toEqual([
+        id('c'),
+        id('b'),
+      ]);
+      expect(state.activeDocument?.id).toBe(id('c'));
+      expect(state.documentModes[id('c')]).toBe('edit');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('展开子文档缓存', () => {
+  test('直接打开多层子文档时自动展开文档父链并补齐兄弟缓存', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const root = summary('a', '根文档', { childCount: 1 });
+    const middle = { ...record('b', '父文档'), parentId: id('a') };
+    const active = { ...record('c', '当前子文档'), parentId: id('b') };
+    const middleSummary = summary('b', '父文档', { parentId: id('a') });
+    const activeSummary = summary('c', '当前子文档', { parentId: id('b') });
+    useStore.setState({
+      activeId: id('c'),
+      activeDocument: null,
+      hydratedDocument: null,
+      documents: [root],
+      documentChildren: {},
+    });
+    apiState.getDocument.mockResolvedValue(middle);
+    const treeSpy = spyOn(api, 'listDocumentTree').mockResolvedValue({
+      items: [middleSummary, activeSummary],
+    });
+    try {
+      useStore.getState().applyDocument(active);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(apiState.getDocument).toHaveBeenCalledWith(id('b'));
+      expect(treeSpy).toHaveBeenCalledTimes(1);
+      expect(treeSpy).toHaveBeenCalledWith(id('a'));
+      expect([...useStore.getState().expandedDocumentIds].sort()).toEqual(
+        [id('a'), id('b')].sort(),
+      );
+      expect(useStore.getState().documentChildren[id('a')]?.map((item) => item.id)).toEqual([
+        id('b'),
+      ]);
+      expect(useStore.getState().documentChildren[id('b')]?.map((item) => item.id)).toEqual([
+        id('c'),
+      ]);
+    } finally {
+      treeSpy.mockRestore();
+    }
+  });
+
   test('documentChildren 已有缓存时立即展开，不请求 /tree', async () => {
     const { workspace } = setup();
     const { useStore } = workspace;

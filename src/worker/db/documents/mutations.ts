@@ -46,7 +46,7 @@ export async function moveDocument(
          SELECT child.id
          FROM documents child
          JOIN subtree ON child.parent_document_id = subtree.id
-         WHERE child.owner_id = ? AND child.deleted_at IS NULL
+         WHERE child.owner_id = ?
        )
        UPDATE documents
        SET folder_id = (
@@ -59,8 +59,7 @@ export async function moveDocument(
          )
          ELSE parent_document_id
        END
-       WHERE owner_id = ? AND deleted_at IS NULL
-         AND id IN (SELECT id FROM subtree)
+       WHERE owner_id = ? AND id IN (SELECT id FROM subtree)
        RETURNING public_id`,
     )
     .bind(ownerId, id, ownerId, ownerId, folderId, id, ownerId, parentId, ownerId)

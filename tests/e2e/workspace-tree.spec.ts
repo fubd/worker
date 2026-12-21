@@ -932,6 +932,44 @@ test('creates and nests documents under existing documents', async ({ page }) =>
   await expect(page.getByPlaceholder('无标题文档')).toBeVisible();
 });
 
+test('reveals a directly opened nested document and warns before cascading delete', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const create = async (title: string, parentId: string | null = null) => {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null, parentId },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; title: string };
+  };
+  const root = await create('根文档');
+  const middle = await create('父文档', root.id);
+  const active = await create('孙文档', middle.id);
+
+  await page.goto(`/docs/${active.id}`);
+  const sidebar = page.locator('.swan-sidebar');
+  await expect(sidebar.getByText('根文档', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('父文档', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('孙文档', { exact: true })).toBeVisible();
+  await expect(page.locator('.swan-sidebar-doc.is-selected .swan-sidebar-doc-title')).toHaveText(
+    '孙文档',
+  );
+  const breadcrumb = page.getByRole('navigation', { name: '当前位置' });
+  await expect(breadcrumb).toContainText('根文档');
+  await expect(breadcrumb).toContainText('父文档');
+
+  await page.getByRole('button', { name: '更多操作 根文档' }).click();
+  await page.getByRole('menuitem', { name: '移入回收站' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('将这篇文档及其子文档移入回收站？');
+  await expect(dialog).toContainText('下所有层级的子文档会一并移入回收站');
+  await dialog.getByRole('button', { name: '移入回收站', exact: true }).click();
+  await expect(page.getByText('已移入回收站，共 3 篇文档')).toBeVisible();
+  await expect(sidebar.getByText('根文档', { exact: true })).toHaveCount(0);
+});
+
 test('keeps document order while browsing', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

@@ -55,6 +55,7 @@ import type {
   PermanentDeleteDocumentResponse,
   RecoveryCodesResponse,
   RecoveryCodeStatusResponse,
+  RestoreDocumentResponse,
   SharedDocument,
   SharedDocumentListResponse,
   SharedFolderListResponse,
@@ -619,7 +620,7 @@ export const api = {
     }),
 
   restoreDocument: (id: PublicId) =>
-    requestJson<DocumentRecord>(documentPath(id, '/restore'), { method: 'POST' }),
+    requestJson<RestoreDocumentResponse>(documentPath(id, '/restore'), { method: 'POST' }),
 
   moveDocument: (id: PublicId, folderId: PublicId | null, parentId: PublicId | null = null) => {
     const input: DocumentMoveInput = { folderId, parentId };

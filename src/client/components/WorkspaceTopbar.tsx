@@ -41,6 +41,7 @@ export function WorkspaceTopbar({
   folderScope,
   searchQuery,
   breadcrumbFolders,
+  documentTrail,
   mobileLocationLabel,
   activeDocument,
   documentPending,
@@ -55,6 +56,7 @@ export function WorkspaceTopbar({
   folderScope: FolderScope;
   searchQuery: string;
   breadcrumbFolders: FolderSummary[];
+  documentTrail: DocumentSummary[];
   mobileLocationLabel: string;
   activeDocument: DocumentSummary | null;
   documentPending: boolean;
@@ -93,6 +95,7 @@ export function WorkspaceTopbar({
     patch,
     reloadActiveDocument,
     saveDocument,
+    selectDocument,
     selectFolder,
     toggleFavorite,
     togglePinned,
@@ -103,6 +106,7 @@ export function WorkspaceTopbar({
       patch: state.patch,
       reloadActiveDocument: state.reloadActiveDocument,
       saveDocument: state.saveDocument,
+      selectDocument: state.selectDocument,
       selectFolder: state.selectFolder,
       toggleFavorite: state.toggleFavorite,
       togglePinned: state.togglePinned,
@@ -207,6 +211,23 @@ export function WorkspaceTopbar({
                       <OverflowText text={folder.name} className="swan-editor-breadcrumb-folder" />
                     </button>
                   )}
+                </span>
+              ))}
+              {documentTrail.map((document) => (
+                <span className="swan-editor-breadcrumb-segment" key={document.id}>
+                  <ChevronRight
+                    className="swan-icon-tone-slate"
+                    aria-hidden="true"
+                    size={13}
+                    strokeWidth={1.8}
+                  />
+                  <button
+                    type="button"
+                    className="swan-editor-breadcrumb-link"
+                    onClick={() => void selectDocument(document.id)}
+                  >
+                    <OverflowText text={document.title} className="swan-editor-breadcrumb-folder" />
+                  </button>
                 </span>
               ))}
               {searchQuery && (

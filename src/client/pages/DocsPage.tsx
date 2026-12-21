@@ -113,9 +113,33 @@ function DocsPageContent() {
     folderScope === 'all' || folderScope === 'unfiled'
       ? undefined
       : workspace.folders.find((folder) => folder.id === folderScope);
-  const breadcrumbFolders = selectedFolder
-    ? getFolderAncestors(workspace.folders, selectedFolder.id)
+  const activeFolderId =
+    view === 'documents'
+      ? (selectedFolder?.id ?? workspace.activeDocument?.folderId ?? null)
+      : null;
+  const breadcrumbFolders = activeFolderId
+    ? getFolderAncestors(workspace.folders, activeFolderId)
     : [];
+  const documentTrail = useMemo(() => {
+    const activeDocument = workspace.activeDocument;
+    if (view !== 'documents' || !activeDocument?.parentId) return [];
+    const byId = new Map<string, (typeof workspace.documents)[number]>();
+    for (const document of [
+      ...workspace.documents,
+      ...Object.values(workspace.documentChildren).flat(),
+    ]) {
+      byId.set(document.id, document);
+    }
+    const trail: typeof workspace.documents = [];
+    const visited = new Set<string>();
+    let parent = byId.get(activeDocument.parentId);
+    while (parent && !visited.has(parent.id)) {
+      visited.add(parent.id);
+      trail.unshift(parent);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+    return trail;
+  }, [view, workspace.activeDocument, workspace.documentChildren, workspace.documents]);
   const activeFolderName =
     view === 'shared'
       ? '共享文档'
@@ -127,13 +151,15 @@ function DocsPageContent() {
     : (selectedFolder?.name ??
       (folderScope === 'unfiled'
         ? '根目录'
-        : view === 'favorites'
-          ? '收藏'
-          : view === 'recent'
-            ? '最近浏览'
-            : view === 'shared'
-              ? '共享给我'
-              : '全部文档'));
+        : view === 'documents' && workspace.activeDocument?.folderId
+          ? activeFolderName
+          : view === 'favorites'
+            ? '收藏'
+            : view === 'recent'
+              ? '最近浏览'
+              : view === 'shared'
+                ? '共享给我'
+                : '全部文档'));
   const closeSidebar = () => workspace.patch({ sidebarOpen: false });
   const workspaceClassName = [
     'swan-workspace',
@@ -147,6 +173,7 @@ function DocsPageContent() {
   return (
     <div className={workspaceClassName} style={workspaceStyle}>
       <WorkspaceSidebar
+        activeFolderId={workspace.activeDocument?.folderId ?? null}
         folderScope={folderScope}
         isOpen={workspace.sidebarOpen}
         searchValue={workspace.searchDraft}
@@ -181,6 +208,7 @@ function DocsPageContent() {
           folderScope,
           searchQuery,
           breadcrumbFolders,
+          documentTrail,
           mobileLocationLabel,
           activeDocument: topbarDocument,
           documentPending,

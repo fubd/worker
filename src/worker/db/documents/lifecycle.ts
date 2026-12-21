@@ -42,13 +42,18 @@ export async function deleteDocument(
 /**
  * 从回收站恢复文档。若它是随父文档一起被级联删除的，会连同同一批删除的祖先与后代一起恢复，
  * 避免恢复后仍因父级缺失而不可见；更早被单独删除的子文档不会跟着恢复。
- * 父文档若已被永久删除（链路已断开），按文档自身恢复为根文档。
+ * 父文档若已被永久删除，或仍单独留在回收站中，按文档自身恢复为根文档并脱离旧父级。
  */
-export async function restoreDocument(
+export interface RestoreDocumentResult {
+  document: DocumentRecord;
+  restoredIds: PublicId[];
+}
+
+export async function restoreDocumentWithIds(
   db: D1Queryable,
   ownerId: number,
   id: PublicId,
-): Promise<DocumentRecord | null> {
+): Promise<RestoreDocumentResult | null> {
   const target = await db
     .prepare(
       `SELECT id, deleted_at, parent_document_id
@@ -82,7 +87,7 @@ export async function restoreDocument(
   );
   const batch = target.deleted_at;
 
-  await db
+  const restored = await db
     .prepare(
       `WITH RECURSIVE restore_tree(id) AS (
          SELECT id FROM documents
@@ -98,16 +103,46 @@ export async function restoreDocument(
            version = version + 1,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE owner_id = ? AND deleted_at = ?
-         AND id IN (SELECT id FROM restore_tree)`,
+         AND id IN (SELECT id FROM restore_tree)
+       RETURNING public_id`,
     )
     .bind(ownerId, rootId ?? target.id, batch, ownerId, batch, ownerId, batch)
+    .all<{ public_id: PublicId }>();
+
+  const restoredIds = (restored.results ?? []).map((row) => row.public_id);
+  if (restoredIds.length === 0) return null;
+  // 若父节点仍单独留在回收站（或已不存在），恢复出的子树必须脱离该父节点成为根节点，
+  // 否则界面上看似根节点，但以后恢复父节点会把它重新挂回去，永久删除父节点还可能误删活跃子节点。
+  await db
+    .prepare(
+      `UPDATE documents
+       SET parent_document_id = NULL
+       WHERE owner_id = ? AND id = ? AND parent_document_id IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM documents parent
+           WHERE parent.id = documents.parent_document_id
+             AND parent.owner_id = documents.owner_id
+             AND parent.deleted_at IS NULL
+         )`,
+    )
+    .bind(ownerId, rootId ?? target.id)
     .run();
 
-  return getDocument(db, ownerId, id);
+  const document = await getDocument(db, ownerId, id);
+  return document ? { document, restoredIds } : null;
+}
+
+export async function restoreDocument(
+  db: D1Queryable,
+  ownerId: number,
+  id: PublicId,
+): Promise<DocumentRecord | null> {
+  return (await restoreDocumentWithIds(db, ownerId, id))?.document ?? null;
 }
 
 export interface PermanentDeleteResult {
   deletedAttachmentCount: number;
+  deletedIds: PublicId[];
   objectKeys: string[];
 }
 
@@ -129,20 +164,21 @@ export async function permanentlyDeleteDocument(
   // 避免留下 parent_document_id 指向已消失记录的孤儿行。
   const descendants = await db
     .prepare(
-      `WITH RECURSIVE subtree(id) AS (
-         SELECT id FROM documents
+      `WITH RECURSIVE subtree(id, public_id) AS (
+         SELECT id, public_id FROM documents
          WHERE owner_id = ? AND id = ?
          UNION ALL
-         SELECT child.id
+         SELECT child.id, child.public_id
          FROM documents child
          JOIN subtree ON child.parent_document_id = subtree.id
-         WHERE child.owner_id = ?
+         WHERE child.owner_id = ? AND child.deleted_at IS NOT NULL
        )
-       SELECT id FROM subtree`,
+       SELECT id, public_id FROM subtree`,
     )
     .bind(ownerId, document.id, ownerId)
-    .all<{ id: number }>();
+    .all<{ id: number; public_id: PublicId }>();
   const ids = (descendants.results ?? []).map((row) => row.id);
+  const deletedIds = (descendants.results ?? []).map((row) => row.public_id);
   if (ids.length === 0) return null;
   const placeholders = ids.map(() => '?').join(', ');
 
@@ -187,6 +223,7 @@ export async function permanentlyDeleteDocument(
   if ((documentResult.meta.changes ?? 0) === 0) return null;
   return {
     deletedAttachmentCount: attachmentResult.meta.changes ?? 0,
+    deletedIds,
     objectKeys,
   };
 }

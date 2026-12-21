@@ -17,6 +17,7 @@ import { type DocumentView, type FolderScope } from '../workspace-utils';
 import { useWorkspaceStore } from '../workspace/store';
 
 interface WorkspaceSidebarProps {
+  activeFolderId: PublicId | null;
   folderScope: FolderScope;
   isOpen: boolean;
   searchValue: string;
@@ -32,6 +33,7 @@ interface WorkspaceSidebarProps {
 }
 
 export function WorkspaceSidebar({
+  activeFolderId,
   folderScope,
   isOpen,
   searchValue,
@@ -175,6 +177,7 @@ export function WorkspaceSidebar({
   const [notificationUnread, setNotificationUnread] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { expandedFolderIds, setExpandedFolderIds, setFolderExpanded } = useSidebarFolders({
+    activeFolderId,
     activeId,
     documents,
     folderScope,

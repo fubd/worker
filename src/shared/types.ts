@@ -401,6 +401,11 @@ export interface PermanentDeleteDocumentResponse extends IdMutationResponse {
   deletedAttachmentCount: number;
 }
 
+export interface RestoreDocumentResponse extends DocumentRecord {
+  /** 本次恢复实际包含的文档（恢复父/子节点时可能同时恢复同一删除批次） */
+  restoredIds: PublicId[];
+}
+
 export interface DocumentCheckpointResponse {
   version: number;
 }

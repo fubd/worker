@@ -111,13 +111,14 @@ export async function duplicateDocument(
   await db
     .prepare(
       `INSERT INTO documents (
-         public_id, owner_id, folder_id, title,
+         public_id, owner_id, folder_id, parent_document_id, title,
          content_json, content_html, content_text, sort_order
        )
        SELECT
          ?,
          source.owner_id,
          source.folder_id,
+         source.parent_document_id,
          ?,
          source.content_json,
          source.content_html,

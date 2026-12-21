@@ -9,6 +9,7 @@ const STORAGE_KEY = 'swan:expanded-folders';
 
 export function useSidebarFolders({
   activeId,
+  activeFolderId,
   documents,
   folderScope,
   folders,
@@ -16,6 +17,7 @@ export function useSidebarFolders({
   view,
 }: {
   activeId: PublicId | null;
+  activeFolderId: PublicId | null;
   documents: DocumentSummary[];
   folderScope: FolderScope;
   folders: FolderSummary[];
@@ -42,16 +44,15 @@ export function useSidebarFolders({
           ? getFolderAncestors(folders, folderScope).map((folder) => folder.id)
           : [],
       );
-      for (const document of documents) {
-        if (document.id !== activeId || !document.folderId) continue;
-        for (const folder of getFolderAncestors(folders, document.folderId)) {
-          wanted.add(folder.id);
-        }
+      const listedFolderId = documents.find((document) => document.id === activeId)?.folderId;
+      const folderId = activeFolderId ?? listedFolderId ?? null;
+      if (folderId) {
+        for (const folder of getFolderAncestors(folders, folderId)) wanted.add(folder.id);
       }
       if ([...wanted].every((id) => current.has(id))) return current;
       return new Set([...current, ...wanted]);
     });
-  }, [activeId, documents, folderScope, folders, searchValue, view]);
+  }, [activeFolderId, activeId, documents, folderScope, folders, searchValue, view]);
 
   const setFolderExpanded = (folderId: PublicId, expanded: boolean) => {
     setExpandedFolderIds((current) => {

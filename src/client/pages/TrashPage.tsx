@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { Link, Navigate, useLoaderData, type LoaderFunction } from 'react-router';
+import { Link, Navigate, useLoaderData, useRevalidator, type LoaderFunction } from 'react-router';
 
 import type { AccountUsage, DocumentSummary } from '@/shared/types';
 import { api, ApiError } from '../api/client';
@@ -123,11 +123,11 @@ export default function TrashPage() {
 
 function TrashPageContent() {
   const loaderData = useLoaderData() as TrashRouteData;
+  const revalidator = useRevalidator();
   const { message, modal } = App.useApp();
   const { status, user: authUser, hydrateUser, markUnauthenticated } = useAuth();
   const [filter, setFilter] = useState<TrashFilter>('all');
   const [extraItems, setExtraItems] = useState<DocumentSummary[]>([]);
-  const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
   const [usageOverride, setUsageOverride] = useState<AccountUsage | null>(null);
   const [trashCountsOverride, setTrashCountsOverride] = useState<{
     today: number;
@@ -145,16 +145,23 @@ function TrashPageContent() {
     if (loaderData.unauthorized) markUnauthenticated();
   }, [hydrateUser, loaderData.unauthorized, loaderData.user, markUnauthenticated]);
 
+  // 恢复/永久删除可能级联处理同一批父子文档；重新验证后以服务端列表和计数为准。
+  const resetToFreshLoaderData = () => {
+    setExtraItems([]);
+    setUsageOverride(null);
+    setTrashCountsOverride(null);
+    setNextCursorOverride(undefined);
+  };
+
   const user = authUser ?? loaderData.user;
   const usage = usageOverride ?? loaderData.usage;
   const items = useMemo(
     () =>
       [...loaderData.items, ...extraItems].filter(
         (document, index, documents) =>
-          !removedIds.has(document.id) &&
           documents.findIndex((candidate) => candidate.id === document.id) === index,
       ),
-    [extraItems, loaderData.items, removedIds],
+    [extraItems, loaderData.items],
   );
   const nextCursor = nextCursorOverride === undefined ? loaderData.nextCursor : nextCursorOverride;
   const folderNames = useMemo(
@@ -196,38 +203,15 @@ function TrashPageContent() {
   }
   if (!user) return <TrashLoadingShell />;
 
-  const updateUsageAfterAction = (action: 'restore' | 'delete') => {
-    const current = usageOverride ?? loaderData.usage;
-    if (!current) return;
-    setUsageOverride({
-      ...current,
-      documents: {
-        ...current.documents,
-        active: Math.max(0, current.documents.active + (action === 'restore' ? 1 : 0)),
-        trash: Math.max(0, current.documents.trash - 1),
-      },
-    });
-  };
-
-  const updateTrashCountsAfterAction = (document: DocumentSummary) => {
-    const current = trashCountsOverride ?? loaderData.trashCounts;
-    if (!current) return;
-    const isToday = isSameLocalDay(document.deletedAt ?? document.updatedAt);
-    setTrashCountsOverride({
-      today: Math.max(0, current.today - (isToday ? 1 : 0)),
-      earlier: Math.max(0, current.earlier - (isToday ? 0 : 1)),
-    });
-  };
-
   const restoreDocument = async (document: DocumentSummary) => {
     if (restoringId || purgingId) return;
     setRestoringId(document.id);
     try {
-      await api.restoreDocument(document.id);
-      setRemovedIds((current) => new Set(current).add(document.id));
-      updateUsageAfterAction('restore');
-      updateTrashCountsAfterAction(document);
-      message.success('文档已恢复');
+      const restored = await api.restoreDocument(document.id);
+      await revalidator.revalidate();
+      resetToFreshLoaderData();
+      const restoredCount = restored.restoredIds?.length ?? 1;
+      message.success(restoredCount > 1 ? `已恢复 ${restoredCount} 篇文档` : '文档已恢复');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         markUnauthenticated();
@@ -244,13 +228,14 @@ function TrashPageContent() {
     setPurgingId(document.id);
     try {
       const result = await api.permanentlyDeleteDocument(document.id);
-      setRemovedIds((current) => new Set(current).add(document.id));
-      updateUsageAfterAction('delete');
-      updateTrashCountsAfterAction(document);
+      await revalidator.revalidate();
+      resetToFreshLoaderData();
+      const deletedCount = result.deletedIds?.length ?? 1;
+      const summary = deletedCount > 1 ? `已永久删除 ${deletedCount} 篇文档` : '文档已永久删除';
       message.success(
         result.deletedAttachmentCount > 0
-          ? `文档已永久删除，同时清理 ${result.deletedAttachmentCount} 个附件`
-          : '文档已永久删除',
+          ? `${summary}，同时清理 ${result.deletedAttachmentCount} 个附件`
+          : summary,
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -267,7 +252,7 @@ function TrashPageContent() {
     if (purgingId || restoringId) return;
     modal.confirm({
       title: '永久删除这篇文档？',
-      content: `“${document.title}”及其历史版本、附件都会被删除，无法恢复。`,
+      content: `“${document.title}”及其历史版本、附件都会被删除，无法恢复。若它下面还有已删除的子文档，也会一并永久删除。`,
       okText: '永久删除',
       cancelText: '取消',
       okButtonProps: { danger: true },
@@ -459,7 +444,7 @@ function TrashPageContent() {
                   </strong>
                   <p>
                     {items.length === 0
-                      ? '删除的文档会出现在这里，恢复后会回到原来的位置。'
+                      ? '删除的文档会出现在这里，恢复后会回到原分组。'
                       : '调整筛选条件后重试。'}
                   </p>
                   {items.length === 0 ? (
@@ -509,8 +494,10 @@ function TrashPageContent() {
                     <RotateCcw aria-hidden="true" size={15} strokeWidth={1.8} />
                   </span>
                   <div>
-                    <strong>恢复原位置</strong>
-                    <p>文档会回到删除前所在的分组；原分组不存在时进入根目录。</p>
+                    <strong>恢复原分组</strong>
+                    <p>
+                      随父文档一起删除的子文档会整批恢复；父级仍在回收站或已永久删除时，会恢复为根目录文档。
+                    </p>
                   </div>
                 </div>
                 <div className="swan-trash-side-tip">
@@ -519,7 +506,7 @@ function TrashPageContent() {
                   </span>
                   <div>
                     <strong>永久删除不可撤销</strong>
-                    <p>文档、历史版本和关联附件都会被清理。</p>
+                    <p>文档、历史版本和关联附件都会被清理；仍在回收站的后代文档会一并永久删除。</p>
                   </div>
                 </div>
                 <div className="swan-trash-side-tip">

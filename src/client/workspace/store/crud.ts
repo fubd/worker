@@ -33,6 +33,7 @@ export function createCrudSlice(
     searchParamsWithoutList,
     patchDocumentSummaries,
     refreshWorkspace,
+    loadDocumentChildren,
     presentCreatedDocument,
     updateActiveDocument,
   } = ctx.helpers;
@@ -76,13 +77,14 @@ export function createCrudSlice(
               : routeFolder;
         const document = await api.createDocument('无标题文档', folderId, parent?.id ?? null);
         const summary = toSummary(document);
+        const hadParentChildren = parent ? get().documentChildren[parent.id] !== undefined : true;
         set((state) => {
-          const additions = [summary];
+          const additions: DocumentSummary[] = [];
           const current = state.activeDocument;
           // 在分组里新建时，当前文档若不在列表里（如从搜索结果进入），一并放进该分组
           if (
-            folderId &&
             !parent &&
+            folderId &&
             current &&
             !state.documents.some((item) => item.id === current.id)
           ) {
@@ -95,8 +97,11 @@ export function createCrudSlice(
           }
           // 与 Worker 的 manual 排序保持一致（置顶 > 收藏 > sort_order），
           // 不能简单 prepend：否则新建的普通文档会先出现在置顶文档之上，刷新后再跳走。
-          const documents = insertDocumentInManualOrder(state.documents, summary);
-          for (const addition of additions.slice(1)) documents.unshift(addition);
+          // 子文档只进入父节点的 children 缓存；documents 始终是顶层列表。
+          const documents = parent
+            ? state.documents
+            : insertDocumentInManualOrder(state.documents, summary);
+          for (const addition of additions) documents.unshift(addition);
           const documentChildren: Record<PublicId, DocumentSummary[]> = {
             ...state.documentChildren,
           };
@@ -123,7 +128,7 @@ export function createCrudSlice(
               documentChildren[parentKey] = incrementChildCount(documentChildren[parentKey] ?? []);
             }
             return {
-              documents: incrementChildCount(documents),
+              documents: incrementChildCount(state.documents),
               documentChildren,
               folders,
               expandedDocumentIds: new Set(state.expandedDocumentIds).add(parent.id),
@@ -137,6 +142,9 @@ export function createCrudSlice(
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
+        if (parent && !hadParentChildren) {
+          void loadDocumentChildren(parent.id).catch(() => {});
+        }
         const nextSearch = searchParamsWithoutList();
         if (runtime.route.view === 'shared') nextSearch.set('view', 'shared');
         presentCreatedDocument(document, true, nextSearch);
@@ -195,17 +203,50 @@ export function createCrudSlice(
 
       try {
         const duplicate = await api.duplicateDocument(source.id);
-        set((state) => ({
-          documents: insertDocumentInManualOrder(state.documents, toSummary(duplicate)),
-          folders: duplicate.folderId
+        const summary = toSummary(duplicate);
+        const parentId = duplicate.parentId;
+        const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
+        set((state) => {
+          const folders = duplicate.folderId
             ? state.folders.map((folder) =>
                 folder.id === duplicate.folderId
                   ? { ...folder, documentCount: folder.documentCount + 1 }
                   : folder,
               )
-            : state.folders,
-          documentModes: { ...state.documentModes, [duplicate.id]: 'edit' },
-        }));
+            : state.folders;
+          const documentModes = { ...state.documentModes, [duplicate.id]: 'edit' };
+          if (parentId) {
+            const documentChildren: Record<PublicId, DocumentSummary[]> = {
+              ...state.documentChildren,
+              [parentId]: insertDocumentInManualOrder(
+                state.documentChildren[parentId] ?? [],
+                summary,
+              ),
+            };
+            const incrementChildCount = (items: DocumentSummary[]) =>
+              items.map((item) =>
+                item.id === parentId ? { ...item, childCount: item.childCount + 1 } : item,
+              );
+            for (const key of Object.keys(documentChildren) as PublicId[]) {
+              documentChildren[key] = incrementChildCount(documentChildren[key] ?? []);
+            }
+            return {
+              documents: incrementChildCount(state.documents),
+              documentChildren,
+              folders,
+              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
+              documentModes,
+            };
+          }
+          return {
+            documents: insertDocumentInManualOrder(state.documents, summary),
+            folders,
+            documentModes,
+          };
+        });
+        if (parentId && !hadParentChildren) {
+          void loadDocumentChildren(parentId).catch(() => {});
+        }
 
         const next = searchParamsWithoutList();
         if (duplicate.folderId) next.set('folder', duplicate.folderId);
@@ -279,7 +320,9 @@ export function createCrudSlice(
           runtime.route.navigate(docsRoute(nextActiveId, next), { replace: true });
         }
         scheduleIdleRefresh();
-        feedback().message.success('文档已移入回收站');
+        feedback().message.success(
+          deletedIds.size > 1 ? `已移入回收站，共 ${deletedIds.size} 篇文档` : '文档已移入回收站',
+        );
       } catch (error) {
         if (isUnauthorized(error)) {
           runtime.markUnauthenticated();

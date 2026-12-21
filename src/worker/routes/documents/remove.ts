@@ -5,7 +5,7 @@ import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
 import {
   deleteDocument,
   permanentlyDeleteDocument,
-  restoreDocument,
+  restoreDocumentWithIds,
 } from '../../db/documents/lifecycle';
 import { enqueueOrRun } from '../../queues/dispatch';
 import { parsePublicId } from '../../../shared/ids';
@@ -52,6 +52,7 @@ export const removeRoutes = new Hono<AppEnv>()
       ok: true,
       id,
       deletedAttachmentCount: result.deletedAttachmentCount,
+      deletedIds: result.deletedIds,
     });
   })
   .post('/:id/restore', async (c) => {
@@ -60,8 +61,12 @@ export const removeRoutes = new Hono<AppEnv>()
     const access = await authorizeDocument(c, id, 'owner', { includeDeleted: true });
     if (access instanceof Response) return access;
 
-    const document = await wrapTime(c, 'db', restoreDocument(c.get('db'), access.ownerId, id));
-    if (!document) return c.json({ error: '回收站中没有这篇文档' }, 404);
+    const restored = await wrapTime(
+      c,
+      'db',
+      restoreDocumentWithIds(c.get('db'), access.ownerId, id),
+    );
+    if (!restored) return c.json({ error: '回收站中没有这篇文档' }, 404);
     clearDocumentAccessCache();
-    return c.json(document);
+    return c.json({ ...restored.document, restoredIds: restored.restoredIds });
   });

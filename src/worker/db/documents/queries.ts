@@ -30,7 +30,10 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
     params.push(ownerId, options.folderId);
   }
 
-  conditions.push('d.parent_document_id IS NULL');
+  // 普通文档树只列顶层节点，子文档按需通过 /children 或 /tree 展开。
+  // 搜索、收藏、最近浏览是跨层级的扁平视图，不能丢掉嵌套文档。
+  const flatView = Boolean(options.query?.trim()) || options.favoriteOnly || options.recentOnly;
+  if (!flatView) conditions.push('d.parent_document_id IS NULL');
 
   if (options.favoriteOnly) {
     conditions.push('d.is_favorite = 1');

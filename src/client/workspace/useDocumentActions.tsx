@@ -44,11 +44,16 @@ export function useDocumentActions({
   const owner = canManageDocumentMembers(activeDocument?.accessRole);
   const commenter = canCommentOnDocument(activeDocument?.accessRole);
 
-  const requestDeleteDocument = (document: Pick<DocumentSummary, 'id' | 'title'>) => {
+  const requestDeleteDocument = (
+    document: Pick<DocumentSummary, 'id' | 'title' | 'childCount'>,
+  ) => {
     if (ws.deletingDocumentId !== null) return;
+    const hasChildren = (document.childCount ?? 0) > 0;
     modal.confirm({
-      title: '将这篇文档移入回收站？',
-      content: document.title,
+      title: hasChildren ? '将这篇文档及其子文档移入回收站？' : '将这篇文档移入回收站？',
+      content: hasChildren
+        ? `“${document.title}”下所有层级的子文档会一并移入回收站，之后可以在回收站整批恢复。`
+        : document.title,
       okText: '移入回收站',
       cancelText: '取消',
       okButtonProps: { danger: true },

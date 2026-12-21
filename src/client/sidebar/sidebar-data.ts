@@ -56,9 +56,12 @@ export function buildSidebarData({
       : null;
   const documentsByFolder = new Map<PublicId, DocumentSummary[]>();
   const rootDocuments: DocumentSummary[] = [];
+  const folderIds = new Set(folders.map((folder) => folder.id));
   for (const document of documents) {
-    if (document.parentId !== null) continue;
-    if (document.folderId === null) {
+    // 共享视图是扁平清单：直接共享的文档可能位于未共享的私有分组，而共享分组里的
+    // 子文档由接口一并返回。只有文档树需要跳过带父节点的条目。
+    if (view !== 'shared' && document.parentId !== null) continue;
+    if (document.folderId === null || !folderIds.has(document.folderId)) {
       rootDocuments.push(document);
       continue;
     }
