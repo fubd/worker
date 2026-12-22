@@ -2,11 +2,17 @@ import { lazy, Suspense } from 'react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentRecord } from '@/shared/types';
-import { DocumentInfoModal } from '../../components/DocumentInfoModal';
-import FolderDialog from '../../components/FolderDialog';
 import { canEditDocument, canManageDocumentMembers } from '../../workspace-utils';
 import type { WorkspaceState } from '../../workspace/store/types';
 
+const DocumentInfoModal = lazy(() =>
+  import(/* webpackChunkName: "document-info" */ '../../components/DocumentInfoModal').then(
+    (module) => ({ default: module.DocumentInfoModal }),
+  ),
+);
+const FolderDialog = lazy(
+  () => import(/* webpackChunkName: "folder-dialog" */ '../../components/FolderDialog'),
+);
 const ImportDocumentModal = lazy(
   () => import(/* webpackChunkName: "document-import" */ '../../components/ImportDocumentModal'),
 );
@@ -64,12 +70,14 @@ export function DocsWorkspaceModals({
 }: DocsWorkspaceModalsProps) {
   return (
     <>
-      {activeDocument && (
-        <DocumentInfoModal
-          activeDocument={activeDocument}
-          activeFolderName={activeFolderName}
-          editor={workspace.editor}
-        />
+      {activeDocument && workspace.documentInfoOpen && (
+        <Suspense fallback={null}>
+          <DocumentInfoModal
+            activeDocument={activeDocument}
+            activeFolderName={activeFolderName}
+            editor={workspace.editor}
+          />
+        </Suspense>
       )}
 
       {activeDocument && workspace.historyOpen && (
@@ -185,16 +193,18 @@ export function DocsWorkspaceModals({
       )}
 
       {workspace.folderDialog && (
-        <FolderDialog
-          key={`rename-${workspace.folderDialog.folder.id}`}
-          name={workspace.folderName}
-          saving={workspace.folderSaving}
-          onChange={(value) => workspace.patch({ folderName: value })}
-          onClose={() => {
-            if (!workspace.folderSaving) workspace.patch({ folderDialog: null });
-          }}
-          onSubmit={() => void workspace.renameFolder()}
-        />
+        <Suspense fallback={null}>
+          <FolderDialog
+            key={`rename-${workspace.folderDialog.folder.id}`}
+            name={workspace.folderName}
+            saving={workspace.folderSaving}
+            onChange={(value) => workspace.patch({ folderName: value })}
+            onClose={() => {
+              if (!workspace.folderSaving) workspace.patch({ folderDialog: null });
+            }}
+            onSubmit={() => void workspace.renameFolder()}
+          />
+        </Suspense>
       )}
     </>
   );
