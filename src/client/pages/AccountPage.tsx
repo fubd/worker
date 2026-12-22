@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Form, Input, Progress } from 'antd';
 import {
   ArrowLeft,
@@ -171,20 +171,38 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
   const [recoveryGenerating, setRecoveryGenerating] = useState(false);
   const [summary, setSummary] = useState<AccountSummaryResponse | null>(null);
   const [profileUpdate, setProfileUpdate] = useState(0);
+  const bootstrappedUserId = useRef<number | null>(null);
   const userId = user?.id;
   const hasInitialUser = Boolean(user);
 
   useEffect(() => {
     let cancelled = false;
+    // 直接访问 /account 时没有独立 loader，首次由账号摘要补全会话用户；
+    // userId 随之变化而重跑时复用这次摘要，不再重复请求。
+    if (userId && bootstrappedUserId.current === userId) {
+      bootstrappedUserId.current = null;
+      return;
+    }
     setSummary(null);
     setSummaryUnavailable(false);
+    setSummaryLoading(true);
     void api
       .getAccountSummary()
       .then((next) => {
         if (cancelled) return;
-        if (next.user.id !== userId) return;
+        if (!userId) {
+          bootstrappedUserId.current = next.user.id;
+          setSummary(next);
+          setSummaryLoading(false);
+          hydrateUser(next.user);
+          return;
+        }
+        if (next.user.id !== userId) {
+          setSummaryLoading(false);
+          return;
+        }
         setSummary(next);
-        // 首屏资料由当前会话恢复；此处只补全使用量，不写入另一份旧快照。
+        // 已有会话用户时只补全使用量，不让迟到的摘要覆盖刚更新的显示名称或头像。
         setSummaryLoading(false);
       })
       .catch((error: unknown) => {
@@ -200,7 +218,7 @@ function AccountPageContent({ user }: { user: AuthUser | null }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, markUnauthenticated, refresh]);
+  }, [hydrateUser, userId, markUnauthenticated, refresh]);
 
   useEffect(() => {
     if (!userId || profileUpdate === 0) return;

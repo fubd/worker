@@ -76,7 +76,7 @@ function forQuery(data: DocsRouteData, query: DocsRouteQuery): DocsRouteData {
 
 function cacheDocsRouteData(query: DocsRouteQuery, data: DocsRouteData): void {
   if (data.initialPlaceholder || data.unauthorized || data.error) return;
-  if (data.user && data.user.id !== activeUserId()) return;
+  if (data.user && activeUserId() !== null && data.user.id !== activeUserId()) return;
   const key = routeCacheKey(query);
   routeCache.delete(key);
   routeCache.set(key, { data, cachedAt: Date.now() });
@@ -105,7 +105,9 @@ function activeUserId(): number | null {
 }
 
 function docsRouteDataCurrent(data: DocsRouteData): boolean {
-  return !data.user || data.user.id === activeUserId();
+  const active = activeUserId();
+  // 首次路由 loader 可能在会话用户写入 window 标记之前完成，此时不能把合法响应当作旧用户数据丢弃。
+  return !data.user || active === null || data.user.id === active;
 }
 
 export function invalidateDocsRouteCache(view?: DocumentView): void {

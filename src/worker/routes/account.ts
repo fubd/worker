@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
-import { requireAuth } from '../auth/session';
+import { clearSessionUserCache, requireAuth } from '../auth/session';
 import {
   avatarObjectKey,
   avatarObjectKeys,
@@ -157,6 +157,7 @@ export const accountRoutes = new Hono<AppEnv>()
         },
       );
     }
+    clearSessionUserCache();
     return c.json({ user: result.user });
   })
   .delete('/avatar', async (c) => {
@@ -173,6 +174,7 @@ export const accountRoutes = new Hono<AppEnv>()
         },
       );
     }
+    clearSessionUserCache();
     return c.json({ user: result.user });
   })
   .patch('/', async (c) => {
@@ -187,5 +189,6 @@ export const accountRoutes = new Hono<AppEnv>()
       updateUserDisplayName(c.get('db'), c.get('user').id, parsed.data.displayName),
     );
     if (!user) return c.json({ error: '账号不存在' }, 404);
+    clearSessionUserCache();
     return c.json({ user });
   });
