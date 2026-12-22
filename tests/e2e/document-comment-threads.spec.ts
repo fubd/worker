@@ -79,7 +79,7 @@ test('selecting text creates an anchored thread, supports replies, and keeps the
   expect(await page.evaluate(() => CSS.highlights?.has('swan-comment-draft'))).toBe(true);
 
   await popover.getByPlaceholder('添加评论…').fill('这里需要补充发布步骤，避免漏项。');
-  await popover.getByRole('button', { name: '发布评论' }).click();
+  await popover.getByRole('button', { name: '评论', exact: true }).click();
   await expect(popover).toHaveCount(0);
   const panel = page.locator('.swan-comments-panel');
   await expect(panel).toBeVisible();
@@ -134,7 +134,7 @@ test('selecting text creates an anchored thread, supports replies, and keeps the
   const replyEditor = thread.locator('.swan-comment-reply-editor');
   await expect(replyEditor).toBeVisible();
   await replyEditor.locator('textarea').fill('同意，我稍后补充具体步骤。');
-  await replyEditor.getByRole('button', { name: '发布回复' }).click();
+  await replyEditor.getByRole('button', { name: '回复', exact: true }).click();
   const reply = thread.locator('.swan-comment.is-reply');
   await expect(reply).toHaveCount(1);
   await expect(reply).toContainText('同意，我稍后补充具体步骤。');
@@ -167,7 +167,7 @@ test('anchored comments also work while editing the document', async ({ page }) 
   const popover = page.locator('.swan-comment-popover');
   await expect(popover).toBeVisible();
   await popover.getByPlaceholder('添加评论…').fill('编辑时也能直接针对这句话评论。');
-  await popover.getByRole('button', { name: '发布评论' }).click();
+  await popover.getByRole('button', { name: '评论', exact: true }).click();
 
   const panel = page.locator('.swan-comments-panel');
   await expect(panel).toBeVisible();

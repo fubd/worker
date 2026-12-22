@@ -35,7 +35,7 @@ test('document comments are plain text and can be posted, edited, and deleted in
   await page.keyboard.press('Enter');
   await expect(composer).toHaveValue(`@${username} `);
   await composer.fill(`@${username} 第一版评论`);
-  await page.getByRole('button', { name: '发布评论' }).click();
+  await panel.getByRole('button', { name: '评论', exact: true }).click();
   const comment = page.locator('.swan-comment').first();
   await expect(comment).toBeVisible();
   await expect(comment).toContainText(`@${username} 第一版评论`);
@@ -46,7 +46,7 @@ test('document comments are plain text and can be posted, edited, and deleted in
   expect(savedFirst?.mentionUsernames).toEqual([username]);
 
   await composer.fill('第二条普通评论');
-  await page.getByRole('button', { name: '发布评论' }).click();
+  await panel.getByRole('button', { name: '评论', exact: true }).click();
   const secondComment = page.locator('.swan-comment').last();
   await expect(secondComment).toContainText('第二条普通评论');
 

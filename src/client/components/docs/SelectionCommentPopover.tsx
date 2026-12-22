@@ -121,42 +121,43 @@ export function SelectionCommentPopover({
       role="dialog"
       aria-label="添加文中评论"
     >
-      <MentionTextArea
-        value={draft}
-        onChange={setDraft}
-        candidates={candidates}
-        autoFocus
-        autoSize={{ minRows: 2, maxRows: 6 }}
-        maxLength={2000}
-        placeholder="添加评论…"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            onClose();
-          }
-          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-            event.preventDefault();
-            void publish();
-          }
-        }}
-      />
-      <div className="swan-comment-popover-foot">
-        <span className="swan-comment-popover-hint">输入 @ 提及成员</span>
-        <div>
-          <Button size="small" onClick={onClose}>
-            取消
-          </Button>
-          <Button
-            type="primary"
-            size="small"
-            aria-label="发布评论"
-            loading={posting}
-            disabled={!draft.trim()}
-            onClick={() => void publish()}
-          >
-            发布
-          </Button>
+      <div className="swan-comment-popover-card">
+        <MentionTextArea
+          value={draft}
+          onChange={setDraft}
+          candidates={candidates}
+          autoFocus
+          autoSize={{ minRows: 4, maxRows: 10 }}
+          maxLength={2000}
+          placeholder="添加评论…"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              onClose();
+            }
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+              event.preventDefault();
+              void publish();
+            }
+          }}
+        />
+        <div className="swan-comment-popover-meta">
+          <span>输入 @ 提及成员</span>
+          <span>{draft.length}/2000</span>
         </div>
+      </div>
+      <div className="swan-comment-popover-actions">
+        <Button
+          className="swan-comment-submit"
+          type="primary"
+          autoInsertSpace={false}
+          aria-label="评论"
+          loading={posting}
+          disabled={!draft.trim()}
+          onClick={() => void publish()}
+        >
+          评论
+        </Button>
       </div>
     </div>
   );

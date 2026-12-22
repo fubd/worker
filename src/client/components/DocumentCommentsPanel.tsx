@@ -421,7 +421,8 @@ export default function DocumentCommentsPanel({
                       <Button
                         type="primary"
                         size="small"
-                        aria-label="发布回复"
+                        autoInsertSpace={false}
+                        aria-label="回复"
                         loading={postingReply}
                         disabled={!replyDraft.trim()}
                         onClick={() => void submitReply(thread)}
@@ -456,13 +457,15 @@ export default function DocumentCommentsPanel({
           <div className="swan-comment-composer-foot">
             <span className="swan-comment-hint">输入 @ 提及成员</span>
             <Button
+              className="swan-comment-submit"
               type="primary"
-              aria-label="发布评论"
+              autoInsertSpace={false}
+              aria-label="评论"
               loading={posting}
               disabled={!draft.trim()}
               onClick={() => void postComment()}
             >
-              发布
+              评论
             </Button>
           </div>
         </footer>
