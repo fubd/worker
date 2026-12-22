@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { App, Button, Dropdown, Input, type MenuProps } from 'antd';
-import { Check, LoaderCircle, Pencil, Reply, Trash2, UserRoundPlus, X } from 'lucide-react';
+import { App, Button } from 'antd';
+import { Check, LoaderCircle, Pencil, Reply, Trash2, X } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentComment, PublicUserProfile } from '@/shared/types';
@@ -10,9 +10,10 @@ import { useCommentsStore } from '../comments/comments-store';
 import { errorMessage } from '../errors';
 import { formatDate } from '../format';
 import { useWorkspaceStore } from '../workspace/store';
+import { resolveMentionUsernames } from '../comments/mentions';
+import { MentionTextArea } from './MentionTextArea';
 import { UserAvatar } from './UserAvatar';
 
-const { TextArea } = Input;
 const COMMENT_TIME_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'numeric',
   day: 'numeric',
@@ -55,15 +56,12 @@ export default function DocumentCommentsPanel({
   const deleteComment = useCommentsStore((state) => state.deleteComment);
   const patchWorkspace = useWorkspaceStore((state) => state.patch);
   const [draft, setDraft] = useState('');
-  const [draftMentions, setDraftMentions] = useState<string[]>([]);
   const [posting, setPosting] = useState(false);
   const [editingId, setEditingId] = useState<PublicId | null>(null);
   const [editingDraft, setEditingDraft] = useState('');
-  const [editingMentions, setEditingMentions] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<PublicId | null>(null);
   const [replying, setReplying] = useState<ReplyingState | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
-  const [replyMentions, setReplyMentions] = useState<string[]>([]);
   const [postingReply, setPostingReply] = useState(false);
   const [mentionCandidates, setMentionCandidates] = useState<PublicUserProfile[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -102,9 +100,11 @@ export default function DocumentCommentsPanel({
     if (!bodyText || posting) return;
     setPosting(true);
     try {
-      await createComment({ bodyText, mentionUsernames: draftMentions });
+      await createComment({
+        bodyText,
+        mentionUsernames: resolveMentionUsernames(bodyText, mentionCandidates),
+      });
       setDraft('');
-      setDraftMentions([]);
       message.success('评论已发布');
       window.requestAnimationFrame(() => {
         const list = listRef.current;
@@ -134,7 +134,6 @@ export default function DocumentCommentsPanel({
   const startEdit = (comment: DocumentComment) => {
     setEditingId(comment.id);
     setEditingDraft(comment.bodyText);
-    setEditingMentions(comment.mentionUsernames);
   };
 
   const saveEdit = async (comment: DocumentComment) => {
@@ -142,9 +141,12 @@ export default function DocumentCommentsPanel({
     if (!bodyText || busyId) return;
     setBusyId(comment.id);
     try {
-      await updateComment(comment.id, bodyText, editingMentions);
+      await updateComment(
+        comment.id,
+        bodyText,
+        resolveMentionUsernames(bodyText, mentionCandidates),
+      );
       setEditingId(null);
-      setEditingMentions([]);
       message.success('评论已更新');
     } catch (editError) {
       message.error(errorMessage(editError, '评论更新失败'));
@@ -181,7 +183,6 @@ export default function DocumentCommentsPanel({
     const replyUsername = target.id !== thread.id ? target.author.username : null;
     const shouldMention = Boolean(replyUsername && replyUsername !== viewerUsername);
     setReplyDraft(shouldMention && replyUsername ? `@${replyUsername} ` : '');
-    setReplyMentions(shouldMention && replyUsername ? [replyUsername] : []);
     setEditingId(null);
   };
 
@@ -192,12 +193,11 @@ export default function DocumentCommentsPanel({
     try {
       const created = await createComment({
         bodyText,
-        mentionUsernames: replyMentions,
+        mentionUsernames: resolveMentionUsernames(bodyText, mentionCandidates),
         parentId: thread.id,
       });
       setReplying(null);
       setReplyDraft('');
-      setReplyMentions([]);
       message.success('回复已发布');
       window.requestAnimationFrame(() => {
         listRef.current
@@ -210,44 +210,6 @@ export default function DocumentCommentsPanel({
       setPostingReply(false);
     }
   };
-
-  const insertMention = (target: 'draft' | 'edit' | 'reply', user: PublicUserProfile) => {
-    const token = `@${user.username}`;
-    if (target === 'draft') {
-      setDraft((current) => (current.includes(token) ? current : `${current}${token} `));
-      setDraftMentions((current) => [...new Set([...current, user.username])]);
-      return;
-    }
-    if (target === 'edit') {
-      setEditingDraft((current) => (current.includes(token) ? current : `${current}${token} `));
-      setEditingMentions((current) => [...new Set([...current, user.username])]);
-      return;
-    }
-    setReplyDraft((current) => (current.includes(token) ? current : `${current}${token} `));
-    setReplyMentions((current) => [...new Set([...current, user.username])]);
-  };
-
-  const mentionMenu = (target: 'draft' | 'edit' | 'reply'): MenuProps => ({
-    items:
-      mentionCandidates.length > 0
-        ? mentionCandidates.map((user) => ({
-            key: user.username,
-            label: (
-              <span className="swan-comment-mention-option">
-                <UserAvatar user={user} size={22} />
-                <span>
-                  <strong>{user.name}</strong>
-                  <small>@{user.username}</small>
-                </span>
-              </span>
-            ),
-          }))
-        : [{ key: 'empty', label: '暂无可提及成员', disabled: true }],
-    onClick: ({ key }) => {
-      const user = mentionCandidates.find((item) => item.username === key);
-      if (user) insertMention(target, user);
-    },
-  });
 
   const locateAnchor = (thread: DocumentComment) => {
     if (!thread.anchor) return;
@@ -293,26 +255,19 @@ export default function DocumentCommentsPanel({
           <p className="swan-comment-deleted">{isReply ? '这条回复已删除' : '这条评论已删除'}</p>
         ) : editingId === comment.id ? (
           <div className="swan-comment-edit">
-            <TextArea
+            <MentionTextArea
               value={editingDraft}
+              onChange={setEditingDraft}
+              candidates={mentionCandidates}
               autoFocus
               autoSize={{ minRows: 2, maxRows: 7 }}
               maxLength={2000}
-              onChange={(event) => setEditingDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setEditingId(null);
               }}
             />
             <div>
-              <Dropdown trigger={['click']} menu={mentionMenu('edit')}>
-                <Button
-                  size="small"
-                  type="text"
-                  icon={<UserRoundPlus aria-hidden="true" size={14} strokeWidth={1.8} />}
-                >
-                  提及
-                </Button>
-              </Dropdown>
+              <span className="swan-comment-hint">输入 @ 提及成员</span>
               <Button size="small" onClick={() => setEditingId(null)}>
                 取消
               </Button>
@@ -442,13 +397,14 @@ export default function DocumentCommentsPanel({
                 )}
                 {replying?.threadId === thread.id && !thread.deleted && (
                   <div className="swan-comment-reply-editor">
-                    <TextArea
+                    <MentionTextArea
                       value={replyDraft}
+                      onChange={setReplyDraft}
+                      candidates={mentionCandidates}
                       autoFocus
                       autoSize={{ minRows: 2, maxRows: 6 }}
                       maxLength={2000}
                       placeholder={`回复 ${replying.targetName}…`}
-                      onChange={(event) => setReplyDraft(event.target.value)}
                       onKeyDown={(event) => {
                         if (event.key === 'Escape') setReplying(null);
                         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -458,15 +414,7 @@ export default function DocumentCommentsPanel({
                       }}
                     />
                     <div>
-                      <Dropdown trigger={['click']} menu={mentionMenu('reply')}>
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<UserRoundPlus aria-hidden="true" size={14} strokeWidth={1.8} />}
-                        >
-                          提及
-                        </Button>
-                      </Dropdown>
+                      <span className="swan-comment-hint">输入 @ 提及成员</span>
                       <Button size="small" onClick={() => setReplying(null)}>
                         取消
                       </Button>
@@ -491,12 +439,13 @@ export default function DocumentCommentsPanel({
 
       {canComment && (
         <footer className="swan-comment-composer">
-          <TextArea
+          <MentionTextArea
             value={draft}
+            onChange={setDraft}
+            candidates={mentionCandidates}
             autoSize={{ minRows: 3, maxRows: 8 }}
             maxLength={2000}
             placeholder="写下评论…"
-            onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault();
@@ -505,15 +454,7 @@ export default function DocumentCommentsPanel({
             }}
           />
           <div className="swan-comment-composer-foot">
-            <Dropdown trigger={['click']} menu={mentionMenu('draft')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<UserRoundPlus aria-hidden="true" size={14} strokeWidth={1.8} />}
-              >
-                提及
-              </Button>
-            </Dropdown>
+            <span className="swan-comment-hint">输入 @ 提及成员</span>
             <Button
               type="primary"
               aria-label="发布评论"

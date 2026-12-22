@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { App, Button, Dropdown, Input, type MenuProps } from 'antd';
-import { UserRoundPlus } from 'lucide-react';
+import { App, Button } from 'antd';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentComment, DocumentCommentAnchor, PublicUserProfile } from '@/shared/types';
@@ -8,9 +7,8 @@ import { api } from '../../api/client';
 import { domRangeForAnchor } from '../../comments/anchor';
 import { useCommentsStore } from '../../comments/comments-store';
 import { errorMessage } from '../../errors';
-import { UserAvatar } from '../UserAvatar';
-
-const { TextArea } = Input;
+import { resolveMentionUsernames } from '../../comments/mentions';
+import { MentionTextArea } from '../MentionTextArea';
 
 interface PopoverPosition {
   top: number;
@@ -34,7 +32,6 @@ export function SelectionCommentPopover({
   const { message } = App.useApp();
   const createComment = useCommentsStore((state) => state.createComment);
   const [draft, setDraft] = useState('');
-  const [mentions, setMentions] = useState<string[]>([]);
   const [candidates, setCandidates] = useState<PublicUserProfile[]>([]);
   const [posting, setPosting] = useState(false);
   const [position, setPosition] = useState<PopoverPosition>({
@@ -102,40 +99,16 @@ export function SelectionCommentPopover({
     if (!bodyText || posting) return;
     setPosting(true);
     try {
-      const created = await createComment({ bodyText, mentionUsernames: mentions, anchor });
+      const created = await createComment({
+        bodyText,
+        mentionUsernames: resolveMentionUsernames(bodyText, candidates),
+        anchor,
+      });
       onPosted(created);
     } catch (publishError) {
       message.error(errorMessage(publishError, '评论发布失败'));
       setPosting(false);
     }
-  };
-
-  const insertMention = (user: PublicUserProfile) => {
-    const token = `@${user.username}`;
-    setDraft((current) => (current.includes(token) ? current : `${current}${token} `));
-    setMentions((current) => [...new Set([...current, user.username])]);
-  };
-
-  const mentionMenu: MenuProps = {
-    items:
-      candidates.length > 0
-        ? candidates.map((user) => ({
-            key: user.username,
-            label: (
-              <span className="swan-comment-mention-option">
-                <UserAvatar user={user} size={22} />
-                <span>
-                  <strong>{user.name}</strong>
-                  <small>@{user.username}</small>
-                </span>
-              </span>
-            ),
-          }))
-        : [{ key: 'empty', label: '暂无可提及成员', disabled: true }],
-    onClick: ({ key }) => {
-      const user = candidates.find((item) => item.username === key);
-      if (user) insertMention(user);
-    },
   };
 
   return (
@@ -148,13 +121,14 @@ export function SelectionCommentPopover({
       role="dialog"
       aria-label="添加文中评论"
     >
-      <TextArea
+      <MentionTextArea
         value={draft}
+        onChange={setDraft}
+        candidates={candidates}
         autoFocus
         autoSize={{ minRows: 2, maxRows: 6 }}
         maxLength={2000}
         placeholder="添加评论…"
-        onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault();
@@ -167,15 +141,7 @@ export function SelectionCommentPopover({
         }}
       />
       <div className="swan-comment-popover-foot">
-        <Dropdown trigger={['click']} menu={mentionMenu}>
-          <Button
-            type="text"
-            size="small"
-            icon={<UserRoundPlus aria-hidden="true" size={14} strokeWidth={1.8} />}
-          >
-            提及
-          </Button>
-        </Dropdown>
+        <span className="swan-comment-popover-hint">输入 @ 提及成员</span>
         <div>
           <Button size="small" onClick={onClose}>
             取消

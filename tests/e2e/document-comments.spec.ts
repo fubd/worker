@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import type { DocumentComment } from '../../src/shared/types';
 import { createIsolatedPage, isolateClient, registerByApi } from './workspace-helpers';
 
 test('document comments are plain text and can be posted, edited, and deleted in one flat thread', async ({
@@ -8,7 +9,7 @@ test('document comments are plain text and can be posted, edited, and deleted in
   page,
 }) => {
   await isolateClient(page);
-  await registerByApi(page);
+  const { username } = await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
     data: { title: '评论测试文档', folderId: null },
   });
@@ -24,13 +25,25 @@ test('document comments are plain text and can be posted, edited, and deleted in
   await expect(page.locator('.swan-workspace-main')).toHaveClass(/has-comments-panel/);
   await expect(page.getByRole('heading', { name: '评论测试文档' })).toBeVisible();
   await expect(page.getByText('还没有评论')).toBeVisible();
+  await expect(panel.getByRole('button', { name: '提及' })).toHaveCount(0);
 
   const composer = page.getByPlaceholder('写下评论…');
-  await composer.fill('第一版评论');
+  await composer.fill('@');
+  const mentionList = page.getByRole('listbox', { name: '选择要提及的成员' });
+  await expect(mentionList).toBeVisible();
+  await expect(mentionList.getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(composer).toHaveValue(`@${username} `);
+  await composer.fill(`@${username} 第一版评论`);
   await page.getByRole('button', { name: '发布评论' }).click();
   const comment = page.locator('.swan-comment').first();
   await expect(comment).toBeVisible();
-  await expect(comment).toContainText('第一版评论');
+  await expect(comment).toContainText(`@${username} 第一版评论`);
+  const afterFirst = await page.context().request.get(`/api/documents/${document.id}/comments`);
+  const savedFirst = ((await afterFirst.json()) as { items: DocumentComment[] }).items.find(
+    (item) => item.bodyText.includes('第一版评论'),
+  );
+  expect(savedFirst?.mentionUsernames).toEqual([username]);
 
   await composer.fill('第二条普通评论');
   await page.getByRole('button', { name: '发布评论' }).click();
@@ -38,7 +51,7 @@ test('document comments are plain text and can be posted, edited, and deleted in
   await expect(secondComment).toContainText('第二条普通评论');
 
   const originalComment = page.locator('.swan-comment').first();
-  await expect(originalComment).toContainText('第一版评论');
+  await expect(originalComment).toContainText(`@${username} 第一版评论`);
   await originalComment.getByRole('button', { name: '编辑评论' }).click();
   const editor = originalComment.locator('textarea');
   await editor.fill('修改后的评论');

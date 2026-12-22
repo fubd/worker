@@ -100,7 +100,7 @@
   {
     "name": "document comments",
     "path": "dist/static/js/async/document-comments.*.mjs",
-    "limit": "6 kB"
+    "limit": "3 kB"
   },
   {
     "name": "document members",
