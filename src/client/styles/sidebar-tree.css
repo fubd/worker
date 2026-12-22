@@ -350,6 +350,10 @@
   padding-right: 57px;
 }
 
+.swan-folder-item:has(.swan-folder-add, .swan-folder-edit) .swan-folder-row {
+  padding-right: 64px;
+}
+
 .swan-folder-create {
   position: relative;
   display: grid;
@@ -439,7 +443,7 @@
 .swan-folder-add {
   position: absolute;
   top: 4px;
-  right: 3px;
+  right: 4px;
   z-index: 2;
   display: grid;
   width: 24px;
@@ -447,9 +451,9 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--swan-icon-slate);
+  color: #262626;
   cursor: pointer;
   opacity: 0;
   transition:
@@ -459,7 +463,11 @@
 }
 
 .swan-folder-add {
-  right: 28px;
+  right: 4px;
+}
+
+.swan-folder-edit {
+  right: 36px;
 }
 
 .swan-folder-item:hover .swan-folder-edit,
@@ -470,8 +478,8 @@
   pointer-events: auto;
 }
 
-.swan-folder-item:hover .swan-folder-row:not(.is-root) small,
-.swan-folder-item:focus-within .swan-folder-row:not(.is-root) small {
+.swan-folder-item:hover .swan-folder-row small,
+.swan-folder-item:focus-within .swan-folder-row small {
   opacity: 0;
 }
 
@@ -479,13 +487,14 @@
 .swan-folder-edit:focus-visible,
 .swan-folder-add:hover,
 .swan-folder-add:focus-visible {
-  background: var(--swan-icon-blue-bg);
-  color: var(--swan-icon-blue-deep);
+  background: #eceef0;
+  color: #262626;
 }
 
-.swan-folder-edit:active {
-  background: var(--swan-list-action-hover);
-  color: var(--swan-icon-blue-deep);
+.swan-folder-edit:active,
+.swan-folder-add:active {
+  background: #e2e5e8;
+  color: #262626;
 }
 
 /* ---------- 文档行 ---------- */
@@ -503,6 +512,14 @@
 .swan-sidebar-tree .swan-sidebar-doc {
   gap: 0;
   padding: 0 8px;
+}
+
+.swan-sidebar-tree .swan-sidebar-doc.has-actions {
+  padding-right: 36px;
+}
+
+.swan-sidebar-tree .swan-sidebar-doc.has-actions.has-add-action {
+  padding-right: 64px;
 }
 
 .swan-sidebar-root-documents {
@@ -612,21 +629,54 @@
   z-index: 2;
   display: flex;
   align-items: center;
+  gap: 8px;
   opacity: 0;
   pointer-events: none;
 }
 
 .swan-sidebar-doc-item:hover .swan-sidebar-doc-actions,
-.swan-sidebar-doc-item:focus-within .swan-sidebar-doc-actions,
-.swan-sidebar-doc-item.is-expanded .swan-sidebar-doc-actions {
+.swan-sidebar-doc-item:focus-within .swan-sidebar-doc-actions {
   opacity: 1;
   pointer-events: auto;
 }
 
-.swan-sidebar-doc-actions .swan-sidebar-doc-more {
+.swan-sidebar-doc-actions .swan-sidebar-doc-more,
+.swan-sidebar-doc-add {
   position: static;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #262626;
+  cursor: pointer;
   opacity: 1;
   pointer-events: auto;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.swan-sidebar-doc-actions .swan-sidebar-doc-more:hover,
+.swan-sidebar-doc-actions .swan-sidebar-doc-more:focus-visible,
+.swan-sidebar-doc-add:hover,
+.swan-sidebar-doc-add:focus-visible {
+  background: #eceef0;
+  color: #262626;
+}
+
+.swan-sidebar-doc-actions .swan-sidebar-doc-more:active,
+.swan-sidebar-doc-add:active {
+  background: #e2e5e8;
+  color: #262626;
+}
+
+.swan-sidebar-doc-add:disabled {
+  cursor: wait;
+  opacity: 0.45;
 }
 
 .swan-sidebar-doc-actions .swan-document-toggle {
@@ -704,6 +754,14 @@
   gap: 7px;
 }
 
+.swan-sidebar-doc.has-actions {
+  padding-right: 36px;
+}
+
+.swan-sidebar-doc.has-actions.has-add-action {
+  padding-right: 64px;
+}
+
 .swan-sidebar-doc-location {
   display: block;
   min-width: 0;
@@ -778,49 +836,9 @@
   font-weight: 620;
 }
 
-.swan-sidebar-doc-more {
-  position: absolute;
-  top: 5px;
-  right: 4px;
-  z-index: 1;
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--swan-icon-slate);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.swan-sidebar-doc-item:hover .swan-sidebar-doc-more,
-.swan-sidebar-doc-item:focus-within .swan-sidebar-doc-more {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.swan-sidebar-doc-more:hover,
-.swan-sidebar-doc-more:focus-visible {
-  background: var(--swan-icon-blue-bg);
-  color: var(--swan-icon-blue-deep);
-}
-
-.swan-sidebar-doc-more:active {
-  background: var(--swan-list-action-hover);
-  color: var(--swan-icon-blue-deep);
-}
-
-.swan-sidebar-doc-more:disabled {
+.swan-sidebar-doc-actions .swan-sidebar-doc-more:disabled {
   cursor: wait;
-  opacity: 0;
+  opacity: 0.45;
   pointer-events: none;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type DragEvent as ReactDragEvent } from 'react';
 import { Dropdown, type MenuProps } from 'antd';
-import { ChevronRight, FileText, MoreVertical, Pin, Star } from 'lucide-react';
+import { ChevronRight, FileText, MoreVertical, Pin, Plus, Star } from 'lucide-react';
 
 import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
@@ -124,6 +124,7 @@ function SidebarDocumentRow({
     dragSource?.id !== document.id &&
     !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id);
   const canDropOnDocument = canReorder || canNest;
+  const canCreateChild = !flat && view === 'documents' && !shared;
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefetchStartedRef = useRef(false);
@@ -216,7 +217,14 @@ function SidebarDocumentRow({
         draggable={!shared && !flat}
         aria-current={document.id === activeId ? 'page' : undefined}
         aria-disabled={documentDisabled || undefined}
-        className={document.id === activeId ? 'swan-sidebar-doc is-selected' : 'swan-sidebar-doc'}
+        className={[
+          'swan-sidebar-doc',
+          document.id === activeId && 'is-selected',
+          !shared && 'has-actions',
+          canCreateChild && 'has-add-action',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onDragStart={(event) => {
           if (shared) {
             event.preventDefault();
@@ -308,7 +316,6 @@ function SidebarDocumentRow({
       </div>
       {!shared && (
         <div className="swan-sidebar-doc-actions">
-          {document.childCount > 0 && <span aria-hidden="true" />}
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
@@ -357,18 +364,26 @@ function SidebarDocumentRow({
               type="button"
               className="swan-sidebar-doc-more"
               aria-label={`更多操作 ${document.title}`}
+              title="更多操作"
               disabled={saveState === 'saving' || deletingDocumentId === document.id}
               onPointerEnter={onLoadDocumentMoveTargets}
               onFocus={onLoadDocumentMoveTargets}
             >
-              <MoreVertical
-                className="swan-icon-tone-slate"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.8}
-              />
+              <MoreVertical aria-hidden="true" size={14} strokeWidth={1.8} />
             </button>
           </Dropdown>
+          {canCreateChild && (
+            <button
+              type="button"
+              className="swan-sidebar-doc-add"
+              aria-label={`新建子文档 ${document.title}`}
+              title="新建子文档"
+              disabled={documentDisabled}
+              onClick={() => onCreateChildDocument(document)}
+            >
+              <Plus aria-hidden="true" size={14} strokeWidth={1.9} />
+            </button>
+          )}
         </div>
       )}
       {!flat && expandedDocumentIds.has(document.id) && (

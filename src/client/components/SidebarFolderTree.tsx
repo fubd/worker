@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Dropdown, type MenuProps } from 'antd';
-import { Check, ChevronRight, FileText, Folder, MoreHorizontal, Plus, X } from 'lucide-react';
+import { Check, ChevronRight, FileText, Folder, MoreVertical, Plus, X } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import { FOLDER_NAME_MAX_LENGTH } from '@/shared/limits';
@@ -258,6 +258,26 @@ export function FolderTreeItem({
               <small>{folder.documentCount}</small>
             </span>
           </button>
+          {allowManage && (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              destroyOnHidden
+              menu={{
+                items: getFolderMenuItems(folder),
+                onClick: ({ key }) => onFolderMenuAction(folder, key),
+              }}
+            >
+              <button
+                type="button"
+                className="swan-folder-edit"
+                aria-label={`分组操作 ${folder.name}`}
+                title="更多操作"
+              >
+                <MoreVertical aria-hidden="true" size={14} strokeWidth={1.8} />
+              </button>
+            </Dropdown>
+          )}
           {canCreate && (
             <Dropdown
               trigger={['click']}
@@ -303,32 +323,9 @@ export function FolderTreeItem({
                 type="button"
                 className="swan-folder-add"
                 aria-label={`在 ${folder.name} 中新建`}
+                title="新建"
               >
                 <Plus aria-hidden="true" size={15} strokeWidth={1.9} />
-              </button>
-            </Dropdown>
-          )}
-          {allowManage && (
-            <Dropdown
-              trigger={['click']}
-              placement="bottomRight"
-              destroyOnHidden
-              menu={{
-                items: getFolderMenuItems(folder),
-                onClick: ({ key }) => onFolderMenuAction(folder, key),
-              }}
-            >
-              <button
-                type="button"
-                className="swan-folder-edit"
-                aria-label={`分组操作 ${folder.name}`}
-              >
-                <MoreHorizontal
-                  className="swan-icon-tone-slate"
-                  aria-hidden="true"
-                  size={15}
-                  strokeWidth={1.8}
-                />
               </button>
             </Dropdown>
           )}
