@@ -13,9 +13,6 @@ function row(overrides: Partial<Parameters<typeof toDocumentComment>[0]> = {}) {
     author_id: 7,
     body_json: buildCommentBodyJson('需要补充发布步骤'),
     body_text: '需要补充发布步骤',
-    kind: 'comment' as const,
-    quote_text: null,
-    status: 'open' as const,
     created_at: '2026-12-05 10:00:00',
     updated_at: '2026-12-05 10:00:00',
     deleted_at: null,
@@ -67,22 +64,13 @@ describe('document comments', () => {
     expect(comment.mentionUsernames).toEqual(['reviewer']);
   });
 
-  test('maps suggestion metadata and clears quote for deleted comments', () => {
-    const suggestion = toDocumentComment(
-      row({ kind: 'suggestion', quote_text: '原句片段' }),
-      7,
-      'commenter',
-    );
-    expect(suggestion.kind).toBe('suggestion');
-    expect(suggestion.quoteText).toBe('原句片段');
+  test('returns only plain comment fields without suggestion or resolution metadata', () => {
+    const comment = toDocumentComment(row(), 7, 'commenter');
 
-    const deleted = toDocumentComment(
-      row({ kind: 'suggestion', quote_text: '原句片段', deleted_at: '2026-12-05 11:00:00' }),
-      7,
-      'owner',
-    );
-    expect(deleted.quoteText).toBeNull();
-    expect(deleted.deleted).toBe(true);
+    expect(comment.bodyText).toBe('需要补充发布步骤');
+    expect(comment).not.toHaveProperty('kind');
+    expect(comment).not.toHaveProperty('quoteText');
+    expect(comment).not.toHaveProperty('status');
   });
 });
 
@@ -99,27 +87,22 @@ describe('comment validation', () => {
     expect(commentBody.safeParse({ bodyText: 'x'.repeat(2001) }).success).toBe(false);
   });
 
-  test('accepts suggestion kind with quote and defaults ordinary comments', () => {
+  test('accepts only plain comments and strips legacy suggestion fields', () => {
     const plain = commentBody.safeParse({ bodyText: '普通评论' });
     expect(plain.success).toBe(true);
-    if (plain.success) {
-      expect(plain.data.kind).toBe('comment');
-      expect(plain.data.quoteText).toBeNull();
-    }
+    if (plain.success) expect(plain.data).toEqual({ bodyText: '普通评论', mentionUsernames: [] });
 
-    const suggestion = commentBody.safeParse({
-      bodyText: '建议把这段改得更简洁',
+    const legacy = commentBody.safeParse({
+      bodyText: '旧客户端提交的建议',
       kind: 'suggestion',
       quoteText: '原句片段',
     });
-    expect(suggestion.success).toBe(true);
-    if (suggestion.success) {
-      expect(suggestion.data.kind).toBe('suggestion');
-      expect(suggestion.data.quoteText).toBe('原句片段');
+    expect(legacy.success).toBe(true);
+    if (legacy.success) {
+      expect(legacy.data).toEqual({ bodyText: '旧客户端提交的建议', mentionUsernames: [] });
+      expect(legacy.data).not.toHaveProperty('kind');
+      expect(legacy.data).not.toHaveProperty('quoteText');
     }
-    expect(commentBody.safeParse({ bodyText: 'x', quoteText: 'y'.repeat(501) }).success).toBe(
-      false,
-    );
   });
 
   test('limits structured mentions and defaults to an empty list', () => {

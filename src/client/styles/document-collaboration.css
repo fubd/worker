@@ -260,12 +260,6 @@
   font-size: 11px;
 }
 
-.swan-comment-kind {
-  color: #a56712;
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
 .swan-comment-actions {
   display: flex;
   flex: 0 0 auto;
@@ -389,43 +383,4 @@
   font-size: 12px;
   font-weight: 600;
   box-shadow: none;
-}
-
-.swan-comment-quote {
-  margin: 2px 0 8px;
-  padding: 7px 10px;
-  border-left: 2px solid #dcc18e;
-  border-radius: 0 6px 6px 0;
-  background: #fbf8f2;
-  color: #6f6553;
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.swan-comment-kind-toggle {
-  display: inline-flex;
-  gap: 16px;
-  margin-bottom: 10px;
-}
-
-.swan-comment-kind-toggle button {
-  padding: 0 0 5px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--swan-text-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.swan-comment-kind-toggle button.is-active {
-  border-bottom-color: var(--swan-text);
-  color: var(--swan-text);
-  font-weight: 600;
-}
-
-.swan-comment-quote-input {
-  margin-bottom: 8px;
 }

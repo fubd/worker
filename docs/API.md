@@ -267,16 +267,15 @@
 
 ## 文档评论
 
-| 方法     | 路径                                            | 所需角色    | 说明           |
-| -------- | ----------------------------------------------- | ----------- | -------------- |
-| `GET`    | `/api/documents/:id/comments`                   | `viewer`    | 评论列表       |
-| `POST`   | `/api/documents/:id/comments`                   | `commenter` | 创建评论       |
-| `PATCH`  | `/api/documents/:id/comments/:commentId`        | `commenter` | 编辑自己的评论 |
-| `PATCH`  | `/api/documents/:id/comments/:commentId/status` | `editor`    | 切换解决状态   |
-| `DELETE` | `/api/documents/:id/comments/:commentId`        | `commenter` | 删除自己的评论 |
+| 方法     | 路径                                     | 所需角色    | 说明           |
+| -------- | ---------------------------------------- | ----------- | -------------- |
+| `GET`    | `/api/documents/:id/comments`            | `viewer`    | 评论列表       |
+| `POST`   | `/api/documents/:id/comments`            | `commenter` | 创建评论       |
+| `PATCH`  | `/api/documents/:id/comments/:commentId` | `commenter` | 编辑自己的评论 |
+| `DELETE` | `/api/documents/:id/comments/:commentId` | `commenter` | 删除自己的评论 |
 
 评论列表支持 `limit`（默认 30，最大 100）和数值 `offset`，响应返回 `items`、`nextOffset`、
-`canComment` 和 `canResolve`。创建和编辑请求：
+`canComment`。创建和编辑请求：
 
 ```json
 {
@@ -285,9 +284,8 @@
 }
 ```
 
-评论最长 2,000 个字符，一条评论最多提及 20 个账号。状态请求为
-`{ "status": "open" | "resolved" }`。
-当前评论抽屉采用单一扁平评论流，不再展示“已解决/未解决”筛选或解决按钮；状态接口保留用于兼容既有客户端。
+评论最长 2,000 个字符，一条评论最多提及 20 个账号。评论仅支持普通评论，不区分修改建议、
+解决状态或引用原文；旧客户端传入的 `kind`、`quoteText` 等字段会被忽略，历史数据按普通评论展示。
 
 ## 文档成员与提及候选
 

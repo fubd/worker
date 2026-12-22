@@ -126,14 +126,6 @@ export const commentBody = z.object({
     .max(20, '一条评论最多提及 20 个账号')
     .optional()
     .default([]),
-  kind: z.enum(['comment', 'suggestion']).optional().default('comment'),
-  quoteText: z
-    .string()
-    .trim()
-    .max(500, '引用片段不能超过 500 个字符')
-    .optional()
-    .nullable()
-    .default(null),
 });
 
 const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {

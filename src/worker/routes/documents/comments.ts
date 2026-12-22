@@ -6,17 +6,12 @@ import {
   createDocumentComment,
   deleteDocumentComment,
   listDocumentComments,
-  setDocumentCommentStatus,
   updateDocumentComment,
 } from '../../db/comments';
 import { enqueueOrRun } from '../../queues/dispatch';
 import { commentBody, firstIssue } from '../../validation';
 import { parsePublicId } from '../../../shared/ids';
 import type { AppEnv } from '../../types';
-
-function parseStatus(value: unknown): 'open' | 'resolved' | null {
-  return value === 'open' || value === 'resolved' ? value : null;
-}
 
 export const commentRoutes = new Hono<AppEnv>()
   .get('/:id/comments', async (c) => {
@@ -57,8 +52,6 @@ export const commentRoutes = new Hono<AppEnv>()
         access.role,
         parsed.data.bodyText,
         parsed.data.mentionUsernames,
-        parsed.data.kind,
-        parsed.data.quoteText,
       ),
     );
     c.executionCtx.waitUntil(
@@ -98,37 +91,9 @@ export const commentRoutes = new Hono<AppEnv>()
         access.role,
         parsed.data.bodyText,
         parsed.data.mentionUsernames,
-        parsed.data.kind,
-        parsed.data.quoteText,
       ),
     );
     if (!comment) return c.json({ error: '评论不存在或不能编辑' }, 404);
-    return c.json(comment);
-  })
-  .patch('/:id/comments/:commentId/status', async (c) => {
-    const id = parsePublicId(c.req.param('id'));
-    const commentId = parsePublicId(c.req.param('commentId'));
-    if (!id || !commentId) return c.json({ error: '评论不存在或已被删除' }, 400);
-    const access = await authorizeDocument(c, id, 'editor');
-    if (access instanceof Response) return access;
-
-    const rawBody = (await c.req.json().catch(() => null)) as { status?: unknown } | null;
-    const status = parseStatus(rawBody?.status);
-    if (!status) return c.json({ error: '评论状态无效，请刷新后重试' }, 400);
-
-    const comment = await wrapTime(
-      c,
-      'db',
-      setDocumentCommentStatus(
-        c.get('db'),
-        access.id,
-        commentId,
-        c.get('user').id,
-        access.role,
-        status,
-      ),
-    );
-    if (!comment) return c.json({ error: '评论不存在' }, 404);
     return c.json(comment);
   })
   .delete('/:id/comments/:commentId', async (c) => {

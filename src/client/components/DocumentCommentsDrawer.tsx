@@ -38,8 +38,6 @@ export default function DocumentCommentsDrawer({
   const [loadingMore, setLoadingMore] = useState(false);
   const [posting, setPosting] = useState(false);
   const [draft, setDraft] = useState('');
-  const [draftKind, setDraftKind] = useState<'comment' | 'suggestion'>('comment');
-  const [draftQuote, setDraftQuote] = useState('');
   const [draftMentions, setDraftMentions] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<PublicId | null>(null);
   const [editingDraft, setEditingDraft] = useState('');
@@ -81,15 +79,10 @@ export default function DocumentCommentsDrawer({
     if (!bodyText || posting) return;
     setPosting(true);
     try {
-      const comment = await api.createDocumentComment(documentId, bodyText, draftMentions, {
-        kind: draftKind,
-        quoteText: draftKind === 'suggestion' ? draftQuote.trim() || null : null,
-      });
+      const comment = await api.createDocumentComment(documentId, bodyText, draftMentions);
       setItems((current) => [comment, ...current]);
       setDraft('');
       setDraftMentions([]);
-      setDraftKind('comment');
-      setDraftQuote('');
       message.success('评论已发布');
     } catch (error) {
       message.error(errorMessage(error, '评论发布失败'));
@@ -125,7 +118,6 @@ export default function DocumentCommentsDrawer({
         comment.id,
         bodyText,
         editingMentions,
-        { kind: comment.kind, quoteText: comment.quoteText },
       );
       setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setEditingId(null);
@@ -249,9 +241,6 @@ export default function DocumentCommentsDrawer({
                     <header className="swan-comment-head">
                       <div>
                         <strong>{comment.author.name}</strong>
-                        {comment.kind === 'suggestion' && !comment.deleted && (
-                          <span className="swan-comment-kind">修改建议</span>
-                        )}
                         <time>{formatDate(comment.createdAt, COMMENT_TIME_FORMAT, '刚刚')}</time>
                       </div>
                       {!comment.deleted && (
@@ -330,14 +319,7 @@ export default function DocumentCommentsDrawer({
                         </div>
                       </div>
                     ) : (
-                      <>
-                        {comment.quoteText && (
-                          <blockquote className="swan-comment-quote">
-                            {comment.quoteText}
-                          </blockquote>
-                        )}
-                        <p className="swan-comment-body">{comment.bodyText}</p>
-                      </>
+                      <p className="swan-comment-body">{comment.bodyText}</p>
                     )}
                   </div>
                 </article>
@@ -353,36 +335,6 @@ export default function DocumentCommentsDrawer({
 
         {canComment && (
           <div className="swan-comment-composer">
-            <div className="swan-comment-kind-toggle" role="tablist" aria-label="评论类型">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={draftKind === 'comment'}
-                className={draftKind === 'comment' ? 'is-active' : undefined}
-                onClick={() => setDraftKind('comment')}
-              >
-                评论
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={draftKind === 'suggestion'}
-                className={draftKind === 'suggestion' ? 'is-active' : undefined}
-                onClick={() => setDraftKind('suggestion')}
-              >
-                修改建议
-              </button>
-            </div>
-            {draftKind === 'suggestion' && (
-              <TextArea
-                className="swan-comment-quote-input"
-                value={draftQuote}
-                autoSize={{ minRows: 1, maxRows: 3 }}
-                maxLength={500}
-                placeholder="引用原文片段（可选）"
-                onChange={(event) => setDraftQuote(event.target.value)}
-              />
-            )}
             <TextArea
               value={draft}
               autoSize={{ minRows: 3, maxRows: 8 }}
