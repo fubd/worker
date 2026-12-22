@@ -109,24 +109,26 @@ export const accountProfileBody = z.object({
     .refine((value) => !hasControlCharacter(value), '显示名称不能包含控制字符'),
 });
 
-export const commentBody = z.object({
-  bodyText: z
-    .string({ required_error: '评论不能为空', invalid_type_error: '评论不能为空' })
-    .trim()
-    .min(1, '评论不能为空')
-    .max(MAX_COMMENT_LENGTH, `评论不能超过 ${MAX_COMMENT_LENGTH} 个字符`),
-  mentionUsernames: z
-    .array(
-      z
-        .string({ invalid_type_error: '被提及的账号无效' })
-        .trim()
-        .min(1, '被提及的账号无效')
-        .max(32, '被提及的账号无效'),
-    )
-    .max(20, '一条评论最多提及 20 个账号')
-    .optional()
-    .default([]),
-});
+export const commentBody = z
+  .object({
+    bodyText: z
+      .string({ required_error: '评论不能为空', invalid_type_error: '评论不能为空' })
+      .trim()
+      .min(1, '评论不能为空')
+      .max(MAX_COMMENT_LENGTH, `评论不能超过 ${MAX_COMMENT_LENGTH} 个字符`),
+    mentionUsernames: z
+      .array(
+        z
+          .string({ invalid_type_error: '被提及的账号无效' })
+          .trim()
+          .min(1, '被提及的账号无效')
+          .max(32, '被提及的账号无效'),
+      )
+      .max(20, '一条评论最多提及 20 个账号')
+      .optional()
+      .default([]),
+  })
+  .strict('评论包含不支持的字段，请刷新页面后重试');
 
 const documentMemberRole = z.enum(['editor', 'commenter', 'viewer'], {
   required_error: '请选择成员权限',

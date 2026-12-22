@@ -87,7 +87,7 @@ describe('comment validation', () => {
     expect(commentBody.safeParse({ bodyText: 'x'.repeat(2001) }).success).toBe(false);
   });
 
-  test('accepts only plain comments and strips legacy suggestion fields', () => {
+  test('accepts only plain comment fields', () => {
     const plain = commentBody.safeParse({ bodyText: '普通评论' });
     expect(plain.success).toBe(true);
     if (plain.success) expect(plain.data).toEqual({ bodyText: '普通评论', mentionUsernames: [] });
@@ -97,11 +97,9 @@ describe('comment validation', () => {
       kind: 'suggestion',
       quoteText: '原句片段',
     });
-    expect(legacy.success).toBe(true);
-    if (legacy.success) {
-      expect(legacy.data).toEqual({ bodyText: '旧客户端提交的建议', mentionUsernames: [] });
-      expect(legacy.data).not.toHaveProperty('kind');
-      expect(legacy.data).not.toHaveProperty('quoteText');
+    expect(legacy.success).toBe(false);
+    if (!legacy.success) {
+      expect(legacy.error.issues[0]?.message).toBe('评论包含不支持的字段，请刷新页面后重试');
     }
   });
 

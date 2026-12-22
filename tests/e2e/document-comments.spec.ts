@@ -55,16 +55,6 @@ test('document comments are plain text and can be posted, edited, and deleted in
     .click();
   await expect(originalComment).toContainText('这条评论已删除');
 
-  // 旧客户端即使还传建议字段，服务端也只保存普通评论，响应不再暴露建议或解决状态。
-  const legacy = await page.context().request.post(`/api/documents/${document.id}/comments`, {
-    data: { bodyText: '旧字段评论', kind: 'suggestion', quoteText: '原句片段' },
-  });
-  expect(legacy.status()).toBe(201);
-  const legacyComment = (await legacy.json()) as Record<string, unknown>;
-  expect(legacyComment.bodyText).toBe('旧字段评论');
-  expect(legacyComment).not.toHaveProperty('kind');
-  expect(legacyComment).not.toHaveProperty('quoteText');
-  expect(legacyComment).not.toHaveProperty('status');
   const listed = await page.context().request.get(`/api/documents/${document.id}/comments`);
   expect(listed.status()).toBe(200);
   const listedComments = (await listed.json()) as {
@@ -77,6 +67,13 @@ test('document comments are plain text and can be posted, edited, and deleted in
     expect(item).not.toHaveProperty('quoteText');
     expect(item).not.toHaveProperty('status');
   }
+  const rejectedLegacy = await page
+    .context()
+    .request.post(`/api/documents/${document.id}/comments`, {
+      data: { bodyText: '旧字段评论', kind: 'suggestion', quoteText: '原句片段' },
+    });
+  expect(rejectedLegacy.status()).toBe(400);
+  expect(await rejectedLegacy.json()).toEqual({ error: '评论包含不支持的字段，请刷新页面后重试' });
 
   const stranger = await createIsolatedPage(browser, baseURL);
   try {
