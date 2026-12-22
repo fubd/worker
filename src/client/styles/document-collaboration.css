@@ -1,5 +1,5 @@
 /*
- * 文档协作面板：导入区、附件弹窗与评论抽屉。
+ * 文档协作面板：导入区、附件弹窗与内嵌评论栏。
  * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
  */
 
@@ -136,33 +136,80 @@
   flex: 1;
 }
 
-/* ---------- 评论抽屉 ---------- */
+/* ---------- 评论栏 ---------- */
 
-.swan-comments-drawer .ant-drawer-content {
+.swan-comments-panel {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  width: 320px;
+  min-width: 0;
+  min-height: 0;
+  flex: 0 0 320px;
+  flex-direction: column;
+  border-left: 1px solid #e8eaed;
   background: #fff;
+  color: var(--swan-text);
 }
 
-.swan-comments-drawer .ant-drawer-header {
-  padding: 18px 20px 14px;
+.swan-comments-header {
+  display: flex;
+  height: 62px;
+  flex: 0 0 62px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px 0 18px;
   border-bottom: 1px solid #eef0f2;
 }
 
-.swan-comments-drawer .ant-drawer-title {
+.swan-comments-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.swan-comments-heading h2 {
+  margin: 0;
   color: var(--swan-text);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 650;
   letter-spacing: 0.01em;
 }
 
-.swan-comments-drawer .ant-drawer-body {
-  padding: 0;
+.swan-comments-count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f0f2f4;
+  color: #7b858e;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
 }
 
-.swan-comments-shell {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
+.swan-comments-close {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8b949c;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.swan-comments-close:hover {
+  background: #f3f5f6;
+  color: var(--swan-text);
 }
 
 .swan-comments-list {
@@ -171,13 +218,14 @@
   flex: 1;
   flex-direction: column;
   overflow-y: auto;
-  padding: 8px 20px 20px;
+  padding: 4px 16px 16px;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .swan-comments-state {
   display: flex;
-  min-height: 220px;
+  min-height: 200px;
   flex: 1;
   flex-direction: column;
   align-items: center;
@@ -195,8 +243,30 @@
 }
 
 .swan-comments-state > span:last-child {
-  max-width: 260px;
+  max-width: 240px;
   line-height: 1.65;
+}
+
+.swan-comments-load-more {
+  align-self: center;
+  margin: 8px 0 2px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #7f8a93;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.swan-comments-load-more:hover:not(:disabled) {
+  background: #f4f6f7;
+  color: var(--swan-text);
+}
+
+.swan-comments-load-more:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .swan-comment {
@@ -206,7 +276,7 @@
   margin: 0 -8px;
   padding: 14px 8px;
   border-bottom: 1px solid #f1f2f4;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: background-color 140ms ease;
 }
 
@@ -222,7 +292,6 @@
   border-bottom-color: transparent;
   background: #f5f8ff;
   box-shadow: inset 2px 0 0 #9ab4ea;
-  border-radius: 6px;
 }
 
 .swan-comment.is-deleted {
@@ -245,7 +314,7 @@
   display: flex;
   min-width: 0;
   align-items: baseline;
-  gap: 7px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -264,22 +333,32 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 0;
-  opacity: 0;
-  transition: opacity 140ms ease;
+  gap: 1px;
 }
 
-.swan-comment:hover .swan-comment-actions,
-.swan-comment:focus-within .swan-comment-actions {
-  opacity: 1;
-}
-
-.swan-comment-actions .ant-btn {
-  width: 24px;
+.swan-comment-action {
+  display: inline-flex;
   height: 24px;
-  min-width: 24px;
-  padding: 0;
-  border-radius: 6px;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #8b959e;
+  font-size: 10.5px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.swan-comment-action:hover {
+  background: #f0f3f5;
+  color: #4a5661;
+}
+
+.swan-comment-action.is-danger:hover {
+  background: #fff1f0;
+  color: #c2413a;
 }
 
 .swan-comment-body {
@@ -307,8 +386,13 @@
 .swan-comment-edit > div {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.swan-comment-edit > div > .ant-btn:first-child {
+  margin-right: auto;
 }
 
 .swan-comment-mention-option {
@@ -335,7 +419,8 @@
 }
 
 .swan-comment-composer {
-  padding: 14px 20px 16px;
+  flex: 0 0 auto;
+  padding: 12px 16px 14px;
   border-top: 1px solid #eef0f2;
   background: #fff;
 }
@@ -362,14 +447,6 @@
   gap: 12px;
 }
 
-.swan-comment-composer-foot > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--swan-text-muted);
-  font-size: 11px;
-}
-
 .swan-comment-composer-foot .ant-btn {
   height: 28px;
   padding-inline: 6px;
@@ -383,4 +460,15 @@
   font-size: 12px;
   font-weight: 600;
   box-shadow: none;
+}
+
+@media (min-width: 1200px) {
+  .swan-workspace-main.has-comments-panel .swan-editor-stage {
+    grid-template-columns: minmax(0, var(--swan-editor-content));
+    padding-inline: 28px;
+  }
+
+  .swan-workspace-main.has-comments-panel .swan-editor-margin.is-right {
+    display: none;
+  }
 }

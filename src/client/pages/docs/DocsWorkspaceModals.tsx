@@ -29,10 +29,6 @@ const DocumentHistoryModal = lazy(() =>
     }),
   ),
 );
-const DocumentCommentsDrawer = lazy(
-  () =>
-    import(/* webpackChunkName: "document-comments" */ '../../components/DocumentCommentsDrawer'),
-);
 const DocumentMembersModal = lazy(
   () => import(/* webpackChunkName: "document-members" */ '../../components/DocumentMembersModal'),
 );
@@ -91,18 +87,6 @@ export function DocsWorkspaceModals({
             onClose={() => workspace.patch({ historyOpen: false })}
             onCreateCheckpoint={workspace.createCheckpoint}
             onRestore={workspace.restoreVersion}
-          />
-        </Suspense>
-      )}
-
-      {activeDocument && workspace.commentsOpen && (
-        <Suspense fallback={null}>
-          <DocumentCommentsDrawer
-            key={activeDocument.id}
-            documentId={activeDocument.id}
-            focusCommentId={workspace.commentsFocusId}
-            open={workspace.commentsOpen}
-            onClose={() => workspace.patch({ commentsOpen: false, commentsFocusId: null })}
           />
         </Suspense>
       )}

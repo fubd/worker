@@ -137,10 +137,10 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
     await expect(collaborator.page).toHaveURL(
       new RegExp(`/docs/${document.id}\\?view=shared&comment=${ownerCommentRecord.id}$`),
     );
-    await expect(collaborator.page.locator('.swan-comments-drawer')).toBeVisible();
+    await expect(collaborator.page.locator('.swan-comments-panel')).toBeVisible();
     await expect(
       collaborator.page
-        .locator('.swan-comments-drawer .swan-comment-body')
+        .locator('.swan-comments-panel .swan-comment-body')
         .getByText(`请 @${member.username} 确认`),
     ).toBeVisible();
   } finally {

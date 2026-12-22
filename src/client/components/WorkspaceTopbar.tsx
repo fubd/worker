@@ -69,6 +69,7 @@ export function WorkspaceTopbar({
 }) {
   const actionsBusy = documentPending || reloadingActiveDocument;
   const saveState = useWorkspaceStore((state) => state.saveState);
+  const commentsOpen = useWorkspaceStore((state) => state.commentsOpen);
   const documentMode = useWorkspaceStore(selectDocumentMode);
   const presentationOpen = useWorkspaceStore((state) => state.presentationOpen);
   const presentationPaged = useWorkspaceStore((state) => state.presentationPaged);
@@ -288,9 +289,14 @@ export function WorkspaceTopbar({
           )}
           {commentable && (
             <Button
-              className="swan-document-comments-button"
+              className={
+                commentsOpen
+                  ? 'swan-document-comments-button is-active'
+                  : 'swan-document-comments-button'
+              }
               type="text"
               disabled={actionsBusy}
+              aria-pressed={commentsOpen}
               icon={
                 <MessageSquareText
                   className="swan-icon-tone-blue"
@@ -300,8 +306,8 @@ export function WorkspaceTopbar({
                 />
               }
               aria-label="页面评论"
-              title="页面评论"
-              onClick={() => patch({ commentsOpen: true })}
+              title={commentsOpen ? '收起评论' : '页面评论'}
+              onClick={() => patch({ commentsOpen: !commentsOpen, commentsFocusId: null })}
             />
           )}
           {owner && (

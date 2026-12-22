@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { lazy, Suspense, type ComponentProps } from 'react';
 
 import type { AuthUser } from '@/shared/types';
 import DocsDocumentView from '../../components/docs/DocsDocumentView';
@@ -9,6 +9,11 @@ import type { WorkspaceState } from '../../workspace/store/types';
 import type { DocumentView } from '../../workspace-utils';
 import { DocsWorkspaceEmpty } from './DocsWorkspaceEmpty';
 import { DocsWorkspaceNotices } from './DocsWorkspaceNotices';
+
+const DocumentCommentsPanel = lazy(
+  () =>
+    import(/* webpackChunkName: "document-comments" */ '../../components/DocumentCommentsPanel'),
+);
 
 type WorkspaceTopbarProps = ComponentProps<typeof WorkspaceTopbar>;
 
@@ -31,59 +36,79 @@ export function DocsWorkspaceMain({
 }: DocsWorkspaceMainProps) {
   const activeDocument = workspace.activeDocument;
   const documentMode = selectDocumentMode(workspace);
+  const commentsPanelOpen = Boolean(
+    activeDocument && workspace.commentsOpen && !workspace.presentationOpen,
+  );
 
   return (
-    <main className="swan-workspace-main">
-      <WorkspaceTopbar
-        {...topbar}
-        onRunAction={onRunDocumentAction}
-        onEnterPresentation={() => {
-          workspace.syncEditorContent();
-          workspace.patch({
-            presentationOpen: true,
-            presentationPaged: false,
-            presentationFontScale: 1,
-            presentationPageIndex: 0,
-          });
-        }}
-        onExitPresentation={() => workspace.patch({ presentationOpen: false })}
-      />
+    <main
+      className={
+        commentsPanelOpen ? 'swan-workspace-main has-comments-panel' : 'swan-workspace-main'
+      }
+    >
+      <div className="swan-workspace-content">
+        <WorkspaceTopbar
+          {...topbar}
+          onRunAction={onRunDocumentAction}
+          onEnterPresentation={() => {
+            workspace.syncEditorContent();
+            workspace.patch({
+              presentationOpen: true,
+              presentationPaged: false,
+              presentationFontScale: 1,
+              presentationPageIndex: 0,
+            });
+          }}
+          onExitPresentation={() => workspace.patch({ presentationOpen: false })}
+        />
 
-      <DocsWorkspaceNotices
-        loadError={workspace.loadError}
-        saveState={workspace.saveState}
-        onClearLoadError={() => workspace.patch({ loadError: null })}
-        onReloadDocument={() => void workspace.reloadActiveDocument()}
-      />
-
-      {documentWaiting ? (
-        <DocumentLoading />
-      ) : !activeDocument ? (
-        <DocsWorkspaceEmpty
+        <DocsWorkspaceNotices
           loadError={workspace.loadError}
-          view={view}
-          onCreateDocument={() => void workspace.createDocument()}
-          onImportDocument={() => workspace.patch({ importOpen: true })}
-          onUseTemplate={(input) => void workspace.importDocument(input)}
-          onClearSearch={() => workspace.changeSearch('')}
-          searchQuery={topbar.searchQuery}
+          saveState={workspace.saveState}
+          onClearLoadError={() => workspace.patch({ loadError: null })}
+          onReloadDocument={() => void workspace.reloadActiveDocument()}
         />
-      ) : (
-        <DocsDocumentView
-          key={activeDocument.id}
-          activeDocument={activeDocument}
-          autoFocusTitle={workspace.createdDocumentId === activeDocument.id}
-          content={workspace.pendingContent?.content ?? null}
-          currentUser={user}
-          documentMode={workspace.presentationOpen ? 'read' : documentMode}
-          documentPending={topbar.documentPending}
-          editorTitle={workspace.editorTitle}
-          reloadingActiveDocument={topbar.reloadingActiveDocument}
-          onEditorReady={workspace.setEditor}
-          onOpenAttachments={() => workspace.patch({ attachmentsOpen: true })}
-          onTitleChange={workspace.changeTitle}
-          onUpdate={workspace.markDirty}
-        />
+
+        {documentWaiting ? (
+          <DocumentLoading />
+        ) : !activeDocument ? (
+          <DocsWorkspaceEmpty
+            loadError={workspace.loadError}
+            view={view}
+            onCreateDocument={() => void workspace.createDocument()}
+            onImportDocument={() => workspace.patch({ importOpen: true })}
+            onUseTemplate={(input) => void workspace.importDocument(input)}
+            onClearSearch={() => workspace.changeSearch('')}
+            searchQuery={topbar.searchQuery}
+          />
+        ) : (
+          <DocsDocumentView
+            key={activeDocument.id}
+            activeDocument={activeDocument}
+            autoFocusTitle={workspace.createdDocumentId === activeDocument.id}
+            content={workspace.pendingContent?.content ?? null}
+            currentUser={user}
+            documentMode={workspace.presentationOpen ? 'read' : documentMode}
+            documentPending={topbar.documentPending}
+            editorTitle={workspace.editorTitle}
+            reloadingActiveDocument={topbar.reloadingActiveDocument}
+            onEditorReady={workspace.setEditor}
+            onOpenAttachments={() => workspace.patch({ attachmentsOpen: true })}
+            onTitleChange={workspace.changeTitle}
+            onUpdate={workspace.markDirty}
+          />
+        )}
+      </div>
+
+      {activeDocument && workspace.commentsOpen && !workspace.presentationOpen && (
+        <Suspense fallback={<aside className="swan-comments-panel" aria-label="文档评论" />}>
+          <DocumentCommentsPanel
+            key={activeDocument.id}
+            documentId={activeDocument.id}
+            focusCommentId={workspace.commentsFocusId}
+            onClose={() => workspace.patch({ commentsOpen: false, commentsFocusId: null })}
+          />
+        </Suspense>
       )}
     </main>
   );

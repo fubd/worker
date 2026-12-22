@@ -17,7 +17,12 @@ test('document comments are plain text and can be posted, edited, and deleted in
 
   await page.goto(`/docs/${document.id}`);
   await page.getByRole('button', { name: '页面评论' }).click();
-  await expect(page.locator('.swan-comments-drawer .ant-drawer-title')).toHaveText('评论');
+  const panel = page.locator('.swan-comments-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('heading', { name: '评论' })).toHaveText('评论');
+  await expect(page.locator('.ant-drawer')).toHaveCount(0);
+  await expect(page.locator('.swan-workspace-main')).toHaveClass(/has-comments-panel/);
+  await expect(page.getByRole('heading', { name: '评论测试文档' })).toBeVisible();
   await expect(page.getByText('还没有评论')).toBeVisible();
 
   const composer = page.getByPlaceholder('写下评论…');
@@ -29,10 +34,10 @@ test('document comments are plain text and can be posted, edited, and deleted in
 
   await composer.fill('第二条普通评论');
   await page.getByRole('button', { name: '发布评论' }).click();
-  const secondComment = page.locator('.swan-comment').first();
+  const secondComment = page.locator('.swan-comment').last();
   await expect(secondComment).toContainText('第二条普通评论');
 
-  const originalComment = page.locator('.swan-comment').last();
+  const originalComment = page.locator('.swan-comment').first();
   await expect(originalComment).toContainText('第一版评论');
   await originalComment.getByRole('button', { name: '编辑评论' }).click();
   const editor = originalComment.locator('textarea');
@@ -40,13 +45,12 @@ test('document comments are plain text and can be posted, edited, and deleted in
   await originalComment.getByRole('button', { name: '保存' }).click();
   await expect(originalComment).toContainText('修改后的评论');
 
-  const drawer = page.locator('.swan-comments-drawer');
-  await expect(drawer.getByRole('tab')).toHaveCount(0);
-  await expect(drawer.getByText('修改建议', { exact: true })).toHaveCount(0);
-  await expect(drawer.getByPlaceholder('引用原文片段（可选）')).toHaveCount(0);
-  await expect(drawer.locator('.swan-comment-kind, .swan-comment-quote')).toHaveCount(0);
-  await expect(drawer.getByRole('button', { name: /已解决|重新打开/ })).toHaveCount(0);
-  await expect(drawer.locator('.swan-comment')).toHaveCount(2);
+  await expect(panel.getByRole('tab')).toHaveCount(0);
+  await expect(panel.getByText('修改建议', { exact: true })).toHaveCount(0);
+  await expect(panel.getByPlaceholder('引用原文片段（可选）')).toHaveCount(0);
+  await expect(panel.locator('.swan-comment-kind, .swan-comment-quote')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /已解决|重新打开/ })).toHaveCount(0);
+  await expect(panel.locator('.swan-comment')).toHaveCount(2);
 
   await originalComment.getByRole('button', { name: '删除评论' }).click();
   await page
@@ -74,6 +78,10 @@ test('document comments are plain text and can be posted, edited, and deleted in
     });
   expect(rejectedLegacy.status()).toBe(400);
   expect(await rejectedLegacy.json()).toEqual({ error: '评论包含不支持的字段，请刷新页面后重试' });
+
+  await panel.getByRole('button', { name: '关闭评论' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('.swan-workspace-main')).not.toHaveClass(/has-comments-panel/);
 
   const stranger = await createIsolatedPage(browser, baseURL);
   try {
