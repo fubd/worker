@@ -318,6 +318,7 @@ function SidebarDocumentRow({
             }}
             menu={{
               items: getDocumentMenuItems(document),
+              triggerSubMenuAction: 'click',
               onClick: ({ key }) => {
                 if (key === 'create-child') {
                   onCreateChildDocument(document);

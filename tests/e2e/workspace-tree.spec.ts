@@ -1010,7 +1010,7 @@ test('move menu lists unloaded nested documents with full paths and reveals the 
   );
   await page.getByRole('button', { name: '更多操作 待移动源文档' }).click();
   expect((await targetsLoaded).status()).toBe(200);
-  await page.getByRole('menuitem', { name: '移动到' }).hover();
+  await page.getByRole('menuitem', { name: '移动到' }).click();
   const targetItem = page.getByRole('menuitem', {
     name: '根目录 / 归档根文档 / 归档父文档 / 未展开的深层目标',
   });
