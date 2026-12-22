@@ -73,6 +73,10 @@ test('selecting text creates an anchored thread, supports replies, and keeps the
 
   const selectedText = '需要补充发布步骤';
   await selectTextWithMouse(page, selectedText);
+  const toolbar = page.getByRole('button', { name: '评论选中文字' });
+  await expect(toolbar).toBeVisible();
+  await expect(page.locator('.swan-comment-popover')).toHaveCount(0);
+  await toolbar.click();
   const popover = page.locator('.swan-comment-popover');
   await expect(popover).toBeVisible();
   await expect(popover.getByPlaceholder('添加评论…')).toBeVisible();
@@ -164,6 +168,10 @@ test('anchored comments also work while editing the document', async ({ page }) 
 
   const selectedText = '验证编辑模式里的划词评论体验';
   await selectTextWithMouse(page, selectedText);
+  const toolbar = page.getByRole('button', { name: '评论选中文字' });
+  await expect(toolbar).toBeVisible();
+  await expect(page.locator('.swan-comment-popover')).toHaveCount(0);
+  await toolbar.click();
   const popover = page.locator('.swan-comment-popover');
   await expect(popover).toBeVisible();
   await popover.getByPlaceholder('添加评论…').fill('编辑时也能直接针对这句话评论。');
@@ -183,4 +191,47 @@ test('anchored comments also work while editing the document', async ({ page }) 
   await expect
     .poll(() => page.evaluate(() => CSS.highlights?.has('swan-comment-anchor')))
     .toBe(true);
+});
+
+test('selecting text in the editor does not steal focus from copy and paste', async ({ page }) => {
+  const documentId = await createDocument(page);
+  await page.goto(`/docs/${documentId}`);
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await expect(page.locator('.swan-editor-canvas[data-document-mode="edit"]')).toBeVisible();
+  await expect(page.locator('.swan-editor-canvas[data-comment-layer="ready"]')).toHaveCount(1);
+  const editor = page.locator('.swan-editor-canvas .swan-prosemirror');
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+
+  const copiedText = '发布前检查';
+  await selectTextWithMouse(page, copiedText);
+  await expect(page.getByRole('button', { name: '评论选中文字' })).toBeVisible();
+  await expect(page.locator('.swan-comment-popover')).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('contenteditable'))).toBe(
+    'true',
+  );
+
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.keyboard.press(`${modifier}+c`);
+  const target = await page.evaluate((text) => {
+    const root = document.querySelector<HTMLElement>('.swan-editor-canvas .swan-prosemirror');
+    if (!root) return null;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      const index = (node.textContent ?? '').indexOf(text);
+      if (index >= 0) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + text.length);
+        const box = range.getBoundingClientRect();
+        return { x: box.x + box.width - 1, y: box.y + box.height / 2 };
+      }
+      node = walker.nextNode();
+    }
+    return null;
+  }, PARAGRAPHS[1]);
+  expect(target).not.toBeNull();
+  await page.mouse.click(target!.x, target!.y);
+  await page.keyboard.press(`${modifier}+v`);
+  await expect(editor).toContainText(`${PARAGRAPHS[1]}${copiedText}`);
 });

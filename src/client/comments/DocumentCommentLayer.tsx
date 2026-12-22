@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { MessageSquareText } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentCommentAnchor } from '@/shared/types';
@@ -9,6 +10,7 @@ import {
   anchorFromDomRange,
   clearCommentHighlights,
   commentAnchorIdsAtPoint,
+  domRangeForAnchor,
   setCommentHighlights,
 } from './anchor';
 import { useCommentsStore } from './comments-store';
@@ -39,6 +41,10 @@ export default function DocumentCommentLayer({
   const presentationOpen = useWorkspaceStore((state) => state.presentationOpen);
   const patch = useWorkspaceStore((state) => state.patch);
   const [draftAnchor, setDraftAnchor] = useState<DocumentCommentAnchor | null>(null);
+  const [pendingAnchor, setPendingAnchor] = useState<DocumentCommentAnchor | null>(null);
+  const [toolbarPosition, setToolbarPosition] = useState<{ top: number; left: number } | null>(
+    null,
+  );
   const latestComments = useRef(comments);
   const ignoreClickRef = useRef(false);
   latestComments.current = comments;
@@ -96,6 +102,41 @@ export default function DocumentCommentLayer({
     presentationPaged,
   ]);
 
+  useLayoutEffect(() => {
+    if (!pendingAnchor) {
+      setToolbarPosition(null);
+      return;
+    }
+    const update = () => {
+      const root = canvasRef.current?.querySelector<HTMLElement>('.swan-prosemirror');
+      if (!root) return;
+      const range = domRangeForAnchor(root, pendingAnchor);
+      if (!range) return;
+      const rects = range.getClientRects();
+      const rect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      const width = 76;
+      const height = 32;
+      const left = Math.min(
+        Math.max(8, rect.left + rect.width / 2 - width / 2),
+        window.innerWidth - width - 8,
+      );
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const top = spaceBelow >= height + 12 ? rect.bottom + 8 : Math.max(8, rect.top - height - 8);
+      setToolbarPosition((current) =>
+        current?.top === top && current.left === left ? current : { top, left },
+      );
+    };
+    update();
+    const canvas = canvasRef.current;
+    canvas?.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      canvas?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [canvasRef, pendingAnchor]);
+
   useEffect(() => {
     if (!canComment || presentationOpen) return;
     const canvas = canvasRef.current;
@@ -106,20 +147,34 @@ export default function DocumentCommentLayer({
       frame = window.requestAnimationFrame(() => {
         frame = 0;
         const selection = window.getSelection();
-        if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+        if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+          setPendingAnchor(null);
+          return;
+        }
         const range = selection.getRangeAt(0);
         const root = canvas.querySelector<HTMLElement>('.swan-prosemirror');
-        if (!root || !root.contains(range.commonAncestorContainer)) return;
+        if (!root || !root.contains(range.commonAncestorContainer)) {
+          setPendingAnchor(null);
+          return;
+        }
         const anchor = anchorFromDomRange(root, range);
-        if (anchor) setDraftAnchor(anchor);
+        setPendingAnchor(anchor);
       });
     };
     const onMouseUp = (event: MouseEvent) => {
-      if ((event.target as Element | null)?.closest('.swan-comment-popover')) return;
+      if (
+        (event.target as Element | null)?.closest('.swan-comment-popover, .swan-comment-toolbar')
+      ) {
+        return;
+      }
       captureSelection();
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if ((event.target as Element | null)?.closest('.swan-comment-popover')) return;
+      if (
+        (event.target as Element | null)?.closest('.swan-comment-popover, .swan-comment-toolbar')
+      ) {
+        return;
+      }
       captureSelection();
     };
     let selectionTimer = 0;
@@ -133,7 +188,7 @@ export default function DocumentCommentLayer({
         ignoreClickRef.current = false;
         return;
       }
-      if (draftAnchor) return;
+      if (draftAnchor || pendingAnchor) return;
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed) return;
       const root = canvas.querySelector<HTMLElement>('.swan-prosemirror');
@@ -164,37 +219,65 @@ export default function DocumentCommentLayer({
     draftAnchor,
     effectiveDocumentMode,
     patch,
+    pendingAnchor,
     presentationOpen,
   ]);
 
   useEffect(() => {
-    if (!draftAnchor) return;
+    if (!draftAnchor && !pendingAnchor) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (target?.closest('.swan-comment-popover, .ant-dropdown, .ant-select-dropdown')) return;
+      if (
+        target?.closest(
+          '.swan-comment-popover, .swan-comment-toolbar, .swan-mention-suggestions, .ant-dropdown, .ant-select-dropdown',
+        )
+      ) {
+        return;
+      }
       ignoreClickRef.current = true;
       setDraftAnchor(null);
+      setPendingAnchor(null);
       window.setTimeout(() => {
         ignoreClickRef.current = false;
       }, 0);
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [draftAnchor]);
+  }, [draftAnchor, pendingAnchor]);
 
-  if (!draftAnchor) return null;
   return (
-    <SelectionCommentPopover
-      key={`${draftAnchor.start}-${draftAnchor.end}-${draftAnchor.quote.slice(0, 12)}`}
-      documentId={documentId}
-      anchor={draftAnchor}
-      canvasRef={canvasRef}
-      onClose={() => setDraftAnchor(null)}
-      onPosted={(comment) => {
-        setDraftAnchor(null);
-        window.getSelection()?.removeAllRanges();
-        patch({ commentsOpen: true, commentsFocusId: comment.id });
-      }}
-    />
+    <>
+      {pendingAnchor && !draftAnchor && toolbarPosition && (
+        <button
+          type="button"
+          className="swan-comment-toolbar"
+          style={{ top: toolbarPosition.top, left: toolbarPosition.left }}
+          aria-label="评论选中文字"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setDraftAnchor(pendingAnchor);
+            setPendingAnchor(null);
+          }}
+        >
+          <MessageSquareText aria-hidden="true" size={14} strokeWidth={1.8} />
+          评论
+        </button>
+      )}
+      {draftAnchor && (
+        <SelectionCommentPopover
+          key={`${draftAnchor.start}-${draftAnchor.end}-${draftAnchor.quote.slice(0, 12)}`}
+          documentId={documentId}
+          anchor={draftAnchor}
+          canvasRef={canvasRef}
+          onClose={() => setDraftAnchor(null)}
+          onPosted={(comment) => {
+            setDraftAnchor(null);
+            setPendingAnchor(null);
+            window.getSelection()?.removeAllRanges();
+            patch({ commentsOpen: true, commentsFocusId: comment.id });
+          }}
+        />
+      )}
+    </>
   );
 }
