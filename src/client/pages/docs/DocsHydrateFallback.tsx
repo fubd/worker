@@ -96,12 +96,23 @@ export function DocsHydrateFallback() {
         </span>
       </aside>
       <main className="swan-workspace-main">
-        <header className="swan-workspace-topbar">
-          <div className="swan-workspace-location">
-            <strong>{viewLabel}</strong>
-          </div>
-        </header>
-        <DocumentLoading label="正在打开文档" />
+        <div className="swan-workspace-content">
+          <header className="swan-workspace-topbar">
+            <div className="swan-workspace-location">
+              <span className="swan-mobile-location swan-mobile-location-static">
+                <span>{viewLabel}</span>
+              </span>
+              <nav className="swan-editor-breadcrumb" aria-label="当前位置">
+                {view === 'documents' ? (
+                  <span className="swan-editor-breadcrumb-link is-static">{viewLabel}</span>
+                ) : (
+                  <span className="swan-editor-breadcrumb-current">{viewLabel}</span>
+                )}
+              </nav>
+            </div>
+          </header>
+          <DocumentLoading label="正在打开文档" />
+        </div>
       </main>
     </div>
   );

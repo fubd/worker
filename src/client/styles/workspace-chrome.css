@@ -127,6 +127,10 @@
   display: none;
 }
 
+.swan-mobile-location-static {
+  cursor: default;
+}
+
 .swan-mobile-location > span {
   min-width: 0;
   overflow: hidden;
@@ -175,6 +179,15 @@
 .swan-editor-breadcrumb-link:hover {
   background: var(--swan-list-hover);
   color: var(--swan-text);
+}
+
+.swan-editor-breadcrumb-link.is-static {
+  cursor: default;
+}
+
+.swan-editor-breadcrumb-link.is-static:hover {
+  background: transparent;
+  color: var(--swan-text-muted);
 }
 
 .swan-editor-breadcrumb-current {

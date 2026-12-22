@@ -17,6 +17,16 @@ test('switches document views while the workspace skeleton is visible', async ({
 
   await page.goto('/docs');
   await expect(page.locator('.swan-workspace-is-loading')).toBeVisible();
+  const loadingTopbar = page.locator('.swan-workspace-topbar');
+  const loadingCrumb = loadingTopbar.locator('.swan-editor-breadcrumb-link');
+  await expect(loadingCrumb).toHaveText('全部文档');
+  const [topbarBox, crumbBox] = await Promise.all([
+    loadingTopbar.boundingBox(),
+    loadingCrumb.boundingBox(),
+  ]);
+  expect(topbarBox?.width ?? 0).toBeGreaterThan(600);
+  expect(crumbBox?.width ?? 0).toBeGreaterThan(40);
+  expect(crumbBox?.height ?? 0).toBeLessThan(30);
 
   for (const [name, url] of [
     ['最近浏览', /view=recent/],
