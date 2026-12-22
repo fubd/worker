@@ -312,6 +312,7 @@ function SidebarDocumentRow({
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
+            getPopupContainer={(trigger) => trigger.ownerDocument.body}
             onOpenChange={(open) => {
               if (open) onLoadDocumentMoveTargets();
             }}
