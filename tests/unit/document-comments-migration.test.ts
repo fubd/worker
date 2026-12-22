@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
 
 const MIGRATION_0042 = '0042_simplify_document_comments.sql';
+const MIGRATION_0043 = '0043_document_comment_anchors_replies.sql';
 
 function applyMigration(database: Database, name: string) {
   const migrations = new URL('../../migrations/', import.meta.url);
@@ -14,7 +15,7 @@ describe('评论精简迁移', () => {
     const database = new Database(':memory:');
     const migrations = new URL('../../migrations/', import.meta.url);
     for (const name of readdirSync(migrations)
-      .filter((file) => file.endsWith('.sql') && file !== MIGRATION_0042)
+      .filter((file) => file.endsWith('.sql') && file < MIGRATION_0042)
       .sort()) {
       applyMigration(database, name);
     }
@@ -44,6 +45,7 @@ describe('评论精简迁移', () => {
       .run('invite-notification', 1, 2, 'invite', 1, null, null, '{}', 'invite:1');
 
     applyMigration(database, MIGRATION_0042);
+    applyMigration(database, MIGRATION_0043);
 
     expect(database.query('SELECT COUNT(*) AS count FROM document_comments').get()).toEqual({
       count: 0,
@@ -66,6 +68,8 @@ describe('评论精简迁移', () => {
       'created_at',
       'updated_at',
       'deleted_at',
+      'anchor_json',
+      'parent_comment_id',
     ]);
 
     const inserted = database

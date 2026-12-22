@@ -9,6 +9,8 @@ import {
 
 const MAX_CONTENT_LENGTH = 1_000_000;
 const MAX_COMMENT_LENGTH = 2_000;
+const MAX_COMMENT_QUOTE_LENGTH = 500;
+const MAX_COMMENT_ANCHOR_CONTEXT = 80;
 const hasControlCharacter = (value: string) =>
   Array.from(value).some((character) => {
     const codePoint = character.codePointAt(0)!;
@@ -109,6 +111,21 @@ export const accountProfileBody = z.object({
     .refine((value) => !hasControlCharacter(value), '显示名称不能包含控制字符'),
 });
 
+const commentAnchor = z
+  .object({
+    quote: z
+      .string({ required_error: '选中文字不能为空', invalid_type_error: '选中文字格式不正确' })
+      .trim()
+      .min(1, '选中文字不能为空')
+      .max(MAX_COMMENT_QUOTE_LENGTH, `选中文字不能超过 ${MAX_COMMENT_QUOTE_LENGTH} 个字符`),
+    prefix: z.string().max(MAX_COMMENT_ANCHOR_CONTEXT).default(''),
+    suffix: z.string().max(MAX_COMMENT_ANCHOR_CONTEXT).default(''),
+    start: z.number().int().nonnegative(),
+    end: z.number().int().positive(),
+  })
+  .strict('评论锚点包含不支持的字段')
+  .refine((value) => value.end - value.start === value.quote.length, '评论锚点位置无效');
+
 export const commentBody = z
   .object({
     bodyText: z
@@ -127,6 +144,13 @@ export const commentBody = z
       .max(20, '一条评论最多提及 20 个账号')
       .optional()
       .default([]),
+    parentId: z
+      .string()
+      .refine(isPublicId, '回复的评论不存在或已被删除')
+      .nullable()
+      .optional()
+      .default(null),
+    anchor: commentAnchor.nullable().optional().default(null),
   })
   .strict('评论包含不支持的字段，请刷新页面后重试');
 

@@ -1,6 +1,7 @@
 import type { PublicId } from '../../shared/ids';
 import type {
   DocumentComment,
+  DocumentCommentAnchor,
   DocumentCommentAuthor,
   DocumentCommentListResponse,
   DocumentRole,
@@ -15,6 +16,9 @@ interface CommentRow {
   author_id: number;
   body_json: string;
   body_text: string;
+  anchor_json: string | null;
+  parent_comment_id: number | null;
+  parent_public_id: PublicId | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -24,9 +28,15 @@ interface CommentRow {
 }
 
 const COMMENT_COLUMNS = `
-  c.id, c.public_id, c.author_id, c.body_json, c.body_text,
+  c.id, c.public_id, c.author_id, c.body_json, c.body_text, c.anchor_json, c.parent_comment_id,
+  parent.public_id AS parent_public_id,
   c.created_at, c.updated_at, c.deleted_at,
   u.username, u.display_name, u.avatar_url
+`;
+
+const COMMENT_JOINS = `
+  LEFT JOIN users u ON u.id = c.author_id
+  LEFT JOIN document_comments parent ON parent.id = c.parent_comment_id
 `;
 
 function extractMentionUsernames(value: string): string[] {
@@ -102,6 +112,36 @@ export function buildCommentBodyJson(bodyText: string, mentionUsernames: string[
   });
 }
 
+export function parseCommentAnchor(value: string | null): DocumentCommentAnchor | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Partial<DocumentCommentAnchor>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const { quote, prefix, suffix, start, end } = parsed;
+    if (
+      typeof quote !== 'string' ||
+      !quote.trim() ||
+      quote.length > 500 ||
+      typeof prefix !== 'string' ||
+      prefix.length > 80 ||
+      typeof suffix !== 'string' ||
+      suffix.length > 80 ||
+      typeof start !== 'number' ||
+      !Number.isInteger(start) ||
+      start < 0 ||
+      typeof end !== 'number' ||
+      !Number.isInteger(end) ||
+      end <= start ||
+      end - start !== quote.length
+    ) {
+      return null;
+    }
+    return { quote, prefix, suffix, start, end };
+  } catch {
+    return null;
+  }
+}
+
 function toAuthor(row: CommentRow): DocumentCommentAuthor {
   return {
     username: row.username,
@@ -121,6 +161,9 @@ export function toDocumentComment(
     id: row.public_id,
     bodyText: deleted ? '' : row.body_text,
     mentionUsernames: deleted ? [] : extractMentionUsernames(row.body_json),
+    anchor: deleted ? null : parseCommentAnchor(row.anchor_json),
+    parentId: row.parent_public_id ?? null,
+    replies: [],
     author: toAuthor(row),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
@@ -135,7 +178,7 @@ function commentSelect(db: D1Queryable, documentId: number, publicId: PublicId) 
     .prepare(
       `SELECT ${COMMENT_COLUMNS}
        FROM document_comments c
-       LEFT JOIN users u ON u.id = c.author_id
+       ${COMMENT_JOINS}
        WHERE c.document_id = ? AND c.public_id = ?`,
     )
     .bind(documentId, publicId);
@@ -154,15 +197,36 @@ export async function listDocumentComments(
     .prepare(
       `SELECT ${COMMENT_COLUMNS}
        FROM document_comments c
-       LEFT JOIN users u ON u.id = c.author_id
-       WHERE c.document_id = ?
+       ${COMMENT_JOINS}
+       WHERE c.document_id = ? AND c.parent_comment_id IS NULL
        ORDER BY c.created_at DESC, c.id DESC
        LIMIT ? OFFSET ?`,
     )
     .bind(documentId, limit + 1, offset)
     .all<CommentRow>();
   const rows = result.results ?? [];
-  const items = rows.slice(0, limit).map((row) => toDocumentComment(row, actorId, role));
+  const pageRows = rows.slice(0, limit);
+  const items = pageRows.map((row) => toDocumentComment(row, actorId, role));
+
+  if (pageRows.length > 0) {
+    const placeholders = pageRows.map(() => '?').join(', ');
+    const replies = await db
+      .prepare(
+        `SELECT ${COMMENT_COLUMNS}
+         FROM document_comments c
+         ${COMMENT_JOINS}
+         WHERE c.parent_comment_id IN (${placeholders})
+         ORDER BY c.created_at ASC, c.id ASC`,
+      )
+      .bind(...pageRows.map((row) => row.id))
+      .all<CommentRow>();
+    const rootsById = new Map(items.map((item) => [item.id, item]));
+    for (const row of replies.results ?? []) {
+      const root = row.parent_public_id ? rootsById.get(row.parent_public_id) : undefined;
+      if (root) root.replies.push(toDocumentComment(row, actorId, role));
+    }
+  }
+
   return {
     items,
     nextOffset: rows.length > limit ? offset + limit : null,
@@ -177,16 +241,33 @@ export async function createDocumentComment(
   role: DocumentRole,
   bodyText: string,
   mentionUsernames: string[] = [],
-): Promise<DocumentComment> {
+  options: { parentId?: PublicId | null; anchor?: DocumentCommentAnchor | null } = {},
+): Promise<DocumentComment | null> {
+  let parentCommentId: number | null = null;
+  if (options.parentId) {
+    const parent = await db
+      .prepare(
+        `SELECT c.id, c.parent_comment_id
+         FROM document_comments c
+         WHERE c.document_id = ? AND c.public_id = ? AND c.deleted_at IS NULL`,
+      )
+      .bind(documentId, options.parentId)
+      .first<{ id: number; parent_comment_id: number | null }>();
+    if (!parent) return null;
+    parentCommentId = parent.parent_comment_id ?? parent.id;
+  }
+
   const publicId = createPublicId();
   const bodyJson = buildCommentBodyJson(bodyText, mentionUsernames);
+  const anchorJson =
+    parentCommentId === null && options.anchor ? JSON.stringify(options.anchor) : null;
   await db
     .prepare(
       `INSERT INTO document_comments
-         (public_id, document_id, author_id, body_json, body_text)
-       VALUES (?, ?, ?, ?, ?)`,
+         (public_id, document_id, author_id, body_json, body_text, anchor_json, parent_comment_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(publicId, documentId, authorId, bodyJson, bodyText)
+    .bind(publicId, documentId, authorId, bodyJson, bodyText, anchorJson, parentCommentId)
     .run();
 
   const row = await commentSelect(db, documentId, publicId).first<CommentRow>();

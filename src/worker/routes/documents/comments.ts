@@ -52,8 +52,10 @@ export const commentRoutes = new Hono<AppEnv>()
         access.role,
         parsed.data.bodyText,
         parsed.data.mentionUsernames,
+        { parentId: parsed.data.parentId, anchor: parsed.data.anchor },
       ),
     );
+    if (!comment) return c.json({ error: '回复的评论不存在或已被删除' }, 404);
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {
         kind: 'notification.comment',

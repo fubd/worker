@@ -6,10 +6,14 @@ import { DocumentLoading } from '../../components/LoadingSkeletons';
 import { WorkspaceTopbar } from '../../components/WorkspaceTopbar';
 import { selectDocumentMode } from '../../workspace/store';
 import type { WorkspaceState } from '../../workspace/store/types';
-import type { DocumentView } from '../../workspace-utils';
-import { DocsWorkspaceEmpty } from './DocsWorkspaceEmpty';
+import { canCommentOnDocument, type DocumentView } from '../../workspace-utils';
 import { DocsWorkspaceNotices } from './DocsWorkspaceNotices';
 
+const DocsWorkspaceEmpty = lazy(() =>
+  import(/* webpackChunkName: "docs-empty" */ './DocsWorkspaceEmpty').then((module) => ({
+    default: module.DocsWorkspaceEmpty,
+  })),
+);
 const DocumentCommentsPanel = lazy(
   () =>
     import(/* webpackChunkName: "document-comments" */ '../../components/DocumentCommentsPanel'),
@@ -39,6 +43,7 @@ export function DocsWorkspaceMain({
   const commentsPanelOpen = Boolean(
     activeDocument && workspace.commentsOpen && !workspace.presentationOpen,
   );
+  const canComment = Boolean(activeDocument && canCommentOnDocument(activeDocument.accessRole));
 
   return (
     <main
@@ -72,15 +77,17 @@ export function DocsWorkspaceMain({
         {documentWaiting ? (
           <DocumentLoading />
         ) : !activeDocument ? (
-          <DocsWorkspaceEmpty
-            loadError={workspace.loadError}
-            view={view}
-            onCreateDocument={() => void workspace.createDocument()}
-            onImportDocument={() => workspace.patch({ importOpen: true })}
-            onUseTemplate={(input) => void workspace.importDocument(input)}
-            onClearSearch={() => workspace.changeSearch('')}
-            searchQuery={topbar.searchQuery}
-          />
+          <Suspense fallback={null}>
+            <DocsWorkspaceEmpty
+              loadError={workspace.loadError}
+              view={view}
+              onCreateDocument={() => void workspace.createDocument()}
+              onImportDocument={() => workspace.patch({ importOpen: true })}
+              onUseTemplate={(input) => void workspace.importDocument(input)}
+              onClearSearch={() => workspace.changeSearch('')}
+              searchQuery={topbar.searchQuery}
+            />
+          </Suspense>
         ) : (
           <DocsDocumentView
             key={activeDocument.id}
@@ -106,6 +113,8 @@ export function DocsWorkspaceMain({
             key={activeDocument.id}
             documentId={activeDocument.id}
             focusCommentId={workspace.commentsFocusId}
+            canComment={canComment}
+            viewerUsername={user.username}
             onClose={() => workspace.patch({ commentsOpen: false, commentsFocusId: null })}
           />
         </Suspense>

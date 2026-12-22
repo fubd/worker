@@ -3,10 +3,14 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import type { AuthUser, DocumentRecord } from '@/shared/types';
 import { useCollaboration } from '../../collaboration/useCollaboration';
 import { useWorkspaceStore } from '../../workspace/store';
-import { canEditDocument, type DocumentMode } from '../../workspace-utils';
+import { canCommentOnDocument, canEditDocument, type DocumentMode } from '../../workspace-utils';
 import { useCollaborationOnlineCount } from './CollaborationPresence';
 import { DocumentReader } from './DocumentReader';
 
+const DocumentCommentLayer = lazy(
+  () =>
+    import(/* webpackChunkName: "document-comment-layer" */ '../../comments/DocumentCommentLayer'),
+);
 type DocsEditorRuntimeComponent = (typeof import('./DocsEditorRuntime'))['default'];
 let docsEditorRuntimePromise: Promise<{ default: DocsEditorRuntimeComponent }> | null = null;
 const loadDocsEditorRuntime = () =>
@@ -124,55 +128,69 @@ export default function DocsDocumentView({
   );
 
   return (
-    <div
-      ref={canvasRef}
-      className={
-        documentPending || reloadingActiveDocument
-          ? 'swan-editor-canvas is-document-switching'
-          : 'swan-editor-canvas'
-      }
-      data-collaboration-state={collaboration.status}
-      data-document-mode={effectiveDocumentMode}
-      aria-busy={documentPending || reloadingActiveDocument || undefined}
-      onScroll={(event) => {
-        if (restoreScrollRef.current) return;
-        scrollTopRef.current = event.currentTarget.scrollTop;
-      }}
-    >
-      {effectiveDocumentMode === 'edit' ? (
-        <Suspense
-          fallback={
-            <DocumentReader
+    <>
+      <div
+        ref={canvasRef}
+        className={
+          documentPending || reloadingActiveDocument
+            ? 'swan-editor-canvas is-document-switching'
+            : 'swan-editor-canvas'
+        }
+        data-collaboration-state={collaboration.status}
+        data-document-mode={effectiveDocumentMode}
+        aria-busy={documentPending || reloadingActiveDocument || undefined}
+        onScroll={(event) => {
+          if (restoreScrollRef.current) return;
+          scrollTopRef.current = event.currentTarget.scrollTop;
+        }}
+      >
+        {effectiveDocumentMode === 'edit' ? (
+          <Suspense
+            fallback={
+              <DocumentReader
+                activeDocument={activeDocument}
+                editorTitle={editorTitle}
+                presentationPaged={presentationPaged}
+                presentationFontScale={presentationFontScale}
+                presentationPageIndex={presentationPageIndex}
+              />
+            }
+          >
+            <EditorRuntime
               activeDocument={activeDocument}
+              autoFocusTitle={autoFocusTitle}
+              collaboration={collaboration}
+              content={content}
+              documentMode="edit"
               editorTitle={editorTitle}
-              presentationPaged={presentationPaged}
-              presentationFontScale={presentationFontScale}
-              presentationPageIndex={presentationPageIndex}
+              onEditorReady={handleEditorReady}
+              onOpenAttachments={onOpenAttachments}
+              onTitleChange={onTitleChange}
+              onUpdate={onUpdate}
             />
-          }
-        >
-          <EditorRuntime
+          </Suspense>
+        ) : (
+          <DocumentReader
             activeDocument={activeDocument}
-            autoFocusTitle={autoFocusTitle}
-            collaboration={collaboration}
-            content={content}
-            documentMode="edit"
             editorTitle={editorTitle}
-            onEditorReady={handleEditorReady}
-            onOpenAttachments={onOpenAttachments}
-            onTitleChange={onTitleChange}
-            onUpdate={onUpdate}
+            presentationPaged={presentationPaged}
+            presentationFontScale={presentationFontScale}
+            presentationPageIndex={presentationPageIndex}
           />
-        </Suspense>
-      ) : (
-        <DocumentReader
-          activeDocument={activeDocument}
-          editorTitle={editorTitle}
+        )}
+      </div>
+      <Suspense fallback={null}>
+        <DocumentCommentLayer
+          documentId={activeDocument.id}
+          contentHtml={activeDocument.contentHtml}
+          canvasRef={canvasRef}
+          effectiveDocumentMode={effectiveDocumentMode}
+          editorReadyRevision={editorReadyRevision}
           presentationPaged={presentationPaged}
-          presentationFontScale={presentationFontScale}
-          presentationPageIndex={presentationPageIndex}
+          canComment={canCommentOnDocument(activeDocument.accessRole)}
+          viewerUsername={currentUser?.username ?? null}
         />
-      )}
-    </div>
+      </Suspense>
+    </>
   );
 }

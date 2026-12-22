@@ -43,10 +43,9 @@ function notificationText(item: NotificationItem): string {
           ? `将你移出了分组${name}`
           : `将你的分组权限改为${documentRoleLabel(item.payload.role)}`;
       case 'comment':
+        return item.payload.reply ? `回复了你在分组${name}的评论` : `在分组${name}中评论了文档`;
       case 'mention':
-        return item.type === 'mention'
-          ? `在分组${name}的评论中提到了你`
-          : `在分组${name}中评论了文档`;
+        return `在分组${name}的评论中提到了你`;
     }
   }
   const title = target.document.title;
@@ -56,7 +55,7 @@ function notificationText(item: NotificationItem): string {
     case 'role_changed':
       return `将你的权限改为${documentRoleLabel(item.payload.role)}`;
     case 'comment':
-      return `评论了「${title}」`;
+      return item.payload.reply ? `回复了你在「${title}」的评论` : `评论了「${title}」`;
     case 'mention':
       return `在「${title}」的评论中提到了你`;
   }

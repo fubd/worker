@@ -280,8 +280,49 @@
   transition: background-color 140ms ease;
 }
 
-.swan-comment:last-of-type {
+.swan-comment.is-reply:last-child {
   border-bottom-color: transparent;
+}
+
+.swan-comment-thread {
+  min-width: 0;
+}
+
+.swan-comment-replies {
+  margin: -2px 0 6px 22px;
+  padding-left: 12px;
+  border-left: 2px solid #f0f2f4;
+}
+
+.swan-comment.is-reply {
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 8px;
+  border-bottom-color: #f5f6f7;
+}
+
+.swan-comment-quote {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 4px 9px;
+  overflow: hidden;
+  border: 0;
+  border-left: 2px solid #dfb45d;
+  border-radius: 0 6px 6px 0;
+  background: #fbf7ee;
+  color: #776a55;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.swan-comment-quote:hover {
+  background: #f8f1e2;
+  color: #5f5341;
 }
 
 .swan-comment:hover {
@@ -331,9 +372,10 @@
 
 .swan-comment-actions {
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
   gap: 1px;
+  margin-top: 4px;
+  margin-left: -5px;
 }
 
 .swan-comment-action {
@@ -392,6 +434,27 @@
 }
 
 .swan-comment-edit > div > .ant-btn:first-child {
+  margin-right: auto;
+}
+
+.swan-comment-reply-editor {
+  margin: 0 0 12px 30px;
+  padding: 10px;
+  border-left: 2px solid #f0f2f4;
+  border-radius: 0 8px 8px 0;
+  background: #fafbfc;
+}
+
+.swan-comment-reply-editor > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.swan-comment-reply-editor > div > .ant-btn:first-child {
   margin-right: auto;
 }
 
@@ -460,6 +523,94 @@
   font-size: 12px;
   font-weight: 600;
   box-shadow: none;
+}
+
+.swan-comment-popover {
+  position: fixed;
+  z-index: 60;
+  width: min(380px, calc(100vw - 24px));
+  padding: 10px;
+  border: 1px solid #e2e6ea;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(31, 42, 53, 0.16);
+}
+
+.swan-comment-popover::before {
+  position: absolute;
+  top: -5px;
+  left: 28px;
+  width: 9px;
+  height: 9px;
+  border-top: 1px solid #e2e6ea;
+  border-left: 1px solid #e2e6ea;
+  background: #fff;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.swan-comment-popover.is-above::before {
+  top: auto;
+  bottom: -5px;
+  border: 0;
+  border-right: 1px solid #e2e6ea;
+  border-bottom: 1px solid #e2e6ea;
+}
+
+.swan-comment-popover .ant-input {
+  border-color: #e2e6ea;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: none;
+}
+
+.swan-comment-popover .ant-input:hover,
+.swan-comment-popover .ant-input:focus {
+  border-color: #b9c8df;
+  box-shadow: none;
+}
+
+.swan-comment-popover-foot {
+  display: flex;
+  margin-top: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.swan-comment-popover-foot > div {
+  display: flex;
+  gap: 6px;
+}
+
+.swan-comment-popover-foot .ant-btn {
+  height: 28px;
+  padding-inline: 8px;
+  font-size: 11.5px;
+}
+
+.swan-comment-popover-foot > .ant-btn {
+  color: var(--swan-icon-blue-deep);
+}
+
+::highlight(swan-comment-anchor) {
+  background-color: rgba(255, 214, 102, 0.24);
+  text-decoration: underline;
+  text-decoration-color: rgba(210, 148, 31, 0.8);
+  text-decoration-thickness: 2px;
+}
+
+::highlight(swan-comment-anchor-active) {
+  background-color: rgba(255, 208, 80, 0.42);
+  text-decoration-color: #c78a16;
+}
+
+::highlight(swan-comment-draft) {
+  background-color: rgba(255, 220, 102, 0.62);
+  text-decoration: underline;
+  text-decoration-color: #d59b24;
+  text-decoration-thickness: 2px;
 }
 
 @media (min-width: 1200px) {

@@ -101,10 +101,23 @@ export interface DocumentCommentAuthor {
   avatarUrl: string;
 }
 
+/** 文中评论锚点：quote 是选中文字，prefix/suffix 与 start/end 用于在文档修改后重新定位。 */
+export interface DocumentCommentAnchor {
+  quote: string;
+  prefix: string;
+  suffix: string;
+  start: number;
+  end: number;
+}
+
 export interface DocumentComment {
   id: PublicId;
   bodyText: string;
   mentionUsernames: string[];
+  anchor: DocumentCommentAnchor | null;
+  /** 回复所属的根评论 ID；根评论为 null。 */
+  parentId: PublicId | null;
+  replies: DocumentComment[];
   author: DocumentCommentAuthor;
   createdAt: string;
   updatedAt: string;
@@ -116,6 +129,8 @@ export interface DocumentComment {
 export interface DocumentCommentInput {
   bodyText: string;
   mentionUsernames: string[];
+  parentId?: PublicId | null;
+  anchor?: DocumentCommentAnchor | null;
 }
 
 export interface DocumentCommentListResponse extends OffsetPage<DocumentComment> {
@@ -259,6 +274,7 @@ export interface NotificationItem {
     role?: AssignableDocumentRole;
     excerpt?: string;
     removed?: boolean;
+    reply?: boolean;
   };
   readAt: string | null;
   createdAt: string;

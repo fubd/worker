@@ -40,10 +40,12 @@ function parsePayload(value: string): NotificationItem['payload'] {
     const role = (parsed as { role?: unknown }).role;
     const excerpt = (parsed as { excerpt?: unknown }).excerpt;
     const removed = (parsed as { removed?: unknown }).removed;
+    const reply = (parsed as { reply?: unknown }).reply;
     return {
       ...(role === 'editor' || role === 'commenter' || role === 'viewer' ? { role } : {}),
       ...(typeof excerpt === 'string' ? { excerpt: excerpt.slice(0, 180) } : {}),
       ...(removed === true ? { removed: true } : {}),
+      ...(reply === true ? { reply: true } : {}),
     };
   } catch {
     return {};
@@ -573,9 +575,14 @@ export async function createCommentNotifications(
     .first<{ title: string }>();
   if (!document) return;
   const comment = await db
-    .prepare('SELECT id FROM document_comments WHERE document_id = ? AND public_id = ?')
+    .prepare(
+      `SELECT c.id, parent.author_id AS parent_author_id
+       FROM document_comments c
+       LEFT JOIN document_comments parent ON parent.id = c.parent_comment_id
+       WHERE c.document_id = ? AND c.public_id = ?`,
+    )
     .bind(input.documentId, input.commentPublicId)
-    .first<{ id: number }>();
+    .first<{ id: number; parent_author_id: number | null }>();
   if (!comment) return;
 
   const usernames = [
@@ -625,6 +632,7 @@ export async function createCommentNotifications(
   const preferenceMap = await getNotificationPreferencesMap(db, [
     input.ownerId,
     ...mentioned.map((user) => user.id),
+    ...(comment.parent_author_id ? [comment.parent_author_id] : []),
   ]);
   const ownerPreferences = preferenceMap.get(input.ownerId) ?? {
     comments: true,
@@ -647,6 +655,26 @@ export async function createCommentNotifications(
         commentId: comment.id,
         payload: { excerpt },
         dedupeKey: `comment:${input.commentPublicId}:owner`,
+      }),
+    );
+  }
+  const parentAuthorId = comment.parent_author_id;
+  if (
+    parentAuthorId &&
+    parentAuthorId !== input.actorUserId &&
+    parentAuthorId !== input.ownerId &&
+    !mentionedIds.has(parentAuthorId) &&
+    preferenceMap.get(parentAuthorId)?.comments
+  ) {
+    statements.push(
+      insertNotification(db, {
+        recipientUserId: parentAuthorId,
+        actorUserId: input.actorUserId,
+        type: 'comment',
+        documentId: input.documentId,
+        commentId: comment.id,
+        payload: { excerpt, reply: true },
+        dedupeKey: `reply:${input.commentPublicId}:${parentAuthorId}`,
       }),
     );
   }

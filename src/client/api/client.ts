@@ -458,10 +458,13 @@ export const api = {
     documentId: PublicId,
     bodyText: string,
     mentionUsernames: string[] = [],
+    options: { parentId?: PublicId | null; anchor?: DocumentCommentInput['anchor'] } = {},
   ) => {
     const input: DocumentCommentInput = {
       bodyText,
       mentionUsernames,
+      parentId: options.parentId ?? null,
+      anchor: options.anchor ?? null,
     };
     return requestJson<DocumentComment>(documentPath(documentId, '/comments'), {
       method: 'POST',

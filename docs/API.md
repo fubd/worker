@@ -274,18 +274,30 @@
 | `PATCH`  | `/api/documents/:id/comments/:commentId` | `commenter` | 编辑自己的评论 |
 | `DELETE` | `/api/documents/:id/comments/:commentId` | `commenter` | 删除自己的评论 |
 
-评论列表支持 `limit`（默认 30，最大 100）和数值 `offset`，响应返回 `items`、`nextOffset`、
-`canComment`。创建和编辑请求：
+评论列表支持 `limit`（默认 30，最大 100）和数值 `offset`，按根评论分页；每条根评论带
+`replies` 数组，按时间正序返回该线程下的回复。响应返回 `items`、`nextOffset`、`canComment`。
+创建和编辑请求：
 
 ```json
 {
   "bodyText": "这里需要补充来源",
-  "mentionUsernames": ["yuyan_writer"]
+  "mentionUsernames": ["yuyan_writer"],
+  "parentId": null,
+  "anchor": {
+    "quote": "这里需要补充来源",
+    "prefix": "发布前检查：",
+    "suffix": "，再通知团队。",
+    "start": 6,
+    "end": 14
+  }
 }
 ```
 
-评论最长 2,000 个字符，一条评论最多提及 20 个账号。评论仅支持普通评论，不区分修改建议、
-解决状态或引用原文；旧评论数据与相关通知已在迁移 `0042` 中清空。
+评论最长 2,000 个字符，一条评论最多提及 20 个账号。`parentId` 指向根评论时创建回复，
+回复不保存独立锚点，继承所在线程的文中位置。`anchor` 仅用于根评论：`quote` 是最多 500 字的
+选中文字，`prefix`/`suffix` 最多 80 字，`start`/`end` 是创建时的规范文本偏移；原文发生修改后
+按引用和前后文重新定位。评论仅支持普通评论，不区分修改建议、解决状态或点赞；旧评论数据与
+相关通知已在迁移 `0042` 中清空，锚点与回复字段由迁移 `0043` 添加。
 
 ## 文档成员与提及候选
 
