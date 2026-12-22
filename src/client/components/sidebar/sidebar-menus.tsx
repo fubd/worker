@@ -1,15 +1,5 @@
 import type { MenuProps } from 'antd';
-import {
-  FileText,
-  Folder,
-  FolderPlus,
-  Pencil,
-  Pin,
-  Plus,
-  Star,
-  Trash2,
-  UsersRound,
-} from 'lucide-react';
+import { Folder, FolderPlus, Pencil, Pin, Plus, Star, Trash2, UsersRound } from 'lucide-react';
 
 import { getFolderPathLabel, isFolderInSubtree } from '../../folder-utils';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
@@ -40,13 +30,6 @@ export function folderMenuItems(
   ];
 
   return [
-    {
-      key: 'view',
-      label: '查看分组文档',
-      icon: (
-        <FileText className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />
-      ),
-    },
     {
       key: 'create-child',
       label: '新建分组',

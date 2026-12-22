@@ -88,4 +88,5 @@ test('document and folder rows expose Yuque-style more and add actions on hover'
   await page.keyboard.press('Escape');
   await folderMore.click();
   await expect(page.getByRole('menuitem', { name: '重命名' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '查看分组文档' })).toHaveCount(0);
 });
