@@ -55,6 +55,8 @@ test('document and folder rows expose Yuque-style more and add actions on hover'
       has: page.locator('.swan-folder-row .swan-overflow-text', { hasText: /^行操作分组$/ }),
     })
     .first();
+  await expect(folderItem.locator('.swan-folder-row')).toHaveText('行操作分组');
+  await expect(folderItem.locator('.swan-folder-meta')).toHaveCount(0);
   await folderItem.hover();
   const folderMore = folderItem.locator('.swan-folder-edit');
   const folderAdd = folderItem.locator('.swan-folder-add');

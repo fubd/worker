@@ -251,12 +251,11 @@ export function FolderTreeItem({
           >
             <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
             <OverflowText text={folder.name} />
-            <span className="swan-folder-meta">
-              {isSharedDocument(folder.accessRole) && (
+            {isSharedDocument(folder.accessRole) && (
+              <span className="swan-folder-meta">
                 <small>{documentRoleLabel(folder.accessRole)}</small>
-              )}
-              <small>{folder.documentCount}</small>
-            </span>
+              </span>
+            )}
           </button>
           {allowManage && (
             <Dropdown
