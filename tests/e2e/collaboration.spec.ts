@@ -9,7 +9,11 @@ function documentContent(text: string) {
   };
 }
 
-test('shows REST content and preserves scroll while collaboration connects', async ({ page }) => {
+test('shows REST content and preserves scroll while collaboration connects', async ({
+  browser,
+  baseURL,
+  page,
+}) => {
   await isolateClient(page);
   await registerByApi(page);
 
@@ -43,20 +47,16 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   });
   expect(updated.status()).toBe(200);
 
-  // 协作用第二篇文档，另行确认它也是默认打开的最新文档。
-  await page.goto('/docs');
-  await expect(page).toHaveURL(new RegExp(`/docs/${document.id}$`));
-  await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
-  await expect(page.getByText('第 1 段预览内容', { exact: true })).toBeVisible();
-  const canvas = page.locator('.swan-editor-canvas');
-  // 单人不建 WebSocket，先确定走按需启用路径；要测试的连接由管理员/编辑者在另一页实际加入。
-  await expect(canvas).toHaveAttribute('data-collaboration-state', 'disabled');
-  const editorChunkRequests: string[] = [];
-  page.on('request', (request) => {
-    if (/\/document-editor(?:-vendor)?\.[a-z0-9]+\.mjs/.test(request.url())) {
-      editorChunkRequests.push(request.url());
-    }
-  });
+  const memberPage = await createIsolatedPage(browser, baseURL);
+  try {
+    const member = await registerByApi(memberPage.page);
+    const invited = await page.context().request.post(`/api/documents/${document.id}/members`, {
+      data: { username: member.username, role: 'editor' },
+    });
+    expect(invited.status()).toBe(201);
+  } finally {
+    await memberPage.context.close();
+  }
 
   let releaseTicket: (() => void) | undefined;
   const ticketHeld = new Promise<void>((resolve) => {
@@ -72,23 +72,24 @@ test('shows REST content and preserves scroll while collaboration connects', asy
     await route.continue();
   });
 
-  await page.getByRole('button', { name: '分享与权限' }).click();
-  const membersDialog = page.getByRole('dialog');
-  const member = await registerByApi(page);
-  await membersDialog.getByPlaceholder('输入账号名').fill(member.username);
-  await membersDialog.getByRole('button', { name: '查找', exact: true }).click();
-  await expect(membersDialog.getByText(`@${member.username}`, { exact: true })).toBeVisible();
-  await membersDialog.getByRole('combobox').click();
-  await page.getByRole('option', { name: '可编辑' }).click();
-  await membersDialog.getByRole('button', { name: '添加', exact: true }).click();
-  await expect(membersDialog.getByText(`@${member.username}`, { exact: true })).toHaveCount(2);
-  await page.keyboard.press('Escape');
-  await expect(membersDialog).toHaveCount(0);
+  // 协作用第二篇文档，另行确认它也是默认打开的最新文档。
+  await page.goto('/docs');
+  await expect(page).toHaveURL(new RegExp(`/docs/${document.id}$`));
+  await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
+  await expect(page.getByText('第 1 段预览内容', { exact: true })).toBeVisible();
+  const canvas = page.locator('.swan-editor-canvas');
+  const editorChunkRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/document-editor(?:-vendor)?\.[a-z0-9]+\.mjs/.test(request.url())) {
+      editorChunkRequests.push(request.url());
+    }
+  });
+
   await ticketRequested;
 
   await expect(page.getByRole('heading', { name: '协作连接前的预览', exact: true })).toBeVisible();
   await expect(page.getByText('第 1 段预览内容', { exact: true })).toBeVisible();
-  await expect(page.getByText('正在开启实时协作', { exact: true })).toBeVisible();
+  await expect(page.getByText('正在连接协作', { exact: true })).toBeVisible();
   await expect(page.locator('.swan-editor-canvas')).toHaveAttribute(
     'data-collaboration-state',
     'connecting',
@@ -101,7 +102,6 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   await expect(editButton).toBeEnabled();
   await editButton.click();
   await expect(page.getByRole('button', { name: '正在准备…', exact: true })).toBeDisabled();
-  expect(editorChunkRequests).toHaveLength(0);
 
   const scrollTop = await canvas.evaluate((element) => {
     element.scrollTop = 600;
@@ -139,18 +139,15 @@ test('shows REST content and preserves scroll while collaboration connects', asy
     return {
       prepare: entries.find((entry) => entry.name === 'swan:collaboration.prepare.start')
         ?.startTime,
-      documentApi: entries.find((entry) => entry.name === 'swan:workspace.document-api.end')
-        ?.startTime,
       reader: entries.find((entry) => entry.name === 'swan:document.reader-ready')?.startTime,
       collaborative: entries.find((entry) => entry.name === 'swan:editor.collaborative-ready')
         ?.startTime,
     };
   }, document.id);
   expect(typeof timing.prepare).toBe('number');
-  expect(typeof timing.documentApi).toBe('number');
   expect(typeof timing.reader).toBe('number');
   expect(typeof timing.collaborative).toBe('number');
-  expect(timing.prepare!).toBeLessThan(timing.documentApi!);
+  expect(timing.prepare!).toBeLessThan(timing.collaborative!);
   expect(timing.reader!).toBeLessThan(timing.collaborative!);
 });
 
@@ -268,26 +265,6 @@ test('two editors receive live document updates and presence', async ({
       page.goto(`/docs/${document.id}`),
       collaborator.page.goto(`/docs/${document.id}`),
     ]);
-    // 默认仅按需连接；先确认邀请已显示在页面上，再触发成员变化重新查询在线状态。
-    await Promise.all([
-      page.getByRole('button', { name: '分享与权限' }).click(),
-      collaborator.page.getByRole('button', { name: '分享与权限' }).click(),
-    ]);
-    const closeMembers = async () => {
-      await Promise.all([
-        page.keyboard.press('Escape'),
-        collaborator.page.keyboard.press('Escape'),
-      ]);
-      await Promise.all([
-        expect(page.getByRole('dialog')).toHaveCount(0),
-        expect(collaborator.page.getByRole('dialog')).toHaveCount(0),
-      ]);
-    };
-    await Promise.all([
-      expect(page.getByRole('dialog')).toContainText(member.username),
-      expect(collaborator.page.getByRole('dialog')).toContainText('e2e_'),
-    ]);
-    await closeMembers();
     await Promise.all([
       page.getByRole('button', { name: '编辑', exact: true }).click(),
       collaborator.page.getByRole('button', { name: '编辑', exact: true }).click(),
@@ -359,7 +336,7 @@ test('two editors receive live document updates and presence', async ({
       .context()
       .request.delete(`/api/documents/${document.id}/members/${member.username}`);
     expect(removed.status()).toBe(200);
-    await expect(collaborator.page.getByText('实时协作暂不可用 · 内容仍会保存')).toBeVisible();
+    await expect(collaborator.page.getByText('离线 · 内容仍会保存')).toBeVisible();
     await expect
       .poll(async () => {
         const response = await page

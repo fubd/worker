@@ -406,6 +406,19 @@ test('inserts a document before a target in another folder with one atomic drop'
   const sourceChild = await createDocument('跨组待插入子文档', sourceFolder.id, source.id);
   const firstTarget = await createDocument('目标顺序 A', targetFolder.id);
   const secondTarget = await createDocument('目标顺序 B', targetFolder.id);
+  const initialResponse = await page
+    .context()
+    .request.get(`/api/documents?folder=${targetFolder.id}&sort=manual`);
+  expect(initialResponse.status()).toBe(200);
+  const initialTargetOrder = (
+    (await initialResponse.json()) as { items: Array<{ title: string }> }
+  ).items.map((document) => document.title);
+  const targetIndex = initialTargetOrder.indexOf(secondTarget.title);
+  const expectedTargetOrder = [
+    ...initialTargetOrder.slice(0, targetIndex),
+    source.title,
+    ...initialTargetOrder.slice(targetIndex),
+  ];
 
   await page.goto('/docs');
   for (const folderName of [sourceFolder.name, targetFolder.name]) {
@@ -458,7 +471,7 @@ test('inserts a document before a target in another folder with one atomic drop'
 
   const persisted = await page
     .context()
-    .request.get(`/api/documents?folderId=${targetFolder.id}&sort=manual`);
+    .request.get(`/api/documents?folder=${targetFolder.id}&sort=manual`);
   expect(persisted.status()).toBe(200);
   const persistedTitles = (
     (await persisted.json()) as { items: Array<{ title: string }> }
@@ -467,7 +480,7 @@ test('inserts a document before a target in another folder with one atomic drop'
     persistedTitles.filter((title) =>
       [firstTarget.title, source.title, secondTarget.title].includes(title),
     ),
-  ).toEqual([firstTarget.title, source.title, secondTarget.title]);
+  ).toEqual(expectedTargetOrder);
 });
 
 test('rejects placing a parent document beside its descendant', async ({ page }) => {

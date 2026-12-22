@@ -332,7 +332,21 @@ test('keeps the active document when switching between document views', async ({
   await expect(recentLink).toHaveClass(/is-selected/);
   await expect(page.getByRole('heading', { name: selectedDocument.title })).toBeVisible();
   await expect(recentRows.filter({ hasText: selectedDocument.title })).toHaveClass(/is-selected/);
-  await expect.poll(() => recentRows.allTextContents()).toEqual(orderBefore);
+  // 重新打开文档会异步刷新最近浏览时间，它可能移动到最前；其余文档的相对顺序必须保持稳定。
+  await expect
+    .poll(async () => {
+      const current = await recentRows.allTextContents();
+      return {
+        count: current.length,
+        others: current.filter((title) => title !== selectedDocument.title),
+        selected: current.filter((title) => title === selectedDocument.title),
+      };
+    })
+    .toEqual({
+      count: orderBefore.length,
+      others: orderBefore.filter((title) => title !== selectedDocument.title),
+      selected: [selectedDocument.title],
+    });
 });
 
 test('moves documents between folders and document parents', async ({ page }) => {
