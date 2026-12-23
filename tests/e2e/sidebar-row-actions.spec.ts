@@ -90,3 +90,80 @@ test('document and folder rows expose Yuque-style more and add actions on hover'
   await expect(page.getByRole('menuitem', { name: '重命名' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: '查看分组文档' })).toHaveCount(0);
 });
+
+test('mobile sidebar keeps document and folder row actions inside the panel with 44px targets', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await isolateClient(page);
+  await registerByApi(page);
+  for (const title of ['移动端文档一', '移动端文档二']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '移动端分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+
+  await page.goto('/docs');
+  await page.getByRole('button', { name: '打开菜单' }).click();
+  await expect(page.locator('.swan-workspace')).toHaveClass(/is-sidebar-open/);
+  await expect
+    .poll(() =>
+      page
+        .locator('.swan-sidebar')
+        .evaluate((element) => Math.round(element.getBoundingClientRect().x)),
+    )
+    .toBe(0);
+
+  const sidebarBox = await page.locator('.swan-sidebar').boundingBox();
+  expect(sidebarBox).not.toBeNull();
+  const sidebarRight = sidebarBox!.x + sidebarBox!.width;
+  const documentItem = page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc-item')
+    .filter({ hasText: '移动端文档一' })
+    .first();
+  const documentRow = documentItem.locator('.swan-sidebar-doc');
+  const rowBox = await documentRow.boundingBox();
+  const moreBox = await documentItem.locator('.swan-sidebar-doc-more').boundingBox();
+  const addBox = await documentItem.locator('.swan-sidebar-doc-add').boundingBox();
+  const titleBox = await documentItem.locator('.swan-sidebar-doc-title').boundingBox();
+  expect(rowBox).not.toBeNull();
+  expect(moreBox).not.toBeNull();
+  expect(addBox).not.toBeNull();
+  expect(titleBox).not.toBeNull();
+  expect(rowBox!.height).toBe(56);
+  expect(moreBox!.width).toBe(44);
+  expect(moreBox!.height).toBe(44);
+  expect(addBox!.width).toBe(44);
+  expect(addBox!.height).toBe(44);
+  expect(moreBox!.x).toBeLessThan(addBox!.x);
+  expect(addBox!.x + addBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width);
+  expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(moreBox!.x);
+
+  const folderItem = page
+    .locator('.swan-folder-item')
+    .filter({
+      has: page.locator('.swan-folder-row .swan-overflow-text', { hasText: /^移动端分组$/ }),
+    })
+    .first();
+  await expect(folderItem.locator('.swan-folder-meta')).toHaveCount(0);
+  const folderMore = await folderItem.locator('.swan-folder-edit').boundingBox();
+  const folderAdd = await folderItem.locator('.swan-folder-add').boundingBox();
+  expect(folderMore).not.toBeNull();
+  expect(folderAdd).not.toBeNull();
+  expect(folderMore!.width).toBe(44);
+  expect(folderMore!.height).toBe(44);
+  expect(folderAdd!.width).toBe(44);
+  expect(folderAdd!.height).toBe(44);
+  expect(folderMore!.x).toBeLessThan(folderAdd!.x);
+  expect(folderAdd!.x + folderAdd!.width).toBeLessThanOrEqual(sidebarRight);
+  const dimensions = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+});

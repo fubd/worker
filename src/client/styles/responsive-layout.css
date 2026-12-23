@@ -327,6 +327,11 @@
     padding-right: 4px;
   }
 
+  .swan-folder-item:has(.swan-folder-add, .swan-folder-edit) .swan-folder-row,
+  .swan-folder-item:has(.swan-folder-add, .swan-folder-edit) .swan-folder-row.is-root {
+    padding-right: 4px;
+  }
+
   .swan-folder-row small {
     display: none;
   }
@@ -343,13 +348,13 @@
 
   .swan-folder-edit {
     position: static;
-    grid-column: 3;
+    grid-column: 2;
     opacity: 1;
   }
 
   .swan-folder-add {
     position: static;
-    grid-column: 2;
+    grid-column: 3;
     opacity: 1;
   }
 
@@ -357,9 +362,16 @@
     padding-right: 4px;
   }
 
-  .swan-sidebar-doc-more {
-    top: 0;
-    right: 0;
+  .swan-sidebar-doc-actions {
+    top: 6px;
+    right: 4px;
+    gap: 4px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .swan-sidebar-doc-actions .swan-sidebar-doc-more,
+  .swan-sidebar-doc-add {
     width: 44px;
     height: 44px;
     opacity: 1;
@@ -422,6 +434,16 @@
   .swan-sidebar-doc {
     min-height: 56px;
     padding-right: 48px;
+  }
+
+  .swan-sidebar-tree .swan-sidebar-doc.has-actions,
+  .swan-sidebar-doc.has-actions {
+    padding-right: 52px;
+  }
+
+  .swan-sidebar-tree .swan-sidebar-doc.has-actions.has-add-action,
+  .swan-sidebar-doc.has-actions.has-add-action {
+    padding-right: 100px;
   }
 
   .swan-sidebar-load-more.ant-btn {
