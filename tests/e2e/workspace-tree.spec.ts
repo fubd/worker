@@ -770,7 +770,7 @@ test('moves second- and third-level folders to the root by drag and drop', async
   expect(rootDocumentResponse.status()).toBe(201);
 
   await page.goto('/docs');
-  const folderRow = (name: string) => page.getByRole('button', { name: `${name} 0`, exact: true });
+  const folderRow = (name: string) => page.getByRole('button', { name, exact: true });
   await page.getByRole('button', { name: '展开 分组 分组 A' }).click();
   await folderRow('分组 B').click();
   await expect(folderRow('分组 C')).toBeVisible();

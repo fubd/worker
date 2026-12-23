@@ -167,3 +167,57 @@ test('mobile sidebar keeps document and folder row actions inside the panel with
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+test('dragging a document uses Yuque-style blue outline and neutral drop surface', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const documentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '拖拽视觉文档', folderId: null },
+  });
+  expect(documentResponse.status()).toBe(201);
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '拖拽目标分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+
+  await page.goto('/docs');
+  const source = page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc')
+    .filter({ hasText: '拖拽视觉文档' })
+    .first();
+  const targetItem = page
+    .locator('.swan-folder-item')
+    .filter({ has: page.locator('.swan-folder-row', { hasText: '拖拽目标分组' }) })
+    .first();
+  const sourceBox = await source.boundingBox();
+  const targetBox = await targetItem.boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + targetBox!.height / 2, {
+    steps: 12,
+  });
+  await expect(targetItem).toHaveClass(/is-drop-target/);
+  await expect
+    .poll(() => targetItem.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .toBe('rgb(238, 240, 241)');
+  const targetStyle = await targetItem.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { boxShadow: style.boxShadow, color: style.color };
+  });
+  expect(targetStyle.boxShadow).toContain('rgb(47, 142, 244)');
+  expect(targetStyle.color).not.toBe('rgb(47, 111, 232)');
+  expect(
+    Number(await source.evaluate((element) => getComputedStyle(element).opacity)),
+  ).toBeLessThan(0.4);
+  const moved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname.endsWith('/folder'),
+  );
+  await page.mouse.up();
+  expect((await moved).status()).toBe(200);
+});
