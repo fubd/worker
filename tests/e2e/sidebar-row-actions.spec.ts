@@ -81,6 +81,42 @@ test('文档行折叠箭头与图标/标题列对齐，悬停箭头保持整行�
     .toBe('rgb(24, 32, 42)');
 });
 
+test('悬停子文档只显示当前行操作，不连带显示父文档或兄弟行按钮', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await createDocument(page, '操作父文档');
+  await createDocument(page, '子文档甲', parent.id);
+  await createDocument(page, '子文档乙', parent.id);
+  await page.goto('/docs');
+  const parentItem = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '操作父文档' })
+    .first();
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  const childItems = parentItem.locator('.swan-document-children > .swan-sidebar-doc-item');
+  await expect(childItems).toHaveCount(2);
+  const parentActions = parentItem.locator(':scope > .swan-sidebar-doc-actions');
+  const parentRow = parentItem.locator(':scope > .swan-sidebar-doc');
+  const childA = childItems.filter({ hasText: '子文档甲' });
+  const childB = childItems.filter({ hasText: '子文档乙' });
+  const childAActions = childA.locator(':scope > .swan-sidebar-doc-actions');
+  const childBActions = childB.locator(':scope > .swan-sidebar-doc-actions');
+
+  await childA.locator(':scope > .swan-sidebar-doc').click();
+  await expect(childA.locator(':scope > .swan-sidebar-doc')).toHaveClass(/is-selected/);
+  await childA.locator(':scope > .swan-sidebar-doc').hover();
+  await expect(childAActions).toHaveCSS('opacity', '1');
+  await expect(childBActions).toHaveCSS('opacity', '0');
+  await expect(parentActions).toHaveCSS('opacity', '0');
+  await expect(parentRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  await parentRow.hover();
+  await expect(parentActions).toHaveCSS('opacity', '1');
+  await expect(childAActions).toHaveCSS('opacity', '0');
+  await expect(childBActions).toHaveCSS('opacity', '0');
+  await expect(parentRow).toHaveCSS('background-color', 'rgb(238, 240, 241)');
+});
+
 test('子文档拖到根标题显示顶部落点并移到根文档顶部', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
