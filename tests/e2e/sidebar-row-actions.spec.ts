@@ -161,11 +161,82 @@ test('mobile sidebar keeps document and folder row actions inside the panel with
   expect(folderAdd!.height).toBe(44);
   expect(folderMore!.x).toBeLessThan(folderAdd!.x);
   expect(folderAdd!.x + folderAdd!.width).toBeLessThanOrEqual(sidebarRight);
+  const mobileDocIcon = await documentItem.locator('.swan-sidebar-doc-icon').boundingBox();
+  const mobileFolderIcon = await folderItem.locator('.swan-folder-row svg').first().boundingBox();
+  expect(mobileDocIcon).not.toBeNull();
+  expect(mobileFolderIcon).not.toBeNull();
+  expect(mobileDocIcon!.x).toBe(mobileFolderIcon!.x);
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+});
+
+test('document and folder rows keep icon and title columns aligned with or without child items', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '对齐有子项', folderId: null },
+  });
+  expect(parentResponse.status()).toBe(201);
+  const parent = (await parentResponse.json()) as { id: string };
+  const childResponse = await page.context().request.post('/api/documents', {
+    data: { title: '对齐子项', folderId: null, parentId: parent.id },
+  });
+  expect(childResponse.status()).toBe(201);
+  const leafResponse = await page.context().request.post('/api/documents', {
+    data: { title: '对齐无子项', folderId: null },
+  });
+  expect(leafResponse.status()).toBe(201);
+  const folderResponse = await page.context().request.post('/api/folders', {
+    data: { name: '对齐分组', parentId: null },
+  });
+  expect(folderResponse.status()).toBe(201);
+  await page.goto('/docs');
+  const itemByTitle = (title: string) =>
+    page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const parentItem = itemByTitle('对齐有子项');
+  const leafItem = itemByTitle('对齐无子项');
+  const folderRow = page.locator('.swan-folder-row').filter({ hasText: '对齐分组' }).first();
+  const [parentIcon, parentTitle, leafIcon, leafTitle, folderIcon, folderTitle] = await Promise.all(
+    [
+      parentItem.locator('.swan-sidebar-doc-icon').boundingBox(),
+      parentItem.locator('.swan-sidebar-doc-title').boundingBox(),
+      leafItem.locator('.swan-sidebar-doc-icon').boundingBox(),
+      leafItem.locator('.swan-sidebar-doc-title').boundingBox(),
+      folderRow.locator('svg').first().boundingBox(),
+      folderRow.locator('.swan-overflow-text').boundingBox(),
+    ],
+  );
+  for (const box of [parentIcon, parentTitle, leafIcon, leafTitle, folderIcon, folderTitle]) {
+    expect(box).not.toBeNull();
+  }
+  expect(leafIcon!.x).toBe(parentIcon!.x);
+  expect(folderIcon!.x).toBe(parentIcon!.x);
+  expect(leafTitle!.x).toBe(parentTitle!.x);
+  expect(folderTitle!.x).toBe(parentTitle!.x);
+  const toggle = parentItem.locator('.swan-document-toggle');
+  await expect(toggle).toHaveCSS('width', '24px');
+  await expect(toggle).toHaveCSS('height', '24px');
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  const childIcon = await page
+    .locator('.swan-sidebar-doc-item')
+    .filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: /^对齐子项$/,
+      }),
+    })
+    .locator('.swan-sidebar-doc-icon')
+    .boundingBox();
+  expect(childIcon).not.toBeNull();
+  expect(childIcon!.x - parentIcon!.x).toBe(25);
 });
 
 test('dragging a document uses Yuque-style blue outline and neutral drop surface', async ({

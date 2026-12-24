@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type DragEvent as ReactDragEvent,
-} from 'react';
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
 import { Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, Plus, Star } from 'lucide-react';
 
@@ -295,7 +289,6 @@ function SidebarDocumentRow({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={depth ? ({ '--swan-doc-depth': depth } as CSSProperties) : undefined}
     >
       {!flat && document.childCount > 0 && (
         <button
@@ -312,7 +305,7 @@ function SidebarDocumentRow({
           <ChevronRight
             className="swan-icon-tone-slate"
             aria-hidden="true"
-            size={12}
+            size={14}
             strokeWidth={1.8}
           />
         </button>

@@ -316,6 +316,10 @@
     height: 44px;
   }
 
+  .swan-folder-toggle {
+    margin-left: 0;
+  }
+
   .swan-folder-actions {
     display: grid;
     min-width: 0;
@@ -324,6 +328,7 @@
 
   .swan-folder-row {
     grid-column: 1;
+    padding-left: 4px;
     padding-right: 4px;
   }
 
@@ -359,7 +364,13 @@
   }
 
   .swan-folder-row.is-root {
+    padding-left: 4px;
     padding-right: 4px;
+  }
+
+  .swan-folder-children {
+    margin-left: 6px;
+    padding-left: 8px;
   }
 
   .swan-sidebar-doc-actions {
@@ -380,7 +391,7 @@
 
   .swan-document-toggle {
     top: 6px;
-    left: 2px;
+    left: 8px;
     width: 32px;
     height: 44px;
   }
@@ -434,6 +445,10 @@
   .swan-sidebar-doc {
     min-height: 56px;
     padding-right: 48px;
+  }
+
+  .swan-sidebar-tree .swan-sidebar-doc {
+    padding-left: 48px;
   }
 
   .swan-sidebar-tree .swan-sidebar-doc.has-actions,
