@@ -429,7 +429,7 @@ test('dragging shifts rows live around the placeholder and settles the floating 
   await page.mouse.up();
   await expect(follower).toHaveCount(1);
   expect(await follower.evaluate((element) => (element as HTMLElement).style.transition)).toContain(
-    'transform 180ms',
+    'transform 160ms',
   );
   await expect(follower).toHaveCount(0, { timeout: 1500 });
   await expect
@@ -639,4 +639,104 @@ test('pointer staying in the opened placeholder gap keeps one stable target and 
       page.locator('.swan-sidebar-root-documents .swan-sidebar-doc-title').allTextContents(),
     )
     .toEqual(['抖动一', '抖动四', '抖动二', '抖动三']);
+});
+
+test('dragging a nested child above its sibling stays stable and settles optimistically on release', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '吃饭', folderId: null },
+  });
+  expect(parentResponse.status()).toBe(201);
+  const parent = (await parentResponse.json()) as { id: string };
+  const otherResponse = await page.context().request.post('/api/documents', {
+    data: { title: '其他', folderId: null },
+  });
+  expect(otherResponse.status()).toBe(201);
+  const sourceResponse = await page.context().request.post('/api/documents', {
+    data: { title: '无标题文档', folderId: null, parentId: parent.id },
+  });
+  expect(sourceResponse.status()).toBe(201);
+  const source = (await sourceResponse.json()) as { id: string };
+  const hhhResponse = await page.context().request.post('/api/documents', {
+    data: { title: 'hhh', folderId: null, parentId: parent.id },
+  });
+  expect(hhhResponse.status()).toBe(201);
+
+  await page.goto('/docs');
+  const itemByTitle = (title: string) =>
+    page.locator('.swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const parentItem = itemByTitle('吃饭').first();
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  const sourceItem = itemByTitle('无标题文档').first();
+  const sourceRow = sourceItem.locator(':scope > .swan-sidebar-doc');
+  const hhhItem = itemByTitle('hhh').first();
+  const hhhRow = hhhItem.locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await sourceRow.boundingBox();
+  const hhhBox = await hhhRow.boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(hhhBox).not.toBeNull();
+  const x = sourceBox!.x + sourceBox!.width / 2;
+  const targetY = hhhBox!.y + 8;
+  await page.mouse.move(x, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, targetY, { steps: 20 });
+  await page.mouse.move(x, targetY - 0.7);
+  await expect(page.locator('.swan-doc-drop-indicator.is-before')).toHaveCount(1);
+  await expect(sourceItem).toHaveClass(/is-placeholder/);
+  expect(await hhhItem.evaluate((element) => (element as HTMLElement).style.transform)).toBe(
+    'translate3d(0px, 34px, 0px)',
+  );
+  for (let index = 0; index < 14; index += 1) {
+    await page.mouse.move(x, targetY + (index % 2 === 0 ? -0.7 : 0.7));
+    await page.waitForTimeout(20);
+    const stable = await page.evaluate(() => ({
+      indicators: document.querySelectorAll('.swan-doc-drop-indicator').length,
+      rootTarget: Boolean(document.querySelector('.swan-sidebar-root-documents.is-drop-target')),
+      rootIndicator: document.querySelectorAll('.swan-root-drop-indicator').length,
+      placeholder: Boolean(document.querySelector('.swan-sidebar-doc-item.is-placeholder')),
+      transform:
+        [...document.querySelectorAll<HTMLElement>('.swan-sidebar-doc-item')].find(
+          (element) =>
+            element.querySelector(':scope > .swan-sidebar-doc .swan-sidebar-doc-title')
+              ?.textContent === 'hhh',
+        )?.style.transform ?? '',
+    }));
+    expect(stable).toEqual({
+      indicators: 1,
+      rootTarget: false,
+      rootIndicator: 0,
+      placeholder: true,
+      transform: 'translate3d(0px, 34px, 0px)',
+    });
+  }
+
+  const reordered = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${source.id}/order`,
+  );
+  await page.mouse.up();
+  await page.waitForFunction(
+    () =>
+      [
+        ...document.querySelectorAll(
+          '.swan-document-children > .swan-sidebar-doc-item > .swan-sidebar-doc .swan-sidebar-doc-title',
+        ),
+      ]
+        .map((element) => element.textContent)
+        .join('|') === '无标题文档|hhh',
+    undefined,
+    { polling: 'raf' },
+  );
+  // 列表已经乐观落位，浮层只是独立的滑入淡出动画，不再阻塞等待。
+  await expect(page.locator('.swan-drag-follower')).toHaveCount(1);
+  await expect(page.locator('.swan-drag-follower')).toHaveCount(0, { timeout: 1500 });
+  expect((await reordered).status()).toBe(200);
 });

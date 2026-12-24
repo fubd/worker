@@ -154,8 +154,8 @@ export function useSidebarDrag({
         return;
       }
       droppingRef.current = true;
-      await settleSidebarDrag(rootDropRect());
       const action = Promise.resolve(onMoveDocumentToParent(document, parentId, null));
+      settleSidebarDrag(rootDropRect());
       removeSidebarDragLayer();
       resetDrag();
       droppingRef.current = false;
@@ -174,8 +174,8 @@ export function useSidebarDrag({
       return;
     }
     droppingRef.current = true;
-    await settleSidebarDrag(parentId ? folderRowRect(parentId) : rootDropRect());
     const action = Promise.resolve(onMoveFolder(folder, parentId));
+    settleSidebarDrag(parentId ? folderRowRect(parentId) : rootDropRect());
     removeSidebarDragLayer();
     resetDrag();
     droppingRef.current = false;
@@ -234,8 +234,8 @@ export function useSidebarDrag({
       action = () => onReorderDocument(source, target, placement);
     }
     droppingRef.current = true;
-    await settleSidebarDrag(settleRect);
     const actionPromise = Promise.resolve(action());
+    settleSidebarDrag(settleRect);
     removeSidebarDragLayer();
     resetDrag();
     droppingRef.current = false;

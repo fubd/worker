@@ -144,6 +144,9 @@ function SidebarDocumentRow({
     dragSource?.id !== document.id &&
     !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id);
   const canDropOnDocument = canReorder || canNest;
+  const draggingOwnDescendant = Boolean(
+    dragSource && isDocumentInSubtree(allChildDocuments, document.id, dragSource.id),
+  );
   const canCreateChild = !flat && view === 'documents' && !shared;
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -541,14 +544,14 @@ function SidebarDocumentRow({
           className="swan-document-children"
           // 展开的子行是父节点的一部分：命中期间仍由父节点结算，不能把内部子行误当投放目标。
           onDragOverCapture={(event) => {
-            if (!draggingItem || !canDropOnDocument) return;
+            if (!draggingItem || !canDropOnDocument || draggingOwnDescendant) return;
             if (event.target instanceof Node && rowRef.current?.contains(event.target)) return;
             event.preventDefault();
             event.stopPropagation();
             event.dataTransfer.dropEffect = 'move';
           }}
           onDropCapture={(event) => {
-            if (!draggingItem || !canDropOnDocument) return;
+            if (!draggingItem || !canDropOnDocument || draggingOwnDescendant) return;
             if (event.target instanceof Node && rowRef.current?.contains(event.target)) return;
             const placement = placementAt(event);
             if (!placement) return;

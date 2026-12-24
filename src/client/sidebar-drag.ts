@@ -5,7 +5,7 @@ import type { DocumentPlacement } from '@/shared/types';
 
 const SIDEBAR_DRAG_TYPE = 'application/x-swan-sidebar-item';
 const PLACEHOLDER_TRANSITION = 'transform 180ms cubic-bezier(0.2, 0, 0, 1)';
-const SETTLE_DURATION_MS = 180;
+const SETTLE_DURATION_MS = 160;
 
 export interface SidebarDragPayload {
   kind: 'document' | 'folder';
@@ -318,16 +318,20 @@ export function getSidebarDragGapRect(): RectLike | null {
   return activeLayer?.gapRect ?? null;
 }
 
-export function settleSidebarDrag(targetRect: RectLike | null): Promise<void> {
+export function settleSidebarDrag(targetRect: RectLike | null) {
   const layer = activeLayer;
-  if (!layer) return Promise.resolve();
+  if (!layer) return;
   layer.cleanupPointer();
   const follower = layer.follower;
+  layer.follower = null;
   if (follower && targetRect) {
-    follower.style.transition = `transform ${SETTLE_DURATION_MS}ms cubic-bezier(0.2, 0, 0, 1)`;
+    follower.style.transition = `transform ${SETTLE_DURATION_MS}ms cubic-bezier(0.2, 0, 0, 1), opacity ${SETTLE_DURATION_MS}ms ease`;
     follower.style.transform = `translate3d(${targetRect.left}px, ${targetRect.top}px, 0)`;
+    follower.style.opacity = '0';
+    window.setTimeout(() => follower.remove(), SETTLE_DURATION_MS + 20);
+  } else {
+    follower?.remove();
   }
-  return new Promise((resolve) => window.setTimeout(resolve, SETTLE_DURATION_MS));
 }
 
 export function removeSidebarDragLayer() {

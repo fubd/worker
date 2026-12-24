@@ -115,6 +115,17 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     if (!draggingToRoot) return;
     if (
       draggingItem?.kind === 'document' &&
+      dropTargetId?.startsWith('document:') &&
+      hasPendingDocumentDrop() &&
+      event.target instanceof Element &&
+      event.target.closest('.swan-document-children, .swan-folder-documents')
+    ) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      return;
+    }
+    if (
+      draggingItem?.kind === 'document' &&
       event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
       event.target === event.currentTarget
     ) {
@@ -158,6 +169,17 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   };
   const handleRootDrop = (event: ReactDragEvent<HTMLElement>) => {
     if (!draggingToRoot) return;
+    if (
+      draggingItem?.kind === 'document' &&
+      dropTargetId?.startsWith('document:') &&
+      hasPendingDocumentDrop() &&
+      event.target instanceof Element &&
+      event.target.closest('.swan-document-children, .swan-folder-documents')
+    ) {
+      event.preventDefault();
+      onFinishPendingDocumentDrop(event);
+      return;
+    }
     if (
       draggingItem?.kind === 'document' &&
       event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
@@ -216,7 +238,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         className={['swan-sidebar-section-head', rootIsDropTarget ? 'is-drop-target' : '']
           .filter(Boolean)
           .join(' ')}
-        onDragEnter={handleRootDragOver}
         onDragOver={handleRootDragOver}
         onDrop={handleRootDrop}
       >
@@ -247,7 +268,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                   ? 'swan-sidebar-root-documents is-drop-target'
                   : 'swan-sidebar-root-documents'
               }
-              onDragEnter={handleRootDragOver}
               onDragOver={handleRootDragOver}
               onDrop={handleRootDrop}
             >
