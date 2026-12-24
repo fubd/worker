@@ -8,7 +8,7 @@ import { createBatchSlice } from './store/batch';
 import { createStoreHelpers, EDITOR_MODE_STORAGE_KEY, initialData } from './store/context';
 import { createCrudSlice } from './store/crud';
 import { createDocumentsSlice } from './store/documents';
-import { createFoldersSlice } from './store/folders';
+import { createOrderingSlice } from './store/ordering';
 import { createSaveSlice } from './store/save';
 import type { WorkspaceData, WorkspaceRuntime, WorkspaceState } from './store/types';
 
@@ -82,7 +82,7 @@ export function createWorkspace() {
           ...createSaveSlice(ctx),
           ...createCrudSlice(ctx),
           ...createBatchSlice(ctx),
-          ...createFoldersSlice(ctx),
+          ...createOrderingSlice(ctx),
         };
       },
       {

@@ -12,7 +12,7 @@ import {
 } from '../document-utils';
 import type { WorkspaceState } from './types';
 
-export function createFoldersSlice(
+export function createOrderingSlice(
   ctx: StoreContext,
 ): Pick<
   WorkspaceState,
