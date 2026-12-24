@@ -23,10 +23,8 @@ interface RectLike {
 }
 
 interface ActiveDragLayer {
-  payload: SidebarDragPayload;
   follower: HTMLElement | null;
   sourceItem: HTMLElement;
-  sourceHeight: number;
   offsetX: number;
   offsetY: number;
   pointerX: number;
@@ -35,7 +33,6 @@ interface ActiveDragLayer {
   paddedContainer: HTMLElement | null;
   paddedPrevious: string;
   gapRect: RectLike | null;
-  settled: boolean;
   cleanupPointer: () => void;
 }
 
@@ -76,13 +73,6 @@ function hideNativeDragImage(event: ReactDragEvent<HTMLElement>) {
   window.setTimeout(() => blank.remove(), 0);
 }
 
-function positionFollower(layer: ActiveDragLayer) {
-  if (!layer.follower || layer.settled) return;
-  const x = layer.pointerX - layer.offsetX;
-  const y = layer.pointerY - layer.offsetY;
-  layer.follower.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-}
-
 export function beginSidebarDrag(event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) {
   removeSidebarDragLayer();
   const serialized = JSON.stringify(payload);
@@ -106,18 +96,16 @@ export function beginSidebarDrag(event: ReactDragEvent<HTMLElement>, payload: Si
   const trackPointer = (dragEvent: DragEvent) => {
     pointer.x = dragEvent.clientX;
     pointer.y = dragEvent.clientY;
-    if (!activeLayer) return;
+    if (!activeLayer?.follower) return;
     activeLayer.pointerX = pointer.x;
     activeLayer.pointerY = pointer.y;
-    positionFollower(activeLayer);
+    activeLayer.follower.style.transform = `translate3d(${pointer.x - activeLayer.offsetX}px, ${pointer.y - activeLayer.offsetY}px, 0)`;
   };
   window.addEventListener('dragover', trackPointer, true);
   window.addEventListener('dragenter', trackPointer, true);
   const layer: ActiveDragLayer = {
-    payload,
     follower,
     sourceItem,
-    sourceHeight: Math.max(sourceItem.getBoundingClientRect().height, rect.height),
     offsetX,
     offsetY,
     pointerX: pointer.x,
@@ -126,14 +114,15 @@ export function beginSidebarDrag(event: ReactDragEvent<HTMLElement>, payload: Si
     paddedContainer: null,
     paddedPrevious: '',
     gapRect: null,
-    settled: false,
     cleanupPointer: () => {
       window.removeEventListener('dragover', trackPointer, true);
       window.removeEventListener('dragenter', trackPointer, true);
     },
   };
   activeLayer = layer;
-  positionFollower(layer);
+  if (follower) {
+    follower.style.transform = `translate3d(${pointer.x - offsetX}px, ${pointer.y - offsetY}px, 0)`;
+  }
 }
 
 function getDirectDocItems(container: HTMLElement): HTMLElement[] {
@@ -202,7 +191,7 @@ export function updateSidebarDragPlaceholder(
   const layer = activeLayer;
   if (
     !layer ||
-    layer.payload.kind !== 'document' ||
+    !layer.sourceItem.classList.contains('swan-sidebar-doc-item') ||
     !targetItem ||
     (placement !== 'before' && placement !== 'after')
   ) {
@@ -224,8 +213,7 @@ export function updateSidebarDragPlaceholder(
     return;
   }
   const sourceRect = getOriginalRect(layer.sourceItem);
-  const sourceHeight = Math.max(sourceRect.height, layer.sourceHeight);
-  layer.sourceHeight = sourceHeight;
+  const sourceHeight = sourceRect.height;
   const deltas = new Map<HTMLElement, number>();
   const sameContainer = sourceContainer === targetContainer;
   const itemsInvolved = new Set<HTMLElement>();
@@ -333,7 +321,6 @@ export function getSidebarDragGapRect(): RectLike | null {
 export function settleSidebarDrag(targetRect: RectLike | null): Promise<void> {
   const layer = activeLayer;
   if (!layer) return Promise.resolve();
-  layer.settled = true;
   layer.cleanupPointer();
   const follower = layer.follower;
   if (follower && targetRect) {
