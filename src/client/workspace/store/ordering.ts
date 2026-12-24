@@ -1,4 +1,5 @@
 import type { PublicId } from '@/shared/ids';
+import type { DocumentSummary } from '@/shared/types';
 import type { StoreContext } from './types';
 
 import { SEARCH_DELAY_MS } from './context';
@@ -19,6 +20,8 @@ export function createOrderingSlice(
   | 'navigateFromCommandPalette'
   | 'createFromCommandPalette'
   | 'moveDocument'
+  | 'renameDocument'
+  | 'duplicateDocumentById'
   | 'reorderDocument'
   | 'changeSearch'
 > {
@@ -28,6 +31,8 @@ export function createOrderingSlice(
     refreshWorkspace,
     revealDocumentBranch,
     savePendingForCommandPalette,
+    presentCreatedDocument,
+    searchParamsWithoutList,
     updateActiveDocument,
   } = ctx.helpers;
 
@@ -145,6 +150,91 @@ export function createOrderingSlice(
         feedback().message.error(errorMessage(error, '移动文档失败'));
       } finally {
         set({ moving: false });
+      }
+    },
+    renameDocument: async (document, rawTitle) => {
+      const title = rawTitle.trim() || '无标题文档';
+      const current = findDocumentSummary(get(), document.id);
+      if (!current || current.title === title) return;
+      if (get().activeDocument?.id === document.id) {
+        const saved = await get().savePendingChanges();
+        if (!saved) {
+          feedback().message.error('当前文档保存失败，请重试后再重命名');
+          return;
+        }
+      }
+      try {
+        const updated = await api.updateDocument(document.id, { version: document.version, title });
+        updateActiveDocument(updated);
+        if (get().activeDocument?.id === updated.id) set({ editorTitle: updated.title });
+        feedback().message.success('已重命名');
+      } catch (error) {
+        if (isUnauthorized(error)) {
+          runtime.markUnauthenticated();
+          return;
+        }
+        feedback().message.error(errorMessage(error, '重命名失败'));
+      }
+    },
+    duplicateDocumentById: async (document) => {
+      if (get().saveState === 'conflict') return;
+      if (get().activeDocument?.id === document.id) {
+        const saved = await get().savePendingChanges();
+        if (!saved) {
+          feedback().message.error('当前文档保存失败，请重试后再创建副本');
+          return;
+        }
+      }
+      try {
+        const duplicate = await api.duplicateDocument(document.id);
+        const summary = toSummary(duplicate);
+        const parentId = duplicate.parentId;
+        const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
+        set((state) => {
+          const documentModes = { ...state.documentModes, [duplicate.id]: 'edit' };
+          if (parentId) {
+            const documentChildren: Record<PublicId, DocumentSummary[]> = {
+              ...state.documentChildren,
+              [parentId]: insertDocumentInManualOrder(
+                state.documentChildren[parentId] ?? [],
+                summary,
+              ),
+            };
+            const incrementChildCount = (items: DocumentSummary[]) =>
+              items.map((item) =>
+                item.id === parentId ? { ...item, childCount: item.childCount + 1 } : item,
+              );
+            for (const key of Object.keys(documentChildren) as PublicId[]) {
+              documentChildren[key] = incrementChildCount(documentChildren[key] ?? []);
+            }
+            return {
+              documents: incrementChildCount(state.documents),
+              documentChildren,
+              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
+              documentModes,
+            };
+          }
+          return {
+            documents: insertDocumentInManualOrder(state.documents, summary),
+            documentModes,
+          };
+        });
+        if (parentId && !hadParentChildren) {
+          void get()
+            .loadDocumentChildren(parentId)
+            .catch(() => {});
+        }
+        const next = searchParamsWithoutList();
+        if (runtime.route.view === 'shared') next.set('view', 'shared');
+        presentCreatedDocument(duplicate, true, next);
+        get().changeSearch('');
+        feedback().message.success('副本已创建');
+      } catch (error) {
+        if (isUnauthorized(error)) {
+          runtime.markUnauthenticated();
+          return;
+        }
+        feedback().message.error(errorMessage(error, '创建副本失败'));
       }
     },
     reorderDocument: async (document, target, placement) => {

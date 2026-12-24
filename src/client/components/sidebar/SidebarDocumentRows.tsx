@@ -34,8 +34,6 @@ export interface SidebarRowContext {
   flatDocumentLocations: ReadonlyMap<PublicId, string>;
   /** 搜索/收藏/最近/共享是扁平结果，不再按 expandedDocumentIds 递归渲染子节点 */
   flat: boolean;
-  moveTargets: DocumentSummary[] | null;
-  onLoadDocumentMoveTargets: () => void;
   allowDocumentReorder: boolean;
   documents: DocumentSummary[];
   allChildDocuments: DocumentSummary[];
@@ -55,8 +53,11 @@ export interface SidebarRowContext {
     placement: DocumentDropPlacement | null,
   ) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
+  onRenameDocument: (document: DocumentSummary, title: string) => void;
+  onDuplicateDocument: (document: DocumentSummary) => void;
+  onOpenMoveDialog: (document: DocumentSummary) => void;
+  onExportDocument: (document: DocumentSummary, key: string) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
-  onMoveDocument: (document: DocumentSummary, parentId: PublicId | null) => void;
   onMoveDocumentToParent: (document: DocumentSummary, parentId: PublicId | null) => void;
   onPrefetchDocument: (documentId: PublicId) => void;
   onCancelDocumentPrefetch: (documentId: PublicId) => void;
@@ -85,8 +86,6 @@ function SidebarDocumentRow({
     draggingItem,
     flatDocumentLocations,
     flat,
-    moveTargets,
-    onLoadDocumentMoveTargets,
     allowDocumentReorder,
     documents,
     allChildDocuments,
@@ -99,9 +98,11 @@ function SidebarDocumentRow({
     onDragLeaveTarget: clearDragOverTarget,
     onRememberDocumentDrop: rememberDocumentDrop,
     onDeleteDocument,
+    onRenameDocument,
+    onDuplicateDocument,
+    onOpenMoveDialog,
+    onExportDocument,
     onCreateChildDocument,
-    onMoveDocument,
-    onMoveDocumentToParent,
     onPrefetchDocument,
     onCancelDocumentPrefetch,
     onSelect,
@@ -145,6 +146,23 @@ function SidebarDocumentRow({
   const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draggingItemRef = useRef(draggingItem);
   draggingItemRef.current = draggingItem;
+  const [renaming, setRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState(document.title);
+  const cancelRenameRef = useRef(false);
+  const startRename = () => {
+    if (documentDisabled) return;
+    setRenameDraft(document.title);
+    setRenaming(true);
+  };
+  const finishRename = () => {
+    if (!renaming) return;
+    if (cancelRenameRef.current) {
+      cancelRenameRef.current = false;
+      return;
+    }
+    setRenaming(false);
+    if (renameDraft.trim() !== document.title) void onRenameDocument(document, renameDraft);
+  };
   const [dropTarget, setDropTarget] = useState<{
     dragId: PublicId;
     placement: DocumentDropPlacement;
@@ -304,7 +322,7 @@ function SidebarDocumentRow({
         ref={rowRef}
         role="button"
         tabIndex={documentDisabled ? -1 : 0}
-        draggable={!shared && !flat}
+        draggable={!shared && !flat && !renaming}
         aria-current={document.id === activeId ? 'page' : undefined}
         aria-disabled={documentDisabled || undefined}
         className={[
@@ -377,10 +395,10 @@ function SidebarDocumentRow({
           }
         }}
         onClick={() => {
-          if (!documentDisabled) onSelect(document.id);
+          if (!documentDisabled && !renaming) onSelect(document.id);
         }}
         onKeyDown={(event) => {
-          if (documentDisabled || (event.key !== 'Enter' && event.key !== ' ')) return;
+          if (renaming || documentDisabled || (event.key !== 'Enter' && event.key !== ' ')) return;
           event.preventDefault();
           onSelect(document.id);
         }}
@@ -392,7 +410,33 @@ function SidebarDocumentRow({
             size={14}
             strokeWidth={1.7}
           />
-          <OverflowText text={document.title} className="swan-sidebar-doc-title" />
+          {renaming ? (
+            <input
+              className="swan-sidebar-doc-rename"
+              aria-label={`重命名 ${document.title}`}
+              value={renameDraft}
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => setRenameDraft(event.target.value)}
+              onClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
+              onBlur={finishRename}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  cancelRenameRef.current = true;
+                  setRenameDraft(document.title);
+                  setRenaming(false);
+                }
+              }}
+            />
+          ) : (
+            <OverflowText text={document.title} className="swan-sidebar-doc-title" />
+          )}
           {(document.favorite || document.pinned) && (
             <span className="swan-sidebar-doc-markers">
               {document.favorite && (
@@ -453,16 +497,26 @@ function SidebarDocumentRow({
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
+            overlayClassName="swan-document-menu"
             getPopupContainer={(trigger) => trigger.ownerDocument.body}
-            onOpenChange={(open) => {
-              if (open) onLoadDocumentMoveTargets();
-            }}
             menu={{
               items: getDocumentMenuItems(document),
               triggerSubMenuAction: 'click',
               onClick: ({ key }) => {
-                if (key === 'create-child') {
-                  onCreateChildDocument(document);
+                if (key === 'rename') {
+                  startRename();
+                  return;
+                }
+                if (key === 'duplicate') {
+                  onDuplicateDocument(document);
+                  return;
+                }
+                if (key === 'move') {
+                  onOpenMoveDialog(document);
+                  return;
+                }
+                if (key === 'export-markdown' || key === 'export-html' || key === 'export-json') {
+                  onExportDocument(document, key);
                   return;
                 }
                 if (key === 'pin') {
@@ -473,21 +527,7 @@ function SidebarDocumentRow({
                   onToggleFavorite(document);
                   return;
                 }
-                if (key === 'delete') {
-                  onDeleteDocument(document);
-                  return;
-                }
-                if (!key.startsWith('move:')) return;
-                const target = key.slice('move:'.length);
-                if (target === 'none') {
-                  onMoveDocument(document, null);
-                } else if (target.startsWith('document:')) {
-                  const parentId = target.slice('document:'.length);
-                  const parent = [...(moveTargets ?? []), ...documents, ...allChildDocuments].find(
-                    (item) => item.id === parentId,
-                  );
-                  if (parent) onMoveDocumentToParent(document, parent.id);
-                }
+                if (key === 'delete') onDeleteDocument(document);
               },
             }}
           >
@@ -497,8 +537,6 @@ function SidebarDocumentRow({
               aria-label={`更多操作 ${document.title}`}
               title="更多操作"
               disabled={saveState === 'saving' || deletingDocumentId === document.id}
-              onPointerEnter={onLoadDocumentMoveTargets}
-              onFocus={onLoadDocumentMoveTargets}
             >
               <MoreVertical aria-hidden="true" size={14} strokeWidth={1.8} />
             </button>

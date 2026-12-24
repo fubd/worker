@@ -136,6 +136,8 @@ export interface WorkspaceState extends WorkspaceData {
   navigateFromCommandPalette: (path: string) => Promise<void>;
   createFromCommandPalette: () => Promise<void>;
   moveDocument: (document: Pick<DocumentSummary, 'id'>, parentId: PublicId | null) => Promise<void>;
+  renameDocument: (document: DocumentSummary, title: string) => Promise<void>;
+  duplicateDocumentById: (document: DocumentSummary) => Promise<void>;
   reorderDocument: (
     document: Pick<DocumentSummary, 'id'>,
     target: Pick<DocumentSummary, 'id' | 'parentId' | 'favorite' | 'pinned'>,

@@ -94,7 +94,7 @@ function standaloneHtml(title: string, body: string): string {
 `;
 }
 
-async function editorMarkdown(editor: Editor, title: string): Promise<string> {
+async function markdownFromHtml(html: string, title: string): Promise<string> {
   const { default: TurndownService } = await import(
     /* webpackChunkName: "document-export" */ 'turndown'
   );
@@ -104,9 +104,13 @@ async function editorMarkdown(editor: Editor, title: string): Promise<string> {
     codeBlockStyle: 'fenced',
     emDelimiter: '*',
   });
-  const body = converter.turndown(editor.getHTML()).trim();
+  const body = converter.turndown(html).trim();
   const normalizedTitle = title.trim() || '无标题文档';
   return `# ${normalizedTitle}${body ? `\n\n${body}` : ''}\n`;
+}
+
+async function editorMarkdown(editor: Editor, title: string): Promise<string> {
+  return markdownFromHtml(editor.getHTML(), title);
 }
 
 export async function copyMarkdown(editor: Editor, title: string): Promise<void> {
@@ -140,6 +144,44 @@ export function downloadJson(editor: Editor, title: string): void {
       content: editor.getJSON(),
       contentHtml: editor.getHTML(),
       contentText: editor.getText(),
+    },
+  };
+  downloadBlob(
+    `${JSON.stringify(exported, null, 2)}\n`,
+    safeExportFilename(title, 'json'),
+    'application/json;charset=utf-8',
+  );
+}
+
+/** 侧栏对任意文档导出时使用服务端记录，不依赖该文档是否正在编辑器中打开。 */
+export async function downloadDocumentMarkdown(document: DocumentRecord): Promise<void> {
+  const title = displayTitle(document.title, '无标题文档');
+  downloadBlob(
+    await markdownFromHtml(document.contentHtml, title),
+    safeExportFilename(title, 'md'),
+    'text/markdown;charset=utf-8',
+  );
+}
+
+export function downloadDocumentHtml(document: DocumentRecord): void {
+  const title = displayTitle(document.title, '无标题文档');
+  downloadBlob(
+    standaloneHtml(title, document.contentHtml),
+    safeExportFilename(title, 'html'),
+    'text/html;charset=utf-8',
+  );
+}
+
+export function downloadDocumentJson(document: DocumentRecord): void {
+  const title = displayTitle(document.title, '无标题文档');
+  const exported = {
+    format: 'yuyan-document',
+    version: 1,
+    document: {
+      title,
+      content: document.content,
+      contentHtml: document.contentHtml,
+      contentText: document.contentText,
     },
   };
   downloadBlob(

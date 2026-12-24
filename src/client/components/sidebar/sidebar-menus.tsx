@@ -1,50 +1,53 @@
 import type { MenuProps } from 'antd';
-import { Folder, Pin, Plus, Star, Trash2 } from 'lucide-react';
+import { Copy, FileCode2, FileDown, Folder, Pencil, Pin, Star, Trash2 } from 'lucide-react';
 
 import type { DocumentSummary } from '@/shared/types';
-import { isDocumentInSubtree } from '../../workspace/document-utils';
 
-export function documentMoveTargets(
-  documents: DocumentSummary[],
-  allChildDocuments: DocumentSummary[],
-  document: DocumentSummary,
-  allMoveTargets?: DocumentSummary[] | null,
-): Array<{ key: string; label: string }> {
-  const pool = [...documents, ...allChildDocuments];
-  const candidates = allMoveTargets ?? pool;
-  const targets = [
-    ...(document.parentId === null ? [] : [{ key: 'move:none', label: '根目录' }]),
-    ...candidates
-      .filter(
-        (target) =>
-          target.id !== document.id &&
-          target.id !== document.parentId &&
-          !isDocumentInSubtree(pool, document.id, target.id),
-      )
-      .map((target) => ({
-        key: `move:${target.id}`,
-        label: target.ancestorTitles?.length
-          ? [...target.ancestorTitles, target.title].join(' / ')
-          : target.title,
-      })),
-  ];
-  return targets;
-}
-
-export function documentMenuItems(
-  documents: DocumentSummary[],
-  allChildDocuments: DocumentSummary[],
-  document: DocumentSummary,
-  allMoveTargets?: DocumentSummary[] | null,
-): MenuProps['items'] {
-  const moveTargets = documentMoveTargets(documents, allChildDocuments, document, allMoveTargets);
-
+export function documentMenuItems(document: DocumentSummary): MenuProps['items'] {
   return [
     {
-      key: 'create-child',
-      label: '新建子文档',
-      icon: <Plus className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />,
+      key: 'rename',
+      label: '重命名',
+      icon: (
+        <Pencil className="swan-icon-tone-violet" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
     },
+    {
+      key: 'duplicate',
+      label: '创建副本',
+      icon: <Copy className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />,
+    },
+    {
+      key: 'move',
+      label: '移动...',
+      icon: (
+        <Folder className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
+    },
+    {
+      key: 'export',
+      label: '导出...',
+      icon: (
+        <FileDown className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
+      children: [
+        { key: 'export-markdown', label: '导出 Markdown' },
+        {
+          key: 'export-html',
+          label: '导出 HTML',
+          icon: (
+            <FileCode2
+              className="swan-icon-tone-violet"
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.8}
+            />
+          ),
+        },
+        { key: 'export-json', label: '导出雨燕文档文件' },
+      ],
+    },
+    { type: 'divider' as const },
     {
       key: 'pin',
       label: document.pinned ? '取消置顶' : '置顶文档',
@@ -71,27 +74,10 @@ export function documentMenuItems(
         />
       ),
     },
-    ...(moveTargets.length
-      ? [
-          {
-            key: 'move',
-            label: '移动到',
-            icon: (
-              <Folder
-                className="swan-icon-tone-blue"
-                aria-hidden="true"
-                size={15}
-                strokeWidth={1.8}
-              />
-            ),
-            children: moveTargets,
-          },
-          { type: 'divider' as const },
-        ]
-      : []),
+    { type: 'divider' as const },
     {
       key: 'delete',
-      label: '移入回收站',
+      label: '删除',
       danger: true,
       icon: (
         <Trash2 className="swan-icon-tone-danger" aria-hidden="true" size={15} strokeWidth={1.8} />

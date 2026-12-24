@@ -1,16 +1,24 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { App } from 'antd';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentPlacement, DocumentSummary } from '@/shared/types';
 import { api } from '../api/client';
+import { errorMessage } from '../errors';
+import {
+  downloadDocumentHtml,
+  downloadDocumentJson,
+  downloadDocumentMarkdown,
+} from '../workspace/document-utils';
 import { buildFlatDocumentLocations, buildSidebarData } from '../sidebar/sidebar-data';
 import { useSidebarDrag } from '../sidebar/useSidebarDrag';
 import { useSidebarResize } from '../sidebar/useSidebarResize';
 import { SidebarDocumentRows, type SidebarRowContext } from './sidebar/SidebarDocumentRows';
 import type { SidebarSectionContext } from './sidebar/SidebarDocumentSection';
 import { documentMenuItems } from './sidebar/sidebar-menus';
+import { MoveDocumentModal } from './sidebar/MoveDocumentModal';
 import { WorkspaceSidebarPanel } from './sidebar/WorkspaceSidebarPanel';
 import { WorkspaceSidebarRail } from './sidebar/WorkspaceSidebarRail';
 import type { DocumentView } from '../workspace-utils';
@@ -44,6 +52,7 @@ export function WorkspaceSidebar({
   onToggleSidebar,
 }: WorkspaceSidebarProps) {
   'use no memo';
+  const { message } = App.useApp();
 
   const {
     activeId,
@@ -59,6 +68,9 @@ export function WorkspaceSidebar({
     loadMoreDocuments,
     loadingMore,
     moveDocument,
+    moving,
+    renameDocument,
+    duplicateDocumentById,
     nextCursor,
     patch,
     prefetchDocument,
@@ -83,6 +95,9 @@ export function WorkspaceSidebar({
       loadMoreDocuments: state.loadMoreDocuments,
       loadingMore: state.loadingMore,
       moveDocument: state.moveDocument,
+      moving: state.moving,
+      renameDocument: state.renameDocument,
+      duplicateDocumentById: state.duplicateDocumentById,
       nextCursor: state.nextCursor,
       patch: state.patch,
       prefetchDocument: state.prefetchDocument,
@@ -112,8 +127,6 @@ export function WorkspaceSidebar({
     void selectDocument(id);
   };
   const onLoadMore = () => void loadMoreDocuments();
-  const onMoveDocument = (document: DocumentSummary, parentId: PublicId | null) =>
-    void moveDocument(document, parentId);
   const onMoveDocumentToParent = (document: DocumentSummary, parentId: PublicId | null) =>
     moveDocument(document, parentId);
   const onReorderDocument = (
@@ -131,19 +144,7 @@ export function WorkspaceSidebar({
 
   const hasSearch = searchValue.trim().length > 0;
   const [notificationUnread, setNotificationUnread] = useState(0);
-  const [moveTargets, setMoveTargets] = useState<DocumentSummary[] | null>(null);
-  const moveTargetsLoadingRef = useRef(false);
-  const loadDocumentMoveTargets = () => {
-    if (moveTargetsLoadingRef.current) return;
-    moveTargetsLoadingRef.current = true;
-    void api
-      .listDocumentMoveTargets()
-      .then(({ items }) => setMoveTargets(items))
-      .catch(() => {})
-      .finally(() => {
-        moveTargetsLoadingRef.current = false;
-      });
-  };
+  const [moveDialog, setMoveDialog] = useState<DocumentSummary | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const drag = useSidebarDrag({
     documentChildren,
@@ -174,6 +175,30 @@ export function WorkspaceSidebar({
     });
   };
 
+  const exportDocument = async (document: DocumentSummary, key: string) => {
+    const hideLoading = message.loading('正在准备导出...', 0);
+    try {
+      if (useWorkspaceStore.getState().activeDocument?.id === document.id) {
+        await useWorkspaceStore.getState().savePendingChanges();
+      }
+      const record = await api.getDocument(document.id);
+      if (key === 'export-markdown') {
+        await downloadDocumentMarkdown(record);
+        message.success('Markdown 已下载');
+      } else if (key === 'export-html') {
+        downloadDocumentHtml(record);
+        message.success('HTML 已下载');
+      } else {
+        downloadDocumentJson(record);
+        message.success('雨燕文档文件已下载');
+      }
+    } catch (error) {
+      message.error(errorMessage(error, '导出失败'));
+    } finally {
+      hideLoading();
+    }
+  };
+
   const rowContext: SidebarRowContext = {
     view,
     dropTargetId: drag.dropTargetId,
@@ -184,14 +209,15 @@ export function WorkspaceSidebar({
     draggingItem: drag.draggingItem,
     flatDocumentLocations,
     flat: hasSearch || view !== 'documents',
-    moveTargets,
-    onLoadDocumentMoveTargets: loadDocumentMoveTargets,
     allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
     documents,
     allChildDocuments: sidebarData.allChildDocuments,
     documentChildren,
-    getDocumentMenuItems: (document) =>
-      documentMenuItems(documents, sidebarData.allChildDocuments, document, moveTargets),
+    getDocumentMenuItems: documentMenuItems,
+    onRenameDocument: (document, title) => void renameDocument(document, title),
+    onDuplicateDocument: (document) => void duplicateDocumentById(document),
+    onOpenMoveDialog: (document) => setMoveDialog(document),
+    onExportDocument: (document, key) => void exportDocument(document, key),
     onBeginDrag: drag.beginDrag,
     onDropDocument: drag.finishDocumentDrop,
     onDragEnd: drag.handleDragEnd,
@@ -200,7 +226,6 @@ export function WorkspaceSidebar({
     onRememberDocumentDrop: drag.rememberDocumentDrop,
     onDeleteDocument,
     onCreateChildDocument,
-    onMoveDocument,
     onMoveDocumentToParent,
     onPrefetchDocument,
     onCancelDocumentPrefetch,
@@ -292,6 +317,18 @@ export function WorkspaceSidebar({
           <PanelLeftClose aria-hidden="true" size={16} strokeWidth={1.9} />
         )}
       </button>
+      <MoveDocumentModal
+        key={moveDialog?.id ?? 'closed'}
+        document={moveDialog}
+        documents={documents}
+        allChildDocuments={sidebarData.allChildDocuments}
+        busy={moving}
+        onClose={() => setMoveDialog(null)}
+        onConfirm={(document, parentId) => {
+          setMoveDialog(null);
+          onMoveDocumentToParent(document, parentId);
+        }}
+      />
     </aside>
   );
 }

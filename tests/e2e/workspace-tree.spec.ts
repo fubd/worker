@@ -115,7 +115,10 @@ test('文档菜单移动目标只列出文档树中的文档并可移动', async
     .filter({ hasText: '移动文档' });
   await item.hover();
   await item.getByRole('button', { name: '更多操作 移动文档' }).click();
-  await expect(page.getByRole('menuitem', { name: '移动到' })).toBeVisible();
+  for (const name of ['重命名', '创建副本', '移动...', '导出...', '置顶文档', '收藏', '删除']) {
+    await expect(page.getByRole('menuitem', { name })).toBeVisible();
+  }
+  await expect(page.getByRole('menuitem', { name: '新建子文档' })).toHaveCount(0);
   await expect(page.getByText('新建分组')).toHaveCount(0);
   await page.keyboard.press('Escape');
   const targets = await (await page.context().request.get('/api/documents/move-targets')).json();
@@ -142,7 +145,7 @@ test('删除父文档级联提示并保留统一树数据', async ({ page }) => 
     .filter({ hasText: '父文档' });
   await item.hover();
   await item.getByRole('button', { name: '更多操作 父文档' }).click();
-  await page.getByRole('menuitem', { name: '移入回收站' }).click();
+  await page.getByRole('menuitem', { name: '删除' }).click();
   await expect(page.getByText(/同时移入回收站|子文档/).last()).toBeVisible();
 });
 

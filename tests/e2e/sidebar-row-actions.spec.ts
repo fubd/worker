@@ -151,6 +151,110 @@ test('悬停更多与新建子文档按钮时显示独立圆角底色，整行�
   await expect(row).toHaveCSS('background-color', 'rgb(238, 240, 241)');
 });
 
+test('点击新建子文档按钮直接在当前文档下创建子文档并聚焦标题', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await createDocument(page, '加号父文档');
+  await createDocument(page, '其他根文档');
+  await page.goto('/docs');
+  const parentItem = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '加号父文档' })
+    .first();
+  await parentItem.locator(':scope > .swan-sidebar-doc').hover();
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/documents' &&
+      response.status() === 201,
+  );
+  await parentItem.getByRole('button', { name: '新建子文档 加号父文档' }).click();
+  const createdDoc = (await (await created).json()) as { id: string; parentId: string | null };
+  expect(createdDoc.parentId).toBe(parent.id);
+  const childItem = parentItem.locator('.swan-document-children > .swan-sidebar-doc-item');
+  await expect(childItem).toHaveCount(1);
+  await expect(childItem).toContainText('无标题文档');
+  const titleInput = page.locator('.swan-doc-title-input');
+  await expect(titleInput).toHaveValue('无标题文档');
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.activeElement?.classList.contains('swan-doc-title-input')),
+    )
+    .toBe(true);
+});
+
+test('更多菜单支持内联重命名、创建副本、弹窗移动和导出 Markdown', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  await createDocument(page, '菜单操作文档');
+  await createDocument(page, '目标父文档');
+  await page.goto('/docs');
+  const rowByTitle = (title: string) =>
+    page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const openMenu = async (title: string) => {
+    const item = rowByTitle(title);
+    await item.locator(':scope > .swan-sidebar-doc').hover();
+    await item.getByRole('button', { name: `更多操作 ${title}` }).click();
+    await expect(page.locator('.swan-document-menu')).toBeVisible();
+  };
+
+  await openMenu('菜单操作文档');
+  await page.getByRole('menuitem', { name: '重命名' }).click();
+  const renameInput = page.locator('.swan-sidebar-doc-rename');
+  await expect(renameInput).toBeVisible();
+  await expect(renameInput).toHaveValue('菜单操作文档');
+  await renameInput.fill('重命名文档');
+  const renamed = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      /\/api\/documents\/[A-Za-z0-9]{24}$/.test(new URL(response.url()).pathname) &&
+      response.status() === 200,
+  );
+  await renameInput.press('Enter');
+  await renamed;
+  await expect(rowByTitle('重命名文档')).toHaveCount(1);
+
+  await openMenu('重命名文档');
+  const duplicated = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/duplicate') &&
+      response.status() === 201,
+  );
+  await page.getByRole('menuitem', { name: '创建副本' }).click();
+  expect((await duplicated).status()).toBe(201);
+  await expect(rowByTitle('重命名文档 副本')).toHaveCount(1);
+
+  await openMenu('重命名文档');
+  await page.getByRole('menuitem', { name: '移动...' }).click();
+  const dialog = page.getByRole('dialog', { name: '移动文档' });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('.ant-select').click();
+  await page
+    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')
+    .filter({ hasText: '目标父文档' })
+    .click();
+  await dialog.locator('.ant-modal-footer .ant-btn-primary').click();
+  const targetItem = rowByTitle('目标父文档');
+  await expect(
+    targetItem
+      .locator('.swan-document-children > .swan-sidebar-doc-item')
+      .filter({ hasText: '重命名文档' }),
+  ).toBeVisible();
+  await expect(rowByTitle('重命名文档')).toHaveCount(0);
+
+  await openMenu('目标父文档');
+  await page.getByRole('menuitem', { name: '导出...' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: '导出 Markdown' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('目标父文档.md');
+});
+
 test('子文档拖到根标题显示顶部落点并移到根文档顶部', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
