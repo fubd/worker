@@ -285,6 +285,8 @@ export function WorkspaceSidebar({
     onDropDocument: drag.finishDocumentDrop,
     onDropRoot: (event) => drag.finishDrop(event, null),
     onDragEnd: drag.resetDrag,
+    onDragOverTarget: drag.handleDragOverTarget,
+    onDragLeaveTarget: drag.handleDragLeaveTarget,
     onDeleteDocument,
     onCreateChildDocument,
     onMoveDocument,

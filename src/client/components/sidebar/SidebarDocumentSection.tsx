@@ -199,6 +199,15 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                 />
               )}
               {renderDocumentRows(rootDocuments)}
+              {rootIsDropTarget && (
+                <span
+                  className="swan-doc-drop-indicator is-after swan-root-drop-indicator"
+                  aria-hidden="true"
+                >
+                  <span className="swan-doc-drop-arrow" />
+                  <span className="swan-doc-drop-line" />
+                </span>
+              )}
             </div>
 
             {folderTree.map((node) => (

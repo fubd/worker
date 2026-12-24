@@ -1,4 +1,10 @@
-import { useEffect, useRef, type CSSProperties, type DragEvent as ReactDragEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent as ReactDragEvent,
+} from 'react';
 import { Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, Plus, Star } from 'lucide-react';
 
@@ -43,6 +49,8 @@ export interface SidebarRowContext {
   ) => void;
   onDropRoot: (event: ReactDragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
+  onDragOverTarget: (targetId: string) => void;
+  onDragLeaveTarget: (targetId: string) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
   onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
@@ -88,6 +96,8 @@ function SidebarDocumentRow({
     onDropDocument,
     onDropRoot,
     onDragEnd: resetDrag,
+    onDragOverTarget: setDragOverTarget,
+    onDragLeaveTarget: clearDragOverTarget,
     onDeleteDocument,
     onCreateChildDocument,
     onMoveDocument,
@@ -130,6 +140,14 @@ function SidebarDocumentRow({
   const prefetchStartedRef = useRef(false);
   const itemRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    dragId: PublicId;
+    placement: DocumentDropPlacement;
+  } | null>(null);
+  const dropPlacement =
+    dropTarget && draggingItem?.kind === 'document' && draggingItem.id === dropTarget.dragId
+      ? dropTarget.placement
+      : null;
 
   const cancelPrefetchIntent = () => {
     if (prefetchTimerRef.current !== null) {
@@ -185,6 +203,7 @@ function SidebarDocumentRow({
         document.childCount > 0 ? 'has-children' : '',
         expandedDocumentIds.has(document.id) ? 'is-expanded' : '',
         dragging ? 'is-dragging' : '',
+        dropPlacement === 'inside' ? 'is-drop-inside' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -243,13 +262,27 @@ function SidebarDocumentRow({
         onFocus={schedulePrefetchIntent}
         onBlur={cancelPrefetchIntent}
         onDragOver={(event) => {
-          if (!canDropOnDocument) return;
+          if (!canDropOnDocument || draggingItem?.kind !== 'document') return;
           event.preventDefault();
           event.stopPropagation();
           event.dataTransfer.dropEffect = 'move';
+          const placement = placementAt(event);
+          setDropTarget(placement ? { dragId: draggingItem.id, placement } : null);
+          setDragOverTarget(`document:${document.id}`);
+        }}
+        onDragLeave={(event) => {
+          if (
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ) {
+            return;
+          }
+          setDropTarget(null);
+          clearDragOverTarget(`document:${document.id}`);
         }}
         onDrop={(event) => {
           const placement = placementAt(event);
+          setDropTarget(null);
           if (placement) {
             event.preventDefault();
             event.stopPropagation();
@@ -314,6 +347,26 @@ function SidebarDocumentRow({
           </span>
         )}
       </div>
+      {dropPlacement && dropPlacement !== 'inside' && (
+        <span
+          className={
+            dropPlacement === 'before'
+              ? 'swan-doc-drop-indicator is-before'
+              : 'swan-doc-drop-indicator is-after'
+          }
+          aria-hidden="true"
+        >
+          {Array.from({ length: depth }).map((_, index) => (
+            <span
+              className="swan-doc-drop-indent"
+              style={{ left: `${-25 * (index + 1)}px` }}
+              key={index}
+            />
+          ))}
+          <span className="swan-doc-drop-arrow" />
+          <span className="swan-doc-drop-line" />
+        </span>
+      )}
       {!shared && (
         <div className="swan-sidebar-doc-actions">
           <Dropdown

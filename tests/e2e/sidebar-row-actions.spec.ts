@@ -181,6 +181,10 @@ test('dragging a document uses Yuque-style blue outline and neutral drop surface
     data: { name: '拖拽目标分组', parentId: null },
   });
   expect(folderResponse.status()).toBe(201);
+  const targetDocumentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '拖拽目标文档', folderId: null },
+  });
+  expect(targetDocumentResponse.status()).toBe(201);
 
   await page.goto('/docs');
   const source = page
@@ -193,10 +197,38 @@ test('dragging a document uses Yuque-style blue outline and neutral drop surface
     .first();
   const sourceBox = await source.boundingBox();
   const targetBox = await targetItem.boundingBox();
+  const targetDocument = page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc')
+    .filter({ hasText: '拖拽目标文档' })
+    .first();
+  const targetDocumentBox = await targetDocument.boundingBox();
   expect(sourceBox).not.toBeNull();
   expect(targetBox).not.toBeNull();
+  expect(targetDocumentBox).not.toBeNull();
   await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
   await page.mouse.down();
+  await page.mouse.move(
+    targetDocumentBox!.x + targetDocumentBox!.width / 2,
+    targetDocumentBox!.y + 4,
+    {
+      steps: 12,
+    },
+  );
+  const indicator = targetDocument.locator('..').locator('.swan-doc-drop-indicator');
+  await expect(indicator).toHaveClass(/is-before/);
+  await expect(indicator.locator('.swan-doc-drop-arrow')).toHaveCount(1);
+  const indicatorStyle = await indicator.evaluate((element) => {
+    const line = element.querySelector<HTMLElement>('.swan-doc-drop-line');
+    const arrow = element.querySelector<HTMLElement>('.swan-doc-drop-arrow');
+    return {
+      lineHeight: line ? getComputedStyle(line).height : '',
+      lineBackground: line ? getComputedStyle(line).backgroundColor : '',
+      arrowColor: arrow ? getComputedStyle(arrow).borderLeftColor : '',
+    };
+  });
+  expect(indicatorStyle.lineHeight).toBe('1.5px');
+  expect(indicatorStyle.lineBackground).toBe('rgb(47, 142, 244)');
+  expect(indicatorStyle.arrowColor).toBe('rgb(47, 142, 244)');
   await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + targetBox!.height / 2, {
     steps: 12,
   });
