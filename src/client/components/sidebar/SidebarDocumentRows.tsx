@@ -30,6 +30,7 @@ const DOCUMENT_PREFETCH_INTENT_MS = 120;
 
 export interface SidebarRowContext {
   view: DocumentView;
+  dropTargetId: string | null;
   activeId: PublicId | null;
   expandedDocumentIds: ReadonlySet<PublicId>;
   saveState: SaveState;
@@ -54,7 +55,7 @@ export interface SidebarRowContext {
   ) => void;
   onDragEnd: () => void;
   onDragOverTarget: (targetId: string) => void;
-  onDragLeaveTarget: (targetId: string) => void;
+  onDragLeaveTarget: (targetId?: string) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
   onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
@@ -82,6 +83,7 @@ function SidebarDocumentRow({
 }) {
   const {
     view,
+    dropTargetId,
     activeId,
     expandedDocumentIds,
     saveState,
@@ -151,7 +153,10 @@ function SidebarDocumentRow({
     placement: DocumentDropPlacement;
   } | null>(null);
   const dropPlacement =
-    dropTarget && draggingItem?.kind === 'document' && draggingItem.id === dropTarget.dragId
+    dropTarget &&
+    draggingItem?.kind === 'document' &&
+    draggingItem.id === dropTarget.dragId &&
+    dropTargetId === `document:${document.id}`
       ? dropTarget.placement
       : null;
 
@@ -249,6 +254,7 @@ function SidebarDocumentRow({
       setDropTarget((previous) => (previous === null ? previous : null));
       clearExpandIntent();
       clearSidebarDragPlaceholder();
+      clearDragOverTarget();
       return;
     }
     event.dataTransfer.dropEffect = 'move';

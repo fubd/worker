@@ -180,8 +180,8 @@ export function useSidebarDrag({
     if (dropTargetId !== targetId) setDropTargetId(targetId);
   };
 
-  const handleDragLeaveTarget = (targetId: string) => {
-    setDropTargetId((current) => (current === targetId ? null : current));
+  const handleDragLeaveTarget = (targetId?: string) => {
+    setDropTargetId((current) => (targetId === undefined || current === targetId ? null : current));
   };
 
   const finishDocumentDrop = async (

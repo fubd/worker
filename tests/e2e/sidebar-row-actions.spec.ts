@@ -441,3 +441,61 @@ test('dragging shifts rows live around the placeholder and settles the floating 
   expect(await sourceItem.evaluate((element) => (element as HTMLElement).style.transform)).toBe('');
   await expect(sourceItem).not.toHaveClass(/is-placeholder/);
 });
+
+test('moving back to the source row or row gaps does not leave a stale bottom indicator', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  for (const title of ['残留一', '残留二', '残留三', '残留四']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await page.goto('/docs');
+  const itemByTitle = (title: string) =>
+    page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const sourceItem = itemByTitle('残留一');
+  const source = sourceItem.locator(':scope > .swan-sidebar-doc');
+  const target = itemByTitle('残留三').locator(':scope > .swan-sidebar-doc');
+  const nextItem = itemByTitle('残留二').locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + targetBox!.height - 4, {
+    steps: 15,
+  });
+  await expect(page.locator('.swan-doc-drop-indicator.is-after')).toHaveCount(1);
+  await expect(sourceItem).toHaveClass(/is-placeholder/);
+
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2, {
+    steps: 15,
+  });
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+  await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(0);
+  await expect(sourceItem).not.toHaveClass(/is-placeholder/);
+  for (const title of ['残留二', '残留三', '残留四']) {
+    expect(
+      await itemByTitle(title).evaluate((element) => (element as HTMLElement).style.transform),
+    ).toBe('');
+  }
+
+  const nextBox = await nextItem.boundingBox();
+  expect(nextBox).not.toBeNull();
+  await page.mouse.move(
+    targetBox!.x + targetBox!.width / 2,
+    (targetBox!.y + targetBox!.height + nextBox!.y) / 2,
+    { steps: 10 },
+  );
+  await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(0);
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+  await page.mouse.up();
+});

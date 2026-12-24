@@ -266,6 +266,7 @@ export function WorkspaceSidebar({
 
   const rowContext: SidebarRowContext = {
     view,
+    dropTargetId: drag.dropTargetId,
     activeId,
     expandedDocumentIds,
     saveState,

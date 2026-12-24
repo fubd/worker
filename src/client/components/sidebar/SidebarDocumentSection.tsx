@@ -102,6 +102,21 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   const rootIsDropTarget = dropTargetId === 'folder-root';
   const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!draggingToRoot) return;
+    if (
+      draggingItem?.kind === 'document' &&
+      event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
+      event.target === event.currentTarget
+    ) {
+      // 根文档行之间的间隙仍属于列表内部，不能误判为拖到列表底部。
+      const items = event.currentTarget.querySelectorAll<HTMLElement>(
+        ':scope > .swan-sidebar-doc-item',
+      );
+      const lastItem = items[items.length - 1];
+      if (lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4) {
+        onDragLeaveTarget('folder-root');
+        return;
+      }
+    }
     event.preventDefault();
     clearSidebarDragPlaceholder();
     event.dataTransfer.dropEffect = 'move';
