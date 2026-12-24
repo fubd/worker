@@ -42,9 +42,11 @@ export interface SidebarSectionContext {
   onCancelFolderCreate: () => void;
   onCreateFolder: (parentId: PublicId | null) => void;
   onDragEnd: () => void;
-  onDragLeaveTarget: (targetId: string) => void;
+  onDragLeaveTarget: (targetId?: string) => void;
   onDragOverTarget: (targetId: string) => void;
   onDropTarget: (event: ReactDragEvent<HTMLElement>, parentId: PublicId | null) => void;
+  hasPendingDocumentDrop: () => boolean;
+  onFinishPendingDocumentDrop: (event: ReactDragEvent<HTMLElement>) => void;
   onEditFolder: (folder: FolderSummary) => void;
   onFolderCreateDocument: (folder: FolderSummary) => void;
   onFolderDraftChange: (value: string) => void;
@@ -89,6 +91,8 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onDragLeaveTarget,
     onDragOverTarget,
     onDropTarget,
+    hasPendingDocumentDrop,
+    onFinishPendingDocumentDrop,
     onEditFolder,
     onFolderCreateDocument,
     onFolderDraftChange,
@@ -108,7 +112,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         !rootDocuments.some((document) => document.id === draggingItem?.id));
   const rootIsDropTarget = dropTargetId === 'folder-root' && canDropToRoot;
   const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
-    if (!canDropToRoot) return;
+    if (!draggingToRoot) return;
     if (
       draggingItem?.kind === 'document' &&
       event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
@@ -120,10 +124,22 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
       );
       const lastItem = items[items.length - 1];
       if (lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4) {
+        if (dropTargetId?.startsWith('document:') && hasPendingDocumentDrop()) {
+          // 指针落入占位空隙时保持当前文档落点，避免行让位后反向触发清除而闪烁。
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          return;
+        }
         onDragLeaveTarget('folder-root');
         return;
       }
+      if (!canDropToRoot) {
+        clearSidebarDragPlaceholder();
+        onDragLeaveTarget();
+        return;
+      }
     }
+    if (!canDropToRoot) return;
     let edge: 'top' | 'bottom' = 'bottom';
     if (event.currentTarget.classList.contains('swan-sidebar-section-head')) {
       edge = 'top';
@@ -141,6 +157,24 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onDragOverTarget('folder-root');
   };
   const handleRootDrop = (event: ReactDragEvent<HTMLElement>) => {
+    if (!draggingToRoot) return;
+    if (
+      draggingItem?.kind === 'document' &&
+      event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
+      event.target === event.currentTarget &&
+      dropTargetId?.startsWith('document:') &&
+      hasPendingDocumentDrop()
+    ) {
+      const items = event.currentTarget.querySelectorAll<HTMLElement>(
+        ':scope > .swan-sidebar-doc-item',
+      );
+      const lastItem = items[items.length - 1];
+      if (lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4) {
+        event.preventDefault();
+        onFinishPendingDocumentDrop(event);
+        return;
+      }
+    }
     if (!canDropToRoot) return;
     event.preventDefault();
     onDropTarget(event, null);

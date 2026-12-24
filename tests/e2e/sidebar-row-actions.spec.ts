@@ -497,7 +497,6 @@ test('moving back to the source row or row gaps does not leave a stale bottom in
     { steps: 10 },
   );
   await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(0);
-  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
   const rootHeadBox = await page.locator('.swan-sidebar-section-head').boundingBox();
   expect(rootHeadBox).not.toBeNull();
   await page.mouse.move(
@@ -569,4 +568,75 @@ test('nested document dragged to the root heading shows the top indicator and mo
         .allTextContents(),
     )
     .toContain('根投放子文档');
+});
+
+test('pointer staying in the opened placeholder gap keeps one stable target and drops correctly', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  let sourceId = '';
+  for (const title of ['抖动四', '抖动三', '抖动二', '抖动一']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+    if (title === '抖动四') sourceId = ((await response.json()) as { id: string }).id;
+  }
+  await page.goto('/docs');
+  const itemByTitle = (title: string) =>
+    page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const sourceItem = itemByTitle('抖动四');
+  const sourceBox = await sourceItem.locator(':scope > .swan-sidebar-doc').boundingBox();
+  const firstBox = await itemByTitle('抖动一').locator(':scope > .swan-sidebar-doc').boundingBox();
+  const secondBox = await itemByTitle('抖动二').locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(firstBox).not.toBeNull();
+  expect(secondBox).not.toBeNull();
+  const gapY = (firstBox!.y + firstBox!.height + secondBox!.y) / 2;
+  const x = sourceBox!.x + sourceBox!.width / 2;
+  await page.mouse.move(x, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, gapY, { steps: 20 });
+  await expect(page.locator('.swan-doc-drop-indicator.is-before')).toHaveCount(1);
+  await expect(sourceItem).toHaveClass(/is-placeholder/);
+  const secondItem = itemByTitle('抖动二');
+  expect(await secondItem.evaluate((element) => (element as HTMLElement).style.transform)).toBe(
+    'translate3d(0px, 34px, 0px)',
+  );
+
+  for (let index = 0; index < 12; index += 1) {
+    await page.mouse.move(x, gapY + (index % 2 === 0 ? -0.7 : 0.7));
+    await page.waitForTimeout(20);
+    const stable = await page.evaluate(() => ({
+      indicators: document.querySelectorAll('.swan-doc-drop-indicator').length,
+      placeholder: Boolean(document.querySelector('.swan-sidebar-doc-item.is-placeholder')),
+      transform:
+        document.querySelector<HTMLElement>(
+          '.swan-sidebar-root-documents > .swan-sidebar-doc-item:nth-child(2)',
+        )?.style.transform ?? '',
+    }));
+    expect(stable).toEqual({
+      indicators: 1,
+      placeholder: true,
+      transform: 'translate3d(0px, 34px, 0px)',
+    });
+  }
+
+  const reordered = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${sourceId}/order`,
+  );
+  await page.mouse.up();
+  expect((await reordered).status()).toBe(200);
+  await expect
+    .poll(() =>
+      page.locator('.swan-sidebar-root-documents .swan-sidebar-doc-title').allTextContents(),
+    )
+    .toEqual(['抖动一', '抖动四', '抖动二', '抖动三']);
 });

@@ -56,6 +56,10 @@ export interface SidebarRowContext {
   onDragEnd: () => void;
   onDragOverTarget: (targetId: string) => void;
   onDragLeaveTarget: (targetId?: string) => void;
+  onRememberDocumentDrop: (
+    target: DocumentSummary,
+    placement: DocumentDropPlacement | null,
+  ) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
   onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
@@ -103,6 +107,7 @@ function SidebarDocumentRow({
     onDragEnd: resetDrag,
     onDragOverTarget: setDragOverTarget,
     onDragLeaveTarget: clearDragOverTarget,
+    onRememberDocumentDrop: rememberDocumentDrop,
     onDeleteDocument,
     onCreateChildDocument,
     onMoveDocument,
@@ -209,7 +214,16 @@ function SidebarDocumentRow({
     if (!canDropOnDocument) return null;
     const row = rowRef.current?.getBoundingClientRect();
     if (!row) return null;
-    return documentDropPlacement(event.clientY, row.top, row.height, canReorder, canNest, previous);
+    const transform = window.getComputedStyle(rowRef.current!).transform;
+    const translateY = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m42 : 0;
+    return documentDropPlacement(
+      event.clientY,
+      row.top - translateY,
+      row.height,
+      canReorder,
+      canNest,
+      previous,
+    );
   };
 
   const updateDropTarget = (placement: DocumentDropPlacement | null, dragId: PublicId) => {
@@ -255,11 +269,13 @@ function SidebarDocumentRow({
       clearExpandIntent();
       clearSidebarDragPlaceholder();
       clearDragOverTarget();
+      rememberDocumentDrop(document, null);
       return;
     }
     event.dataTransfer.dropEffect = 'move';
     const placement = placementAt(event, dropPlacement);
     updateDropTarget(placement, draggingItem.id);
+    rememberDocumentDrop(document, placement);
     setDragOverTarget(`document:${document.id}`);
   };
 
@@ -340,6 +356,14 @@ function SidebarDocumentRow({
           ) {
             return;
           }
+          if (
+            event.relatedTarget instanceof Element &&
+            event.relatedTarget.closest(
+              '.swan-sidebar-root-documents, .swan-folder-documents, .swan-document-children',
+            )
+          ) {
+            return;
+          }
           const row = rowRef.current?.getBoundingClientRect();
           if (
             row &&
@@ -354,6 +378,7 @@ function SidebarDocumentRow({
           clearExpandIntent();
           clearSidebarDragPlaceholder();
           clearDragOverTarget(`document:${document.id}`);
+          rememberDocumentDrop(document, null);
         }}
         onDrop={(event) => {
           if (draggingItem?.kind !== 'document') return;

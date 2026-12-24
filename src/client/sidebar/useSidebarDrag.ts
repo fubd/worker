@@ -71,6 +71,10 @@ export function useSidebarDrag({
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const droppingRef = useRef(false);
+  const pendingDocumentDropRef = useRef<{
+    target: DocumentSummary;
+    placement: DocumentDropPlacement;
+  } | null>(null);
   const allDocuments = [...documents, ...Object.values(documentChildren).flat()];
   const findDocument = (id: PublicId) => allDocuments.find((document) => document.id === id);
 
@@ -119,11 +123,13 @@ export function useSidebarDrag({
 
   const beginDrag = (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => {
     droppingRef.current = false;
+    pendingDocumentDropRef.current = null;
     flushSync(() => setDraggingItem(payload));
     beginSidebarDrag(event, payload);
   };
 
   const resetDrag = () => {
+    pendingDocumentDropRef.current = null;
     setDraggingItem(null);
     setDropTargetId(null);
   };
@@ -180,6 +186,13 @@ export function useSidebarDrag({
     if (dropTargetId !== targetId) setDropTargetId(targetId);
   };
 
+  const rememberDocumentDrop = (
+    target: DocumentSummary,
+    placement: DocumentDropPlacement | null,
+  ) => {
+    pendingDocumentDropRef.current = placement ? { target, placement } : null;
+  };
+
   const handleDragLeaveTarget = (targetId?: string) => {
     setDropTargetId((current) => (targetId === undefined || current === targetId ? null : current));
   };
@@ -229,14 +242,26 @@ export function useSidebarDrag({
     await actionPromise;
   };
 
+  const finishPendingDocumentDrop = (event: ReactDragEvent<HTMLElement>) => {
+    const pending = pendingDocumentDropRef.current;
+    if (!pending) {
+      handleDragEnd();
+      return Promise.resolve();
+    }
+    return finishDocumentDrop(event, pending.target, pending.placement);
+  };
+
   return {
     beginDrag,
     draggingItem,
     dropTargetId,
     finishDocumentDrop,
     finishDrop,
+    finishPendingDocumentDrop,
+    hasPendingDocumentDrop: () => pendingDocumentDropRef.current !== null,
     handleDragLeaveTarget,
     handleDragOverTarget,
     handleDragEnd,
+    rememberDocumentDrop,
   };
 }
