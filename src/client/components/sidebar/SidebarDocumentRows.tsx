@@ -302,12 +302,7 @@ function SidebarDocumentRow({
           aria-expanded={expandedDocumentIds.has(document.id)}
           onClick={() => onToggleDocumentExpanded(document.id)}
         >
-          <ChevronRight
-            className="swan-icon-tone-slate"
-            aria-hidden="true"
-            size={14}
-            strokeWidth={1.8}
-          />
+          <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
         </button>
       )}
       <div

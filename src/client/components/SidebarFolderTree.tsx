@@ -255,12 +255,7 @@ export function FolderTreeItem({
             aria-expanded={expanded}
             onClick={() => onSetExpanded(folder.id, !expanded)}
           >
-            <ChevronRight
-              className="swan-icon-tone-slate"
-              aria-hidden="true"
-              size={13}
-              strokeWidth={1.8}
-            />
+            <ChevronRight aria-hidden="true" size={14} strokeWidth={1.8} />
           </button>
         )}
         <div className="swan-folder-actions">

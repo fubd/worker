@@ -266,19 +266,30 @@
   background: transparent;
   color: #626b74;
   cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
 }
 
 .swan-folder-toggle svg {
-  transition: transform 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    color 200ms ease;
 }
 
 .swan-folder-toggle.is-expanded svg {
   transform: rotate(90deg);
 }
 
-.swan-folder-toggle:hover:not(:disabled) {
-  background: #eceef0;
-  color: #262626;
+.swan-folder-toggle:hover:not(:disabled),
+.swan-folder-toggle:focus-visible:not(:disabled) {
+  background: #dfe4e8;
+  color: #18202a;
+}
+
+.swan-folder-toggle:active:not(:disabled) {
+  background: #d2d9df;
+  color: #18202a;
 }
 
 .swan-folder-toggle:disabled {
@@ -708,7 +719,9 @@
 }
 
 .swan-document-toggle svg {
-  transition: transform 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    color 200ms ease;
 }
 
 .swan-document-toggle.is-expanded svg {
@@ -782,8 +795,13 @@
 
 .swan-document-toggle:hover,
 .swan-document-toggle:focus-visible {
-  background: #eceef0;
-  color: #262626;
+  background: #dfe4e8;
+  color: #18202a;
+}
+
+.swan-document-toggle:active {
+  background: #d2d9df;
+  color: #18202a;
 }
 
 .swan-document-children {

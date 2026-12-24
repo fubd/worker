@@ -225,6 +225,13 @@ test('document and folder rows keep icon and title columns aligned with or witho
   const toggle = parentItem.locator('.swan-document-toggle');
   await expect(toggle).toHaveCSS('width', '24px');
   await expect(toggle).toHaveCSS('height', '24px');
+  await toggle.hover();
+  await expect
+    .poll(() => toggle.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .toBe('rgb(223, 228, 232)');
+  await expect
+    .poll(() => toggle.evaluate((element) => getComputedStyle(element.querySelector('svg')!).color))
+    .toBe('rgb(24, 32, 42)');
   await parentItem.getByRole('button', { name: '展开子文档' }).click();
   const childIcon = await page
     .locator('.swan-sidebar-doc-item')
