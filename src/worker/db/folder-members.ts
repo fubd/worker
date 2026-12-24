@@ -132,7 +132,7 @@ export async function listFolderMembers(
   return items;
 }
 
-export type AddFolderMemberResult =
+type AddFolderMemberResult =
   | { kind: 'added'; member: FolderMember }
   | { kind: 'user_not_found' }
   | { kind: 'owner' }

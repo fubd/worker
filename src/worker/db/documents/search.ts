@@ -1,6 +1,6 @@
 const FTS_MIN_QUERY_LENGTH = 3;
 
-export interface DocumentSearchClause {
+interface DocumentSearchClause {
   params: string[];
   sql: string;
 }

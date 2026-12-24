@@ -80,7 +80,7 @@ export function useCollaboration(
         if (enabled && currentUser) {
           // 阶段二：先查轻量在线状态（不签 ticket、不连 WS）。单人文档默认走 REST 自动保存，
           // 只有存在其他协作者或已有在线连接时才按需建立实时协作连接。
-          let shouldConnect = true;
+          let shouldConnect: boolean;
           try {
             const presence = await loadPresence(documentId, currentUser.id, presenceVersion > 0);
             shouldConnect = presence.hasCollaborators || presence.onlineCount > 1;

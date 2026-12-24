@@ -44,7 +44,7 @@ export async function deleteDocument(
  * 避免恢复后仍因父级缺失而不可见；更早被单独删除的子文档不会跟着恢复。
  * 父文档若已被永久删除，或仍单独留在回收站中，按文档自身恢复为根文档并脱离旧父级。
  */
-export interface RestoreDocumentResult {
+interface RestoreDocumentResult {
   document: DocumentRecord;
   restoredIds: PublicId[];
 }
@@ -140,7 +140,7 @@ export async function restoreDocument(
   return (await restoreDocumentWithIds(db, ownerId, id))?.document ?? null;
 }
 
-export interface PermanentDeleteResult {
+interface PermanentDeleteResult {
   deletedAttachmentCount: number;
   deletedIds: PublicId[];
   objectKeys: string[];

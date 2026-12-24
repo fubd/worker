@@ -9,7 +9,7 @@ interface CropArea {
   height: number;
 }
 
-export interface AvatarVariantFile {
+interface AvatarVariantFile {
   size: AvatarVariantSize;
   file: File;
 }

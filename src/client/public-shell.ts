@@ -20,7 +20,7 @@ const PRIMARY_LINK = '[data-swan-public-home="primary"]';
 const NAV_LOGIN = '[data-swan-public-home="nav"]';
 const FOOTER_LOGIN = '[data-swan-public-home="footer"]';
 
-export function isServerVerifiedHome(): boolean {
+function isServerVerifiedHome(): boolean {
   return document.querySelector(SERVER_HOME_AUTH_META) !== null;
 }
 

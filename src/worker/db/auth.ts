@@ -20,7 +20,7 @@ interface PasswordCredentialRow {
   password_hash: string;
 }
 
-export interface PasswordRateLimit {
+interface PasswordRateLimit {
   attempts: number;
   windowStartedAt: number;
   blockedUntil: number;
@@ -237,7 +237,7 @@ export async function createLocalUser(
   return toAuthUser({ ...user, has_password: 1, has_google: 0, has_github: 0 });
 }
 
-export type BindIdentityResult =
+type BindIdentityResult =
   | { status: 'bound'; user: AuthUser }
   | { status: 'identity_conflict' | 'email_conflict' | 'user_conflict' };
 

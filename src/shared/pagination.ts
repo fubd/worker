@@ -8,7 +8,7 @@ export interface DocumentListCursor {
   sortOrder?: number;
 }
 
-export type DocumentListCursorField = 'activityAt' | 'updatedAt' | 'sortOrder';
+type DocumentListCursorField = 'activityAt' | 'updatedAt' | 'sortOrder';
 
 function encodeCursor(value: string): string {
   return toBase64Url(new TextEncoder().encode(value));

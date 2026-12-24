@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { isolateClient, registerByApi, uniqueUsername } from './workspace-helpers';
+import { isolateClient, registerByApi } from './workspace-helpers';
 
 test('opens the account center, updates the display name, and persists it', async ({ page }) => {
   await isolateClient(page);

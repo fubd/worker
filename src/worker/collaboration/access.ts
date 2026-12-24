@@ -1,6 +1,6 @@
 import type { Env } from '../types';
 
-export type CollaborationMode = 'off' | 'allowlist' | 'beta' | 'all';
+type CollaborationMode = 'off' | 'allowlist' | 'beta' | 'all';
 
 export function getCollaborationMode(env: Env): CollaborationMode {
   const mode = env.COLLABORATION_MODE?.trim().toLowerCase();

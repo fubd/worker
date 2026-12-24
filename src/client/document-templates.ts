@@ -1,6 +1,6 @@
 import type { DocumentImportInput } from '@/shared/types';
 
-export interface DocumentTemplate {
+interface DocumentTemplate {
   id: string;
   name: string;
   description: string;

@@ -169,7 +169,7 @@ export async function folderExists(
   return Boolean(await getFolderReference(db, ownerId, folderId));
 }
 
-export type CreateFolderResult =
+type CreateFolderResult =
   | { kind: 'created'; folder: FolderSummary }
   | { kind: 'conflict' }
   | { kind: 'parent_not_found' }
@@ -208,7 +208,7 @@ export async function createFolder(
   return row ? { kind: 'created', folder: toFolder(row) } : { kind: 'conflict' };
 }
 
-export type RenameFolderResult =
+type RenameFolderResult =
   { kind: 'renamed'; folder: FolderSummary } | { kind: 'not_found' } | { kind: 'conflict' };
 
 export async function renameFolder(
@@ -236,7 +236,7 @@ export async function renameFolder(
   return folder ? { kind: 'renamed', folder } : { kind: 'not_found' };
 }
 
-export type MoveFolderResult =
+type MoveFolderResult =
   | { kind: 'moved'; folder: FolderSummary }
   | { kind: 'not_found' }
   | { kind: 'parent_not_found' }
@@ -289,7 +289,7 @@ export async function moveFolder(
   return result ? { kind: 'moved', folder: result } : { kind: 'not_found' };
 }
 
-export interface DeleteFolderResult {
+interface DeleteFolderResult {
   deleted: boolean;
   deletedFolderCount: number;
   movedDocumentCount: number;

@@ -1,6 +1,6 @@
 import type { DocumentSummary } from '@/shared/types';
 
-export interface TrashBatch {
+interface TrashBatch {
   /** 同一批级联删除共享 deleted_at；作为分组的稳定键。 */
   id: string;
   documents: DocumentSummary[];

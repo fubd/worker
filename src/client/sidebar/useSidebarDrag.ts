@@ -199,8 +199,8 @@ export function useSidebarDrag({
       handleDragEnd();
       return;
     }
-    let settleRect: RectLike | null = null;
-    let action: (() => Promise<void> | void) | null = null;
+    let settleRect: RectLike | null;
+    let action: () => Promise<void> | void;
     if (placement === 'inside') {
       if (isDocumentInSubtree(allDocuments, source.id, target.id)) {
         handleDragEnd();

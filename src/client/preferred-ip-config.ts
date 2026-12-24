@@ -2,7 +2,7 @@
  * 优选 IP 配置的前端缓存：在应用启动时预取，协作会话开始时直接读取。
  * 使用 sessionStorage 缓存 5 分钟（与 Worker 的评估周期一致）。
  */
-export interface PreferredIpConfig {
+interface PreferredIpConfig {
   enabled: boolean;
   primaryHost: string;
   fallbackHost: string;
@@ -206,7 +206,7 @@ export function maybeSamplePreferredIpCandidate(): void {
   }
 }
 
-export interface PreferredIpClientReportInput {
+interface PreferredIpClientReportInput {
   host: string;
   ok: boolean;
   wsOpenMs: number | null;

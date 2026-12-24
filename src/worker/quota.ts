@@ -6,7 +6,7 @@ import {
 } from '../shared/limits';
 import type { D1Queryable } from './types';
 
-export interface QuotaResult {
+interface QuotaResult {
   allowed: boolean;
   used: number;
   limit: number;

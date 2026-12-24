@@ -112,7 +112,7 @@ export function buildCommentBodyJson(bodyText: string, mentionUsernames: string[
   });
 }
 
-export function parseCommentAnchor(value: string | null): DocumentCommentAnchor | null {
+function parseCommentAnchor(value: string | null): DocumentCommentAnchor | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value) as Partial<DocumentCommentAnchor>;

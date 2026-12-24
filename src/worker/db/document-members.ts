@@ -121,7 +121,7 @@ async function findMember(
     .first<MemberRow>();
 }
 
-export type AddDocumentMemberResult =
+type AddDocumentMemberResult =
   | { kind: 'added'; member: DocumentMember }
   | { kind: 'user_not_found' }
   | { kind: 'owner' }

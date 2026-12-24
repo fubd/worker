@@ -623,16 +623,6 @@ test('reorders after an expanded document using only its row height', async ({ p
     originalSourceBox.y + 8,
     { steps: 3 },
   );
-  // 同一动作可能触发后台刷新；每次调整坐标都以最新布局重新取节点和位置。
-  const targetBounds = async () => {
-    const position = await target.evaluate((node) => {
-      node.scrollIntoView({ block: 'nearest' });
-      const row = node.querySelector<HTMLElement>(':scope > .swan-sidebar-doc');
-      return row ? row.getBoundingClientRect().toJSON() : null;
-    });
-    expect(position).not.toBeNull();
-    return position!;
-  };
   const itemBox = await target.boundingBox();
   expect(itemBox).not.toBeNull();
   if (!itemBox) return;

@@ -47,12 +47,12 @@ interface TextSegment {
   end: number;
 }
 
-export interface TextMap {
+interface TextMap {
   text: string;
   segments: TextSegment[];
 }
 
-export interface ResolvedAnchorRange {
+interface ResolvedAnchorRange {
   start: number;
   end: number;
 }
@@ -74,7 +74,7 @@ function highlightApi() {
 }
 
 /** 把正文 DOM 映射成带块级换行的规范文本，供选区创建和锚点定位共用。 */
-export function buildDomTextMap(root: HTMLElement): TextMap {
+function buildDomTextMap(root: HTMLElement): TextMap {
   const segments: TextSegment[] = [];
   let text = '';
   const appendBreak = () => {

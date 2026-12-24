@@ -13,7 +13,7 @@ export interface UpdateDocumentInput {
   skipVersionCheck?: boolean;
 }
 
-export type UpdateDocumentResult =
+type UpdateDocumentResult =
   | { kind: 'updated'; document: DocumentRecord }
   | { kind: 'not_found' }
   | { kind: 'conflict'; currentVersion: number };
@@ -107,7 +107,7 @@ export async function createDocumentCheckpoint(
   return current.version;
 }
 
-export type RestoreDocumentVersionResult =
+type RestoreDocumentVersionResult =
   | { kind: 'updated'; document: DocumentRecord }
   | { kind: 'not_found' }
   | { kind: 'version_not_found' }

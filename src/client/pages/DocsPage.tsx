@@ -3,6 +3,7 @@ import { App } from 'antd';
 import { Navigate, useOutletContext } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 
+import type { DocumentSummary } from '@/shared/types';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
 import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
@@ -104,6 +105,27 @@ function DocsPageContent() {
       onOpenCollaborationDiagnostics: () => setCollaborationDiagnosticsOpen(true),
     });
 
+  const documentTrail = useMemo(() => {
+    const activeDocument = workspace.activeDocument;
+    if (view !== 'documents' || !activeDocument?.parentId) return [];
+    const byId = new Map<string, DocumentSummary>();
+    for (const document of [
+      ...workspace.documents,
+      ...Object.values(workspace.documentChildren).flat(),
+    ]) {
+      byId.set(document.id, document);
+    }
+    const trail: DocumentSummary[] = [];
+    const visited = new Set<string>();
+    let parent = byId.get(activeDocument.parentId);
+    while (parent && !visited.has(parent.id)) {
+      visited.add(parent.id);
+      trail.unshift(parent);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+    return trail;
+  }, [view, workspace.activeDocument, workspace.documentChildren, workspace.documents]);
+
   if (isStaticRender) return <DocsHydrateFallback />;
   if (view === 'trash') return <Navigate to="/trash" replace />;
   if (authUnavailable) return <Navigate to="/login" replace />;
@@ -120,26 +142,6 @@ function DocsPageContent() {
   const breadcrumbFolders = activeFolderId
     ? getFolderAncestors(workspace.folders, activeFolderId)
     : [];
-  const documentTrail = useMemo(() => {
-    const activeDocument = workspace.activeDocument;
-    if (view !== 'documents' || !activeDocument?.parentId) return [];
-    const byId = new Map<string, (typeof workspace.documents)[number]>();
-    for (const document of [
-      ...workspace.documents,
-      ...Object.values(workspace.documentChildren).flat(),
-    ]) {
-      byId.set(document.id, document);
-    }
-    const trail: typeof workspace.documents = [];
-    const visited = new Set<string>();
-    let parent = byId.get(activeDocument.parentId);
-    while (parent && !visited.has(parent.id)) {
-      visited.add(parent.id);
-      trail.unshift(parent);
-      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
-    }
-    return trail;
-  }, [view, workspace.activeDocument, workspace.documentChildren, workspace.documents]);
   const activeFolderName =
     view === 'shared'
       ? '共享文档'

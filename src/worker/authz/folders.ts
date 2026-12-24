@@ -16,7 +16,7 @@ interface FolderAccessRow {
   owner_avatar_url: string | null;
 }
 
-export interface FolderAccess {
+interface FolderAccess {
   id: number;
   publicId: PublicId;
   ownerId: number;

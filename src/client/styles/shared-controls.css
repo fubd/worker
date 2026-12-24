@@ -33,11 +33,6 @@
   color: var(--swan-icon-current);
 }
 
-.swan-icon-tone-success {
-  --swan-icon-current: var(--swan-icon-success);
-  color: var(--swan-icon-current);
-}
-
 .swan-icon-tone-danger {
   --swan-icon-current: var(--swan-icon-danger);
   color: var(--swan-icon-current);

@@ -2,7 +2,7 @@ import { apiPath } from '@/shared/api-config';
 import type { PublicId } from '@/shared/ids';
 import type { DocumentListSort } from '@/shared/types';
 
-export interface WorkspaceRequestOptions {
+interface WorkspaceRequestOptions {
   activeId?: PublicId;
   folderId?: PublicId | null;
   query?: string;

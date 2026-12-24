@@ -6,17 +6,6 @@ import {
   readPreferredIpState,
 } from './preferred-ip';
 
-export interface PreferredIpConfigPayload {
-  enabled: boolean;
-  primaryHost: string;
-  fallbackHost: string;
-  activeIps: string[];
-  candidates: string[];
-  updatedAt: string;
-  lastEvalAt: string | null;
-  circuitOpen: boolean;
-}
-
 const CONFIG_MEMORY_TTL_MS = 15_000;
 const CONFIG_EDGE_TTL_SECONDS = 15;
 // Cache API 的 key 用可解析的 URL；用 deploy 域名下的内部路径，避免和真实页面路径撞车。

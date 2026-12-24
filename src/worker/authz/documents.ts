@@ -27,7 +27,7 @@ interface DocumentMemberRow {
   role: string;
 }
 
-export interface DocumentAccess {
+interface DocumentAccess {
   id: number;
   publicId: PublicId;
   ownerId: number;

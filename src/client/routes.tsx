@@ -20,7 +20,7 @@ type ShareModule = typeof import('./pages/SharePage');
 type AccountModule = typeof import('./pages/AccountPage');
 type TrashModule = typeof import('./pages/TrashPage');
 
-export interface InitialRouteModules {
+interface InitialRouteModules {
   home?: HomeModule;
   login?: LoginModule;
   docs?: DocsModule;

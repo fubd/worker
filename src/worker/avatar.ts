@@ -6,7 +6,7 @@ import {
 
 export const MAX_AVATAR_FILE_SIZE = 512 * 1024;
 
-export type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
+type AvatarContentType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 function startsWith(bytes: Uint8Array, signature: number[], offset = 0): boolean {
   return signature.every((value, index) => bytes[offset + index] === value);

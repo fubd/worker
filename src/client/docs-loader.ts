@@ -30,7 +30,7 @@ export interface DocsRouteData {
   view: DocumentView;
 }
 
-export interface DocsRouteQuery {
+interface DocsRouteQuery {
   activeId: PublicId | null;
   folderScope: FolderScope;
   offset?: number;

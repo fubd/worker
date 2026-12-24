@@ -2,16 +2,16 @@ import type { Env } from './types';
 
 export const PREFERRED_IP_HOST = 'api-cn.deephos.com';
 export const PREFERRED_IP_FALLBACK_HOST = 'api.deephos.com';
-export const PREFERRED_IP_MAX_ACTIVE = 2;
-export const PREFERRED_IP_MIN_SAMPLES = 3;
-export const PREFERRED_IP_MIN_SUCCESS_RATE = 0.8;
-export const PREFERRED_IP_SWITCH_IMPROVEMENT = 0.9;
-export const PREFERRED_IP_SWITCH_CONFIRMATIONS = 2;
-export const PREFERRED_IP_SAMPLE_WINDOW_MINUTES = 30;
-export const PREFERRED_IP_FAILURE_PENALTY_MS = 2_000;
-export const PREFERRED_IP_STATE_KEY = 'active';
+const PREFERRED_IP_MAX_ACTIVE = 2;
+const PREFERRED_IP_MIN_SAMPLES = 3;
+const PREFERRED_IP_MIN_SUCCESS_RATE = 0.8;
+const PREFERRED_IP_SWITCH_IMPROVEMENT = 0.9;
+const PREFERRED_IP_SWITCH_CONFIRMATIONS = 2;
+const PREFERRED_IP_SAMPLE_WINDOW_MINUTES = 30;
+const PREFERRED_IP_FAILURE_PENALTY_MS = 2_000;
+const PREFERRED_IP_STATE_KEY = 'active';
 
-export function preferredIpCandidateHost(ip: string): string {
+function preferredIpCandidateHost(ip: string): string {
   return `c-${ip.replaceAll('.', '-')}.deephos.com`;
 }
 
@@ -43,7 +43,7 @@ export interface PreferredIpStats {
   score: number | null;
 }
 
-export interface PreferredIpPending {
+interface PreferredIpPending {
   activeIps: string[];
   count: number;
 }
@@ -58,7 +58,7 @@ export interface PreferredIpState {
   lastError?: string | null;
 }
 
-export interface PreferredIpEvaluation {
+interface PreferredIpEvaluation {
   activeIps: string[];
   previousActiveIps: string[];
   switched: boolean;
@@ -68,7 +68,7 @@ export interface PreferredIpEvaluation {
   lastEvalAt: string;
 }
 
-export interface ProbeResultInput {
+interface ProbeResultInput {
   ip: string;
   ok: boolean;
   connectMs?: number | null;
@@ -81,7 +81,7 @@ export interface ProbeResultInput {
   error?: string | null;
 }
 
-export interface ProbeBatchInput {
+interface ProbeBatchInput {
   probeId: string;
   results: ProbeResultInput[];
 }
@@ -360,7 +360,7 @@ async function syncDnsRecord(
   }
 }
 
-export async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise<void> {
+async function syncPreferredIpDns(env: Env, activeIps: string[]): Promise<void> {
   await syncDnsRecord(env, PREFERRED_IP_HOST, activeIps, {
     comment: 'deephos preferred-ip selector',
   });
@@ -564,7 +564,7 @@ export async function recordProbeResults(
   return { accepted: statements.length, ignored };
 }
 
-export interface PreferredIpClientReport {
+interface PreferredIpClientReport {
   host: string;
   ip: string | null;
   ok: boolean;
@@ -647,7 +647,7 @@ export async function recordPreferredIpClientReport(
     .run();
 }
 
-export interface PreferredIpClientReportSummary {
+interface PreferredIpClientReportSummary {
   host: string;
   ip: string | null;
   samples: number;

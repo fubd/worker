@@ -12,7 +12,7 @@ interface SidebarDataOptions {
   view: DocumentView;
 }
 
-export interface SidebarData {
+interface SidebarData {
   allChildDocuments: DocumentSummary[];
   currentFolder: FolderSummary | undefined;
   documentsByFolder: Map<PublicId, DocumentSummary[]>;

@@ -4,14 +4,14 @@ import type { D1Queryable } from '../types';
 
 export const COLLABORATION_TICKET_TTL_SECONDS = 90;
 
-export interface CollaborationTicketRecord {
+interface CollaborationTicketRecord {
   documentId: number;
   userId: number;
   role: 'owner' | 'editor';
   expiresAt: string;
 }
 
-export interface IssuedCollaborationTicket {
+interface IssuedCollaborationTicket {
   token: string;
   expiresAt: string;
 }
@@ -49,7 +49,7 @@ interface ConsumedTicketRow {
   expires_at: string;
 }
 
-export interface ConsumedCollaborationTicket {
+interface ConsumedCollaborationTicket {
   documentId: number;
   userId: number;
   role: 'owner' | 'editor';

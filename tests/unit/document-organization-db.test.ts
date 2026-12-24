@@ -2,7 +2,6 @@ import { Database } from 'bun:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
 
-import type { PublicId } from '../../src/shared/ids';
 import { listSharedDocuments } from '../../src/worker/db/document-members';
 import { createDocument, duplicateDocument } from '../../src/worker/db/documents/create';
 import {

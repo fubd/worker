@@ -1,4 +1,4 @@
-export type PerformanceStage =
+type PerformanceStage =
   | 'workspace.document-prefetch.start'
   | 'workspace.document-prefetch.end'
   | 'workspace.document-select.start'

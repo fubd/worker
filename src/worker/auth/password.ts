@@ -23,7 +23,7 @@ const RESERVED_USERNAMES = new Set([
   'yuyan',
 ]);
 
-export interface PasswordCredential {
+interface PasswordCredential {
   algorithm: string;
   iterations: number;
   salt: string;

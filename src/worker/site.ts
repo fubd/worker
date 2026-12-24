@@ -4,7 +4,7 @@ import { SESSION_COOKIE } from './auth/session';
  * Cloudflare 单入口站点路由：根据请求方法和路径决定返回哪个 HTML 壳，
  * 以及是否需要由 Worker 处理（而不是直接交给静态资源）。
  */
-export type SiteRoute =
+type SiteRoute =
   | { kind: 'home' }
   | { kind: 'html'; file: string }
   | { kind: 'redirect'; location: string }

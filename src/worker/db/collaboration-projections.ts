@@ -11,7 +11,7 @@ interface ProjectionTarget {
   content_hash: string | null;
 }
 
-export type ProjectionResult =
+type ProjectionResult =
   | { kind: 'updated'; contentRevision: number }
   | { kind: 'unchanged'; contentRevision: number }
   | { kind: 'missing' }

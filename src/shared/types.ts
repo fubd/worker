@@ -67,12 +67,12 @@ export interface DocumentReorderInput {
   placement: DocumentPlacement;
 }
 
-export interface CursorPage<T> {
+interface CursorPage<T> {
   items: T[];
   nextCursor: string | null;
 }
 
-export interface OffsetPage<T> {
+interface OffsetPage<T> {
   items: T[];
   nextOffset: number | null;
 }
