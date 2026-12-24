@@ -329,8 +329,9 @@ test('drag targets clear between rows, expanded documents accept inside drops an
       steps: 12,
     },
   );
-  await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(1);
-  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(1);
+  // 源文档本来就在根目录，拖到标题不应再出现根落点或底部横线。
+  await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(0);
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
   await expect(parentItem).not.toHaveClass(/is-drop-inside/);
   await page.mouse.move(parentBox!.x + parentBox!.width / 2, parentBox!.y + parentBox!.height / 2, {
     steps: 12,
@@ -497,5 +498,75 @@ test('moving back to the source row or row gaps does not leave a stale bottom in
   );
   await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(0);
   await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+  const rootHeadBox = await page.locator('.swan-sidebar-section-head').boundingBox();
+  expect(rootHeadBox).not.toBeNull();
+  await page.mouse.move(
+    rootHeadBox!.x + rootHeadBox!.width / 2,
+    rootHeadBox!.y + rootHeadBox!.height / 2,
+    { steps: 10 },
+  );
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+  await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(0);
   await page.mouse.up();
+});
+
+test('nested document dragged to the root heading shows the top indicator and moves to root', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parentResponse = await page.context().request.post('/api/documents', {
+    data: { title: '根投放父文档', folderId: null },
+  });
+  expect(parentResponse.status()).toBe(201);
+  const parent = (await parentResponse.json()) as { id: string };
+  const childResponse = await page.context().request.post('/api/documents', {
+    data: { title: '根投放子文档', folderId: null, parentId: parent.id },
+  });
+  expect(childResponse.status()).toBe(201);
+  const child = (await childResponse.json()) as { id: string };
+
+  await page.goto('/docs');
+  const rowByTitle = (title: string) =>
+    page.locator('.swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const parentItem = rowByTitle('根投放父文档');
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  const source = rowByTitle('根投放子文档').locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await source.boundingBox();
+  const headBox = await page.locator('.swan-sidebar-section-head').boundingBox();
+  const parentBox = await parentItem.locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(headBox).not.toBeNull();
+  expect(parentBox).not.toBeNull();
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(headBox!.x + headBox!.width / 2, headBox!.y + headBox!.height / 2, {
+    steps: 12,
+  });
+  const indicator = page.locator('.swan-root-drop-indicator.is-top');
+  await expect(indicator).toHaveCount(1);
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(1);
+  const indicatorBox = await indicator.boundingBox();
+  expect(indicatorBox).not.toBeNull();
+  expect(indicatorBox!.y).toBeLessThan(parentBox!.y + 2);
+  const moved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${child.id}/folder`,
+  );
+  await page.mouse.up();
+  const movedResponse = await moved;
+  expect(movedResponse.status()).toBe(200);
+  expect(movedResponse.request().postDataJSON()).toMatchObject({ folderId: null, parentId: null });
+  await expect
+    .poll(() =>
+      page
+        .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item .swan-sidebar-doc-title')
+        .allTextContents(),
+    )
+    .toContain('根投放子文档');
 });

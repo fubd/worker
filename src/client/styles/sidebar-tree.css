@@ -594,6 +594,11 @@
   bottom: -4px;
 }
 
+.swan-root-drop-indicator.is-top {
+  top: -4px;
+  bottom: auto;
+}
+
 .swan-doc-drop-arrow {
   position: relative;
   z-index: 1;

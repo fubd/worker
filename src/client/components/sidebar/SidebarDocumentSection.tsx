@@ -1,4 +1,4 @@
-import type { DragEvent as ReactDragEvent, ReactNode } from 'react';
+import { useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 import { Button, type MenuProps } from 'antd';
 import { ChevronDown, Clock3, FileText, SearchX, Star, Users } from 'lucide-react';
 
@@ -99,9 +99,16 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     onAddExpandedFolder,
   } = ctx;
   const draggingToRoot = Boolean(draggingItem) && view === 'documents';
-  const rootIsDropTarget = dropTargetId === 'folder-root';
+  const [rootDropEdge, setRootDropEdge] = useState<'top' | 'bottom'>('bottom');
+  const canDropToRoot =
+    draggingToRoot &&
+    (draggingItem?.kind === 'folder'
+      ? Boolean(folders.find((folder) => folder.id === draggingItem.id)?.parentId)
+      : Boolean(draggingItem) &&
+        !rootDocuments.some((document) => document.id === draggingItem?.id));
+  const rootIsDropTarget = dropTargetId === 'folder-root' && canDropToRoot;
   const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
-    if (!draggingToRoot) return;
+    if (!canDropToRoot) return;
     if (
       draggingItem?.kind === 'document' &&
       event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
@@ -117,13 +124,24 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         return;
       }
     }
+    let edge: 'top' | 'bottom' = 'bottom';
+    if (event.currentTarget.classList.contains('swan-sidebar-section-head')) {
+      edge = 'top';
+    } else if (event.currentTarget.classList.contains('swan-sidebar-root-documents')) {
+      const firstItem = event.currentTarget.querySelector<HTMLElement>(
+        ':scope > .swan-sidebar-doc-item',
+      );
+      const firstRect = firstItem?.getBoundingClientRect();
+      if (firstRect && event.clientY < firstRect.top + firstRect.height / 2) edge = 'top';
+    }
+    if (rootDropEdge !== edge) setRootDropEdge(edge);
     event.preventDefault();
     clearSidebarDragPlaceholder();
     event.dataTransfer.dropEffect = 'move';
     onDragOverTarget('folder-root');
   };
   const handleRootDrop = (event: ReactDragEvent<HTMLElement>) => {
-    if (!draggingToRoot) return;
+    if (!canDropToRoot) return;
     event.preventDefault();
     onDropTarget(event, null);
   };
@@ -220,7 +238,11 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
               {renderDocumentRows(rootDocuments)}
               {rootIsDropTarget && (
                 <span
-                  className="swan-doc-drop-indicator is-after swan-root-drop-indicator"
+                  className={
+                    rootDropEdge === 'top'
+                      ? 'swan-doc-drop-indicator is-before swan-root-drop-indicator is-top'
+                      : 'swan-doc-drop-indicator is-after swan-root-drop-indicator'
+                  }
                   aria-hidden="true"
                 >
                   <span className="swan-doc-drop-arrow" />
