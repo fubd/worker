@@ -22,16 +22,19 @@ function fakeDatabase(
   } | null,
   member: { role: string } | null = null,
   folderRole: { role: string } | null = null,
+  ancestorRole: { role: string } | null = null,
 ): D1Queryable {
   return {
     prepare: (sql: string) => ({
       bind: () => ({
         first: async () =>
-          sql.includes('FROM document_members')
-            ? member
-            : sql.includes('JOIN folder_members')
-              ? folderRole
-              : row,
+          sql.includes('JOIN folder_members')
+            ? folderRole
+            : sql.includes('WITH RECURSIVE ancestors')
+              ? ancestorRole
+              : sql.includes('FROM document_members')
+                ? member
+                : row,
       }),
     }),
   } as unknown as D1Queryable;
@@ -152,6 +155,44 @@ describe('document authorization roles', () => {
     expect(access).toBeNull();
   });
 
+  test('inherits the highest role from parent document membership', async () => {
+    const access = await resolveDocumentRole(
+      fakeDatabase(
+        {
+          id: 12,
+          public_id: DOCUMENT_ID,
+          owner_id: 7,
+          deleted_at: null,
+        },
+        null,
+        null,
+        { role: 'commenter' },
+      ),
+      8,
+      DOCUMENT_ID,
+    );
+    expect(access).toMatchObject({ ownerId: 7, role: 'commenter' });
+  });
+
+  test('uses the highest role when direct, ancestor and folder roles differ', async () => {
+    const access = await resolveDocumentRole(
+      fakeDatabase(
+        {
+          id: 12,
+          public_id: DOCUMENT_ID,
+          owner_id: 7,
+          deleted_at: null,
+        },
+        { role: 'viewer' },
+        { role: 'commenter' },
+        { role: 'editor' },
+      ),
+      8,
+      DOCUMENT_ID,
+    );
+    expect(access).toMatchObject({ ownerId: 7, role: 'editor' });
+  });
+
   test('does not expose a missing or ownerless document', async () => {
     expect(await resolveDocumentRole(fakeDatabase(null), 7, DOCUMENT_ID)).toBeNull();
     expect(
@@ -189,9 +230,9 @@ describe('document role short cache', () => {
     const second = await resolveDocumentRole(db, 8, DOCUMENT_ID);
     expect(first?.role).toBe('editor');
     expect(second?.role).toBe('editor');
-    expect(calls).toBe(2); // 首次：文档查询 + 成员查询
+    expect(calls).toBe(4); // 首次：文档 + 直接成员 + 祖先成员 + 文件夹成员并行查询
     clearDocumentAccessCache();
     await resolveDocumentRole(db, 8, DOCUMENT_ID);
-    expect(calls).toBe(4); // 清除后重新查询
+    expect(calls).toBe(8); // 清除后重新查询
   });
 });

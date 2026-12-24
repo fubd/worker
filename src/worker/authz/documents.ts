@@ -81,18 +81,57 @@ async function resolveDocumentRoleUncached(
   };
 
   if (row.owner_id !== userId) {
-    const member = await db
-      .prepare(
-        `SELECT role
-         FROM document_members
-         WHERE document_id = ? AND user_id = ?`,
-      )
-      .bind(row.id, userId)
-      .first<DocumentMemberRow>();
+    const [member, ancestor, folderRole] = await Promise.all([
+      db
+        .prepare(
+          `SELECT role
+           FROM document_members
+           WHERE document_id = ? AND user_id = ?`,
+        )
+        .bind(row.id, userId)
+        .first<DocumentMemberRow>(),
+      db
+        .prepare(
+          `WITH RECURSIVE ancestors(id, parent_document_id) AS (
+             SELECT parent.id, parent.parent_document_id
+             FROM documents current
+             JOIN documents parent
+               ON parent.id = current.parent_document_id
+              AND parent.owner_id = current.owner_id
+              AND parent.deleted_at IS NULL
+             WHERE current.id = ? AND current.owner_id = ?
+             UNION ALL
+             SELECT parent.id, parent.parent_document_id
+             FROM ancestors
+             JOIN documents parent
+               ON parent.id = ancestors.parent_document_id
+              AND parent.owner_id = ?
+              AND parent.deleted_at IS NULL
+           )
+           SELECT dm.role AS role
+           FROM ancestors a
+           JOIN document_members dm
+             ON dm.document_id = a.id
+            AND dm.user_id = ?
+           ORDER BY CASE dm.role
+             WHEN 'editor' THEN 3
+             WHEN 'commenter' THEN 2
+             WHEN 'viewer' THEN 1
+             ELSE 0
+           END DESC
+           LIMIT 1`,
+        )
+        .bind(row.id, row.owner_id, row.owner_id, userId)
+        .first<DocumentMemberRow>(),
+      resolveDocumentFolderRole(db, userId, row.id),
+    ]);
     const role =
-      member && isAssignableDocumentRole(member.role)
-        ? member.role
-        : await resolveDocumentFolderRole(db, userId, row.id);
+      [member?.role, ancestor?.role, folderRole]
+        .filter(
+          (value): value is DocumentRole =>
+            typeof value === 'string' && isAssignableDocumentRole(value),
+        )
+        .sort((left, right) => ROLE_RANK[right] - ROLE_RANK[left])[0] ?? null;
     if (!role) return null;
     return {
       id: row.id,
