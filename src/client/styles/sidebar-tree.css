@@ -230,7 +230,8 @@
   border-radius: 6px;
   transition:
     background-color 0.16s ease,
-    color 0.16s ease;
+    color 0.16s ease,
+    opacity 0.15s ease;
 }
 
 .swan-folder-item > .swan-folder-actions {
@@ -704,6 +705,7 @@
   gap: 8px;
   opacity: 0;
   pointer-events: none;
+  transition: opacity 0.15s ease;
 }
 
 .swan-sidebar-doc-item:hover .swan-sidebar-doc-actions,
@@ -801,7 +803,8 @@
   user-select: none;
   transition:
     background-color 0.16s ease,
-    color 0.16s ease;
+    color 0.16s ease,
+    opacity 0.15s ease;
 }
 
 .swan-sidebar-doc[draggable='true'] {

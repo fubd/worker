@@ -283,7 +283,6 @@ export function WorkspaceSidebar({
       documentMenuItems(folders, documents, sidebarData.allChildDocuments, document, moveTargets),
     onBeginDrag: drag.beginDrag,
     onDropDocument: drag.finishDocumentDrop,
-    onDropRoot: (event) => drag.finishDrop(event, null),
     onDragEnd: drag.resetDrag,
     onDragOverTarget: drag.handleDragOverTarget,
     onDragLeaveTarget: drag.handleDragLeaveTarget,

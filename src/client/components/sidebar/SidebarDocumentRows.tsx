@@ -47,7 +47,6 @@ export interface SidebarRowContext {
     target: DocumentSummary,
     placement: DocumentDropPlacement,
   ) => void;
-  onDropRoot: (event: ReactDragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
   onDragOverTarget: (targetId: string) => void;
   onDragLeaveTarget: (targetId: string) => void;
@@ -94,7 +93,6 @@ function SidebarDocumentRow({
     getDocumentMenuItems,
     onBeginDrag: beginDrag,
     onDropDocument,
-    onDropRoot,
     onDragEnd: resetDrag,
     onDragOverTarget: setDragOverTarget,
     onDragLeaveTarget: clearDragOverTarget,
@@ -140,6 +138,9 @@ function SidebarDocumentRow({
   const prefetchStartedRef = useRef(false);
   const itemRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draggingItemRef = useRef(draggingItem);
+  draggingItemRef.current = draggingItem;
   const [dropTarget, setDropTarget] = useState<{
     dragId: PublicId;
     placement: DocumentDropPlacement;
@@ -179,20 +180,70 @@ function SidebarDocumentRow({
   useEffect(
     () => () => {
       if (prefetchTimerRef.current !== null) clearTimeout(prefetchTimerRef.current);
+      if (expandTimerRef.current !== null) clearTimeout(expandTimerRef.current);
       if (prefetchStartedRef.current) onCancelDocumentPrefetch(document.id);
     },
     [document.id, onCancelDocumentPrefetch],
   );
 
-  const placementAt = (event: ReactDragEvent<HTMLElement>): DocumentDropPlacement | null => {
+  const clearExpandIntent = () => {
+    if (expandTimerRef.current === null) return;
+    clearTimeout(expandTimerRef.current);
+    expandTimerRef.current = null;
+  };
+
+  const placementAt = (
+    event: ReactDragEvent<HTMLElement>,
+    previous: DocumentDropPlacement | null = null,
+  ): DocumentDropPlacement | null => {
     if (!canDropOnDocument) return null;
-    if (!canReorder) return canNest ? 'inside' : null;
     const row = rowRef.current?.getBoundingClientRect();
     if (!row) return null;
-    // 已展开的子文档也属于这个节点。按整个节点判断上下边缘，中央只保留给当前行/嵌套区。
-    const expandedContainer = itemRef.current?.getBoundingClientRect();
-    const bounds = canReorder && expandedContainer?.height ? expandedContainer : row;
-    return documentDropPlacement(event.clientY, bounds.top, bounds.height, canReorder, canNest);
+    return documentDropPlacement(event.clientY, row.top, row.height, canReorder, canNest, previous);
+  };
+
+  const updateDropTarget = (placement: DocumentDropPlacement | null, dragId: PublicId) => {
+    setDropTarget((previous) => {
+      if (!placement) return previous === null ? previous : null;
+      if (previous && previous.dragId === dragId && previous.placement === placement) {
+        return previous;
+      }
+      return { dragId, placement };
+    });
+    if (
+      placement === 'inside' &&
+      document.childCount > 0 &&
+      !expandedDocumentIds.has(document.id) &&
+      expandTimerRef.current === null
+    ) {
+      expandTimerRef.current = setTimeout(() => {
+        expandTimerRef.current = null;
+        if (
+          draggingItemRef.current?.kind === 'document' &&
+          !itemRef.current?.classList.contains('is-expanded')
+        ) {
+          onToggleDocumentExpanded(document.id);
+        }
+      }, 550);
+    } else if (placement !== 'inside') {
+      clearExpandIntent();
+    }
+  };
+
+  const handleRowDrag = (event: ReactDragEvent<HTMLElement>) => {
+    if (draggingItem?.kind !== 'document') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!canDropOnDocument) {
+      event.dataTransfer.dropEffect = 'none';
+      setDropTarget((previous) => (previous === null ? previous : null));
+      clearExpandIntent();
+      return;
+    }
+    event.dataTransfer.dropEffect = 'move';
+    const placement = placementAt(event, dropPlacement);
+    updateDropTarget(placement, draggingItem.id);
+    setDragOverTarget(`document:${document.id}`);
   };
 
   return (
@@ -261,38 +312,40 @@ function SidebarDocumentRow({
         onPointerCancel={cancelPrefetchIntent}
         onFocus={schedulePrefetchIntent}
         onBlur={cancelPrefetchIntent}
-        onDragOver={(event) => {
-          if (!canDropOnDocument || draggingItem?.kind !== 'document') return;
-          event.preventDefault();
-          event.stopPropagation();
-          event.dataTransfer.dropEffect = 'move';
-          const placement = placementAt(event);
-          setDropTarget(placement ? { dragId: draggingItem.id, placement } : null);
-          setDragOverTarget(`document:${document.id}`);
-        }}
+        onDragEnter={handleRowDrag}
+        onDragOver={handleRowDrag}
         onDragLeave={(event) => {
+          if (draggingItem?.kind !== 'document') return;
           if (
             event.relatedTarget instanceof Node &&
             event.currentTarget.contains(event.relatedTarget)
           ) {
             return;
           }
-          setDropTarget(null);
+          const row = rowRef.current?.getBoundingClientRect();
+          if (
+            row &&
+            event.clientX >= row.left &&
+            event.clientX <= row.right &&
+            event.clientY >= row.top &&
+            event.clientY <= row.bottom
+          ) {
+            return;
+          }
+          setDropTarget((previous) => (previous === null ? previous : null));
+          clearExpandIntent();
           clearDragOverTarget(`document:${document.id}`);
         }}
         onDrop={(event) => {
-          const placement = placementAt(event);
-          setDropTarget(null);
+          if (draggingItem?.kind !== 'document') return;
+          const placement = placementAt(event, dropPlacement);
+          event.preventDefault();
+          event.stopPropagation();
+          setDropTarget((previous) => (previous === null ? previous : null));
+          clearExpandIntent();
+          clearDragOverTarget(`document:${document.id}`);
           if (placement) {
-            event.preventDefault();
-            event.stopPropagation();
             onDropDocument(event, document, placement);
-            return;
-          }
-          if (depth === 0 && draggingItem) {
-            event.preventDefault();
-            event.stopPropagation();
-            onDropRoot(event);
           }
         }}
         onClick={() => {

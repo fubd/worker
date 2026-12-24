@@ -138,6 +138,9 @@ export function FolderTreeItem({
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const autoExpandTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragBlocked = useRef(false);
+  const itemRef = useRef<HTMLDivElement>(null);
+  const draggingItemRef = useRef(draggingItem);
+  draggingItemRef.current = draggingItem;
   const dragging = draggingItem?.kind === 'folder' && draggingItem.id === folder.id;
 
   const clearAutoExpand = () => {
@@ -150,7 +153,7 @@ export function FolderTreeItem({
     if (!canDrop || expanded || autoExpandTimer.current !== null) return;
     autoExpandTimer.current = setTimeout(() => {
       autoExpandTimer.current = null;
-      onSetExpanded(folder.id, true);
+      if (draggingItemRef.current) onSetExpanded(folder.id, true);
     }, 600);
   };
 
@@ -164,6 +167,7 @@ export function FolderTreeItem({
   return (
     <div className="swan-folder-tree-node">
       <div
+        ref={itemRef}
         className={[
           'swan-folder-item',
           expanded ? 'is-expanded' : '',
@@ -198,7 +202,10 @@ export function FolderTreeItem({
         onDragEnd={onDragEnd}
         onDragEnter={(event) => {
           event.stopPropagation();
-          if (canDrop) scheduleAutoExpand();
+          if (!canDrop) return;
+          event.preventDefault();
+          onDragOverTarget(targetId);
+          scheduleAutoExpand();
         }}
         onDragOver={(event) => {
           if (!canDrop) return;
@@ -212,6 +219,16 @@ export function FolderTreeItem({
           if (
             event.relatedTarget instanceof Node &&
             event.currentTarget.contains(event.relatedTarget)
+          ) {
+            return;
+          }
+          const item = itemRef.current?.getBoundingClientRect();
+          if (
+            item &&
+            event.clientX >= item.left &&
+            event.clientX <= item.right &&
+            event.clientY >= item.top &&
+            event.clientY <= item.bottom
           ) {
             return;
           }

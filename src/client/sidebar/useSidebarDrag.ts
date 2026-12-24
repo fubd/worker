@@ -1,4 +1,4 @@
-import { useState, type DragEvent as ReactDragEvent } from 'react';
+import { useEffect, useState, type DragEvent as ReactDragEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { PublicId } from '@/shared/ids';
@@ -41,6 +41,49 @@ export function useSidebarDrag({
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const allDocuments = [...documents, ...Object.values(documentChildren).flat()];
   const findDocument = (id: PublicId) => allDocuments.find((document) => document.id === id);
+
+  useEffect(() => {
+    if (!draggingItem) return;
+    let pointerX = 0;
+    let pointerY = 0;
+    const trackPointer = (event: DragEvent) => {
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+    };
+    let frame = 0;
+    const tick = () => {
+      const scroller = document.querySelector<HTMLElement>('.swan-sidebar-scroll');
+      if (scroller && pointerX >= 0) {
+        const rect = scroller.getBoundingClientRect();
+        if (
+          pointerX >= rect.left &&
+          pointerX <= rect.right &&
+          pointerY >= rect.top &&
+          pointerY <= rect.bottom
+        ) {
+          const edge = Math.min(48, rect.height / 4);
+          let delta = 0;
+          if (pointerY < rect.top + edge) {
+            delta = -Math.ceil(((rect.top + edge - pointerY) / edge) * 10);
+          } else if (pointerY > rect.bottom - edge) {
+            delta = Math.ceil(((pointerY - (rect.bottom - edge)) / edge) * 10);
+          }
+          if (delta !== 0) {
+            const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+            const next = Math.min(Math.max(scroller.scrollTop + delta, 0), maxScroll);
+            if (next !== scroller.scrollTop) scroller.scrollTop = next;
+          }
+        }
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    window.addEventListener('dragover', trackPointer, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('dragover', trackPointer, true);
+    };
+  }, [draggingItem]);
 
   const beginDrag = (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => {
     flushSync(() => setDraggingItem(payload));

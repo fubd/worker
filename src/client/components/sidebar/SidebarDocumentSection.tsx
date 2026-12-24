@@ -147,6 +147,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         className={['swan-sidebar-section-head', rootIsDropTarget ? 'is-drop-target' : '']
           .filter(Boolean)
           .join(' ')}
+        onDragEnter={handleRootDragOver}
         onDragOver={handleRootDragOver}
         onDrop={handleRootDrop}
       >
@@ -177,6 +178,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                   ? 'swan-sidebar-root-documents is-drop-target'
                   : 'swan-sidebar-root-documents'
               }
+              onDragEnter={handleRootDragOver}
               onDragOver={handleRootDragOver}
               onDrop={handleRootDrop}
             >

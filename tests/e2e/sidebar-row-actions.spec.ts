@@ -253,3 +253,131 @@ test('dragging a document uses Yuque-style blue outline and neutral drop surface
   await page.mouse.up();
   expect((await moved).status()).toBe(200);
 });
+
+test('drag targets clear between rows, expanded documents accept inside drops and collapsed ones auto-expand', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const createDocument = async (title: string, parentId: string | null = null) => {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null, parentId },
+    });
+    expect(response.status()).toBe(201);
+    return (await response.json()) as { id: string; title: string };
+  };
+  const parent = await createDocument('可展开父文档');
+  await createDocument('父文档子项', parent.id);
+  const sourceDocument = await createDocument('拖拽源文档');
+  const autoParent = await createDocument('自动展开父文档');
+  await createDocument('自动展开子项', autoParent.id);
+  const autoSource = await createDocument('自动展开源');
+
+  await page.goto('/docs');
+  const rowByTitle = (title: string) =>
+    page.locator('.swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const parentItem = rowByTitle('可展开父文档');
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  await expect(parentItem).toHaveClass(/is-expanded/);
+  const source = rowByTitle('拖拽源文档').locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await source.boundingBox();
+  expect(sourceBox).not.toBeNull();
+
+  let patchRequests = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH' && request.url().includes('/folder')) patchRequests += 1;
+  });
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    sourceBox!.x + sourceBox!.width / 2 + 12,
+    sourceBox!.y + sourceBox!.height / 2,
+    {
+      steps: 6,
+    },
+  );
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+  await expect(page.locator('.swan-sidebar-root-documents.is-drop-target')).toHaveCount(0);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  expect(patchRequests).toBe(0);
+
+  const parentRow = parentItem.locator(':scope > .swan-sidebar-doc');
+  const parentBox = await parentRow.boundingBox();
+  expect(parentBox).not.toBeNull();
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(parentBox!.x + parentBox!.width / 2, parentBox!.y + parentBox!.height / 2, {
+    steps: 12,
+  });
+  await expect(parentItem).toHaveClass(/is-drop-inside/);
+  expect(await parentRow.evaluate((element) => getComputedStyle(element).boxShadow)).toContain(
+    'rgb(47, 142, 244)',
+  );
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+
+  const rootHeadBox = await page.locator('.swan-sidebar-section-head').boundingBox();
+  expect(rootHeadBox).not.toBeNull();
+  await page.mouse.move(
+    rootHeadBox!.x + rootHeadBox!.width / 2,
+    rootHeadBox!.y + rootHeadBox!.height / 2,
+    {
+      steps: 12,
+    },
+  );
+  await expect(page.locator('.swan-root-drop-indicator')).toHaveCount(1);
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(1);
+  await expect(parentItem).not.toHaveClass(/is-drop-inside/);
+  await page.mouse.move(parentBox!.x + parentBox!.width / 2, parentBox!.y + parentBox!.height / 2, {
+    steps: 12,
+  });
+  await expect(page.locator('.swan-doc-drop-indicator')).toHaveCount(0);
+  await expect(parentItem).toHaveClass(/is-drop-inside/);
+  const movedIntoParent = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${sourceDocument.id}/folder`,
+  );
+  await page.mouse.up();
+  const movedIntoParentResponse = await movedIntoParent;
+  expect(movedIntoParentResponse.status()).toBe(200);
+  expect(movedIntoParentResponse.request().postDataJSON()).toMatchObject({ parentId: parent.id });
+
+  const autoParentItem = rowByTitle('自动展开父文档');
+  await expect(autoParentItem).not.toHaveClass(/is-expanded/);
+  const autoSourceBox = await rowByTitle('自动展开源')
+    .locator(':scope > .swan-sidebar-doc')
+    .boundingBox();
+  const autoParentBox = await autoParentItem.locator(':scope > .swan-sidebar-doc').boundingBox();
+  expect(autoSourceBox).not.toBeNull();
+  expect(autoParentBox).not.toBeNull();
+  await page.mouse.move(
+    autoSourceBox!.x + autoSourceBox!.width / 2,
+    autoSourceBox!.y + autoSourceBox!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    autoParentBox!.x + autoParentBox!.width / 2,
+    autoParentBox!.y + autoParentBox!.height / 2,
+    { steps: 12 },
+  );
+  await expect(autoParentItem).toHaveClass(/is-drop-inside/);
+  await expect(autoParentItem.getByRole('button', { name: '收起子文档' })).toBeVisible({
+    timeout: 2000,
+  });
+  const movedIntoAutoParent = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${autoSource.id}/folder`,
+  );
+  await page.mouse.up();
+  const movedIntoAutoParentResponse = await movedIntoAutoParent;
+  expect(movedIntoAutoParentResponse.status()).toBe(200);
+  expect(movedIntoAutoParentResponse.request().postDataJSON()).toMatchObject({
+    parentId: autoParent.id,
+  });
+});
