@@ -845,8 +845,13 @@
   cursor: grabbing;
 }
 
+.swan-sidebar-doc-item:hover > .swan-sidebar-doc,
 .swan-sidebar-doc:hover {
   background: var(--swan-list-hover);
+}
+
+.swan-sidebar-doc-item:hover > .swan-sidebar-doc.is-selected {
+  background: #e9edef;
 }
 
 .swan-sidebar-doc.is-selected {

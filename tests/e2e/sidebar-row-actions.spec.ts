@@ -227,6 +227,13 @@ test('document and folder rows keep icon and title columns aligned with or witho
   await expect(toggle).toHaveCSS('height', '24px');
   await toggle.hover();
   await expect
+    .poll(() =>
+      parentItem
+        .locator(':scope > .swan-sidebar-doc')
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    )
+    .toBe('rgb(238, 240, 241)');
+  await expect
     .poll(() => toggle.evaluate((element) => getComputedStyle(element).backgroundColor))
     .toBe('rgb(223, 228, 232)');
   await expect
