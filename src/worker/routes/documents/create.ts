@@ -23,7 +23,18 @@ export const createRoutes = new Hono<AppEnv>()
     const parsed = importDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { title, content, contentHtml, contentText } = parsed.data;
-    const ownerId = c.get('user').id;
+    const parentId = parsed.data.parentId ?? null;
+    let ownerId = c.get('user').id;
+    let accessRole: 'owner' | 'editor' = 'owner';
+    if (parentId !== null) {
+      const parentAccess = await authorizeDocument(c, parentId, 'editor');
+      if (parentAccess instanceof Response) return parentAccess;
+      if (parentAccess.role !== 'owner') {
+        return c.json({ error: '仅所有者可以在独立文档下创建子文档' }, 403);
+      }
+      ownerId = parentAccess.ownerId;
+      accessRole = 'owner';
+    }
 
     const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
     if (!quota.allowed) {
@@ -45,6 +56,7 @@ export const createRoutes = new Hono<AppEnv>()
         content,
         contentHtml,
         contentText,
+        parentId,
       }),
     );
     const viewedAt = new Date().toISOString();
@@ -56,7 +68,7 @@ export const createRoutes = new Hono<AppEnv>()
         viewedAt,
       }),
     );
-    return c.json(document, 201);
+    return c.json({ ...document, accessRole }, 201);
   })
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {
     const id = parsePublicId(c.req.param('id'));

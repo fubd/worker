@@ -137,7 +137,7 @@ export function DocsWorkspaceModals({
         <Suspense fallback={null}>
           <ImportDocumentModal
             open={workspace.importOpen}
-            onClose={() => workspace.patch({ importOpen: false })}
+            onClose={() => workspace.patch({ importOpen: false, importParentId: null })}
             onImport={workspace.importDocument}
           />
         </Suspense>

@@ -134,11 +134,42 @@ export function createCrudSlice(
 
       set({ creating: true });
       try {
-        const document = await api.importDocument(input);
-        set((state) => ({
-          documents: insertDocumentInManualOrder(state.documents, toSummary(document)),
-          documentModes: { ...state.documentModes, [document.id]: 'edit' },
-        }));
+        const parentId = input.parentId ?? get().importParentId;
+        const document = await api.importDocument({ ...input, parentId });
+        const summary = toSummary(document);
+        const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
+        set((state) => {
+          const documentModes = { ...state.documentModes, [document.id]: 'edit' };
+          if (parentId) {
+            const documentChildren: Record<PublicId, DocumentSummary[]> = {
+              ...state.documentChildren,
+              [parentId]: insertDocumentInManualOrder(
+                state.documentChildren[parentId] ?? [],
+                summary,
+              ),
+            };
+            const incrementChildCount = (items: DocumentSummary[]) =>
+              items.map((item) =>
+                item.id === parentId ? { ...item, childCount: item.childCount + 1 } : item,
+              );
+            for (const key of Object.keys(documentChildren) as PublicId[]) {
+              documentChildren[key] = incrementChildCount(documentChildren[key] ?? []);
+            }
+            return {
+              documents: incrementChildCount(state.documents),
+              documentChildren,
+              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
+              documentModes,
+            };
+          }
+          return {
+            documents: insertDocumentInManualOrder(state.documents, summary),
+            documentModes,
+          };
+        });
+        if (parentId && !hadParentChildren) {
+          void loadDocumentChildren(parentId).catch(() => {});
+        }
         presentCreatedDocument(document, false);
         scheduleIdleRefresh();
         get().changeSearch('');

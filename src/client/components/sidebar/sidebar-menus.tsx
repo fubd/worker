@@ -1,7 +1,19 @@
 import type { MenuProps } from 'antd';
-import { Copy, FileCode2, FileDown, Folder, Pencil, Pin, Star, Trash2 } from 'lucide-react';
+import {
+  Copy,
+  FileCode2,
+  FileDown,
+  FileText,
+  Folder,
+  LayoutTemplate,
+  Pencil,
+  Pin,
+  Star,
+  Trash2,
+} from 'lucide-react';
 
 import type { DocumentSummary } from '@/shared/types';
+import { DOCUMENT_TEMPLATES } from '../../document-templates';
 
 export function documentMenuItems(document: DocumentSummary): MenuProps['items'] {
   return [
@@ -81,6 +93,42 @@ export function documentMenuItems(document: DocumentSummary): MenuProps['items']
       danger: true,
       icon: (
         <Trash2 className="swan-icon-tone-danger" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
+    },
+  ];
+}
+
+/** 行内加号与语雀一致：点击打开创建菜单，而不是直接创建。 */
+export function documentCreateMenuItems(): MenuProps['items'] {
+  return [
+    {
+      key: 'create-child',
+      label: '新建子文档',
+      icon: (
+        <FileText className="swan-icon-tone-blue" aria-hidden="true" size={15} strokeWidth={1.8} />
+      ),
+    },
+    {
+      key: 'template',
+      label: '从模板新建',
+      icon: (
+        <LayoutTemplate
+          className="swan-icon-tone-violet"
+          aria-hidden="true"
+          size={15}
+          strokeWidth={1.8}
+        />
+      ),
+      children: DOCUMENT_TEMPLATES.map((template) => ({
+        key: `template:${template.id}`,
+        label: template.name,
+      })),
+    },
+    {
+      key: 'import-child',
+      label: '导入文档',
+      icon: (
+        <FileDown className="swan-icon-tone-teal" aria-hidden="true" size={15} strokeWidth={1.8} />
       ),
     },
   ];

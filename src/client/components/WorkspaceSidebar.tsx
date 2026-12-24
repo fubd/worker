@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentPlacement, DocumentSummary } from '@/shared/types';
 import { api } from '../api/client';
+import { DOCUMENT_TEMPLATES } from '../document-templates';
 import { errorMessage } from '../errors';
 import {
   downloadDocumentHtml,
@@ -71,6 +72,7 @@ export function WorkspaceSidebar({
     moving,
     renameDocument,
     duplicateDocumentById,
+    importDocument,
     nextCursor,
     patch,
     prefetchDocument,
@@ -98,6 +100,7 @@ export function WorkspaceSidebar({
       moving: state.moving,
       renameDocument: state.renameDocument,
       duplicateDocumentById: state.duplicateDocumentById,
+      importDocument: state.importDocument,
       nextCursor: state.nextCursor,
       patch: state.patch,
       prefetchDocument: state.prefetchDocument,
@@ -120,7 +123,7 @@ export function WorkspaceSidebar({
     closeSidebar();
     void createDocument(parent);
   };
-  const onImport = () => patch({ sidebarOpen: false, importOpen: true });
+  const onImport = () => patch({ sidebarOpen: false, importOpen: true, importParentId: null });
   const onNavigate = closeSidebar;
   const onSelect = (id: PublicId) => {
     closeSidebar();
@@ -226,6 +229,14 @@ export function WorkspaceSidebar({
     onRememberDocumentDrop: drag.rememberDocumentDrop,
     onDeleteDocument,
     onCreateChildDocument,
+    onImportIntoDocument: (parent) => {
+      closeSidebar();
+      patch({ importOpen: true, importParentId: parent.id });
+    },
+    onCreateFromTemplate: (parent, templateId) => {
+      const template = DOCUMENT_TEMPLATES.find((item) => item.id === templateId);
+      if (template) void importDocument({ ...template.input, parentId: parent.id });
+    },
     onMoveDocumentToParent,
     onPrefetchDocument,
     onCancelDocumentPrefetch,

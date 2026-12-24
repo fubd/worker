@@ -71,6 +71,7 @@ export function initialData(
     historyOpen: false,
     commandPaletteOpen: false,
     importOpen: false,
+    importParentId: null,
     attachmentsOpen: false,
     commentsOpen: false,
     commentsFocusId: null,

@@ -347,7 +347,7 @@ describe('导入与副本', () => {
     await workspace.useStore.getState().importDocument(input);
 
     expect(apiState.getDocument).not.toHaveBeenCalled();
-    expect(apiState.importDocument).toHaveBeenCalledWith(input);
+    expect(apiState.importDocument).toHaveBeenCalledWith({ ...input, parentId: null });
     const state = workspace.useStore.getState();
     expect(state.activeId).toBe(id('b'));
     expect(state.activeDocument).toBe(imported);

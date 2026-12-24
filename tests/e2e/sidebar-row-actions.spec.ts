@@ -151,7 +151,7 @@ test('悬停更多与新建子文档按钮时显示独立圆角底色，整行�
   await expect(row).toHaveCSS('background-color', 'rgb(238, 240, 241)');
 });
 
-test('点击新建子文档按钮直接在当前文档下创建子文档并聚焦标题', async ({ page }) => {
+test('点击加号打开创建菜单，选择新建子文档后在当前文档下创建并聚焦标题', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
   const parent = await createDocument(page, '加号父文档');
@@ -162,13 +162,18 @@ test('点击新建子文档按钮直接在当前文档下创建子文档并聚�
     .filter({ hasText: '加号父文档' })
     .first();
   await parentItem.locator(':scope > .swan-sidebar-doc').hover();
+  await parentItem.getByRole('button', { name: '新建子文档 加号父文档' }).click();
+  await expect(page.locator('.swan-document-create-menu')).toBeVisible();
+  for (const name of ['新建子文档', '从模板新建', '导入文档']) {
+    await expect(page.getByRole('menuitem', { name })).toBeVisible();
+  }
   const created = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       new URL(response.url()).pathname === '/api/documents' &&
       response.status() === 201,
   );
-  await parentItem.getByRole('button', { name: '新建子文档 加号父文档' }).click();
+  await page.getByRole('menuitem', { name: '新建子文档' }).click();
   const createdDoc = (await (await created).json()) as { id: string; parentId: string | null };
   expect(createdDoc.parentId).toBe(parent.id);
   const childItem = parentItem.locator('.swan-document-children > .swan-sidebar-doc-item');
@@ -253,6 +258,33 @@ test('更多菜单支持内联重命名、创建副本、弹窗移动和导出 M
   await page.getByRole('menuitem', { name: '导出 Markdown' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('目标父文档.md');
+});
+
+test('加号菜单支持从模板在当前文档下创建子文档', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await createDocument(page, '模板父文档');
+  await createDocument(page, '其他根文档');
+  await page.goto('/docs');
+  const parentItem = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '模板父文档' })
+    .first();
+  await parentItem.locator(':scope > .swan-sidebar-doc').hover();
+  await parentItem.getByRole('button', { name: '新建子文档 模板父文档' }).click();
+  await page.getByRole('menuitem', { name: '从模板新建' }).click();
+  const imported = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/documents/import' &&
+      response.status() === 201,
+  );
+  await page.getByRole('menuitem', { name: '会议纪要' }).click();
+  const record = (await (await imported).json()) as { id: string; parentId: string | null };
+  expect(record.parentId).toBe(parent.id);
+  const child = parentItem.locator('.swan-document-children > .swan-sidebar-doc-item');
+  await expect(child).toHaveCount(1);
+  await expect(child).toContainText('会议纪要');
 });
 
 test('子文档拖到根标题显示顶部落点并移到根文档顶部', async ({ page }) => {

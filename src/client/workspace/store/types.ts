@@ -92,6 +92,7 @@ export interface WorkspaceData {
   historyOpen: boolean;
   commandPaletteOpen: boolean;
   importOpen: boolean;
+  importParentId: PublicId | null;
   attachmentsOpen: boolean;
   commentsOpen: boolean;
   commentsFocusId: PublicId | null;

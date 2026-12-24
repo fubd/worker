@@ -35,6 +35,7 @@ export interface DocumentRecord extends DocumentSummary {
 
 export interface DocumentImportInput {
   title: string;
+  parentId?: PublicId | null;
   content: Record<string, unknown>;
   contentHtml: string;
   contentText: string;

@@ -50,11 +50,14 @@ export async function createImportedDocument(
   await db
     .prepare(
       `INSERT INTO documents (
-         public_id, owner_id, title,
+         public_id, owner_id, parent_document_id, title,
          content_json, content_html, content_text, sort_order
        )
        VALUES (
-         ?, ?, ?, ?, ?, ?,
+         ?, ?, (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
+         ), ?, ?, ?, ?,
          COALESCE((
            SELECT MIN(sort_order) - 1024
            FROM documents
@@ -65,6 +68,8 @@ export async function createImportedDocument(
     .bind(
       publicId,
       ownerId,
+      ownerId,
+      input.parentId ?? null,
       input.title,
       JSON.stringify(input.content),
       input.contentHtml,

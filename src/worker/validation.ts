@@ -49,6 +49,7 @@ export const importDocumentBody = z.object({
   content: tiptapContent,
   contentHtml: requiredText('导入内容为空或超过 1 MB 限制'),
   contentText: requiredText('导入内容为空或超过 1 MB 限制'),
+  parentId: optionalPublicIdOf('parentId'),
 });
 
 export const updateDocumentBody = z.object({

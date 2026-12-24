@@ -12,6 +12,7 @@ import {
 } from '../../workspace-utils';
 import { isDocumentInSubtree } from '../../workspace/document-utils';
 import { documentDropPlacement } from '../../document-drop-zone';
+import { documentCreateMenuItems } from './sidebar-menus';
 import { OverflowText } from '../OverflowText';
 import {
   clearSidebarDragPlaceholder,
@@ -58,6 +59,8 @@ export interface SidebarRowContext {
   onOpenMoveDialog: (document: DocumentSummary) => void;
   onExportDocument: (document: DocumentSummary, key: string) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
+  onImportIntoDocument: (parent: DocumentSummary) => void;
+  onCreateFromTemplate: (parent: DocumentSummary, templateId: string) => void;
   onMoveDocumentToParent: (document: DocumentSummary, parentId: PublicId | null) => void;
   onPrefetchDocument: (documentId: PublicId) => void;
   onCancelDocumentPrefetch: (documentId: PublicId) => void;
@@ -103,6 +106,8 @@ function SidebarDocumentRow({
     onOpenMoveDialog,
     onExportDocument,
     onCreateChildDocument,
+    onImportIntoDocument,
+    onCreateFromTemplate,
     onPrefetchDocument,
     onCancelDocumentPrefetch,
     onSelect,
@@ -542,16 +547,35 @@ function SidebarDocumentRow({
             </button>
           </Dropdown>
           {canCreateChild && (
-            <button
-              type="button"
-              className="swan-sidebar-doc-add"
-              aria-label={`新建子文档 ${document.title}`}
-              title="新建子文档"
-              disabled={documentDisabled}
-              onClick={() => onCreateChildDocument(document)}
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              overlayClassName="swan-document-menu swan-document-create-menu"
+              menu={{
+                items: documentCreateMenuItems(),
+                triggerSubMenuAction: 'click',
+                onClick: ({ key }) => {
+                  if (key === 'create-child') {
+                    onCreateChildDocument(document);
+                  } else if (key === 'import-child') {
+                    onImportIntoDocument(document);
+                  } else if (key.startsWith('template:')) {
+                    onCreateFromTemplate(document, key.slice('template:'.length));
+                  }
+                },
+              }}
             >
-              <Plus aria-hidden="true" size={14} strokeWidth={1.9} />
-            </button>
+              <button
+                type="button"
+                className="swan-sidebar-doc-add"
+                aria-label={`新建子文档 ${document.title}`}
+                title="新建"
+                aria-haspopup="menu"
+                disabled={documentDisabled}
+              >
+                <Plus aria-hidden="true" size={14} strokeWidth={1.9} />
+              </button>
+            </Dropdown>
           )}
         </div>
       )}
