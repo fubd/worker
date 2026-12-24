@@ -784,14 +784,14 @@
 .swan-sidebar-doc-actions .swan-sidebar-doc-more:focus-visible,
 .swan-sidebar-doc-add:hover,
 .swan-sidebar-doc-add:focus-visible {
-  background: #eceef0;
-  color: #262626;
+  background: #dfe4e8;
+  color: #18202a;
 }
 
 .swan-sidebar-doc-actions .swan-sidebar-doc-more:active,
 .swan-sidebar-doc-add:active {
-  background: #e2e5e8;
-  color: #262626;
+  background: #d2d9df;
+  color: #18202a;
 }
 
 .swan-sidebar-doc-add:disabled {

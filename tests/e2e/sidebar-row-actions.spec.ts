@@ -117,6 +117,40 @@ test('悬停子文档只显示当前行操作，不连带显示父文档或兄�
   await expect(parentRow).toHaveCSS('background-color', 'rgb(238, 240, 241)');
 });
 
+test('悬停更多与新建子文档按钮时显示独立圆角底色，整行背景保持', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  await createDocument(page, '图标悬停文档');
+  await createDocument(page, '另一篇文档');
+  await page.goto('/docs');
+  const item = page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc-item')
+    .filter({ hasText: '图标悬停文档' })
+    .first();
+  const row = item.locator(':scope > .swan-sidebar-doc');
+  const more = item.locator('.swan-sidebar-doc-more');
+  const add = item.locator('.swan-sidebar-doc-add');
+  await row.hover();
+  await expect(more).toBeVisible();
+  await expect(add).toBeVisible();
+  await expect(more).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(add).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  await more.hover();
+  await expect(more).toHaveCSS('background-color', 'rgb(223, 228, 232)');
+  await expect(more).toHaveCSS('color', 'rgb(24, 32, 42)');
+  await expect(more).toHaveCSS('border-radius', '6px');
+  await expect(add).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(row).toHaveCSS('background-color', 'rgb(238, 240, 241)');
+
+  await add.hover();
+  await expect(add).toHaveCSS('background-color', 'rgb(223, 228, 232)');
+  await expect(add).toHaveCSS('color', 'rgb(24, 32, 42)');
+  await expect(add).toHaveCSS('border-radius', '6px');
+  await expect(more).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(row).toHaveCSS('background-color', 'rgb(238, 240, 241)');
+});
+
 test('子文档拖到根标题显示顶部落点并移到根文档顶部', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
