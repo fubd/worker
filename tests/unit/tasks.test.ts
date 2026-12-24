@@ -29,13 +29,13 @@ describe('queue tasks', () => {
     });
   });
 
-  test('runs the task when queue delivery fails', async () => {
-    const errorLog = spyOn(console, 'error').mockImplementation(() => {});
+  test('runs lightweight tasks directly without consuming queue operations', async () => {
     let markedViewed = false;
+    let queueCalls = 0;
     const env = {
       TASKS_QUEUE: {
         send: async () => {
-          throw new Error('queue unavailable');
+          queueCalls += 1;
         },
       },
       DB: {
@@ -50,15 +50,40 @@ describe('queue tasks', () => {
       },
     } as unknown as Env;
 
+    await enqueueOrRun(env, {
+      kind: 'index.recent',
+      ownerId: 1,
+      documentId: createPublicId(),
+      viewedAt: new Date().toISOString(),
+    });
+
+    expect(markedViewed).toBe(true);
+    expect(queueCalls).toBe(0);
+  });
+
+  test('runs attachment cleanup when queue delivery fails', async () => {
+    const errorLog = spyOn(console, 'error').mockImplementation(() => {});
+    const deleted: string[][] = [];
+    const env = {
+      TASKS_QUEUE: {
+        send: async () => {
+          throw new Error('queue unavailable');
+        },
+      },
+      ATTACHMENTS: {
+        delete: async (keys: string[]) => {
+          deleted.push(keys);
+        },
+      },
+    } as unknown as Env;
+
     try {
       await enqueueOrRun(env, {
-        kind: 'index.recent',
-        ownerId: 1,
-        documentId: createPublicId(),
-        viewedAt: new Date().toISOString(),
+        kind: 'cleanup.attachments',
+        objectKeys: ['documents/1/a'],
       });
 
-      expect(markedViewed).toBe(true);
+      expect(deleted).toEqual([['documents/1/a']]);
     } finally {
       errorLog.mockRestore();
     }
