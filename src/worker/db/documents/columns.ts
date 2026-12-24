@@ -5,7 +5,6 @@ import { parseJsonObject, toIso } from '../row-values';
 
 export const LIST_COLUMNS = `
   d.id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
-  f.public_id AS folder_public_id,
   parent.public_id AS parent_document_public_id,
   (SELECT COUNT(id) FROM documents child
    WHERE child.owner_id = d.owner_id
@@ -17,7 +16,6 @@ export const LIST_COLUMNS = `
 
 export const FULL_COLUMNS = `
   d.id, d.public_id, d.title, d.content_json, d.content_html, d.content_text,
-  f.public_id AS folder_public_id,
   parent.public_id AS parent_document_public_id,
   (SELECT COUNT(id) FROM documents child
    WHERE child.owner_id = d.owner_id
@@ -50,7 +48,6 @@ export function toSummary(row: DocumentRow): DocumentSummary {
     id: row.public_id,
     title: row.title,
     excerpt: row.content_text.trim(),
-    folderId: row.folder_public_id,
     parentId: row.parent_document_public_id,
     childCount: Number(row.child_count ?? 0),
     favorite: row.is_favorite === 1,
@@ -75,9 +72,6 @@ export function toDocument(row: DocumentRow): DocumentRecord {
 }
 
 export const DOCUMENT_JOINS = `
-  LEFT JOIN folders f
-    ON f.id = d.folder_id
-   AND f.owner_id = d.owner_id
   LEFT JOIN documents parent
     ON parent.id = d.parent_document_id
    AND parent.owner_id = d.owner_id

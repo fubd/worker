@@ -1,32 +1,18 @@
 import { useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
-import { Button, type MenuProps } from 'antd';
+import { Button } from 'antd';
 import { ChevronDown, Clock3, FileText, SearchX, Star, Users } from 'lucide-react';
 
-import { isPublicId, type PublicId } from '@/shared/ids';
-import type { DocumentSummary, FolderSummary } from '@/shared/types';
-import { buildFolderTree } from '../../folder-utils';
+import type { DocumentSummary } from '@/shared/types';
 import type { SidebarDragPayload } from '../../sidebar-drag';
 import { clearSidebarDragPlaceholder } from '../../sidebar-drag';
-import type { DocumentView, FolderScope } from '../../workspace-utils';
+import type { DocumentView } from '../../workspace-utils';
 import { SidebarListSkeleton } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
-import { FolderCreateForm, FolderTreeItem } from '../SidebarFolderTree';
 
 export interface SidebarSectionContext {
-  creatingFolder: boolean;
-  creatingFolderParentId: PublicId | null;
   documents: DocumentSummary[];
-  documentsByFolder: Map<PublicId, DocumentSummary[]>;
   dropTargetId: string | null;
   draggingItem: SidebarDragPayload | null;
-  expandedFolderIds: Set<PublicId>;
-  folders: FolderSummary[];
-  folderDraft: string;
-  folderSaving: boolean;
-  allowCreate: boolean;
-  allowManage: boolean;
-  folderScope: FolderScope;
-  folderTree: ReturnType<typeof buildFolderTree>;
   hasMore: boolean;
   hasSearch: boolean;
   listLoading: boolean;
@@ -36,43 +22,22 @@ export interface SidebarSectionContext {
   sectionTitle: string;
   showDocumentTree: boolean;
   view: DocumentView;
-  getFolderMenuItems: (folder: FolderSummary) => MenuProps['items'];
   renderDocumentRows: (items: DocumentSummary[], depth?: number) => ReactNode;
   onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
-  onCancelFolderCreate: () => void;
-  onCreateFolder: (parentId: PublicId | null) => void;
   onDragEnd: () => void;
   onDragLeaveTarget: (targetId?: string) => void;
   onDragOverTarget: (targetId: string) => void;
-  onDropTarget: (event: ReactDragEvent<HTMLElement>, parentId: PublicId | null) => void;
+  onDropTarget: (event: ReactDragEvent<HTMLElement>, parentId: null) => void;
   hasPendingDocumentDrop: () => boolean;
   onFinishPendingDocumentDrop: (event: ReactDragEvent<HTMLElement>) => void;
-  onEditFolder: (folder: FolderSummary) => void;
-  onFolderCreateDocument: (folder: FolderSummary) => void;
-  onFolderDraftChange: (value: string) => void;
-  onFolderMenuAction: (folder: FolderSummary, key: string) => void;
   onLoadMore: () => void;
-  onSetExpanded: (folderId: PublicId, expanded: boolean) => void;
-  onAddExpandedFolder: (folderId: PublicId) => void;
-  onSubmitFolderCreate: () => void;
 }
 
 export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) {
   const {
-    creatingFolder,
-    creatingFolderParentId,
     documents,
-    documentsByFolder,
     dropTargetId,
     draggingItem,
-    expandedFolderIds,
-    folders,
-    folderDraft,
-    folderSaving,
-    allowCreate,
-    allowManage,
-    folderScope,
-    folderTree,
     hasMore,
     hasSearch,
     listLoading,
@@ -82,73 +47,45 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     sectionTitle,
     showDocumentTree,
     view,
-    getFolderMenuItems,
     renderDocumentRows,
-    onBeginDrag,
-    onCancelFolderCreate,
-    onCreateFolder,
-    onDragEnd,
     onDragLeaveTarget,
     onDragOverTarget,
     onDropTarget,
     hasPendingDocumentDrop,
     onFinishPendingDocumentDrop,
-    onEditFolder,
-    onFolderCreateDocument,
-    onFolderDraftChange,
-    onFolderMenuAction,
     onLoadMore,
-    onSetExpanded,
-    onSubmitFolderCreate,
-    onAddExpandedFolder,
   } = ctx;
-  const draggingToRoot = Boolean(draggingItem) && view === 'documents';
   const [rootDropEdge, setRootDropEdge] = useState<'top' | 'bottom'>('bottom');
+  const draggingDocument = draggingItem?.kind === 'document';
   const canDropToRoot =
-    draggingToRoot &&
-    (draggingItem?.kind === 'folder'
-      ? Boolean(folders.find((folder) => folder.id === draggingItem.id)?.parentId)
-      : Boolean(draggingItem) &&
-        !rootDocuments.some((document) => document.id === draggingItem?.id));
-  const rootIsDropTarget = dropTargetId === 'folder-root' && canDropToRoot;
-  const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
-    if (!draggingToRoot) return;
+    draggingDocument && !rootDocuments.some((document) => document.id === draggingItem?.id);
+  const rootIsDropTarget = dropTargetId === 'root' && canDropToRoot;
+
+  const inRootGap = (event: ReactDragEvent<HTMLElement>) => {
     if (
-      draggingItem?.kind === 'document' &&
-      dropTargetId?.startsWith('document:') &&
-      hasPendingDocumentDrop() &&
-      event.target instanceof Element &&
-      event.target.closest('.swan-document-children, .swan-folder-documents')
+      !draggingDocument ||
+      !event.currentTarget.classList.contains('swan-sidebar-root-documents') ||
+      event.target !== event.currentTarget
     ) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      return;
+      return false;
     }
-    if (
-      draggingItem?.kind === 'document' &&
-      event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
-      event.target === event.currentTarget
-    ) {
-      // 根文档行之间的间隙仍属于列表内部，不能误判为拖到列表底部。
-      const items = event.currentTarget.querySelectorAll<HTMLElement>(
-        ':scope > .swan-sidebar-doc-item',
-      );
-      const lastItem = items[items.length - 1];
-      if (lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4) {
-        if (dropTargetId?.startsWith('document:') && hasPendingDocumentDrop()) {
-          // 指针落入占位空隙时保持当前文档落点，避免行让位后反向触发清除而闪烁。
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
-          return;
-        }
-        onDragLeaveTarget('folder-root');
+    const items = event.currentTarget.querySelectorAll<HTMLElement>(
+      ':scope > .swan-sidebar-doc-item',
+    );
+    const lastItem = items[items.length - 1];
+    return Boolean(lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4);
+  };
+
+  const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
+    if (!draggingDocument) return;
+    if (inRootGap(event)) {
+      if (dropTargetId?.startsWith('document:') && hasPendingDocumentDrop()) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
         return;
       }
-      if (!canDropToRoot) {
-        clearSidebarDragPlaceholder();
-        onDragLeaveTarget();
-        return;
-      }
+      onDragLeaveTarget('root');
+      return;
     }
     if (!canDropToRoot) return;
     let edge: 'top' | 'bottom' = 'bottom';
@@ -165,42 +102,32 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     event.preventDefault();
     clearSidebarDragPlaceholder();
     event.dataTransfer.dropEffect = 'move';
-    onDragOverTarget('folder-root');
+    onDragOverTarget('root');
   };
+
   const handleRootDrop = (event: ReactDragEvent<HTMLElement>) => {
-    if (!draggingToRoot) return;
+    if (!draggingDocument) return;
     if (
-      draggingItem?.kind === 'document' &&
-      dropTargetId?.startsWith('document:') &&
-      hasPendingDocumentDrop() &&
+      event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
       event.target instanceof Element &&
-      event.target.closest('.swan-document-children, .swan-folder-documents')
+      event.target.closest('.swan-document-children') &&
+      dropTargetId?.startsWith('document:') &&
+      hasPendingDocumentDrop()
     ) {
       event.preventDefault();
       onFinishPendingDocumentDrop(event);
       return;
     }
-    if (
-      draggingItem?.kind === 'document' &&
-      event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
-      event.target === event.currentTarget &&
-      dropTargetId?.startsWith('document:') &&
-      hasPendingDocumentDrop()
-    ) {
-      const items = event.currentTarget.querySelectorAll<HTMLElement>(
-        ':scope > .swan-sidebar-doc-item',
-      );
-      const lastItem = items[items.length - 1];
-      if (lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4) {
-        event.preventDefault();
-        onFinishPendingDocumentDrop(event);
-        return;
-      }
+    if (inRootGap(event) && dropTargetId?.startsWith('document:') && hasPendingDocumentDrop()) {
+      event.preventDefault();
+      onFinishPendingDocumentDrop(event);
+      return;
     }
     if (!canDropToRoot) return;
     event.preventDefault();
     onDropTarget(event, null);
   };
+
   const emptyState =
     view === 'favorites'
       ? {
@@ -252,16 +179,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
           <SidebarListSkeleton />
         ) : showDocumentTree ? (
           <div className="swan-sidebar-tree">
-            {view === 'documents' && creatingFolder && creatingFolderParentId === null && (
-              <FolderCreateForm
-                draft={folderDraft}
-                saving={folderSaving}
-                onCancel={onCancelFolderCreate}
-                onChange={onFolderDraftChange}
-                onSubmit={onSubmitFolderCreate}
-              />
-            )}
-
             <div
               className={
                 rootIsDropTarget
@@ -271,24 +188,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
               onDragOver={handleRootDragOver}
               onDrop={handleRootDrop}
             >
-              {draggingItem?.kind === 'folder' && (
-                <div
-                  className={
-                    rootIsDropTarget
-                      ? 'swan-sidebar-root-drop-surface is-drop-target'
-                      : 'swan-sidebar-root-drop-surface'
-                  }
-                  aria-hidden="true"
-                  onDragOver={(event) => {
-                    event.stopPropagation();
-                    handleRootDragOver(event);
-                  }}
-                  onDrop={(event) => {
-                    event.stopPropagation();
-                    handleRootDrop(event);
-                  }}
-                />
-              )}
               {renderDocumentRows(rootDocuments)}
               {rootIsDropTarget && (
                 <span
@@ -304,46 +203,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                 </span>
               )}
             </div>
-
-            {folderTree.map((node) => (
-              <FolderTreeItem
-                key={node.folder.id}
-                activeFolderId={isPublicId(folderScope) ? folderScope : null}
-                creatingFolder={creatingFolder}
-                creatingFolderParentId={creatingFolderParentId}
-                documentsByFolder={documentsByFolder}
-                draggingItem={draggingItem}
-                dropTargetId={dropTargetId}
-                expandedFolderIds={expandedFolderIds}
-                folders={folders}
-                folderDraft={folderDraft}
-                folderSaving={folderSaving}
-                allowCreate={allowCreate}
-                allowManage={allowManage}
-                getFolderMenuItems={getFolderMenuItems}
-                node={node}
-                rootLevel
-                onBeginDrag={onBeginDrag}
-                onCancelFolderCreate={onCancelFolderCreate}
-                onDragEnd={onDragEnd}
-                onDragLeaveTarget={onDragLeaveTarget}
-                onDragOverTarget={onDragOverTarget}
-                onDropTarget={onDropTarget}
-                onEditFolder={onEditFolder}
-                onFolderCreateChild={(folder) => {
-                  onAddExpandedFolder(folder.id);
-                  onCreateFolder(folder.id);
-                }}
-                onFolderCreateDocument={onFolderCreateDocument}
-                onFolderMenuAction={onFolderMenuAction}
-                onFolderDraftChange={onFolderDraftChange}
-                onSubmitFolderCreate={onSubmitFolderCreate}
-                onSetExpanded={onSetExpanded}
-                renderDocuments={renderDocumentRows}
-              />
-            ))}
-
-            {documents.length === 0 && folders.length === 0 && (
+            {documents.length === 0 && (
               <div className="swan-sidebar-empty">
                 <span className={`swan-sidebar-empty-icon ${emptyState.tone}`}>
                   {emptyState.icon}

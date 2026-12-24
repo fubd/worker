@@ -40,7 +40,6 @@ function template(
       content,
       contentHtml: html,
       contentText: textValue,
-      folderId: null,
     },
   };
 }

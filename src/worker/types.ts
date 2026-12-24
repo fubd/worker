@@ -30,7 +30,6 @@ export interface DocumentRow {
   content_json: string;
   content_html: string;
   content_text: string;
-  folder_public_id: import('../shared/ids').PublicId | null;
   parent_document_public_id: import('../shared/ids').PublicId | null;
   child_count: number;
   is_favorite: number;
@@ -42,13 +41,6 @@ export interface DocumentRow {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
-}
-
-export interface FolderRow {
-  public_id: import('../shared/ids').PublicId;
-  parent_public_id: import('../shared/ids').PublicId | null;
-  name: string;
-  document_count: number;
 }
 
 export interface AttachmentRow {

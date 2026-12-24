@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'r
 import { flushSync } from 'react-dom';
 
 import type { PublicId } from '@/shared/ids';
-import type { DocumentPlacement, DocumentSummary, FolderSummary } from '@/shared/types';
-import { isFolderInSubtree } from '../folder-utils';
+import type { DocumentPlacement, DocumentSummary } from '@/shared/types';
 import { isDocumentInSubtree } from '../workspace/document-utils';
 import {
   beginSidebarDrag,
@@ -18,13 +17,10 @@ import {
 interface SidebarDragOptions {
   documentChildren: Record<PublicId, DocumentSummary[]>;
   documents: DocumentSummary[];
-  folders: FolderSummary[];
   onMoveDocumentToParent: (
     document: DocumentSummary,
-    folderId: PublicId | null,
     parentId: PublicId | null,
   ) => Promise<void> | void;
-  onMoveFolder: (folder: FolderSummary, parentId: PublicId | null) => Promise<void> | void;
   onReorderDocument: (
     document: DocumentSummary,
     target: DocumentSummary,
@@ -45,12 +41,6 @@ function documentRowRect(id: PublicId): RectLike | null {
   return row?.getBoundingClientRect() ?? null;
 }
 
-function folderRowRect(id: PublicId): RectLike | null {
-  const item = document.querySelector<HTMLElement>(`[data-folder-id="${id}"]`);
-  const row = item?.querySelector<HTMLElement>('.swan-folder-row') ?? item;
-  return row?.getBoundingClientRect() ?? null;
-}
-
 function rootDropRect(): RectLike | null {
   const indicator = document.querySelector<HTMLElement>('.swan-root-drop-indicator');
   if (indicator) return indicator.getBoundingClientRect();
@@ -63,9 +53,7 @@ function rootDropRect(): RectLike | null {
 export function useSidebarDrag({
   documentChildren,
   documents,
-  folders,
   onMoveDocumentToParent,
-  onMoveFolder,
   onReorderDocument,
 }: SidebarDragOptions) {
   const [draggingItem, setDraggingItem] = useState<SidebarDragPayload | null>(null);
@@ -149,12 +137,12 @@ export function useSidebarDrag({
 
     if (drag.kind === 'document') {
       const document = findDocument(drag.id);
-      if (!document || (document.folderId === parentId && document.parentId === null)) {
+      if (!document || (parentId === null && document.parentId === null)) {
         handleDragEnd();
         return;
       }
       droppingRef.current = true;
-      const action = Promise.resolve(onMoveDocumentToParent(document, parentId, null));
+      const action = Promise.resolve(onMoveDocumentToParent(document, parentId));
       settleSidebarDrag(rootDropRect());
       removeSidebarDragLayer();
       resetDrag();
@@ -162,24 +150,6 @@ export function useSidebarDrag({
       await action;
       return;
     }
-
-    const folder = folders.find((item) => item.id === drag.id);
-    if (
-      !folder ||
-      folder.parentId === parentId ||
-      (parentId !== null &&
-        (parentId === folder.id || isFolderInSubtree(folders, parentId, folder.id)))
-    ) {
-      handleDragEnd();
-      return;
-    }
-    droppingRef.current = true;
-    const action = Promise.resolve(onMoveFolder(folder, parentId));
-    settleSidebarDrag(parentId ? folderRowRect(parentId) : rootDropRect());
-    removeSidebarDragLayer();
-    resetDrag();
-    droppingRef.current = false;
-    await action;
   };
 
   const handleDragOverTarget = (targetId: string) => {
@@ -220,7 +190,7 @@ export function useSidebarDrag({
         return;
       }
       settleRect = documentRowRect(target.id);
-      action = () => onMoveDocumentToParent(source, target.folderId, target.id);
+      action = () => onMoveDocumentToParent(source, target.id);
     } else {
       if (
         isDocumentInSubtree(allDocuments, source.id, target.id) ||

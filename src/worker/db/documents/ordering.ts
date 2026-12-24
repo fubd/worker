@@ -6,7 +6,6 @@ import { getDocument } from './queries';
 interface ReorderDocumentRow {
   id: number;
   public_id: PublicId;
-  folder_id: number | null;
   parent_document_id: number | null;
   is_pinned: number;
   is_favorite: number;
@@ -32,7 +31,7 @@ export async function reorderDocument(
 
   const documents = await db
     .prepare(
-      `SELECT id, public_id, folder_id, parent_document_id, is_pinned, is_favorite
+      `SELECT id, public_id, parent_document_id, is_pinned, is_favorite
        FROM documents
        WHERE owner_id = ? AND deleted_at IS NULL AND public_id IN (?, ?)`,
     )
@@ -67,13 +66,11 @@ export async function reorderDocument(
   const scopeConditions = [
     'owner_id = ?',
     'deleted_at IS NULL',
-    target.folder_id === null ? 'folder_id IS NULL' : 'folder_id = ?',
     target.parent_document_id === null ? 'parent_document_id IS NULL' : 'parent_document_id = ?',
     'is_pinned = ?',
     'is_favorite = ?',
   ];
   const scopeParams: unknown[] = [ownerId];
-  if (target.folder_id !== null) scopeParams.push(target.folder_id);
   if (target.parent_document_id !== null) scopeParams.push(target.parent_document_id);
   scopeParams.push(target.is_pinned, target.is_favorite);
 
@@ -128,8 +125,7 @@ export async function reorderDocument(
            WHERE child.owner_id = ?
        )
        UPDATE documents
-       SET folder_id = ?,
-           parent_document_id = CASE
+       SET parent_document_id = CASE
              WHEN id = ? THEN ?
              ELSE parent_document_id
            END,
@@ -144,7 +140,6 @@ export async function reorderDocument(
       ownerId,
       source.id,
       ownerId,
-      target.folder_id,
       source.id,
       target.parent_document_id,
       source.id,
@@ -157,8 +152,6 @@ export async function reorderDocument(
   if (!document) return null;
   return {
     document,
-    locationChanged:
-      source.folder_id !== target.folder_id ||
-      source.parent_document_id !== target.parent_document_id,
+    locationChanged: source.parent_document_id !== target.parent_document_id,
   };
 }

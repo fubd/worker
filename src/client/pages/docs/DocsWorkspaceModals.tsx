@@ -10,9 +10,6 @@ const DocumentInfoModal = lazy(() =>
     (module) => ({ default: module.DocumentInfoModal }),
   ),
 );
-const FolderDialog = lazy(
-  () => import(/* webpackChunkName: "folder-dialog" */ '../../components/FolderDialog'),
-);
 const ImportDocumentModal = lazy(
   () => import(/* webpackChunkName: "document-import" */ '../../components/ImportDocumentModal'),
 );
@@ -49,7 +46,6 @@ const CommandPalette = lazy(() =>
 
 interface DocsWorkspaceModalsProps {
   activeDocument: DocumentRecord | null;
-  activeFolderName: string;
   activeId: PublicId | null;
   collaborationDiagnosticsOpen: boolean;
   onCloseCollaborationDiagnostics: () => void;
@@ -58,7 +54,6 @@ interface DocsWorkspaceModalsProps {
 
 export function DocsWorkspaceModals({
   activeDocument,
-  activeFolderName,
   activeId,
   collaborationDiagnosticsOpen,
   onCloseCollaborationDiagnostics,
@@ -68,11 +63,7 @@ export function DocsWorkspaceModals({
     <>
       {activeDocument && workspace.documentInfoOpen && (
         <Suspense fallback={null}>
-          <DocumentInfoModal
-            activeDocument={activeDocument}
-            activeFolderName={activeFolderName}
-            editor={workspace.editor}
-          />
+          <DocumentInfoModal activeDocument={activeDocument} editor={workspace.editor} />
         </Suspense>
       )}
 
@@ -127,20 +118,6 @@ export function DocsWorkspaceModals({
         </Suspense>
       )}
 
-      {workspace.folderMembersOpen && (
-        <Suspense fallback={null}>
-          <DocumentMembersModal
-            target={{
-              kind: 'folder',
-              id: workspace.folderMembersOpen.id,
-              name: workspace.folderMembersOpen.name,
-            }}
-            open
-            onClose={() => workspace.patch({ folderMembersOpen: null })}
-          />
-        </Suspense>
-      )}
-
       {workspace.commandPaletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette
@@ -172,21 +149,6 @@ export function DocsWorkspaceModals({
             documentId={activeId!}
             canManage={canEditDocument(activeDocument?.accessRole)}
             onClose={() => workspace.patch({ attachmentsOpen: false })}
-          />
-        </Suspense>
-      )}
-
-      {workspace.folderDialog && (
-        <Suspense fallback={null}>
-          <FolderDialog
-            key={`rename-${workspace.folderDialog.folder.id}`}
-            name={workspace.folderName}
-            saving={workspace.folderSaving}
-            onChange={(value) => workspace.patch({ folderName: value })}
-            onClose={() => {
-              if (!workspace.folderSaving) workspace.patch({ folderDialog: null });
-            }}
-            onSubmit={() => void workspace.renameFolder()}
           />
         </Suspense>
       )}

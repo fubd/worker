@@ -4,7 +4,7 @@ import { useLoaderData, useNavigate, useParams, useSearchParams } from 'react-ro
 import { parsePublicId } from '@/shared/ids';
 import { useAuth } from '../auth/AuthProvider';
 import type { DocsRouteData } from '../docs-loader';
-import { parseDocumentView, parseFolderScope, type DocumentView } from '../workspace-utils';
+import { parseDocumentView, type DocumentView } from '../workspace-utils';
 import { useWorkspaceLoaderEffects } from './route-data-effects';
 import { useWorkspaceDocumentEffects } from './route-document-effects';
 import { useWorkspaceStore, workspaceRuntime } from './store';
@@ -20,14 +20,12 @@ export function useWorkspaceRoute() {
   const view: DocumentView = parseDocumentView(searchParams.get('view'));
   const urlActiveId = view !== 'trash' ? parsePublicId(documentId) : null;
   const focusedCommentId = parsePublicId(searchParams.get('comment'));
-  const folderScope = parseFolderScope(searchParams.get('folder'));
   const searchQuery = searchParams.get('q')?.trim() ?? '';
   const authUnavailable = status === 'unauthenticated';
-  const listIdentity = `${view}:${folderScope}:${searchQuery}`;
+  const listIdentity = `${view}:${searchQuery}`;
 
   workspaceRuntime.route = {
     view,
-    folderScope,
     searchQuery,
     searchParams,
     navigate,
@@ -72,7 +70,6 @@ export function useWorkspaceRoute() {
 
   return {
     view,
-    folderScope,
     searchQuery,
     searchParams,
     authUnavailable,

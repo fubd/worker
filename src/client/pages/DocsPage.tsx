@@ -5,7 +5,6 @@ import { useShallow } from 'zustand/react/shallow';
 
 import type { DocumentSummary } from '@/shared/types';
 import { WorkspaceSidebar } from '../components/WorkspaceSidebar';
-import { getFolderAncestors, getFolderPathLabel } from '../folder-utils';
 import type { WorkspaceOutletContext } from '../layouts/workspace-context';
 import { useWorkspaceStore } from '../workspace/store';
 import type { WorkspaceState } from '../workspace/store/types';
@@ -49,7 +48,7 @@ export default function DocsPage() {
 }
 
 function DocsPageContent() {
-  const { view, folderScope, searchQuery, authUnavailable, routeUser } = useWorkspaceRoute();
+  const { view, searchQuery, authUnavailable, routeUser } = useWorkspaceRoute();
   const { user: authUser, signOut } = useOutletContext<WorkspaceOutletContext>();
   const user = authUser ?? routeUser;
   const workspace = useWorkspaceStore(useShallow(selectDocsPageWorkspace));
@@ -131,37 +130,15 @@ function DocsPageContent() {
   if (authUnavailable) return <Navigate to="/login" replace />;
   if (!user) return <DocsHydrateFallback />;
 
-  const selectedFolder =
-    folderScope === 'all' || folderScope === 'unfiled'
-      ? undefined
-      : workspace.folders.find((folder) => folder.id === folderScope);
-  const activeFolderId =
-    view === 'documents'
-      ? (selectedFolder?.id ?? workspace.activeDocument?.folderId ?? null)
-      : null;
-  const breadcrumbFolders = activeFolderId
-    ? getFolderAncestors(workspace.folders, activeFolderId)
-    : [];
-  const activeFolderName =
-    view === 'shared'
-      ? '共享文档'
-      : workspace.activeDocument?.folderId == null
-        ? '根目录'
-        : getFolderPathLabel(workspace.folders, workspace.activeDocument.folderId);
   const mobileLocationLabel = searchQuery
     ? `搜索：${searchQuery}`
-    : (selectedFolder?.name ??
-      (folderScope === 'unfiled'
-        ? '根目录'
-        : view === 'documents' && workspace.activeDocument?.folderId
-          ? activeFolderName
-          : view === 'favorites'
-            ? '收藏'
-            : view === 'recent'
-              ? '最近浏览'
-              : view === 'shared'
-                ? '共享给我'
-                : '全部文档'));
+    : view === 'favorites'
+      ? '收藏'
+      : view === 'recent'
+        ? '最近浏览'
+        : view === 'shared'
+          ? '共享给我'
+          : '全部文档';
   const closeSidebar = () => workspace.patch({ sidebarOpen: false });
   const workspaceClassName = [
     'swan-workspace',
@@ -175,8 +152,6 @@ function DocsPageContent() {
   return (
     <div className={workspaceClassName} style={workspaceStyle}>
       <WorkspaceSidebar
-        activeFolderId={workspace.activeDocument?.folderId ?? null}
-        folderScope={folderScope}
         isOpen={workspace.sidebarOpen}
         searchValue={workspace.searchDraft}
         sidebarCollapsed={sidebarLayout.collapsed}
@@ -207,9 +182,7 @@ function DocsPageContent() {
         onRunDocumentAction={(key) => void runDocumentAction(key)}
         topbar={{
           view,
-          folderScope,
           searchQuery,
-          breadcrumbFolders,
           documentTrail,
           mobileLocationLabel,
           activeDocument: topbarDocument,
@@ -222,7 +195,6 @@ function DocsPageContent() {
 
       <DocsWorkspaceModals
         activeDocument={workspace.activeDocument}
-        activeFolderName={activeFolderName}
         activeId={workspace.activeId}
         collaborationDiagnosticsOpen={collaborationDiagnosticsOpen}
         onCloseCollaborationDiagnostics={() => setCollaborationDiagnosticsOpen(false)}

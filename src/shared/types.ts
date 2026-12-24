@@ -6,7 +6,6 @@ export interface DocumentSummary {
   id: PublicId;
   title: string;
   excerpt: string;
-  folderId: PublicId | null;
   parentId: PublicId | null;
   childCount: number;
   favorite: boolean;
@@ -39,12 +38,10 @@ export interface DocumentImportInput {
   content: Record<string, unknown>;
   contentHtml: string;
   contentText: string;
-  folderId: PublicId | null;
 }
 
 export interface DocumentCreateInput {
   title?: string;
-  folderId?: PublicId | null;
   parentId?: PublicId | null;
 }
 
@@ -58,8 +55,7 @@ export interface DocumentUpdateInput {
 }
 
 export interface DocumentMoveInput {
-  folderId: PublicId | null;
-  parentId?: PublicId | null;
+  parentId: PublicId | null;
 }
 
 export interface DocumentReorderInput {
@@ -222,19 +218,6 @@ export interface DocumentMemberListResponse {
   items: DocumentMember[];
 }
 
-export interface FolderMember {
-  user: PublicUserProfile;
-  role: DocumentRole;
-}
-
-export interface FolderMemberListResponse {
-  items: FolderMember[];
-}
-
-export interface SharedFolderListResponse {
-  items: FolderSummary[];
-}
-
 export interface UserLookupResponse {
   user: PublicUserProfile | null;
 }
@@ -252,24 +235,15 @@ export interface NotificationItem {
   id: PublicId;
   type: NotificationType;
   actor: PublicUserProfile;
-  target:
-    | {
-        kind: 'document';
-        document: {
-          id: PublicId;
-          title: string;
-          accessRole: DocumentRole | null;
-        };
-        commentId: PublicId | null;
-      }
-    | {
-        kind: 'folder';
-        folder: {
-          id: PublicId;
-          name: string | null;
-          accessRole: DocumentRole | null;
-        };
-      };
+  target: {
+    kind: 'document';
+    document: {
+      id: PublicId;
+      title: string;
+      accessRole: DocumentRole | null;
+    };
+    commentId: PublicId | null;
+  };
   payload: {
     role?: AssignableDocumentRole;
     excerpt?: string;
@@ -315,34 +289,8 @@ export interface SharedDocument {
   updatedAt: string;
 }
 
-export interface FolderSummary {
-  id: PublicId;
-  parentId: PublicId | null;
-  name: string;
-  documentCount: number;
-  accessRole?: DocumentRole;
-}
-
-export interface FolderListResponse {
-  items: FolderSummary[];
-}
-
-export interface FolderCreateInput {
-  name: string;
-  parentId?: PublicId | null;
-}
-
-export interface FolderRenameInput {
-  name: string;
-}
-
-export interface FolderMoveInput {
-  parentId: PublicId | null;
-}
-
 export interface WorkspaceBootstrapResponse {
   user: AuthUser;
-  folders: FolderSummary[];
   documents: DocumentListResponse;
   activeDocument: DocumentRecord | null;
   documentChildren: Record<PublicId, DocumentSummary[]>;
@@ -427,13 +375,6 @@ export interface DocumentVersionRestoreInput {
 export interface DeleteMemberResponse {
   ok: boolean;
   username: string;
-}
-
-export interface DeleteFolderResponse {
-  ok: boolean;
-  id: PublicId;
-  deletedFolderCount: number;
-  movedDocumentCount: number;
 }
 
 export interface NotificationMarkAllReadResponse {

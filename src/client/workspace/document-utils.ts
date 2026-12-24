@@ -12,7 +12,6 @@ export function toSummary(document: DocumentRecord): DocumentSummary {
     id: document.id,
     title: document.title,
     excerpt: document.contentText.trim().slice(0, 140),
-    folderId: document.folderId,
     parentId: document.parentId,
     childCount: document.childCount,
     favorite: document.favorite,

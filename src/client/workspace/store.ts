@@ -32,7 +32,6 @@ export function createWorkspace() {
   const runtime: WorkspaceRuntime = {
     route: {
       view: 'documents',
-      folderScope: 'all',
       searchQuery: '',
       searchParams: new URLSearchParams(),
       navigate: () => {},

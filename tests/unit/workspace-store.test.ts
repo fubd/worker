@@ -361,11 +361,10 @@ describe('导入与副本', () => {
     expect(feedback.message.success).toHaveBeenCalledWith('文档已导入');
   });
 
-  test('副本打开后处于编辑模式，并带上副本所在分组', async () => {
+  test('副本打开后处于编辑模式', async () => {
     const { workspace, navigate } = setup();
     openDocument(workspace, record('a', '甲'));
     const duplicate = record('b', '甲（副本）');
-    duplicate.folderId = id('f');
     apiState.duplicateDocument.mockImplementation(async () => duplicate);
 
     await workspace.useStore.getState().duplicateDocument();
@@ -377,7 +376,7 @@ describe('导入与副本', () => {
     expect(navigate).toHaveBeenCalledWith(
       {
         pathname: `/docs/${id('b')}`,
-        search: `?folder=${id('f')}`,
+        search: '',
       },
       { replace: true },
     );
@@ -572,7 +571,7 @@ describe('移动文档顺序', () => {
       sortOrder: 512,
     });
     try {
-      await useStore.getState().moveDocument({ id: id('b'), folderId: null }, null, null);
+      await useStore.getState().moveDocument({ id: id('b') }, null);
       const titles = useStore.getState().documents.map((doc) => doc.title);
       // sortOrder 512 应在 1024 之前，而不是 append 到最后
       // 同 sortOrder=1024 的并列项按 updatedAt DESC、id DESC，父文档 a 排在普通一 c 之后
@@ -580,58 +579,6 @@ describe('移动文档顺序', () => {
       expect(useStore.getState().documentChildren[id('a')]).toEqual([]);
     } finally {
       spy.mockRestore();
-    }
-  });
-});
-
-describe('分组内新建', () => {
-  test('路由位于分组视图时，空态新建使用当前分组作为 folderId', async () => {
-    const { workspace, feedback } = setup();
-    const folderId = id('f');
-    workspace.runtime.route.folderScope = folderId;
-    workspace.useStore.setState({
-      creating: false,
-      saveState: 'idle',
-      revision: 0,
-      savedRevision: 0,
-      saveQueued: false,
-      activeDocument: null,
-      editor: null,
-    });
-    const created = record('a', '无标题文档');
-    created.folderId = folderId;
-    const spy = spyOn(api, 'createDocument').mockResolvedValue(created);
-    try {
-      await workspace.useStore.getState().createDocument();
-      expect(feedback.message.error).not.toHaveBeenCalled();
-      expect(spy).toHaveBeenCalledWith('无标题文档', folderId, null);
-      expect(workspace.useStore.getState().activeDocument?.folderId).toBe(folderId);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
-  test('全部文档/未归档视图仍创建在根目录', async () => {
-    for (const scope of ['all', 'unfiled'] as const) {
-      const { workspace } = setup();
-      workspace.runtime.route.folderScope = scope;
-      workspace.useStore.setState({
-        creating: false,
-        saveState: 'idle',
-        revision: 0,
-        savedRevision: 0,
-        saveQueued: false,
-        activeDocument: null,
-        editor: null,
-      });
-      const created = record('a', '无标题文档');
-      const spy = spyOn(api, 'createDocument').mockResolvedValue(created);
-      try {
-        await workspace.useStore.getState().createDocument();
-        expect(spy).toHaveBeenCalledWith('无标题文档', null, null);
-      } finally {
-        spy.mockRestore();
-      }
     }
   });
 });

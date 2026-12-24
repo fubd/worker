@@ -8,7 +8,7 @@ const PLACEHOLDER_TRANSITION = 'transform 180ms cubic-bezier(0.2, 0, 0, 1)';
 const SETTLE_DURATION_MS = 160;
 
 export interface SidebarDragPayload {
-  kind: 'document' | 'folder';
+  kind: 'document';
   id: PublicId;
   label: string;
 }
@@ -38,24 +38,13 @@ interface ActiveDragLayer {
 
 let activeLayer: ActiveDragLayer | null = null;
 
-function createDragPreview(source: HTMLElement, payload: SidebarDragPayload) {
+function createDragPreview(source: HTMLElement) {
   const preview = document.createElement('div');
   preview.className = 'swan-drag-preview swan-drag-follower';
-  let content: HTMLElement | null = null;
-  if (payload.kind === 'folder') {
-    const row = source.querySelector<HTMLElement>('.swan-folder-row');
-    if (row) content = row.cloneNode(true) as HTMLElement;
-  } else {
-    content = source.cloneNode(true) as HTMLElement;
-    content.classList.remove('has-actions', 'has-add-action', 'is-dragging', 'is-selected');
-    content.querySelectorAll('.swan-sidebar-doc-actions').forEach((element) => element.remove());
-  }
-  if (!content) return null;
-  const rect = (
-    payload.kind === 'folder'
-      ? (source.querySelector<HTMLElement>('.swan-folder-row') ?? source)
-      : source
-  ).getBoundingClientRect();
+  const content = source.cloneNode(true) as HTMLElement;
+  content.classList.remove('has-actions', 'has-add-action', 'is-dragging', 'is-selected');
+  content.querySelectorAll('.swan-sidebar-doc-actions').forEach((element) => element.remove());
+  const rect = source.getBoundingClientRect();
   preview.style.width = `${rect.width}px`;
   preview.style.height = `${rect.height}px`;
   preview.appendChild(content);
@@ -80,14 +69,11 @@ export function beginSidebarDrag(event: ReactDragEvent<HTMLElement>, payload: Si
   event.dataTransfer.setData(SIDEBAR_DRAG_TYPE, serialized);
   event.dataTransfer.setData('text/plain', serialized);
 
-  const row = event.currentTarget.closest<HTMLElement>(
-    payload.kind === 'folder' ? '.swan-folder-item' : '.swan-sidebar-doc',
-  );
+  const row = event.currentTarget.closest<HTMLElement>('.swan-sidebar-doc');
   if (!(row instanceof HTMLElement)) return;
-  const sourceItem =
-    payload.kind === 'folder' ? row : (row.closest<HTMLElement>('.swan-sidebar-doc-item') ?? row);
+  const sourceItem = row.closest<HTMLElement>('.swan-sidebar-doc-item') ?? row;
   const rect = row.getBoundingClientRect();
-  const follower = createDragPreview(row, payload);
+  const follower = createDragPreview(row);
   if (follower) hideNativeDragImage(event);
   else event.dataTransfer.setDragImage(row, 18, 18);
   const offsetX = Math.min(Math.max(event.clientX - rect.left, 10), Math.max(rect.width - 10, 10));
@@ -355,11 +341,7 @@ export function readSidebarDrag(event: ReactDragEvent<HTMLElement>): SidebarDrag
 
   try {
     const value = JSON.parse(serialized) as Partial<SidebarDragPayload>;
-    if (
-      (value.kind === 'document' || value.kind === 'folder') &&
-      isPublicId(value.id) &&
-      typeof value.label === 'string'
-    ) {
+    if (value.kind === 'document' && isPublicId(value.id) && typeof value.label === 'string') {
       return { kind: value.kind, id: value.id, label: value.label };
     }
   } catch {

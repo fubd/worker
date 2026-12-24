@@ -33,21 +33,6 @@ let unreadCountInFlight: Promise<NotificationUnreadCountResponse> | null = null;
 
 function notificationText(item: NotificationItem): string {
   const { target } = item;
-  if (target.kind === 'folder') {
-    const name = target.folder.name ? `「${target.folder.name}」` : '';
-    switch (item.type) {
-      case 'invite':
-        return `邀请你${documentRoleLabel(item.payload.role)}分组${name}`;
-      case 'role_changed':
-        return item.payload.removed
-          ? `将你移出了分组${name}`
-          : `将你的分组权限改为${documentRoleLabel(item.payload.role)}`;
-      case 'comment':
-        return item.payload.reply ? `回复了你在分组${name}的评论` : `在分组${name}中评论了文档`;
-      case 'mention':
-        return `在分组${name}的评论中提到了你`;
-    }
-  }
   const title = target.document.title;
   switch (item.type) {
     case 'invite':
@@ -172,16 +157,9 @@ export function NotificationCenter({
   };
 
   const openNotification = async (item: NotificationItem) => {
-    const accessRole =
-      item.target.kind === 'folder'
-        ? item.target.folder.accessRole
-        : item.target.document.accessRole;
+    const accessRole = item.target.document.accessRole;
     if (!accessRole) {
-      message.warning(
-        item.target.kind === 'folder'
-          ? '你已经没有这个分组的访问权限'
-          : '你已经没有这篇文档的访问权限',
-      );
+      message.warning('你已经没有这篇文档的访问权限');
       return;
     }
     if (!item.readAt) {
@@ -200,14 +178,6 @@ export function NotificationCenter({
       }
     }
 
-    if (item.target.kind === 'folder') {
-      const query = new URLSearchParams();
-      query.set('view', 'shared');
-      query.set('folder', item.target.folder.id);
-      setOpen(false);
-      navigate(`/docs?${query.toString()}`);
-      return;
-    }
     const query = new URLSearchParams();
     if (item.target.document.accessRole !== 'owner') query.set('view', 'shared');
     if (item.target.commentId) query.set('comment', item.target.commentId);

@@ -57,7 +57,6 @@ function parseJsonImport(source: string, fallbackTitle: string): DocumentImportI
     content: json,
     contentHtml,
     contentText,
-    folderId: null,
   };
 }
 
@@ -76,7 +75,6 @@ function parseHtmlImport(source: string, fallbackTitle: string): DocumentImportI
     content,
     contentHtml,
     contentText: htmlToText(contentHtml),
-    folderId: null,
   };
 }
 
@@ -92,7 +90,6 @@ function parseMarkdownImport(source: string, fallbackTitle: string): DocumentImp
     content,
     contentHtml,
     contentText: htmlToText(contentHtml),
-    folderId: null,
   };
 }
 

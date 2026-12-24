@@ -9,20 +9,17 @@ export async function createDocument(
   db: D1Queryable,
   ownerId: number,
   title: string,
-  folderId: PublicId | null = null,
   parentId: PublicId | null = null,
 ): Promise<DocumentRecord> {
   const publicId = createPublicId();
   await db
     .prepare(
       `INSERT INTO documents (
-         public_id, owner_id, folder_id, parent_document_id,
+         public_id, owner_id, parent_document_id,
          title, content_json, content_html, content_text, sort_order
        )
        VALUES (
          ?, ?, (
-           SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
-         ), (
            SELECT id FROM documents
            WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
          ), ?, ?, '<p></p>', '',
@@ -33,17 +30,7 @@ export async function createDocument(
          ), 1024)
        )`,
     )
-    .bind(
-      publicId,
-      ownerId,
-      ownerId,
-      folderId,
-      ownerId,
-      parentId,
-      title,
-      EMPTY_CONTENT_JSON,
-      ownerId,
-    )
+    .bind(publicId, ownerId, ownerId, parentId, title, EMPTY_CONTENT_JSON, ownerId)
     .run();
 
   const document = await getDocument(db, ownerId, publicId);
@@ -63,13 +50,11 @@ export async function createImportedDocument(
   await db
     .prepare(
       `INSERT INTO documents (
-         public_id, owner_id, folder_id, title,
+         public_id, owner_id, title,
          content_json, content_html, content_text, sort_order
        )
        VALUES (
-         ?, ?, (
-           SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
-         ), ?, ?, ?, ?,
+         ?, ?, ?, ?, ?, ?,
          COALESCE((
            SELECT MIN(sort_order) - 1024
            FROM documents
@@ -80,8 +65,6 @@ export async function createImportedDocument(
     .bind(
       publicId,
       ownerId,
-      ownerId,
-      input.folderId,
       input.title,
       JSON.stringify(input.content),
       input.contentHtml,
@@ -111,13 +94,12 @@ export async function duplicateDocument(
   await db
     .prepare(
       `INSERT INTO documents (
-         public_id, owner_id, folder_id, parent_document_id, title,
+         public_id, owner_id, parent_document_id, title,
          content_json, content_html, content_text, sort_order
        )
        SELECT
          ?,
          source.owner_id,
-         source.folder_id,
          source.parent_document_id,
          ?,
          source.content_json,

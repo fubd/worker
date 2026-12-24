@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'r
 import { Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, Plus, Star } from 'lucide-react';
 
-import { isPublicId, type PublicId } from '@/shared/ids';
+import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
 import {
   documentRoleLabel,
@@ -56,12 +56,8 @@ export interface SidebarRowContext {
   ) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onCreateChildDocument: (parent: DocumentSummary) => void;
-  onMoveDocument: (document: DocumentSummary, folderId: PublicId | null) => void;
-  onMoveDocumentToParent: (
-    document: DocumentSummary,
-    folderId: PublicId | null,
-    parentId: PublicId | null,
-  ) => void;
+  onMoveDocument: (document: DocumentSummary, parentId: PublicId | null) => void;
+  onMoveDocumentToParent: (document: DocumentSummary, parentId: PublicId | null) => void;
   onPrefetchDocument: (documentId: PublicId) => void;
   onCancelDocumentPrefetch: (documentId: PublicId) => void;
   onSelect: (id: PublicId) => void;
@@ -125,8 +121,7 @@ function SidebarDocumentRow({
     Boolean(dragSource) &&
     dragSource?.id !== document.id &&
     // 收藏视图可能同时列出不同层级的文档；在那里拖拽只调整同级顺序，不能改变父子或分组。
-    (view !== 'favorites' ||
-      (dragSource?.folderId === document.folderId && dragSource?.parentId === document.parentId)) &&
+    (view !== 'favorites' || dragSource?.parentId === document.parentId) &&
     !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id) &&
     dragSource?.pinned === document.pinned &&
     dragSource?.favorite === document.favorite;
@@ -349,9 +344,7 @@ function SidebarDocumentRow({
           }
           if (
             event.relatedTarget instanceof Element &&
-            event.relatedTarget.closest(
-              '.swan-sidebar-root-documents, .swan-folder-documents, .swan-document-children',
-            )
+            event.relatedTarget.closest('.swan-sidebar-root-documents, .swan-document-children')
           ) {
             return;
           }
@@ -488,15 +481,12 @@ function SidebarDocumentRow({
                 const target = key.slice('move:'.length);
                 if (target === 'none') {
                   onMoveDocument(document, null);
-                } else if (target.startsWith('folder:')) {
-                  const folderId = target.slice('folder:'.length);
-                  if (isPublicId(folderId)) onMoveDocument(document, folderId);
                 } else if (target.startsWith('document:')) {
                   const parentId = target.slice('document:'.length);
                   const parent = [...(moveTargets ?? []), ...documents, ...allChildDocuments].find(
                     (item) => item.id === parentId,
                   );
-                  if (parent) onMoveDocumentToParent(document, parent.folderId, parent.id);
+                  if (parent) onMoveDocumentToParent(document, parent.id);
                 }
               },
             }}

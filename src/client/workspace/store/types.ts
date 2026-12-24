@@ -3,18 +3,16 @@ import type { Editor, JSONContent } from '@tiptap/react';
 import type { NavigateFunction } from 'react-router';
 
 import type { DocsRouteData } from '../../docs-loader';
-import type { DocumentView, FolderScope, SaveState } from '../../workspace-utils';
+import type { DocumentView, SaveState } from '../../workspace-utils';
 import type { PublicId } from '@/shared/ids';
 import type {
   AuthUser,
   DocumentImportInput,
   DocumentRecord,
   DocumentSummary,
-  FolderSummary,
 } from '@/shared/types';
 
 export type PendingContent = { docId: PublicId; content: JSONContent };
-type FolderDialogState = { folder: FolderSummary } | null;
 export type Feedback = ReturnType<typeof App.useApp>;
 type ActiveDocumentLoader = {
   documentId: PublicId;
@@ -33,7 +31,6 @@ type PrefetchedDocument = {
 
 interface WorkspaceRoute {
   view: DocumentView;
-  folderScope: FolderScope;
   searchQuery: string;
   searchParams: URLSearchParams;
   navigate: NavigateFunction;
@@ -83,7 +80,6 @@ export interface WorkspaceData {
 
   documents: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;
-  folders: FolderSummary[];
   nextCursor: string | null;
   listLoading: boolean;
   loadingMore: boolean;
@@ -100,21 +96,14 @@ export interface WorkspaceData {
   commentsOpen: boolean;
   commentsFocusId: PublicId | null;
   membersOpen: boolean;
-  folderMembersOpen: FolderSummary | null;
   presentationOpen: boolean;
   presentationPaged: boolean;
   presentationFontScale: number;
   presentationPageIndex: number;
-  folderDialog: FolderDialogState;
-  folderName: string;
-  creatingFolder: boolean;
-  creatingFolderParentId: PublicId | null;
 
   creating: boolean;
   moving: boolean;
   deletingDocumentId: PublicId | null;
-  folderSaving: boolean;
-  folderDeleting: boolean;
 }
 
 export interface WorkspaceState extends WorkspaceData {
@@ -132,10 +121,7 @@ export interface WorkspaceState extends WorkspaceData {
   saveDocument: () => Promise<boolean>;
   savePendingChanges: () => Promise<boolean>;
   reloadActiveDocument: () => Promise<void>;
-  createDocument: (
-    parent?: Pick<DocumentSummary, 'id' | 'folderId'> | null,
-    targetFolderId?: PublicId | null,
-  ) => Promise<void>;
+  createDocument: (parent?: Pick<DocumentSummary, 'id'> | null) => Promise<void>;
   importDocument: (input: DocumentImportInput) => Promise<void>;
   duplicateDocument: () => Promise<void>;
   deleteDocument: (document: Pick<DocumentSummary, 'id'>) => Promise<void>;
@@ -147,25 +133,12 @@ export interface WorkspaceState extends WorkspaceData {
   createShareLink: () => Promise<void>;
   copyShareLink: (shareId: PublicId) => Promise<void>;
   revokeShareLink: () => void;
-  selectFolder: (scope: FolderScope) => Promise<void>;
   navigateFromCommandPalette: (path: string) => Promise<void>;
   createFromCommandPalette: () => Promise<void>;
-  openCreateFolder: (parentId?: PublicId | null) => void;
-  cancelCreateFolder: () => void;
-  openEditFolder: (folder: FolderSummary) => void;
-  requestDeleteFolder: (folder: FolderSummary) => void;
-  createFolder: () => Promise<void>;
-  renameFolder: () => Promise<void>;
-  deleteFolder: (folder: FolderSummary) => Promise<void>;
-  moveFolder: (folder: FolderSummary, parentId: PublicId | null) => Promise<void>;
-  moveDocument: (
-    document: Pick<DocumentSummary, 'id' | 'folderId'>,
-    folderId: PublicId | null,
-    parentId?: PublicId | null,
-  ) => Promise<void>;
+  moveDocument: (document: Pick<DocumentSummary, 'id'>, parentId: PublicId | null) => Promise<void>;
   reorderDocument: (
     document: Pick<DocumentSummary, 'id'>,
-    target: Pick<DocumentSummary, 'id' | 'folderId' | 'parentId' | 'favorite' | 'pinned'>,
+    target: Pick<DocumentSummary, 'id' | 'parentId' | 'favorite' | 'pinned'>,
     placement: import('@/shared/types').DocumentPlacement,
   ) => Promise<void>;
   toggleFavorite: (document: Pick<DocumentSummary, 'id' | 'favorite'>) => Promise<void>;

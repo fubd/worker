@@ -59,7 +59,6 @@ export function initialData(
 
     documents: initial?.documents ?? [],
     documentChildren: initial?.documentChildren ?? {},
-    folders: initial?.folders ?? [],
     nextCursor: initial?.nextCursor ?? null,
     listLoading: !initial,
     loadingMore: false,
@@ -76,21 +75,14 @@ export function initialData(
     commentsOpen: false,
     commentsFocusId: null,
     membersOpen: false,
-    folderMembersOpen: null,
     presentationOpen: false,
     presentationPaged: false,
     presentationFontScale: 1,
     presentationPageIndex: 0,
-    folderDialog: null,
-    folderName: '',
-    creatingFolder: false,
-    creatingFolderParentId: null,
 
     creating: false,
     moving: false,
     deletingDocumentId: null,
-    folderSaving: false,
-    folderDeleting: false,
   };
 }
 
@@ -103,8 +95,7 @@ export function createStoreHelpers(
     if (!runtime.feedback) throw new Error('页面尚未准备好，请稍后重试');
     return runtime.feedback;
   };
-  const listIdentity = () =>
-    `${runtime.route.view}:${runtime.route.folderScope}:${runtime.route.searchQuery}`;
+  const listIdentity = () => `${runtime.route.view}:${runtime.route.searchQuery}`;
   const hasUnsavedChanges = (state: WorkspaceData) =>
     state.revision > state.savedRevision || state.saveQueued || runtime.savePromise !== null;
   const clearSaveTimer = () => {
@@ -155,10 +146,9 @@ export function createStoreHelpers(
     invalidateDocsRouteCache();
     const generation = (runtime.workspaceRefreshGeneration ?? 0) + 1;
     runtime.workspaceRefreshGeneration = generation;
-    const { folderScope, searchQuery, view } = runtime.route;
+    const { searchQuery, view } = runtime.route;
     const data = await fetchDocsRouteData({
       activeId: get().activeId,
-      folderScope,
       searchQuery,
       view,
     });
@@ -179,7 +169,6 @@ export function createStoreHelpers(
     }
     if (data.user) runtime.currentUser = data.user;
     set((state) => ({
-      folders: data.folders,
       documents: data.documents,
       nextCursor: data.nextCursor,
       // 刷新后的服务端文档树是权威数据：丢弃旧缓存，避免已删除子文档仍留在树里。

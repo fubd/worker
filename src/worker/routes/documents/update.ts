@@ -11,7 +11,6 @@ import { reorderDocument } from '../../db/documents/ordering';
 import { getDocument } from '../../db/documents/queries';
 import { setDocumentPinned } from '../../db/documents/sharing';
 import { updateDocument, type UpdateDocumentInput } from '../../db/documents/update';
-import { folderExists } from '../../db/folders';
 
 import type { AppEnv } from '../../types';
 
@@ -67,35 +66,28 @@ export const updateRoutes = new Hono<AppEnv>()
     }
     return c.json(withDocumentAccess(result.document, access));
   })
-  .patch('/:id/folder', async (c) => {
+  .patch('/:id/move', async (c) => {
     const id = parsePublicId(c.req.param('id'));
     if (!id) return c.json({ error: '文档不存在或链接已失效' }, 400);
     const access = await authorizeDocument(c, id, 'owner');
     if (access instanceof Response) return access;
 
     const rawBody = (await c.req.json().catch(() => null)) as unknown;
-    if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'folderId')) {
-      return c.json({ error: '请选择文档要保存到的分组' }, 400);
+    if (!rawBody || typeof rawBody !== 'object' || !Object.hasOwn(rawBody, 'parentId')) {
+      return c.json({ error: '请选择文档要移动到的位置' }, 400);
     }
     const parsed = moveDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
-    const { folderId } = parsed.data;
-    const parentId = parsed.data.parentId ?? null;
-    if (folderId !== null && !(await folderExists(c.get('db'), access.ownerId, folderId))) {
-      return c.json({ error: '分组不存在' }, 404);
-    }
+    const { parentId } = parsed.data;
     if (parentId !== null) {
       const parent = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, parentId));
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
-      if (parent.folderId !== folderId) {
-        return c.json({ error: '子文档必须和父文档位于同一分组' }, 400);
-      }
     }
 
     const document = await wrapTime(
       c,
       'db',
-      moveDocument(c.get('db'), access.ownerId, id, folderId, parentId),
+      moveDocument(c.get('db'), access.ownerId, id, parentId),
     );
     if (!document) return c.json({ error: '文档不存在或不能移动到自身或子文档中' }, 409);
     clearDocumentAccessCache();

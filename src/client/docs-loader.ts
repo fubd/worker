@@ -1,13 +1,8 @@
 import { isPublicId, type PublicId } from '@/shared/ids';
-import type { AuthUser, DocumentRecord, DocumentSummary, FolderSummary } from '@/shared/types';
+import type { AuthUser, DocumentRecord, DocumentSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
 import { errorMessage } from './errors';
-import {
-  parseDocumentView,
-  parseFolderScope,
-  type DocumentView,
-  type FolderScope,
-} from './workspace-utils';
+import { parseDocumentView, type DocumentView } from './workspace-utils';
 
 const ROUTE_CACHE_TTL_MS = 30_000;
 const ROUTE_CACHE_LIMIT = 12;
@@ -22,7 +17,6 @@ export interface DocsRouteData {
   documentChildren: Record<PublicId, DocumentSummary[]>;
   documents: DocumentSummary[];
   error: string | null;
-  folders: FolderSummary[];
   initialPlaceholder?: boolean;
   nextCursor: string | null;
   unauthorized: boolean;
@@ -32,7 +26,6 @@ export interface DocsRouteData {
 
 interface DocsRouteQuery {
   activeId: PublicId | null;
-  folderScope: FolderScope;
   offset?: number;
   searchQuery: string;
   view: DocumentView;
@@ -45,7 +38,7 @@ function parseActiveId(pathname: string, view: DocumentView): PublicId | null {
 }
 
 function routeCacheKey(query: DocsRouteQuery): string {
-  return [query.view, query.folderScope, query.searchQuery].join(':');
+  return [query.view, query.searchQuery].join(':');
 }
 
 function docsRouteQueryFromRequest(request: Request): DocsRouteQuery {
@@ -55,7 +48,6 @@ function docsRouteQueryFromRequest(request: Request): DocsRouteQuery {
   const offset = offsetValue ? Math.max(Number(offsetValue) || 0, 0) : undefined;
   return {
     activeId: parseActiveId(url.pathname, view),
-    folderScope: parseFolderScope(url.searchParams.get('folder')),
     offset,
     searchQuery: url.searchParams.get('q')?.trim() ?? '',
     view,
@@ -131,7 +123,6 @@ export function emptyDocsRouteData(request: Request): DocsRouteData {
     documentChildren: {},
     documents: [],
     error: null,
-    folders: [],
     initialPlaceholder: true,
     nextCursor: null,
     unauthorized: false,
@@ -192,19 +183,12 @@ export async function fetchDocsRouteData(
   signal?: AbortSignal,
   generation = routeDataGeneration,
 ): Promise<DocsRouteData> {
-  const { activeId, folderScope, offset, searchQuery, view: routeView } = query;
-  const folderId =
-    folderScope === 'all' ? undefined : folderScope === 'unfiled' ? null : folderScope;
+  const { activeId, offset, searchQuery, view: routeView } = query;
 
   try {
     if (routeView === 'shared') {
-      const [documents, sharedFolders, session] = await Promise.all([
-        api.listSharedDocuments({
-          offset,
-          query: searchQuery,
-          signal,
-        }),
-        api.listSharedFolders({ signal }),
+      const [documents, session] = await Promise.all([
+        api.listSharedDocuments({ offset, query: searchQuery, signal }),
         api.getSession(),
       ]);
       const activeDocument = activeId ? await api.getDocument(activeId, { signal }) : null;
@@ -214,7 +198,6 @@ export async function fetchDocsRouteData(
         documentChildren: {},
         documents: documents.items,
         error: null,
-        folders: sharedFolders.items,
         nextCursor: documents.nextOffset === null ? null : String(documents.nextOffset),
         unauthorized: false,
         user: session.user,
@@ -225,7 +208,6 @@ export async function fetchDocsRouteData(
 
     const response = await api.getWorkspace({
       activeId: activeId ?? undefined,
-      folderId: routeView === 'documents' ? folderId : undefined,
       query: searchQuery,
       favoriteOnly: routeView === 'favorites',
       recentOnly: routeView === 'recent',
@@ -239,7 +221,6 @@ export async function fetchDocsRouteData(
       documentChildren: response.documentChildren,
       documents: response.documents.items,
       error: null,
-      folders: response.folders,
       nextCursor: response.documents.nextCursor,
       unauthorized: false,
       user: response.user,
@@ -257,7 +238,6 @@ export async function fetchDocsRouteData(
         documentChildren: {},
         documents: [],
         error: null,
-        folders: [],
         nextCursor: null,
         unauthorized: true,
         user: null,
@@ -271,7 +251,6 @@ export async function fetchDocsRouteData(
       documentChildren: {},
       documents: [],
       error: errorMessage(error, '文档列表加载失败'),
-      folders: [],
       nextCursor: null,
       unauthorized: false,
       user: null,

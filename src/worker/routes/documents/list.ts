@@ -17,16 +17,13 @@ import { enqueueOrRun } from '../../queues/dispatch';
 import type { AppEnv } from '../../types';
 import { parsePublicId } from '../../../shared/ids';
 
-import { INVALID_PUBLIC_ID, MAX_SEARCH_LENGTH, parseFolderFilter } from './helpers';
+import { MAX_SEARCH_LENGTH } from './helpers';
 
 export const listRoutes = new Hono<AppEnv>()
   .get('/', async (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
     const offset = Math.max(Number(c.req.query('offset') ?? 0) || 0, 0);
-    const folderId = parseFolderFilter(c.req.query('folder'));
-    if (folderId === INVALID_PUBLIC_ID) {
-      return c.json({ error: '分组不存在或链接已失效' }, 400);
-    }
+
     const query = (c.req.query('q') ?? '').trim();
     if (query.length > MAX_SEARCH_LENGTH) {
       return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);
@@ -55,7 +52,6 @@ export const listRoutes = new Hono<AppEnv>()
       listDocuments(c.get('db'), ownerId, {
         limit,
         offset,
-        folderId,
         query,
         favoriteOnly,
         recentOnly,

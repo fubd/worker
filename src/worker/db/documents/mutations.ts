@@ -7,7 +7,6 @@ export async function moveDocument(
   db: D1Queryable,
   ownerId: number,
   id: PublicId,
-  folderId: PublicId | null,
   parentId: PublicId | null = null,
 ): Promise<DocumentRecord | null> {
   if (id === parentId) return null;
@@ -49,10 +48,7 @@ export async function moveDocument(
          WHERE child.owner_id = ?
        )
        UPDATE documents
-       SET folder_id = (
-         SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
-       ),
-       parent_document_id = CASE
+       SET parent_document_id = CASE
          WHEN public_id = ? THEN (
            SELECT id FROM documents
            WHERE owner_id = ? AND public_id = ? AND deleted_at IS NULL
@@ -62,7 +58,7 @@ export async function moveDocument(
        WHERE owner_id = ? AND id IN (SELECT id FROM subtree)
        RETURNING public_id`,
     )
-    .bind(ownerId, id, ownerId, ownerId, folderId, id, ownerId, parentId, ownerId)
+    .bind(ownerId, id, ownerId, id, ownerId, parentId, ownerId)
     .run();
 
   return (moved.meta.changes ?? 0) > 0 ? getDocument(db, ownerId, id) : null;

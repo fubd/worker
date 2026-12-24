@@ -4,7 +4,6 @@ import type { DocumentListSort } from '@/shared/types';
 
 interface WorkspaceRequestOptions {
   activeId?: PublicId;
-  folderId?: PublicId | null;
   query?: string;
   favoriteOnly?: boolean;
   recentOnly?: boolean;
@@ -22,8 +21,6 @@ function localDayStartIso(): string {
 export function workspaceRequestPath(options: WorkspaceRequestOptions): string {
   const query = new URLSearchParams();
   if (options.activeId) query.set('activeId', options.activeId);
-  if (options.folderId === null) query.set('folder', 'unfiled');
-  if (options.folderId) query.set('folder', options.folderId);
   if (options.query?.trim()) query.set('q', options.query.trim());
   if (options.favoriteOnly) query.set('favorite', '1');
   if (options.recentOnly) query.set('recent', '1');

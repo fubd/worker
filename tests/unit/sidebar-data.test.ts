@@ -1,111 +1,76 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { PublicId } from '../../src/shared/ids';
-import type { DocumentSummary, FolderSummary } from '../../src/shared/types';
 import {
   buildFlatDocumentLocations,
   buildSidebarData,
 } from '../../src/client/sidebar/sidebar-data';
+import type { PublicId } from '../../src/shared/ids';
+import type { DocumentSummary } from '../../src/shared/types';
 
-const id = (char: string) => char.repeat(24) as PublicId;
-const now = '2026-12-21T00:00:00.000Z';
+const id = (value: string) => value.padEnd(24, '0').slice(0, 24) as PublicId;
 
-function document(char: string, title: string, overrides: Partial<DocumentSummary> = {}) {
+function document(
+  char: string,
+  title: string,
+  overrides: Partial<DocumentSummary> = {},
+): DocumentSummary {
   return {
     id: id(char),
     title,
     excerpt: '',
-    folderId: null,
     parentId: null,
     childCount: 0,
     favorite: false,
     pinned: false,
+    sortOrder: 0,
     lastViewedAt: null,
     shareId: null,
     version: 1,
-    createdAt: now,
-    updatedAt: now,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
     deletedAt: null,
     ...overrides,
-  } satisfies DocumentSummary;
+  };
 }
 
-function folder(char: string, name: string, overrides: Partial<FolderSummary> = {}) {
-  return {
-    id: id(char),
-    name,
-    parentId: null,
-    documentCount: 0,
-    accessRole: 'editor',
-    ...overrides,
-  } satisfies FolderSummary;
-}
-
-describe('侧栏共享视图整理', () => {
-  test('直接共享的文档位于未共享私有分组时仍显示，共享分组中的嵌套文档不会被父节点过滤掉', () => {
-    const privateFolder = id('p');
-    const sharedFolder = folder('f', '共享分组', { documentCount: 2 });
-    const direct = document('a', '直接共享的私有分组文档', { folderId: privateFolder });
-    const parent = document('b', '共享分组根文档', { folderId: sharedFolder.id });
-    const child = document('c', '共享分组子文档', {
-      folderId: sharedFolder.id,
-      parentId: parent.id,
-    });
-
+describe('侧栏统一文档树整理', () => {
+  test('共享视图保留全部共享文档并显示文档树', () => {
+    const direct = document('a', '直接共享文档');
+    const child = document('b', '共享子文档', { parentId: direct.id });
     const data = buildSidebarData({
-      documentChildren: {},
-      documents: [direct, parent, child],
-      folderScope: 'all',
-      folders: [sharedFolder],
+      documentChildren: { [direct.id]: [child] },
+      documents: [direct, child],
       hasSearch: false,
       view: 'shared',
     });
-
-    expect(data.showDocumentTree).toBe(true);
-    expect(data.rootDocuments.map((item) => item.id)).toEqual([direct.id]);
-    expect(data.documentsByFolder.get(sharedFolder.id)?.map((item) => item.id)).toEqual([
-      parent.id,
-      child.id,
-    ]);
+    expect(data.showDocumentTree).toBe(false);
+    expect(data.rootDocuments.map((item) => item.title)).toEqual(['直接共享文档', '共享子文档']);
   });
 
-  test('普通文档视图仍只从顶层 documents 生成文档树', () => {
-    const root = document('a', '根文档');
-    const child = document('b', '子文档', { parentId: root.id });
+  test('文档树只显示顶层节点', () => {
+    const root = document('c', '根文档');
+    const child = document('d', '子文档', { parentId: root.id });
     const data = buildSidebarData({
       documentChildren: { [root.id]: [child] },
-      documents: [root, child],
-      folderScope: 'all',
-      folders: [],
+      documents: [root],
       hasSearch: false,
       view: 'documents',
     });
-    expect(data.rootDocuments.map((item) => item.id)).toEqual([root.id]);
+    expect(data.showDocumentTree).toBe(true);
+    expect(data.rootDocuments.map((item) => item.title)).toEqual(['根文档']);
+    expect(data.allChildDocuments.map((item) => item.title)).toEqual(['子文档']);
   });
-});
 
-describe('扁平结果的位置提示', () => {
-  test('同时显示可访问的分组路径和父文档链，顶层未归档文档不显示冗余提示', () => {
-    const rootFolder = folder('f', '产品');
-    const childFolder = folder('g', '规划', { parentId: rootFolder.id });
-    const inFolder = document('a', '同名文档', {
-      folderId: childFolder.id,
-      parentId: id('p'),
+  test('扁平结果位置提示只显示父文档链', () => {
+    const root = document('e', '根文档');
+    const child = document('f', '父文档', { parentId: root.id, ancestorTitles: ['根文档'] });
+    const nested = document('g', '子文档', {
+      parentId: child.id,
       ancestorTitles: ['根文档', '父文档'],
     });
-    const unfiledChild = document('b', '未归档子文档', {
-      parentId: id('p'),
-      ancestorTitles: ['根文档', '父文档'],
-    });
-    const unfiledRoot = document('c', '顶层文档');
-    const privateFolderDoc = document('d', '私有分组文档', { folderId: id('x') });
-    const locations = buildFlatDocumentLocations(
-      [inFolder, unfiledChild, unfiledRoot, privateFolderDoc],
-      [rootFolder, childFolder],
-    );
-    expect(locations.get(inFolder.id)).toBe('产品 / 规划 / 根文档 / 父文档');
-    expect(locations.get(unfiledChild.id)).toBe('根文档 / 父文档');
-    expect(locations.has(unfiledRoot.id)).toBe(false);
-    expect(locations.has(privateFolderDoc.id)).toBe(false);
+    const locations = buildFlatDocumentLocations([root, child, nested]);
+    expect(locations.has(root.id)).toBe(false);
+    expect(locations.get(child.id)).toBe('根文档');
+    expect(locations.get(nested.id)).toBe('根文档 / 父文档');
   });
 });

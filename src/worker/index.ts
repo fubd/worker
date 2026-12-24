@@ -13,7 +13,6 @@ import { authRoutes } from './routes/auth';
 import { avatarRoutes } from './routes/avatars';
 import { collaborationRoutes } from './routes/collaboration';
 import { documentRoutes } from './routes/documents';
-import { folderRoutes } from './routes/folders';
 import { notificationRoutes } from './routes/notifications';
 import { preferredIpRoutes } from './routes/preferred-ip';
 import { shareRoutes } from './routes/shares';
@@ -82,7 +81,6 @@ const app = new Hono<AppEnv>()
   .route('/api/avatars', avatarRoutes)
   .route('/api/documents', attachmentRoutes)
   .route('/api/documents', documentRoutes)
-  .route('/api/folders', folderRoutes)
   .route('/api/notifications', notificationRoutes)
   .route('/api/preferred-ip', preferredIpRoutes)
   .route('/api/shares', shareRoutes)

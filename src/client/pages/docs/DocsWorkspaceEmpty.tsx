@@ -171,7 +171,7 @@ function TemplatesDialog({
               type="button"
               key={template.id}
               className="swan-template-card"
-              onClick={() => onUseTemplate({ ...template.input, folderId: null })}
+              onClick={() => onUseTemplate(template.input)}
             >
               <LayoutTemplate
                 className="swan-icon-tone-blue"

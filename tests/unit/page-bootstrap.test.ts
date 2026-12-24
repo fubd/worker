@@ -7,13 +7,10 @@ describe('page bootstrap', () => {
     expect(
       workspaceRequestPath({
         activeId: 'Abcdefghijklmnopqrstuvwx',
-        folderId: 'Bcdefghijklmnopqrstuvwxy',
         query: '  雨燕  ',
         sort: 'edited',
       }),
-    ).toBe(
-      '/api/workspace?activeId=Abcdefghijklmnopqrstuvwx&folder=Bcdefghijklmnopqrstuvwxy&q=%E9%9B%A8%E7%87%95&sort=edited',
-    );
+    ).toBe('/api/workspace?activeId=Abcdefghijklmnopqrstuvwx&q=%E9%9B%A8%E7%87%95&sort=edited');
   });
 
   test('encodes special workspace views in the prefetch request', () => {

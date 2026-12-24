@@ -115,28 +115,6 @@ describe('document authorization roles', () => {
     });
   });
 
-  test('inherits the nearest folder member role when there is no direct document member', async () => {
-    const access = await resolveDocumentRole(
-      fakeDatabase(
-        {
-          id: 12,
-          public_id: DOCUMENT_ID,
-          owner_id: 7,
-          deleted_at: null,
-        },
-        null,
-        { role: 'editor' },
-      ),
-      8,
-      DOCUMENT_ID,
-    );
-
-    expect(access).toMatchObject({
-      ownerId: 7,
-      role: 'editor',
-    });
-  });
-
   test('ignores an invalid member role', async () => {
     const access = await resolveDocumentRole(
       fakeDatabase(
@@ -230,9 +208,9 @@ describe('document role short cache', () => {
     const second = await resolveDocumentRole(db, 8, DOCUMENT_ID);
     expect(first?.role).toBe('editor');
     expect(second?.role).toBe('editor');
-    expect(calls).toBe(4); // 首次：文档 + 直接成员 + 祖先成员 + 文件夹成员并行查询
+    expect(calls).toBe(3); // 首次：文档 + 直接成员 + 祖先成员并行查询
     clearDocumentAccessCache();
     await resolveDocumentRole(db, 8, DOCUMENT_ID);
-    expect(calls).toBe(8); // 清除后重新查询
+    expect(calls).toBe(6); // 清除后重新查询
   });
 });

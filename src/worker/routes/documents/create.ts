@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
-import { authorizeFolder } from '../../authz/folders';
 import {
   createDocument,
   createImportedDocument,
@@ -24,10 +23,7 @@ export const createRoutes = new Hono<AppEnv>()
     const parsed = importDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const { title, content, contentHtml, contentText } = parsed.data;
-    const folderId = parsed.data.folderId ?? null;
-    const folderAccess = folderId === null ? null : await authorizeFolder(c, folderId, 'editor');
-    if (folderAccess instanceof Response) return folderAccess;
-    const ownerId = folderAccess?.ownerId ?? c.get('user').id;
+    const ownerId = c.get('user').id;
 
     const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
     if (!quota.allowed) {
@@ -49,7 +45,6 @@ export const createRoutes = new Hono<AppEnv>()
         content,
         contentHtml,
         contentText,
-        folderId,
       }),
     );
     const viewedAt = new Date().toISOString();
@@ -61,7 +56,7 @@ export const createRoutes = new Hono<AppEnv>()
         viewedAt,
       }),
     );
-    return c.json(folderAccess ? { ...document, accessRole: folderAccess.role } : document, 201);
+    return c.json(document, 201);
   })
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {
     const id = parsePublicId(c.req.param('id'));
@@ -90,7 +85,6 @@ export const createRoutes = new Hono<AppEnv>()
     const parsed = createDocumentBody.safeParse(rawBody);
     if (!parsed.success) return c.json({ error: firstIssue(parsed) }, 400);
     const title = parsed.data.title ?? '无标题文档';
-    const folderId = parsed.data.folderId ?? null;
     const parentId = parsed.data.parentId ?? null;
     let ownerId = c.get('user').id;
     let accessRole: 'owner' | 'editor' = 'owner';
@@ -103,23 +97,11 @@ export const createRoutes = new Hono<AppEnv>()
         getDocument(c.get('db'), parentAccess.ownerId, parentId),
       );
       if (!parent) return c.json({ error: '父文档不存在' }, 404);
-      if (parent.folderId !== folderId) {
-        return c.json({ error: '子文档必须和父文档位于同一分组' }, 400);
-      }
-      if (parent.folderId === null && parentAccess.role !== 'owner') {
+      if (parentAccess.role !== 'owner') {
         return c.json({ error: '仅所有者可以在独立文档下创建子文档' }, 403);
       }
       ownerId = parentAccess.ownerId;
       accessRole = parentAccess.role === 'owner' ? 'owner' : 'editor';
-    }
-    if (folderId !== null) {
-      const folderAccess = await authorizeFolder(c, folderId, 'editor');
-      if (folderAccess instanceof Response) return folderAccess;
-      if (parentId !== null && folderAccess.ownerId !== ownerId) {
-        return c.json({ error: '父文档和分组不在同一个账号下' }, 400);
-      }
-      ownerId = folderAccess.ownerId;
-      accessRole = folderAccess.role === 'owner' ? 'owner' : 'editor';
     }
 
     const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
@@ -134,10 +116,6 @@ export const createRoutes = new Hono<AppEnv>()
       );
     }
 
-    const document = await wrapTime(
-      c,
-      'db',
-      createDocument(c.get('db'), ownerId, title, folderId, parentId),
-    );
+    const document = await wrapTime(c, 'db', createDocument(c.get('db'), ownerId, title, parentId));
     return c.json({ ...document, accessRole }, 201);
   });

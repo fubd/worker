@@ -1,22 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Modal } from 'antd';
 import { Command } from 'cmdk';
-import {
-  Clock3,
-  FilePlus2,
-  FileText,
-  Folder,
-  LoaderCircle,
-  Search,
-  Star,
-  Trash2,
-} from 'lucide-react';
+import { Clock3, FilePlus2, FileText, LoaderCircle, Search, Star, Trash2 } from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
-import type { DocumentSummary, FolderSummary } from '@/shared/types';
+import type { DocumentSummary } from '@/shared/types';
 import { api } from '../api/client';
-import { getFolderPathLabel } from '../folder-utils';
-import { OverflowText } from './OverflowText';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -40,7 +29,6 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [selectedValue, setSelectedValue] = useState('');
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
-  const [folders, setFolders] = useState<FolderSummary[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -48,12 +36,6 @@ export function CommandPalette({
     setQuery('');
     setSelectedValue('');
     const controller = new AbortController();
-    api
-      .listFolders({ signal: controller.signal })
-      .then(({ items }) => setFolders(items))
-      .catch(() => {
-        if (!controller.signal.aborted) setFolders([]);
-      });
     return () => controller.abort();
   }, [open]);
 
@@ -86,9 +68,6 @@ export function CommandPalette({
   const matches = (...values: string[]) =>
     !normalizedQuery ||
     values.some((value) => value.toLocaleLowerCase('zh-CN').includes(normalizedQuery));
-  const matchingFolders = folders.filter((folder) =>
-    folder.name.toLocaleLowerCase('zh-CN').includes(normalizedQuery),
-  );
   const navigationItems = [
     { value: 'navigate-all', label: '全部文档', path: '/docs', icon: FileText, tone: 'blue' },
     {
@@ -116,7 +95,6 @@ export function CommandPalette({
   const commandValues = [
     ...(!normalizedQuery ? ['action-new-document'] : []),
     ...navigationItems.map((item) => item.value),
-    ...matchingFolders.map((folder) => `folder-${folder.id}`),
     ...documents.map((document) => commandDocumentTarget(document.id)),
   ];
   const activeValue = commandValues.includes(selectedValue)
@@ -216,30 +194,6 @@ export function CommandPalette({
             </Command.Group>
           )}
 
-          {matchingFolders.length > 0 && (
-            <Command.Group heading="分组">
-              {matchingFolders.map((folder) => (
-                <Command.Item
-                  key={folder.id}
-                  value={`folder-${folder.id}`}
-                  onSelect={() => navigate(`/docs?folder=${folder.id}`)}
-                >
-                  <Folder
-                    className="swan-icon-tone-amber"
-                    aria-hidden="true"
-                    size={16}
-                    strokeWidth={1.8}
-                  />
-                  <OverflowText text={folder.name} />
-                  <small>
-                    {folder.parentId ? getFolderPathLabel(folders, folder.parentId) : '顶层'} ·{' '}
-                    {folder.documentCount} 篇
-                  </small>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
           <Command.Group heading={normalizedQuery ? '搜索结果' : '最近文档'}>
             {documents.map((document) => (
               <Command.Item
@@ -256,7 +210,9 @@ export function CommandPalette({
                 <span className="swan-command-document-copy">
                   <strong>{document.title}</strong>
                   <small>
-                    {getFolderPathLabel(folders, document.folderId)} ·{' '}
+                    {document.ancestorTitles?.length
+                      ? `${document.ancestorTitles.join(' / ')} · `
+                      : ''}
                     {document.excerpt || '空白文档'}
                   </small>
                 </span>

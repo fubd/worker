@@ -1,10 +1,9 @@
-import type { AccountUsage, AuthUser, DocumentSummary, FolderSummary } from '@/shared/types';
+import type { AccountUsage, AuthUser, DocumentSummary } from '@/shared/types';
 import { api, ApiError } from './api/client';
 import { errorMessage } from './errors';
 
 export interface TrashRouteData {
   error: string | null;
-  folders: FolderSummary[];
   initialPlaceholder?: boolean;
   items: DocumentSummary[];
   nextCursor: string | null;
@@ -17,7 +16,6 @@ export interface TrashRouteData {
 function emptyTrashRouteData(): TrashRouteData {
   return {
     error: null,
-    folders: [],
     initialPlaceholder: true,
     items: [],
     nextCursor: null,
@@ -39,7 +37,6 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
 
     return {
       error: null,
-      folders: workspace.folders,
       items: workspace.documents.items,
       nextCursor: workspace.documents.nextCursor,
       trashCounts: workspace.trashCounts ?? null,
@@ -51,7 +48,6 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
     if (error instanceof ApiError && error.status === 401) {
       return {
         error: null,
-        folders: [],
         items: [],
         nextCursor: null,
         trashCounts: null,
@@ -63,7 +59,6 @@ export async function loadTrashRouteData(): Promise<TrashRouteData> {
 
     return {
       error: errorMessage(error, '回收站加载失败'),
-      folders: [],
       items: [],
       nextCursor: null,
       trashCounts: null,

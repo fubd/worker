@@ -14,7 +14,6 @@ import type {
   AuthSetPasswordInput,
   CollaborationDiagnostics,
   CollaborationTicketResponse,
-  DeleteFolderResponse,
   DeleteMemberResponse,
   DocumentAttachment,
   DocumentAttachmentListResponse,
@@ -39,13 +38,6 @@ import type {
   DocumentVersionListResponse,
   DocumentVersionRecord,
   DocumentVersionRestoreInput,
-  FolderCreateInput,
-  FolderListResponse,
-  FolderMember,
-  FolderMemberListResponse,
-  FolderMoveInput,
-  FolderRenameInput,
-  FolderSummary,
   IdMutationResponse,
   NotificationListResponse,
   NotificationMarkAllReadResponse,
@@ -59,7 +51,6 @@ import type {
   RestoreDocumentResponse,
   SharedDocument,
   SharedDocumentListResponse,
-  SharedFolderListResponse,
   UpdateMemberRoleInput,
   UserLookupResponse,
   WorkspaceBootstrapResponse,
@@ -285,10 +276,6 @@ function documentPath(id: PublicId, suffix = ''): string {
   return `/documents/${encodeURIComponent(id)}${suffix}`;
 }
 
-function folderPath(id: PublicId, suffix = ''): string {
-  return `/folders/${encodeURIComponent(id)}${suffix}`;
-}
-
 export const api = {
   getSession: () => {
     const path = apiPath('/auth/me');
@@ -355,7 +342,6 @@ export const api = {
   listDocuments: (
     options: {
       signal?: AbortSignal;
-      folderId?: PublicId | null;
       query?: string;
       favoriteOnly?: boolean;
       recentOnly?: boolean;
@@ -365,7 +351,6 @@ export const api = {
   ) =>
     requestJson<DocumentListResponse>(
       queryPath('/documents', {
-        folder: options.folderId === null ? 'unfiled' : options.folderId,
         q: options.query?.trim(),
         favorite: options.favoriteOnly ? '1' : undefined,
         recent: options.recentOnly ? '1' : undefined,
@@ -424,12 +409,8 @@ export const api = {
       signal: options.signal,
     }),
 
-  createDocument: (
-    title = '无标题文档',
-    folderId: PublicId | null = null,
-    parentId: PublicId | null = null,
-  ) => {
-    const input: DocumentCreateInput = { title, folderId, parentId };
+  createDocument: (title = '无标题文档', parentId: PublicId | null = null) => {
+    const input: DocumentCreateInput = { title, parentId };
     return requestJson<DocumentRecord>('/documents', { method: 'POST', json: input });
   },
 
@@ -609,9 +590,9 @@ export const api = {
   restoreDocument: (id: PublicId) =>
     requestJson<RestoreDocumentResponse>(documentPath(id, '/restore'), { method: 'POST' }),
 
-  moveDocument: (id: PublicId, folderId: PublicId | null, parentId: PublicId | null = null) => {
-    const input: DocumentMoveInput = { folderId, parentId };
-    return requestJson<DocumentRecord>(documentPath(id, '/folder'), {
+  moveDocument: (id: PublicId, parentId: PublicId | null = null) => {
+    const input: DocumentMoveInput = { parentId };
+    return requestJson<DocumentRecord>(documentPath(id, '/move'), {
       method: 'PATCH',
       json: input,
     });
@@ -677,47 +658,8 @@ export const api = {
     );
   },
 
-  listFolders: (options: { signal?: AbortSignal } = {}) =>
-    requestJson<FolderListResponse>('/folders', {
-      cache: 'no-store',
-      signal: options.signal,
-    }),
-
-  listSharedFolders: (options: { signal?: AbortSignal } = {}) =>
-    requestJson<SharedFolderListResponse>('/folders/shared-with-me', {
-      cache: 'no-store',
-      signal: options.signal,
-    }),
-
-  listFolderMembers: (folderId: PublicId, options: { signal?: AbortSignal } = {}) =>
-    requestJson<FolderMemberListResponse>(folderPath(folderId, '/members'), {
-      cache: 'no-store',
-      signal: options.signal,
-    }),
-
-  addFolderMember: (folderId: PublicId, input: AddMemberInput) =>
-    requestJson<FolderMember>(folderPath(folderId, '/members'), {
-      method: 'POST',
-      json: input,
-    }),
-
-  updateFolderMemberRole: (folderId: PublicId, username: string, role: AddMemberInput['role']) => {
-    const input: UpdateMemberRoleInput = { role };
-    return requestJson<FolderMember>(
-      folderPath(folderId, `/members/${encodeURIComponent(username)}`),
-      { method: 'PATCH', json: input },
-    );
-  },
-
-  removeFolderMember: (folderId: PublicId, username: string) =>
-    requestJson<DeleteMemberResponse>(
-      folderPath(folderId, `/members/${encodeURIComponent(username)}`),
-      { method: 'DELETE' },
-    ),
-
   getWorkspace: (options: {
     activeId?: PublicId;
-    folderId?: PublicId | null;
     query?: string;
     favoriteOnly?: boolean;
     recentOnly?: boolean;
@@ -736,25 +678,4 @@ export const api = {
           }),
         );
   },
-
-  createFolder: (name: string, parentId: PublicId | null = null) => {
-    const input: FolderCreateInput = { name, parentId };
-    return requestJson<FolderSummary>('/folders', { method: 'POST', json: input });
-  },
-
-  renameFolder: (id: PublicId, name: string) => {
-    const input: FolderRenameInput = { name };
-    return requestJson<FolderSummary>(folderPath(id), { method: 'PATCH', json: input });
-  },
-
-  moveFolder: (id: PublicId, parentId: PublicId | null) => {
-    const input: FolderMoveInput = { parentId };
-    return requestJson<FolderSummary>(folderPath(id, '/move'), {
-      method: 'PATCH',
-      json: input,
-    });
-  },
-
-  deleteFolder: (id: PublicId) =>
-    requestJson<DeleteFolderResponse>(folderPath(id), { method: 'DELETE' }),
 };

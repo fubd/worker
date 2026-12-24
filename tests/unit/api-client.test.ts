@@ -34,7 +34,6 @@ describe('API 客户端', () => {
     responseBody = { items: [], nextCursor: null };
 
     await api.listDocuments({
-      folderId: null,
       query: '雨燕',
       favoriteOnly: true,
       sort: 'activity',
@@ -44,7 +43,6 @@ describe('API 客户端', () => {
     expect(requests).toHaveLength(1);
     const request = requests[0]!;
     expect(request.url.pathname).toBe('/api/documents');
-    expect(request.url.searchParams.get('folder')).toBe('unfiled');
     expect(request.url.searchParams.get('q')).toBe('雨燕');
     expect(request.url.searchParams.get('favorite')).toBe('1');
     expect(request.url.searchParams.get('sort')).toBe('activity');

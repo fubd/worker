@@ -50,7 +50,6 @@ export function useWorkspaceDocumentEffects({
       state.historyOpen ||
       state.attachmentsOpen ||
       state.membersOpen ||
-      state.folderMembersOpen !== null ||
       state.presentationOpen
     ) {
       store.setState({
@@ -58,7 +57,6 @@ export function useWorkspaceDocumentEffects({
         historyOpen: false,
         attachmentsOpen: false,
         membersOpen: false,
-        folderMembersOpen: null,
         presentationOpen: false,
       });
     }

@@ -61,7 +61,6 @@ export function useWorkspaceLoaderEffects({
     const generation = readDocsRouteGeneration();
     useWorkspaceStore.setState({
       documents: [],
-      folders: [],
       nextCursor: null,
       listLoading: true,
       loadError: null,

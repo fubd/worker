@@ -3,7 +3,6 @@ import type { Context } from 'hono';
 import type { PublicId } from '../../shared/ids';
 import type { DocumentRecord, DocumentRole, PublicUserProfile } from '../../shared/types';
 import { isAssignableDocumentRole } from '../../shared/roles';
-import { resolveDocumentFolderRole } from '../db/folder-members';
 import type { AppEnv, D1Queryable } from '../types';
 
 const ROLE_RANK: Record<DocumentRole, number> = {
@@ -81,7 +80,7 @@ async function resolveDocumentRoleUncached(
   };
 
   if (row.owner_id !== userId) {
-    const [member, ancestor, folderRole] = await Promise.all([
+    const [member, ancestor] = await Promise.all([
       db
         .prepare(
           `SELECT role
@@ -123,10 +122,9 @@ async function resolveDocumentRoleUncached(
         )
         .bind(row.id, row.owner_id, row.owner_id, userId)
         .first<DocumentMemberRow>(),
-      resolveDocumentFolderRole(db, userId, row.id),
     ]);
     const role =
-      [member?.role, ancestor?.role, folderRole]
+      [member?.role, ancestor?.role]
         .filter(
           (value): value is DocumentRole =>
             typeof value === 'string' && isAssignableDocumentRole(value),

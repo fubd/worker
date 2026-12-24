@@ -7,7 +7,6 @@ import { LIST_COLUMNS, FULL_COLUMNS, toSummary, toDocument, DOCUMENT_JOINS } fro
 import { buildDocumentSearchClause } from './search';
 
 interface DocumentListOptions {
-  folderId?: PublicId | null;
   query?: string;
   favoriteOnly?: boolean;
   recentOnly?: boolean;
@@ -18,17 +17,6 @@ interface DocumentListOptions {
 function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
   const conditions = ['d.owner_id = ?', 'd.deleted_at IS NULL'];
   const params: unknown[] = [ownerId];
-
-  if (options.folderId === null) {
-    conditions.push('d.folder_id IS NULL');
-  } else if (options.folderId) {
-    conditions.push(
-      `d.folder_id = (
-         SELECT id FROM folders WHERE owner_id = ? AND public_id = ?
-       )`,
-    );
-    params.push(ownerId, options.folderId);
-  }
 
   // 普通文档树只列顶层节点，子文档按需通过 /children 或 /tree 展开。
   // 搜索、收藏、最近浏览是跨层级的扁平视图，不能丢掉嵌套文档。

@@ -138,7 +138,6 @@ export function createDocumentsSlice(
             ? { id: data.document.id, data: data.document }
             : state.hydratedDocument,
           activeId: nextActiveId,
-          folders: data.folders,
           documentChildren: merged,
           documents: data.documents,
           nextCursor: data.nextCursor,
@@ -363,9 +362,7 @@ export function createDocumentsSlice(
 
       set({ loadingMore: true });
       try {
-        const { view, folderScope, searchQuery } = runtime.route;
-        const folderId =
-          folderScope === 'all' ? undefined : folderScope === 'unfiled' ? null : folderScope;
+        const { view, searchQuery } = runtime.route;
         const response =
           view === 'trash'
             ? await api.listTrashDocuments({ cursor: nextCursor })
@@ -375,7 +372,6 @@ export function createDocumentsSlice(
                   offset: Number(nextCursor),
                 })
               : await api.listDocuments({
-                  folderId: view === 'documents' ? folderId : undefined,
                   query: searchQuery,
                   favoriteOnly: view === 'favorites',
                   recentOnly: view === 'recent',

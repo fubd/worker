@@ -26,10 +26,6 @@ interface NotificationRow {
   document_public_id: PublicId | null;
   document_title: string | null;
   comment_public_id: PublicId | null;
-  folder_id: number | null;
-  folder_public_id: PublicId | null;
-  folder_name: string | null;
-  folder_owner_id: number | null;
   access_role: string | null;
 }
 
@@ -141,20 +137,11 @@ export async function updateNotificationPreferences(
   return preferences;
 }
 
-function toNotification(
-  row: NotificationRow,
-  recipientUserId: number,
-  folderRoles: ReadonlyMap<number, AssignableDocumentRole>,
-): NotificationItem | null {
+function toNotification(row: NotificationRow, _recipientUserId: number): NotificationItem | null {
   const payload = parsePayload(row.payload_json);
   const documentRole = accessRole(row.access_role);
-  const folderRole =
-    row.folder_owner_id !== null
-      ? row.folder_owner_id === recipientUserId
-        ? 'owner'
-        : (folderRoles.get(row.folder_id ?? -1) ?? null)
-      : null;
-  const common = {
+  if (!row.document_public_id) return null;
+  return {
     id: row.public_id,
     type: row.type,
     actor: {
@@ -162,29 +149,9 @@ function toNotification(
       name: row.actor_name,
       avatarUrl: row.actor_avatar_url,
     },
-    payload: {
-      ...payload,
-      ...(documentRole === null && folderRole === null ? { excerpt: undefined } : {}),
-    },
+    payload: { ...payload, ...(documentRole === null ? { excerpt: undefined } : {}) },
     readAt: row.read_at ? toIso(row.read_at) : null,
     createdAt: toIso(row.created_at),
-  };
-  if (row.folder_public_id) {
-    return {
-      ...common,
-      target: {
-        kind: 'folder',
-        folder: {
-          id: row.folder_public_id,
-          name: folderRole ? row.folder_name : null,
-          accessRole: folderRole,
-        },
-      },
-    };
-  }
-  if (!row.document_public_id) return null;
-  return {
-    ...common,
     target: {
       kind: 'document',
       document: {
@@ -197,49 +164,6 @@ function toNotification(
   };
 }
 
-async function resolveFolderRoles(
-  db: D1Queryable,
-  recipientUserId: number,
-  folderIds: number[],
-): Promise<Map<number, AssignableDocumentRole>> {
-  const roles = new Map<number, AssignableDocumentRole>();
-  for (const chunk of chunkForD1([...new Set(folderIds)])) {
-    const placeholders = chunk.map(() => '?').join(', ');
-    const result = await db
-      .prepare(
-        `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
-           SELECT id, id, parent_id, 0
-           FROM folders
-           WHERE id IN (${placeholders})
-           UNION ALL
-           SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
-           FROM ancestors
-           JOIN folders parent ON parent.id = ancestors.parent_id
-         ),
-         ranked AS (
-           SELECT ancestors.root_id, fm.role, ancestors.depth,
-                  ROW_NUMBER() OVER (
-                    PARTITION BY ancestors.root_id
-                    ORDER BY ancestors.depth ASC
-                  ) AS row_number
-           FROM ancestors
-           JOIN folder_members fm
-             ON fm.folder_id = ancestors.folder_id
-            AND fm.user_id = ?
-         )
-         SELECT root_id, role
-         FROM ranked
-         WHERE row_number = 1`,
-      )
-      .bind(...chunk, recipientUserId)
-      .all<{ root_id: number; role: AssignableDocumentRole }>();
-    for (const row of result.results ?? []) {
-      roles.set(Number(row.root_id), row.role);
-    }
-  }
-  return roles;
-}
-
 async function resolveDocumentRoles(
   db: D1Queryable,
   recipientUserId: number,
@@ -250,36 +174,29 @@ async function resolveDocumentRoles(
     const placeholders = chunk.map(() => '?').join(', ');
     const result = await db
       .prepare(
-        `WITH RECURSIVE ancestors(root_id, folder_id, parent_id, depth) AS (
-           SELECT d.id, f.id, f.parent_id, 0
-           FROM documents d
-           JOIN folders f ON f.id = d.folder_id
-           WHERE d.id IN (${placeholders}) AND d.deleted_at IS NULL
+        `WITH RECURSIVE ancestors(root_id, document_id, parent_document_id, depth) AS (
+           SELECT id, id, parent_document_id, 0 FROM documents
+           WHERE id IN (${placeholders}) AND deleted_at IS NULL
            UNION ALL
-           SELECT ancestors.root_id, parent.id, parent.parent_id, ancestors.depth + 1
-           FROM ancestors
-           JOIN folders parent ON parent.id = ancestors.parent_id
+           SELECT ancestors.root_id, parent.id, parent.parent_document_id, ancestors.depth + 1
+           FROM ancestors JOIN documents parent
+             ON parent.id = ancestors.parent_document_id AND parent.deleted_at IS NULL
          ),
          ranked AS (
-           SELECT ancestors.root_id, fm.role, ancestors.depth,
+           SELECT ancestors.root_id, dm.role, ancestors.depth,
                   ROW_NUMBER() OVER (
                     PARTITION BY ancestors.root_id
-                    ORDER BY ancestors.depth ASC
+                    ORDER BY CASE dm.role WHEN 'editor' THEN 3 WHEN 'commenter' THEN 2 WHEN 'viewer' THEN 1 ELSE 0 END DESC,
+                             ancestors.depth ASC
                   ) AS row_number
            FROM ancestors
-           JOIN folder_members fm
-             ON fm.folder_id = ancestors.folder_id
-            AND fm.user_id = ?
+           JOIN document_members dm ON dm.document_id = ancestors.document_id AND dm.user_id = ?
          )
-         SELECT root_id, role
-         FROM ranked
-         WHERE row_number = 1`,
+         SELECT root_id, role FROM ranked WHERE row_number = 1`,
       )
       .bind(...chunk, recipientUserId)
       .all<{ root_id: number; role: AssignableDocumentRole }>();
-    for (const row of result.results ?? []) {
-      roles.set(Number(row.root_id), row.role);
-    }
+    for (const row of result.results ?? []) roles.set(Number(row.root_id), row.role);
   }
   return roles;
 }
@@ -312,10 +229,6 @@ export async function listNotifications(
                 n.document_id,
                 d.public_id AS document_public_id,
                 d.title AS document_title,
-                n.folder_id,
-                f.public_id AS folder_public_id,
-                f.name AS folder_name,
-                f.owner_id AS folder_owner_id,
                 c.public_id AS comment_public_id,
                 CASE
                   WHEN d.deleted_at IS NOT NULL THEN NULL
@@ -330,10 +243,9 @@ export async function listNotifications(
          FROM notifications n
          JOIN users actor ON actor.id = n.actor_user_id
          LEFT JOIN documents d ON d.id = n.document_id
-         LEFT JOIN folders f ON f.id = n.folder_id
          LEFT JOIN document_comments c ON c.id = n.comment_id
          WHERE ${conditions.join(' AND ')}
-           AND (d.id IS NOT NULL OR f.id IS NOT NULL)
+           AND d.id IS NOT NULL
          ORDER BY n.created_at DESC, n.id DESC
          LIMIT ? OFFSET ?`,
       )
@@ -344,23 +256,15 @@ export async function listNotifications(
         `SELECT COUNT(*) AS count
          FROM notifications n
          LEFT JOIN documents d ON d.id = n.document_id
-         LEFT JOIN folders f ON f.id = n.folder_id
          WHERE n.recipient_user_id = ?
            AND n.read_at IS NULL
-           AND (d.id IS NOT NULL OR f.id IS NOT NULL)`,
+           AND d.id IS NOT NULL`,
       )
       .bind(recipientUserId)
       .first<{ count: number }>(),
   ]);
 
   const rows = result.results ?? [];
-  const folderIds = [
-    ...new Set(
-      rows
-        .filter((row) => row.folder_id !== null && row.folder_owner_id !== recipientUserId)
-        .map((row) => row.folder_id as number),
-    ),
-  ];
   const inheritedDocumentIds = [
     ...new Set(
       rows
@@ -372,10 +276,7 @@ export async function listNotifications(
         .filter((id): id is number => id !== null),
     ),
   ];
-  const [folderRoles, documentRoles] = await Promise.all([
-    resolveFolderRoles(db, recipientUserId, folderIds),
-    resolveDocumentRoles(db, recipientUserId, inheritedDocumentIds),
-  ]);
+  const documentRoles = await resolveDocumentRoles(db, recipientUserId, inheritedDocumentIds);
   for (const row of rows) {
     if (row.access_role === null && row.document_id !== null) {
       row.access_role = documentRoles.get(row.document_id) ?? null;
@@ -384,7 +285,7 @@ export async function listNotifications(
   return {
     items: rows
       .slice(0, limit)
-      .map((row) => toNotification(row, recipientUserId, folderRoles))
+      .map((row) => toNotification(row, recipientUserId))
       .filter((item): item is NotificationItem => item !== null),
     nextOffset: rows.length > limit ? offset + limit : null,
     unreadCount: Number(unread?.count ?? 0),
@@ -400,7 +301,6 @@ export async function getUnreadNotificationCount(
       `SELECT COUNT(*) AS count
        FROM notifications n
        LEFT JOIN documents d ON d.id = n.document_id
-       LEFT JOIN folders f ON f.id = n.folder_id
        WHERE n.recipient_user_id = ?
          AND n.read_at IS NULL
          AND (d.id IS NOT NULL OR f.id IS NOT NULL)`,
@@ -445,8 +345,7 @@ interface NotificationInsert {
   recipientUserId: number;
   actorUserId: number;
   type: NotificationType;
-  documentId?: number;
-  folderId?: number;
+  documentId: number;
   commentId?: number;
   payload: Record<string, unknown>;
   dedupeKey: string;
@@ -456,9 +355,8 @@ function insertNotification(db: D1Queryable, input: NotificationInsert) {
   return db
     .prepare(
       `INSERT INTO notifications
-         (public_id, recipient_user_id, actor_user_id, type, document_id, folder_id, comment_id,
-          payload_json, dedupe_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (public_id, recipient_user_id, actor_user_id, type, document_id, comment_id, payload_json, dedupe_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (recipient_user_id, dedupe_key) DO NOTHING`,
     )
     .bind(
@@ -466,8 +364,7 @@ function insertNotification(db: D1Queryable, input: NotificationInsert) {
       input.recipientUserId,
       input.actorUserId,
       input.type,
-      input.documentId ?? null,
-      input.folderId ?? null,
+      input.documentId,
       input.commentId ?? null,
       JSON.stringify(input.payload),
       input.dedupeKey,
@@ -515,49 +412,6 @@ export async function createMemberNotification(
   }).run();
 }
 
-export async function createFolderMemberNotification(
-  db: D1Queryable,
-  input: {
-    folderId: number;
-    actorUserId: number;
-    username: string;
-    type: 'invite' | 'role_changed';
-    role?: AssignableDocumentRole;
-    removed?: boolean;
-    eventId?: PublicId;
-  },
-): Promise<void> {
-  const target = await db
-    .prepare(
-      `SELECT u.id, f.name
-       FROM users u
-       JOIN folders f ON f.id = ?
-       WHERE u.username = ? COLLATE NOCASE`,
-    )
-    .bind(input.folderId, input.username)
-    .first<{ id: number; name: string }>();
-  if (!target || target.id === input.actorUserId) return;
-  if (
-    input.type === 'role_changed' &&
-    !(await getNotificationPreferences(db, target.id)).memberChanges
-  ) {
-    return;
-  }
-  const eventId = input.eventId ?? createPublicId();
-  await insertNotification(db, {
-    recipientUserId: target.id,
-    actorUserId: input.actorUserId,
-    type: input.type,
-    folderId: input.folderId,
-    payload: {
-      ...(input.role ? { role: input.role } : {}),
-      ...(input.removed ? { removed: true } : {}),
-      excerpt: target.name,
-    },
-    dedupeKey: `${input.type}:${eventId}`,
-  }).run();
-}
-
 export async function createCommentNotifications(
   db: D1Queryable,
   input: {
@@ -593,37 +447,24 @@ export async function createCommentNotifications(
     const placeholders = usernames.map(() => '?').join(', ');
     const result = await db
       .prepare(
-        `WITH RECURSIVE ancestors(id, parent_id, depth) AS (
-           SELECT f.id, f.parent_id, 0
-           FROM documents d
-           JOIN folders f ON f.id = d.folder_id
-           WHERE d.id = ?
+        `WITH RECURSIVE ancestors(id, parent_document_id, depth) AS (
+           SELECT id, parent_document_id, 0 FROM documents WHERE id = ? AND deleted_at IS NULL
            UNION ALL
-           SELECT f.id, f.parent_id, ancestors.depth + 1
-           FROM folders f
-           JOIN ancestors ON f.id = ancestors.parent_id
-         ),
-         folder_access AS (
-           SELECT DISTINCT fm.user_id
-           FROM ancestors a
-           JOIN folder_members fm ON fm.folder_id = a.id
+           SELECT parent.id, parent.parent_document_id, ancestors.depth + 1
+           FROM documents parent JOIN ancestors ON parent.id = ancestors.parent_document_id
+           WHERE parent.deleted_at IS NULL
          )
-         SELECT u.id
-         FROM users u
+         SELECT u.id FROM users u
          WHERE u.username COLLATE NOCASE IN (${placeholders})
            AND (
              u.id = ?
              OR EXISTS (
                SELECT 1 FROM document_members m
-               WHERE m.document_id = ? AND m.user_id = u.id
-             )
-             OR EXISTS (
-               SELECT 1 FROM folder_access a
-               WHERE a.user_id = u.id
+               WHERE m.document_id IN (SELECT id FROM ancestors) AND m.user_id = u.id
              )
            )`,
       )
-      .bind(input.documentId, ...usernames, input.ownerId, input.documentId)
+      .bind(input.documentId, ...usernames, input.ownerId)
       .all<{ id: number }>();
     mentioned = result.results ?? [];
   }

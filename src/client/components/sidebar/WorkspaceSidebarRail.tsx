@@ -6,7 +6,7 @@ import { BRAND } from '@/shared/brand';
 import type { PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentSummary } from '@/shared/types';
 import { prefetchDocsRouteData } from '../../docs-loader';
-import type { DocumentView, FolderScope, SaveState } from '../../workspace-utils';
+import type { DocumentView, SaveState } from '../../workspace-utils';
 import { docsRoute } from '../../workspace/document-utils';
 import { BrandMark } from '../BrandMark';
 import { SidebarCreateControl } from './SidebarCreateControl';
@@ -22,10 +22,8 @@ interface WorkspaceSidebarRailProps {
   activeId: PublicId | null;
   creating: boolean;
   documents: DocumentSummary[];
-  folderScope: FolderScope;
   notificationUnread: number;
   onCreate: () => void;
-  onCreateFolder: () => void;
   onImport: () => void;
   onNavigate: () => void;
   onNotificationUnreadChange: (count: number) => void;
@@ -41,10 +39,8 @@ export function WorkspaceSidebarRail({
   activeId,
   creating,
   documents,
-  folderScope,
   notificationUnread,
   onCreate,
-  onCreateFolder,
   onImport,
   onNavigate,
   onNotificationUnreadChange,
@@ -56,10 +52,8 @@ export function WorkspaceSidebarRail({
   view,
 }: WorkspaceSidebarRailProps) {
   const hasSearch = searchValue.trim().length > 0;
-  const isViewActive = (target: DocumentView) =>
-    view === target && folderScope === 'all' && !hasSearch;
-  const isViewSelected = (target: DocumentView) =>
-    target === 'documents' ? view === target && folderScope === 'all' : view === target;
+  const isViewActive = (target: DocumentView) => view === target && !hasSearch;
+  const isViewSelected = (target: DocumentView) => view === target;
   const viewTo = (target: DocumentView) => {
     const search = new URLSearchParams();
     if (target !== 'documents') search.set('view', target);
@@ -116,7 +110,6 @@ export function WorkspaceSidebarRail({
         creating={creating}
         saveState={saveState}
         onCreate={onCreate}
-        onCreateFolder={onCreateFolder}
         onImport={onImport}
       />
 

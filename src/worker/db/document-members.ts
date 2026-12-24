@@ -208,7 +208,6 @@ interface SharedDocumentRow {
   public_id: PublicId;
   title: string;
   content_text: string;
-  folder_public_id: PublicId | null;
   parent_public_id: PublicId | null;
   child_count: number;
   version: number;
@@ -229,105 +228,59 @@ export async function listSharedDocuments(
   const searchClause = buildDocumentSearchClause('d', options.query);
   const search = searchClause ? `AND ${searchClause.sql}` : '';
   const searchParams = searchClause?.params ?? [];
-  const [directResult, inheritedResult] = await Promise.all([
-    db
-      .prepare(
-        `SELECT m.role,
-                d.id AS numeric_id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
-                f.public_id AS folder_public_id,
-                parent.public_id AS parent_public_id,
-                (
-                  SELECT COUNT(id)
-                  FROM documents child
-                  WHERE child.owner_id = d.owner_id
-                    AND child.parent_document_id = d.id
-                    AND child.deleted_at IS NULL
-                ) AS child_count,
-                d.version, d.created_at, d.updated_at,
-                u.username AS owner_username,
-                u.display_name AS owner_name,
-                u.avatar_url AS owner_avatar_url
+  const result = await db
+    .prepare(
+      `WITH RECURSIVE access(id, owner_id, role, source_depth) AS (
+         SELECT m.document_id, d.owner_id, m.role, 0
          FROM document_members m
          JOIN documents d ON d.id = m.document_id
-         JOIN users u ON u.id = d.owner_id
-         LEFT JOIN folders f ON f.id = d.folder_id AND f.owner_id = d.owner_id
-         LEFT JOIN documents parent
-           ON parent.id = d.parent_document_id
-          AND parent.owner_id = d.owner_id
-          AND parent.deleted_at IS NULL
-         WHERE m.user_id = ? AND d.deleted_at IS NULL ${search}
-         ORDER BY m.updated_at DESC, d.updated_at DESC, d.id DESC`,
-      )
-      .bind(userId, ...searchParams)
-      .all<SharedDocumentRow>(),
-    db
-      .prepare(
-        `WITH RECURSIVE access(id, owner_id, role, source_depth) AS (
-           SELECT f.id, f.owner_id, fm.role, 0
-           FROM folder_members fm
-           JOIN folders f ON f.id = fm.folder_id
-           WHERE fm.user_id = ?
-           UNION ALL
-           SELECT child.id, child.owner_id, access.role, access.source_depth + 1
-           FROM folders child
-           JOIN access ON child.parent_id = access.id
-           WHERE child.owner_id = access.owner_id
-         ),
-         ranked AS (
-           SELECT id, owner_id, role, source_depth,
-                  ROW_NUMBER() OVER (
-                    PARTITION BY id
-                    ORDER BY source_depth ASC
-                  ) AS row_number
-           FROM access
-         ),
-         effective AS (
-           SELECT id, owner_id, role
-           FROM ranked
-           WHERE row_number = 1
-         )
-         SELECT effective.role,
-                d.id AS numeric_id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
-                f.public_id AS folder_public_id,
-                parent.public_id AS parent_public_id,
-                (
-                  SELECT COUNT(id)
-                  FROM documents child
-                  WHERE child.owner_id = d.owner_id
-                    AND child.parent_document_id = d.id
-                    AND child.deleted_at IS NULL
-                ) AS child_count,
-                d.version, d.created_at, d.updated_at,
-                u.username AS owner_username,
-                u.display_name AS owner_name,
-                u.avatar_url AS owner_avatar_url
-         FROM effective
-         JOIN documents d ON d.folder_id = effective.id AND d.owner_id = effective.owner_id
-         JOIN folders f ON f.id = d.folder_id AND f.owner_id = d.owner_id
-         JOIN users u ON u.id = d.owner_id
-         LEFT JOIN documents parent
-           ON parent.id = d.parent_document_id
-          AND parent.owner_id = d.owner_id
-          AND parent.deleted_at IS NULL
-         WHERE d.deleted_at IS NULL ${search}
-         ORDER BY d.updated_at DESC, d.id DESC`,
-      )
-      .bind(userId, ...searchParams)
-      .all<SharedDocumentRow>(),
-  ]);
-
-  const merged = new Map<PublicId, SharedDocumentRow>();
-  for (const row of inheritedResult.results ?? []) merged.set(row.public_id, row);
-  for (const row of directResult.results ?? []) {
-    const inherited = merged.get(row.public_id);
-    merged.set(row.public_id, {
-      ...row,
-      folder_public_id: inherited?.folder_public_id ?? null,
-      parent_public_id: inherited?.parent_public_id ?? null,
-    });
-  }
-
-  const rows = [...merged.values()].sort(
+         WHERE m.user_id = ? AND d.deleted_at IS NULL
+         UNION ALL
+         SELECT child.id, child.owner_id, access.role, access.source_depth + 1
+         FROM documents child
+         JOIN access ON child.parent_document_id = access.id
+         WHERE child.owner_id = access.owner_id AND child.deleted_at IS NULL
+       ),
+       ranked AS (
+         SELECT id, owner_id, role, source_depth,
+                ROW_NUMBER() OVER (
+                  PARTITION BY id
+                  ORDER BY CASE role
+                    WHEN 'editor' THEN 3
+                    WHEN 'commenter' THEN 2
+                    WHEN 'viewer' THEN 1
+                    ELSE 0
+                  END DESC, source_depth ASC
+                ) AS row_number
+         FROM access
+       )
+       SELECT effective.role,
+              d.id AS numeric_id, d.public_id, d.title, substr(d.content_text, 1, 140) AS content_text,
+              parent.public_id AS parent_public_id,
+              (
+                SELECT COUNT(id)
+                FROM documents child
+                WHERE child.owner_id = d.owner_id
+                  AND child.parent_document_id = d.id
+                  AND child.deleted_at IS NULL
+              ) AS child_count,
+              d.version, d.created_at, d.updated_at,
+              u.username AS owner_username,
+              u.display_name AS owner_name,
+              u.avatar_url AS owner_avatar_url
+       FROM ranked effective
+       JOIN documents d ON d.id = effective.id
+       JOIN users u ON u.id = d.owner_id
+       LEFT JOIN documents parent
+         ON parent.id = d.parent_document_id
+        AND parent.owner_id = d.owner_id
+        AND parent.deleted_at IS NULL
+       WHERE effective.row_number = 1 AND d.deleted_at IS NULL ${search}
+       ORDER BY d.updated_at DESC, d.id DESC`,
+    )
+    .bind(userId, ...searchParams)
+    .all<SharedDocumentRow>();
+  const rows = [...(result.results ?? [])].sort(
     (left, right) =>
       right.updated_at.localeCompare(left.updated_at) ||
       right.public_id.localeCompare(left.public_id),
@@ -351,7 +304,6 @@ export async function listSharedDocuments(
         id: row.public_id,
         title: row.title,
         excerpt: row.content_text.trim(),
-        folderId: row.folder_public_id,
         parentId,
         ...(ancestorTitles?.length ? { ancestorTitles } : {}),
         childCount: Number(row.child_count ?? 0),

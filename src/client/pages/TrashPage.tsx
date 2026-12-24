@@ -165,11 +165,6 @@ function TrashPageContent() {
     [extraItems, loaderData.items],
   );
   const nextCursor = nextCursorOverride === undefined ? loaderData.nextCursor : nextCursorOverride;
-  const folderNames = useMemo(
-    () => new Map(loaderData.folders.map((folder) => [folder.id, folder.name])),
-    [loaderData.folders],
-  );
-
   const serverCounts = trashCountsOverride ?? loaderData.trashCounts;
   const todayCount = serverCounts
     ? serverCounts.today
@@ -283,12 +278,7 @@ function TrashPageContent() {
     setFilter('all');
   };
 
-  const originalLocation = (document: DocumentSummary) => {
-    if (!document.folderId) return '根目录';
-    return folderNames.get(document.folderId) ?? '原分组已删除';
-  };
-
-  const renderDocumentCard = (document: DocumentSummary, earlier: boolean) => (
+  const renderDocumentCard = (document: DocumentSummary) => (
     <article className="swan-trash-document" key={document.id}>
       <span className="swan-trash-document-icon" aria-hidden="true">
         <FileText size={18} strokeWidth={1.7} />
@@ -298,12 +288,6 @@ function TrashPageContent() {
         <p>{document.excerpt || '空白文档'}</p>
         <div className="swan-trash-document-meta">
           <span>删除于 {deletedAtLabel(document.deletedAt ?? document.updatedAt)}</span>
-          {earlier && (
-            <>
-              <i aria-hidden="true" />
-              <span>原位置：{originalLocation(document)}</span>
-            </>
-          )}
         </div>
       </div>
       <div className="swan-trash-document-actions">
@@ -343,9 +327,9 @@ function TrashPageContent() {
     </article>
   );
 
-  const renderRows = (documents: DocumentSummary[], earlier: boolean) => {
+  const renderRows = (documents: DocumentSummary[]) => {
     return groupTrashBatches(documents).map(({ id: batchId, documents: batch }) => {
-      if (batch.length === 1) return renderDocumentCard(batch[0], earlier);
+      if (batch.length === 1) return renderDocumentCard(batch[0]);
       const batchRestoring = batch.some((document) => document.id === restoringId);
       return (
         <section
@@ -368,7 +352,7 @@ function TrashPageContent() {
               {batchRestoring ? '恢复中…' : '恢复整批'}
             </button>
           </header>
-          {batch.map((document) => renderDocumentCard(document, earlier))}
+          {batch.map((document) => renderDocumentCard(document))}
         </section>
       );
     });
@@ -491,13 +475,13 @@ function TrashPageContent() {
                   {visibleToday.length > 0 && (
                     <section className="swan-trash-day-group" aria-labelledby="trash-today">
                       <h2 id="trash-today">今天</h2>
-                      {renderRows(visibleToday, false)}
+                      {renderRows(visibleToday)}
                     </section>
                   )}
                   {visibleEarlier.length > 0 && (
                     <section className="swan-trash-day-group" aria-labelledby="trash-earlier">
                       <h2 id="trash-earlier">更早</h2>
-                      {renderRows(visibleEarlier, true)}
+                      {renderRows(visibleEarlier)}
                     </section>
                   )}
                   {nextCursor && (

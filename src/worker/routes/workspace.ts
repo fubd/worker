@@ -12,7 +12,6 @@ import {
   listDescendantDocuments,
   listDocuments,
 } from '../db/documents/queries';
-import { listFolders } from '../db/folders';
 import { enqueueOrRun } from '../queues/dispatch';
 import type { AppEnv } from '../types';
 
@@ -44,19 +43,6 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
     return c.json({ error: '当前文档不存在或链接已失效' }, 400);
   }
 
-  const folderValue = c.req.query('folder');
-  const folderId =
-    folderValue === undefined || folderValue === ''
-      ? undefined
-      : folderValue === 'unfiled'
-        ? null
-        : isPublicId(folderValue)
-          ? folderValue
-          : undefined;
-  if (folderValue && folderId === undefined) {
-    return c.json({ error: '分组不存在或链接已失效' }, 400);
-  }
-
   const query = (c.req.query('q') ?? '').trim();
   if (query.length > MAX_SEARCH_LENGTH) {
     return c.json({ error: `搜索词不能超过 ${MAX_SEARCH_LENGTH} 个字符` }, 400);
@@ -68,32 +54,29 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
   const sort: DocumentListSort =
     sortValue === 'activity' || sortValue === 'edited' ? sortValue : 'manual';
   const listOptions = {
-    folderId,
     query,
     favoriteOnly,
     recentOnly,
     sort,
   };
 
-  const [folderResult, documentResult, requestedDocument, firstDocument, trashCounts] =
-    await wrapTime(
-      c,
-      'workspace-read',
-      Promise.all([
-        listFolders(c.get('db'), ownerId),
-        trash
-          ? listDeletedDocuments(c.get('db'), ownerId)
-          : listDocuments(c.get('db'), ownerId, {
-              limit: INITIAL_DOCUMENT_LIMIT,
-              ...listOptions,
-            }),
-        activeId && !trash ? getDocument(c.get('db'), ownerId, activeId) : null,
-        !activeId && !trash ? getFirstDocument(c.get('db'), ownerId, listOptions) : null,
-        trash && dayStart
-          ? countDeletedDocuments(c.get('db'), ownerId, dayStart)
-          : Promise.resolve(null),
-      ]),
-    );
+  const [documentResult, requestedDocument, firstDocument, trashCounts] = await wrapTime(
+    c,
+    'workspace-read',
+    Promise.all([
+      trash
+        ? listDeletedDocuments(c.get('db'), ownerId)
+        : listDocuments(c.get('db'), ownerId, {
+            limit: INITIAL_DOCUMENT_LIMIT,
+            ...listOptions,
+          }),
+      activeId && !trash ? getDocument(c.get('db'), ownerId, activeId) : null,
+      !activeId && !trash ? getFirstDocument(c.get('db'), ownerId, listOptions) : null,
+      trash && dayStart
+        ? countDeletedDocuments(c.get('db'), ownerId, dayStart)
+        : Promise.resolve(null),
+    ]),
+  );
 
   const activeDocument = requestedDocument ?? firstDocument;
 
@@ -126,7 +109,6 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
 
   return c.json({
     user: c.get('user'),
-    folders: folderResult.items,
     documents: documentResult,
     activeDocument,
     documentChildren,

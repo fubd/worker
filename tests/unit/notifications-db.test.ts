@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
-import { createCommentNotifications, listNotifications } from '../../src/worker/db/notifications';
+import { createCommentNotifications } from '../../src/worker/db/notifications';
 import type { D1Queryable } from '../../src/worker/types';
 
 type SqliteStatement = {
@@ -126,24 +126,6 @@ function createSchema(): Database {
 }
 
 describe('notification listing', () => {
-  test('忽略目标已不存在的通知并解析分组成员角色', async () => {
-    const database = createSchema();
-    const result = await listNotifications(sqliteD1(database), 2, { limit: 20 });
-
-    expect(result.items).toHaveLength(1);
-    expect(result.unreadCount).toBe(1);
-    expect(result.items[0]).toMatchObject({
-      target: {
-        kind: 'folder',
-        folder: {
-          id: 'FolderBBBBBBBBBBBBBBBBBB' as PublicId,
-          name: '共享分组',
-          accessRole: 'editor',
-        },
-      },
-    });
-  });
-
   test('回复别人的评论时通知原评论作者，同时不重复通知所有者', async () => {
     const database = createSchema();
     const db = sqliteD1(database);

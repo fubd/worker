@@ -1,5 +1,5 @@
 import { Dropdown, type MenuProps } from 'antd';
-import { FileDown, FileText, FolderPlus, Plus } from 'lucide-react';
+import { FileDown, FileText, Plus } from 'lucide-react';
 
 import type { SaveState } from '../../workspace-utils';
 
@@ -7,7 +7,6 @@ interface SidebarCreateControlProps {
   creating: boolean;
   saveState: SaveState;
   onCreate: () => void;
-  onCreateFolder: () => void;
   onImport: () => void;
 }
 
@@ -15,7 +14,6 @@ export function SidebarCreateControl({
   creating,
   saveState,
   onCreate,
-  onCreateFolder,
   onImport,
 }: SidebarCreateControlProps) {
   const busy = creating || saveState === 'conflict';
@@ -32,18 +30,6 @@ export function SidebarCreateControl({
         />
       ),
       disabled: busy,
-    },
-    {
-      key: 'folder',
-      label: '新建分组',
-      icon: (
-        <FolderPlus
-          className="swan-menu-icon is-folder swan-icon-tone-amber"
-          aria-hidden="true"
-          size={17}
-          strokeWidth={1.8}
-        />
-      ),
     },
     {
       key: 'import',
@@ -70,7 +56,6 @@ export function SidebarCreateControl({
           items: createMenuItems,
           onClick: ({ key }) => {
             if (key === 'document') onCreate();
-            if (key === 'folder') onCreateFolder();
             if (key === 'import') onImport();
           },
         }}

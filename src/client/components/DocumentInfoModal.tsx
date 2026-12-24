@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from 'antd';
-import { CalendarClock, CalendarPlus, Folder, GitBranch, Hash, Pilcrow, Type } from 'lucide-react';
+import { CalendarClock, CalendarPlus, GitBranch, Hash, Pilcrow, Type } from 'lucide-react';
 
 import { formatDate } from '../format';
 import { displayTitle } from '../workspace/document-utils';
@@ -20,11 +20,9 @@ const DOCUMENT_DATE_FORMAT: Intl.DateTimeFormatOptions = {
 
 export function DocumentInfoModal({
   activeDocument,
-  activeFolderName,
   editor,
 }: {
   activeDocument: DocumentRecord;
-  activeFolderName: string;
   editor: Editor | null;
 }) {
   const open = useWorkspaceStore((state) => state.documentInfoOpen);
@@ -72,18 +70,6 @@ export function DocumentInfoModal({
           <dd>
             <code>{activeDocument.id}</code>
           </dd>
-        </div>
-        <div>
-          <dt>
-            <Folder
-              className="swan-icon-tone-amber"
-              aria-hidden="true"
-              size={14}
-              strokeWidth={1.8}
-            />
-            所在位置
-          </dt>
-          <dd>{activeFolderName}</dd>
         </div>
         <div>
           <dt>

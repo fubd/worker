@@ -1,9 +1,5 @@
 import { markDocumentViewed } from '../db/documents/queries';
-import {
-  createCommentNotifications,
-  createFolderMemberNotification,
-  createMemberNotification,
-} from '../db/notifications';
+import { createCommentNotifications, createMemberNotification } from '../db/notifications';
 import type { Env } from '../types';
 import { parseTaskJob, type TaskJob } from './tasks';
 
@@ -21,12 +17,6 @@ export async function processTask(env: Env, rawJob: unknown): Promise<void> {
       return;
     case 'notification.document-member':
       await createMemberNotification(env.DB, {
-        ...job.input,
-        eventId: job.eventId,
-      });
-      return;
-    case 'notification.folder-member':
-      await createFolderMemberNotification(env.DB, {
         ...job.input,
         eventId: job.eventId,
       });

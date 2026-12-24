@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { useNavigate } from 'react-router';
 import { Button, Dropdown, type MenuProps } from 'antd';
 import {
   Check,
@@ -28,8 +29,8 @@ import { preloadDocsEditorRuntime } from './docs/preloadEditorRuntime';
 import { CollaborationPresence } from './docs/CollaborationPresence';
 import { OverflowText } from './OverflowText';
 import { selectDocumentMode, useWorkspaceStore } from '../workspace/store';
-import type { DocumentView, FolderScope } from '../workspace-utils';
-import type { DocumentSummary, FolderSummary } from '@/shared/types';
+import type { DocumentView } from '../workspace-utils';
+import type { DocumentSummary } from '@/shared/types';
 import {
   canCommentOnDocument,
   canEditDocument,
@@ -38,9 +39,7 @@ import {
 
 export function WorkspaceTopbar({
   view,
-  folderScope,
   searchQuery,
-  breadcrumbFolders,
   documentTrail,
   mobileLocationLabel,
   activeDocument,
@@ -53,9 +52,7 @@ export function WorkspaceTopbar({
   onExitPresentation,
 }: {
   view: DocumentView;
-  folderScope: FolderScope;
   searchQuery: string;
-  breadcrumbFolders: FolderSummary[];
   documentTrail: DocumentSummary[];
   mobileLocationLabel: string;
   activeDocument: DocumentSummary | null;
@@ -80,6 +77,7 @@ export function WorkspaceTopbar({
     (state) => state.collaborationStatusDocumentId,
   );
   const collaborationOnlineCount = useWorkspaceStore((state) => state.collaborationOnlineCount);
+  const navigate = useNavigate();
   const owner = canManageDocumentMembers(activeDocument?.accessRole);
   const editable = canEditDocument(activeDocument?.accessRole);
   const collaborationConnecting =
@@ -97,7 +95,6 @@ export function WorkspaceTopbar({
     reloadActiveDocument,
     saveDocument,
     selectDocument,
-    selectFolder,
     toggleFavorite,
     togglePinned,
   } = useWorkspaceStore(
@@ -108,7 +105,6 @@ export function WorkspaceTopbar({
       reloadActiveDocument: state.reloadActiveDocument,
       saveDocument: state.saveDocument,
       selectDocument: state.selectDocument,
-      selectFolder: state.selectFolder,
       toggleFavorite: state.toggleFavorite,
       togglePinned: state.togglePinned,
     })),
@@ -178,42 +174,10 @@ export function WorkspaceTopbar({
               <button
                 type="button"
                 className="swan-editor-breadcrumb-link"
-                onClick={() => void selectFolder('all')}
+                onClick={() => navigate('/docs')}
               >
                 全部文档
               </button>
-              {folderScope === 'unfiled' && (
-                <span className="swan-editor-breadcrumb-segment">
-                  <ChevronRight
-                    className="swan-icon-tone-slate"
-                    aria-hidden="true"
-                    size={13}
-                    strokeWidth={1.8}
-                  />
-                  <span className="swan-editor-breadcrumb-current">根目录</span>
-                </span>
-              )}
-              {breadcrumbFolders.map((folder, index) => (
-                <span className="swan-editor-breadcrumb-segment" key={folder.id}>
-                  <ChevronRight
-                    className="swan-icon-tone-slate"
-                    aria-hidden="true"
-                    size={13}
-                    strokeWidth={1.8}
-                  />
-                  {index === breadcrumbFolders.length - 1 ? (
-                    <OverflowText text={folder.name} className="swan-editor-breadcrumb-folder" />
-                  ) : (
-                    <button
-                      type="button"
-                      className="swan-editor-breadcrumb-link"
-                      onClick={() => void selectFolder(folder.id)}
-                    >
-                      <OverflowText text={folder.name} className="swan-editor-breadcrumb-folder" />
-                    </button>
-                  )}
-                </span>
-              ))}
               {documentTrail.map((document) => (
                 <span className="swan-editor-breadcrumb-segment" key={document.id}>
                   <ChevronRight

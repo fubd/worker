@@ -51,7 +51,7 @@ export function createCrudSlice(
   };
 
   return {
-    createDocument: async (parent = null, targetFolderId) => {
+    createDocument: async (parent = null) => {
       if (get().creating || get().saveState === 'conflict') return;
       if (hasUnsavedChanges(get())) {
         const saved = await get().saveDocument();
@@ -63,38 +63,11 @@ export function createCrudSlice(
 
       set({ creating: true });
       try {
-        // 目标分组优先用调用方传入；否则跟随当前路由的分组视图（空态/命令面板新建），
-        // 避免在分组里新建的文档悄悄落到根目录。
-        const routeFolder =
-          runtime.route.folderScope === 'all' || runtime.route.folderScope === 'unfiled'
-            ? null
-            : runtime.route.folderScope;
-        const folderId =
-          targetFolderId !== undefined
-            ? targetFolderId
-            : parent
-              ? (parent.folderId ?? null)
-              : routeFolder;
-        const document = await api.createDocument('无标题文档', folderId, parent?.id ?? null);
+        const document = await api.createDocument('无标题文档', parent?.id ?? null);
         const summary = toSummary(document);
         const hadParentChildren = parent ? get().documentChildren[parent.id] !== undefined : true;
         set((state) => {
           const additions: DocumentSummary[] = [];
-          const current = state.activeDocument;
-          // 在分组里新建时，当前文档若不在列表里（如从搜索结果进入），一并放进该分组
-          if (
-            !parent &&
-            folderId &&
-            current &&
-            !state.documents.some((item) => item.id === current.id)
-          ) {
-            additions.push({
-              ...toSummary(current),
-              folderId,
-              parentId: null,
-              childCount: 0,
-            });
-          }
           // 与 Worker 的 manual 排序保持一致（置顶 > 收藏 > sort_order），
           // 不能简单 prepend：否则新建的普通文档会先出现在置顶文档之上，刷新后再跳走。
           // 子文档只进入父节点的 children 缓存；documents 始终是顶层列表。
@@ -105,20 +78,13 @@ export function createCrudSlice(
           const documentChildren: Record<PublicId, DocumentSummary[]> = {
             ...state.documentChildren,
           };
-          const key = parent?.id ?? folderId;
+          const key = parent?.id;
           if (key) {
             documentChildren[key] = insertDocumentInManualOrder(
               documentChildren[key] ?? [],
               summary,
             );
           }
-          const folders = folderId
-            ? state.folders.map((folder) =>
-                folder.id === folderId
-                  ? { ...folder, documentCount: folder.documentCount + 1 }
-                  : folder,
-              )
-            : state.folders;
           if (parent) {
             const incrementChildCount = (items: DocumentSummary[]) =>
               items.map((item) =>
@@ -130,7 +96,6 @@ export function createCrudSlice(
             return {
               documents: incrementChildCount(state.documents),
               documentChildren,
-              folders,
               expandedDocumentIds: new Set(state.expandedDocumentIds).add(parent.id),
               documentModes: { ...state.documentModes, [document.id]: 'edit' },
             };
@@ -138,7 +103,6 @@ export function createCrudSlice(
           return {
             documents,
             documentChildren,
-            folders,
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
@@ -170,9 +134,7 @@ export function createCrudSlice(
 
       set({ creating: true });
       try {
-        const { folderScope } = runtime.route;
-        const folderId = folderScope === 'all' || folderScope === 'unfiled' ? null : folderScope;
-        const document = await api.importDocument({ ...input, folderId });
+        const document = await api.importDocument(input);
         set((state) => ({
           documents: insertDocumentInManualOrder(state.documents, toSummary(document)),
           documentModes: { ...state.documentModes, [document.id]: 'edit' },
@@ -207,13 +169,6 @@ export function createCrudSlice(
         const parentId = duplicate.parentId;
         const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
         set((state) => {
-          const folders = duplicate.folderId
-            ? state.folders.map((folder) =>
-                folder.id === duplicate.folderId
-                  ? { ...folder, documentCount: folder.documentCount + 1 }
-                  : folder,
-              )
-            : state.folders;
           const documentModes = { ...state.documentModes, [duplicate.id]: 'edit' };
           if (parentId) {
             const documentChildren: Record<PublicId, DocumentSummary[]> = {
@@ -233,14 +188,12 @@ export function createCrudSlice(
             return {
               documents: incrementChildCount(state.documents),
               documentChildren,
-              folders,
               expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
               documentModes,
             };
           }
           return {
             documents: insertDocumentInManualOrder(state.documents, summary),
-            folders,
             documentModes,
           };
         });
@@ -249,8 +202,6 @@ export function createCrudSlice(
         }
 
         const next = searchParamsWithoutList();
-        if (duplicate.folderId) next.set('folder', duplicate.folderId);
-        else next.delete('folder');
         presentCreatedDocument(duplicate, true, next);
         get().changeSearch('');
         feedback().message.success('副本已创建');
