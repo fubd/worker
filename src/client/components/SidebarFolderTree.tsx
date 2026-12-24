@@ -13,6 +13,7 @@ import { FOLDER_NAME_MAX_LENGTH } from '@/shared/limits';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 import { isFolderInSubtree, type FolderTreeNode } from '../folder-utils';
 import type { SidebarDragPayload } from '../sidebar-drag';
+import { clearSidebarDragPlaceholder } from '../sidebar-drag';
 import { canEditDocument, documentRoleLabel, isSharedDocument } from '../workspace-utils';
 import { OverflowText } from './OverflowText';
 
@@ -168,6 +169,7 @@ export function FolderTreeItem({
     <div className="swan-folder-tree-node">
       <div
         ref={itemRef}
+        data-folder-id={folder.id}
         className={[
           'swan-folder-item',
           expanded ? 'is-expanded' : '',
@@ -204,6 +206,7 @@ export function FolderTreeItem({
           event.stopPropagation();
           if (!canDrop) return;
           event.preventDefault();
+          clearSidebarDragPlaceholder();
           onDragOverTarget(targetId);
           scheduleAutoExpand();
         }}
@@ -212,6 +215,7 @@ export function FolderTreeItem({
           event.preventDefault();
           event.stopPropagation();
           event.dataTransfer.dropEffect = 'move';
+          clearSidebarDragPlaceholder();
           onDragOverTarget(targetId);
         }}
         onDragLeave={(event) => {

@@ -156,14 +156,14 @@ export function WorkspaceSidebar({
     document: DocumentSummary,
     folderId: PublicId | null,
     parentId: PublicId | null,
-  ) => void moveDocument(document, folderId, parentId);
+  ) => moveDocument(document, folderId, parentId);
   const onMoveFolder = (folder: FolderSummary, parentId: PublicId | null) =>
     void moveFolder(folder, parentId);
   const onReorderDocument = (
     document: DocumentSummary,
     target: DocumentSummary,
     placement: DocumentPlacement,
-  ) => void reorderDocument(document, target, placement);
+  ) => reorderDocument(document, target, placement);
   const onSearchChange = changeSearch;
   const onPrefetchDocument = prefetchDocument;
   const onCancelDocumentPrefetch = cancelDocumentPrefetch;
@@ -283,7 +283,7 @@ export function WorkspaceSidebar({
       documentMenuItems(folders, documents, sidebarData.allChildDocuments, document, moveTargets),
     onBeginDrag: drag.beginDrag,
     onDropDocument: drag.finishDocumentDrop,
-    onDragEnd: drag.resetDrag,
+    onDragEnd: drag.handleDragEnd,
     onDragOverTarget: drag.handleDragOverTarget,
     onDragLeaveTarget: drag.handleDragLeaveTarget,
     onDeleteDocument,
@@ -329,7 +329,7 @@ export function WorkspaceSidebar({
     onBeginDrag: drag.beginDrag,
     onCancelFolderCreate,
     onCreateFolder,
-    onDragEnd: drag.resetDrag,
+    onDragEnd: drag.handleDragEnd,
     onDragLeaveTarget: drag.handleDragLeaveTarget,
     onDragOverTarget: drag.handleDragOverTarget,
     onDropTarget: drag.finishDrop,

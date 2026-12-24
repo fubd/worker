@@ -381,3 +381,63 @@ test('drag targets clear between rows, expanded documents accept inside drops an
     parentId: autoParent.id,
   });
 });
+
+test('dragging shifts rows live around the placeholder and settles the floating row on drop', async ({
+  page,
+}) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  for (const title of ['占位拖拽一', '占位拖拽二', '占位拖拽三', '占位拖拽四']) {
+    const response = await page.context().request.post('/api/documents', {
+      data: { title, folderId: null },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await page.goto('/docs');
+  const itemByTitle = (title: string) =>
+    page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item').filter({
+      has: page.locator(':scope > .swan-sidebar-doc .swan-sidebar-doc-title', {
+        hasText: new RegExp(`^${title}$`),
+      }),
+    });
+  const sourceItem = itemByTitle('占位拖拽一');
+  const source = sourceItem.locator(':scope > .swan-sidebar-doc');
+  const target = itemByTitle('占位拖拽三').locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + targetBox!.height - 4, {
+    steps: 15,
+  });
+  await expect(page.locator('.swan-doc-drop-indicator.is-after')).toHaveCount(1);
+  await expect(sourceItem).toHaveClass(/is-placeholder/);
+  const movingItem = itemByTitle('占位拖拽二');
+  expect(await movingItem.evaluate((element) => (element as HTMLElement).style.transform)).toBe(
+    'translate3d(0px, 34px, 0px)',
+  );
+  await expect(movingItem).toHaveCSS('transition', /transform 0\.18s/);
+  const follower = page.locator('.swan-drag-follower');
+  await expect(follower).toHaveCount(1);
+  const followerBox = await follower.boundingBox();
+  expect(followerBox).not.toBeNull();
+  expect(followerBox!.x).toBe(sourceBox!.x);
+  expect(followerBox!.y).toBeLessThan(sourceBox!.y);
+  await page.mouse.up();
+  await expect(follower).toHaveCount(1);
+  expect(await follower.evaluate((element) => (element as HTMLElement).style.transition)).toContain(
+    'transform 180ms',
+  );
+  await expect(follower).toHaveCount(0, { timeout: 1500 });
+  await expect
+    .poll(async () =>
+      page
+        .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item .swan-sidebar-doc-title')
+        .allTextContents(),
+    )
+    .toEqual(['占位拖拽四', '占位拖拽三', '占位拖拽一', '占位拖拽二']);
+  expect(await sourceItem.evaluate((element) => (element as HTMLElement).style.transform)).toBe('');
+  await expect(sourceItem).not.toHaveClass(/is-placeholder/);
+});

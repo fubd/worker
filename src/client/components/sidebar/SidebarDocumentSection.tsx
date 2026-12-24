@@ -6,6 +6,7 @@ import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary, FolderSummary } from '@/shared/types';
 import { buildFolderTree } from '../../folder-utils';
 import type { SidebarDragPayload } from '../../sidebar-drag';
+import { clearSidebarDragPlaceholder } from '../../sidebar-drag';
 import type { DocumentView, FolderScope } from '../../workspace-utils';
 import { SidebarListSkeleton } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
@@ -102,6 +103,7 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!draggingToRoot) return;
     event.preventDefault();
+    clearSidebarDragPlaceholder();
     event.dataTransfer.dropEffect = 'move';
     onDragOverTarget('folder-root');
   };

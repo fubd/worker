@@ -19,7 +19,12 @@ import {
 import { isDocumentInSubtree } from '../../workspace/document-utils';
 import { documentDropPlacement } from '../../document-drop-zone';
 import { OverflowText } from '../OverflowText';
-import type { DocumentDropPlacement, SidebarDragPayload } from '../../sidebar-drag';
+import {
+  clearSidebarDragPlaceholder,
+  updateSidebarDragPlaceholder,
+  type DocumentDropPlacement,
+  type SidebarDragPayload,
+} from '../../sidebar-drag';
 
 const DOCUMENT_PREFETCH_INTENT_MS = 120;
 
@@ -210,6 +215,11 @@ function SidebarDocumentRow({
       }
       return { dragId, placement };
     });
+    if (placement === 'before' || placement === 'after') {
+      updateSidebarDragPlaceholder(itemRef.current, placement);
+    } else {
+      clearSidebarDragPlaceholder();
+    }
     if (
       placement === 'inside' &&
       document.childCount > 0 &&
@@ -238,6 +248,7 @@ function SidebarDocumentRow({
       event.dataTransfer.dropEffect = 'none';
       setDropTarget((previous) => (previous === null ? previous : null));
       clearExpandIntent();
+      clearSidebarDragPlaceholder();
       return;
     }
     event.dataTransfer.dropEffect = 'move';
@@ -249,6 +260,7 @@ function SidebarDocumentRow({
   return (
     <div
       ref={itemRef}
+      data-document-id={document.id}
       className={[
         'swan-sidebar-doc-item',
         document.childCount > 0 ? 'has-children' : '',
@@ -334,6 +346,7 @@ function SidebarDocumentRow({
           }
           setDropTarget((previous) => (previous === null ? previous : null));
           clearExpandIntent();
+          clearSidebarDragPlaceholder();
           clearDragOverTarget(`document:${document.id}`);
         }}
         onDrop={(event) => {
