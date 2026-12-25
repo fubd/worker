@@ -151,6 +151,8 @@ function SidebarDocumentRow({
   const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draggingItemRef = useRef(draggingItem);
   draggingItemRef.current = draggingItem;
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState(document.title);
   const cancelRenameRef = useRef(false);
@@ -304,6 +306,7 @@ function SidebarDocumentRow({
         expandedDocumentIds.has(document.id) ? 'is-expanded' : '',
         dragging ? 'is-dragging' : '',
         dropPlacement === 'inside' ? 'is-drop-inside' : '',
+        moreMenuOpen || createMenuOpen ? 'is-menu-open' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -504,6 +507,7 @@ function SidebarDocumentRow({
             placement="bottomRight"
             overlayClassName="swan-document-menu"
             getPopupContainer={(trigger) => trigger.ownerDocument.body}
+            onOpenChange={setMoreMenuOpen}
             menu={{
               items: getDocumentMenuItems(document),
               triggerSubMenuAction: 'click',
@@ -551,6 +555,7 @@ function SidebarDocumentRow({
               trigger={['click']}
               placement="bottomRight"
               overlayClassName="swan-document-menu swan-document-create-menu"
+              onOpenChange={setCreateMenuOpen}
               menu={{
                 items: documentCreateMenuItems(),
                 triggerSubMenuAction: 'click',

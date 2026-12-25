@@ -765,6 +765,7 @@
   transition: opacity 0.15s ease;
 }
 
+.swan-sidebar-doc-item.is-menu-open > .swan-sidebar-doc-actions,
 .swan-sidebar-doc-item:has(
     > .swan-sidebar-doc:hover,
     > .swan-document-toggle:hover,
@@ -875,6 +876,7 @@
   cursor: grabbing;
 }
 
+.swan-sidebar-doc-item.is-menu-open > .swan-sidebar-doc,
 .swan-sidebar-doc-item:has(
     > .swan-sidebar-doc:hover,
     > .swan-document-toggle:hover,
@@ -885,6 +887,7 @@
   background: var(--swan-list-hover);
 }
 
+.swan-sidebar-doc-item.is-menu-open > .swan-sidebar-doc.is-selected,
 .swan-sidebar-doc-item:has(
     > .swan-sidebar-doc:hover,
     > .swan-document-toggle:hover,

@@ -287,6 +287,45 @@ test('加号菜单支持从模板在当前文档下创建子文档', async ({ pa
   await expect(child).toContainText('会议纪要');
 });
 
+test('打开更多或加号菜单后鼠标移入弹层仍保持当前行按钮与背景高亮', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  await createDocument(page, '菜单保持文档');
+  await createDocument(page, '其他文档');
+  await page.goto('/docs');
+  const item = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '菜单保持文档' })
+    .first();
+  const row = item.locator(':scope > .swan-sidebar-doc');
+  const more = item.locator('.swan-sidebar-doc-more');
+  const add = item.locator('.swan-sidebar-doc-add');
+  await row.hover();
+  await more.click();
+  await expect(page.locator('.swan-document-menu')).toBeVisible();
+  await page.getByRole('menuitem', { name: '重命名' }).hover();
+  await expect(item).toHaveClass(/is-menu-open/);
+  await expect(more).toHaveCSS('opacity', '1');
+  await expect(add).toHaveCSS('opacity', '1');
+  await expect(row).toHaveCSS('background-color', 'rgb(238, 240, 241)');
+  await page.mouse.click(700, 300);
+  await expect(page.locator('.swan-document-menu')).not.toBeVisible();
+  await expect(item).not.toHaveClass(/is-menu-open/);
+  await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  await row.hover();
+  await add.click();
+  await expect(page.locator('.swan-document-create-menu')).toBeVisible();
+  await page.getByRole('menuitem', { name: '新建子文档' }).hover();
+  await expect(item).toHaveClass(/is-menu-open/);
+  await expect(more).toHaveCSS('opacity', '1');
+  await expect(add).toHaveCSS('opacity', '1');
+  await expect(row).toHaveCSS('background-color', 'rgb(238, 240, 241)');
+  await page.mouse.click(700, 300);
+  await expect(page.locator('.swan-document-create-menu')).not.toBeVisible();
+  await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
 test('子文档拖到根标题显示顶部落点并移到根文档顶部', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
