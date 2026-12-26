@@ -149,6 +149,73 @@ test('删除父文档级联提示并保留统一树数据', async ({ page }) => 
   await expect(page.getByText(/同时移入回收站|子文档/).last()).toBeVisible();
 });
 
+test('删除嵌套子文档时兄弟节点保持可见，刷新后不会消失或复活', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await createDocument(page, '删除回归父文档');
+  const childA = await createDocument(page, '子文档甲', parent.id);
+  const childB = await createDocument(page, '子文档乙', parent.id);
+  const childC = await createDocument(page, '子文档丙', parent.id);
+  await createDocument(page, '其他根文档');
+  await page.goto('/docs');
+  const parentItem = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '删除回归父文档' })
+    .first();
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  const children = parentItem.locator('.swan-document-children > .swan-sidebar-doc-item');
+  await expect(children).toHaveCount(3);
+
+  const deleteChild = async (title: string, id: string, remaining: number) => {
+    const child = children.filter({ hasText: title });
+    await child.locator(':scope > .swan-sidebar-doc').hover();
+    await child.getByRole('button', { name: `更多操作 ${title}` }).click();
+    await page.getByRole('menuitem', { name: '删除' }).click();
+    const confirm = page.locator('.ant-modal-confirm');
+    await expect(confirm).toContainText('移入回收站');
+    const deleted = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        new URL(response.url()).pathname === `/api/documents/${id}`,
+    );
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/workspace',
+      { timeout: 10_000 },
+    );
+    await confirm.locator('.ant-modal-confirm-btns .ant-btn-primary').click();
+    const deleteResponse = await deleted;
+    expect(deleteResponse.status()).toBe(200);
+    expect(((await deleteResponse.json()) as { deletedIds: string[] }).deletedIds).toEqual([id]);
+    await refreshed;
+    await expect(children).toHaveCount(remaining);
+    await expect(parentItem).toHaveClass(/is-expanded/);
+  };
+
+  // 当前活动文档在其他分支时删除子文档，刷新响应不含父文档的 children，兄弟节点也必须保留。
+  await deleteChild('子文档乙', childB.id, 2);
+  await expect(children.filter({ hasText: '子文档甲' })).toBeVisible();
+  await expect(children.filter({ hasText: '子文档丙' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(children).toHaveCount(2);
+
+  // 删除当前活动的子文档后会自动切到根文档，同样不能丢掉兄弟分支缓存。
+  await children.filter({ hasText: '子文档甲' }).locator(':scope > .swan-sidebar-doc').click();
+  await expect(
+    children.filter({ hasText: '子文档甲' }).locator(':scope > .swan-sidebar-doc'),
+  ).toHaveClass(/is-selected/);
+  await deleteChild('子文档甲', childA.id, 1);
+  await expect(children.filter({ hasText: '子文档丙' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(children).toHaveCount(1);
+
+  // 删除最后一个子文档后缓存应保持为空，不能复活已删除的节点。
+  await deleteChild('子文档丙', childC.id, 0);
+  await page.waitForTimeout(300);
+  await expect(children).toHaveCount(0);
+});
+
 test('keeps order while editing and switching @smoke', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

@@ -1,4 +1,4 @@
-import type { PublicId } from '@/shared/ids';
+import { isPublicId, type PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
 import type { StoreContext } from './types';
 
@@ -42,18 +42,47 @@ export function createOrderingSlice(
       .flat()
       .find((item) => item.id === id);
 
+  const findParentId = (state: WorkspaceState, id: PublicId): PublicId | null => {
+    if (state.documents.some((item) => item.id === id)) return null;
+    for (const [parentId, items] of Object.entries(state.documentChildren)) {
+      if (isPublicId(parentId) && items.some((item) => item.id === id)) return parentId;
+    }
+    return null;
+  };
+
+  const adjustChildCount = (
+    items: DocumentSummary[],
+    id: PublicId,
+    delta: number,
+  ): DocumentSummary[] =>
+    items.map((item) =>
+      item.id === id ? { ...item, childCount: Math.max(0, item.childCount + delta) } : item,
+    );
+
   const applyMovedDocument = (
     state: WorkspaceState,
     summary: ReturnType<typeof toSummary>,
     parentId: PublicId | null,
   ) => {
-    const documents = state.documents.filter((item) => item.id !== summary.id);
-    const documentChildren = Object.fromEntries(
+    const previousParentId = findParentId(state, summary.id);
+    let documents = state.documents.filter((item) => item.id !== summary.id);
+    let documentChildren: Record<PublicId, DocumentSummary[]> = Object.fromEntries(
       Object.entries(state.documentChildren).map(([key, items]) => [
         key,
         items.filter((item) => item.id !== summary.id),
       ]),
     );
+    if (previousParentId !== parentId) {
+      const adjustAll = (items: DocumentSummary[]) => {
+        if (previousParentId) items = adjustChildCount(items, previousParentId, -1);
+        if (parentId) items = adjustChildCount(items, parentId, 1);
+        return items;
+      };
+      documents = adjustAll(documents);
+      documentChildren = Object.fromEntries(
+        Object.entries(documentChildren).map(([key, items]) => [key, adjustAll(items)]),
+      );
+    }
     const expandedDocumentIds = parentId
       ? new Set(state.expandedDocumentIds).add(parentId)
       : state.expandedDocumentIds;
@@ -78,6 +107,7 @@ export function createOrderingSlice(
     placement: 'before' | 'after',
     parentId: PublicId | null,
   ) => {
+    const previousParentId = findParentId(state, summary.id);
     const moveWithin = (items: ReturnType<typeof toSummary>[]) => {
       const sourceIndex = items.findIndex((item) => item.id === summary.id);
       const targetIndex = items.findIndex((item) => item.id === target.id);
@@ -89,17 +119,29 @@ export function createOrderingSlice(
       next.splice(nextTargetIndex + (placement === 'after' ? 1 : 0), 0, summary);
       return next;
     };
-    const documentChildren = Object.fromEntries(
+    let documents = moveWithin(state.documents);
+    let documentChildren = Object.fromEntries(
       Object.entries(state.documentChildren).map(([parentKey, items]) => [
         parentKey,
         moveWithin(items),
       ]),
     );
+    if (previousParentId !== parentId) {
+      const adjustAll = (items: DocumentSummary[]) => {
+        if (previousParentId) items = adjustChildCount(items, previousParentId, -1);
+        if (parentId) items = adjustChildCount(items, parentId, 1);
+        return items;
+      };
+      documents = adjustAll(documents);
+      documentChildren = Object.fromEntries(
+        Object.entries(documentChildren).map(([key, items]) => [key, adjustAll(items)]),
+      );
+    }
     if (parentId) {
       documentChildren[parentId] = moveWithin(documentChildren[parentId] ?? []);
     }
     return {
-      documents: moveWithin(state.documents),
+      documents,
       documentChildren,
       expandedDocumentIds: parentId
         ? new Set(state.expandedDocumentIds).add(parentId)
