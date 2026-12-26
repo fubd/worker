@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { isD1DailyWriteLimitError, secondsUntilD1WriteReset } from './d1-errors';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
@@ -97,6 +98,19 @@ app.onError((err, c) => {
 
   const rayId = c.req.header('cf-ray') ?? 'local';
   console.error(`[worker] unhandled error (ray=${rayId}):`, err);
+
+  if (isD1DailyWriteLimitError(err)) {
+    return c.json(
+      {
+        error:
+          '今日云端数据库写入额度已用完，请在每日 08:00（北京时间）后重试，或升级 Cloudflare D1 套餐',
+        code: 'D1_WRITE_LIMIT',
+        traceId: rayId,
+      },
+      503,
+      { 'Retry-After': String(secondsUntilD1WriteReset()) },
+    );
+  }
 
   return c.json({ error: '雨燕暂时不可用，请稍后重试', traceId: rayId }, 500);
 });

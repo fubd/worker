@@ -181,8 +181,11 @@ function fallbackHttpMessage(status: number): string {
 }
 
 function serverErrorMessage(data: unknown, status: number): string {
-  if (status >= 500) return fallbackHttpMessage(status);
   const message = (data as { error?: unknown } | null)?.error;
+  // 503 仅在 Worker 返回结构化安全提示时透出（例如 D1 每日写入额度耗尽）；
+  // 其他 5xx 仍使用统一兜底文案，避免暴露内部错误。
+  if (status === 503 && typeof message === 'string' && message.trim()) return message;
+  if (status >= 500) return fallbackHttpMessage(status);
   if (typeof message === 'string' && message.trim()) return message;
   return fallbackHttpMessage(status);
 }

@@ -82,5 +82,15 @@ describe('API 客户端', () => {
     responseBody = { error: 'SQLITE_ERROR: no such table' };
     const serverError = await api.listDocuments().catch((error: unknown) => error);
     expect((serverError as ApiError).message).toBe('雨燕暂时不可用，请稍后重试');
+
+    responseStatus = 503;
+    responseBody = {
+      error:
+        '今日云端数据库写入额度已用完，请在每日 08:00（北京时间）后重试，或升级 Cloudflare D1 套餐',
+    };
+    const quotaError = await api.listDocuments().catch((error: unknown) => error);
+    expect((quotaError as ApiError).message).toBe(
+      '今日云端数据库写入额度已用完，请在每日 08:00（北京时间）后重试，或升级 Cloudflare D1 套餐',
+    );
   });
 });

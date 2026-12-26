@@ -11,6 +11,7 @@ import {
   listDeletedDocuments,
   listDescendantDocuments,
   listDocuments,
+  shouldRecordRecentView,
 } from '../db/documents/queries';
 import { enqueueOrRun } from '../queues/dispatch';
 import type { AppEnv } from '../types';
@@ -80,7 +81,7 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
 
   const activeDocument = requestedDocument ?? firstDocument;
 
-  if (activeDocument) {
+  if (activeDocument && shouldRecordRecentView(activeDocument.lastViewedAt)) {
     const viewedAt = new Date().toISOString();
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {

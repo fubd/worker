@@ -11,6 +11,7 @@ import {
   listDocumentMoveTargets,
   listDocumentChildren,
   listDocuments,
+  shouldRecordRecentView,
 } from '../../db/documents/queries';
 import { enqueueOrRun } from '../../queues/dispatch';
 
@@ -117,7 +118,7 @@ export const listRoutes = new Hono<AppEnv>()
     if (access instanceof Response) return access;
     const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
-    if (access.role === 'owner') {
+    if (access.role === 'owner' && shouldRecordRecentView(document.lastViewedAt)) {
       const viewedAt = new Date().toISOString();
       c.executionCtx.waitUntil(
         enqueueOrRun(c.env, {
