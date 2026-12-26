@@ -14,6 +14,7 @@ import {
   shouldRecordRecentView,
 } from '../db/documents/queries';
 import { enqueueOrRun } from '../queues/dispatch';
+import { claimRecentViewWrite } from '../recent-views';
 import type { AppEnv } from '../types';
 
 const MAX_SEARCH_LENGTH = 100;
@@ -81,7 +82,11 @@ export const workspaceRoutes = new Hono<AppEnv>().use('*', requireAuth).get('/',
 
   const activeDocument = requestedDocument ?? firstDocument;
 
-  if (activeDocument && shouldRecordRecentView(activeDocument.lastViewedAt)) {
+  if (
+    activeDocument &&
+    shouldRecordRecentView(activeDocument.lastViewedAt) &&
+    claimRecentViewWrite(ownerId, activeDocument.id)
+  ) {
     const viewedAt = new Date().toISOString();
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {

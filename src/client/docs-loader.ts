@@ -8,6 +8,14 @@ const ROUTE_CACHE_TTL_MS = 30_000;
 const ROUTE_CACHE_LIMIT = 12;
 const routeCache = new Map<string, { data: DocsRouteData; cachedAt: number }>();
 const routeCacheLoads = new Map<string, Promise<DocsRouteData>>();
+// 防止异常标签页/自动化在短时间内循环请求同一份 workspace，拖垮 D1 读/写额度。
+const WORKSPACE_BURST_WINDOW_MS = 4_000;
+const WORKSPACE_BURST_LIMIT = 8;
+const WORKSPACE_COOLDOWN_MS = 30_000;
+const workspaceFetchGuards = new Map<
+  string,
+  { attempts: number[]; cooldownUntil: number; lastData?: DocsRouteData }
+>();
 // 已返回的读取不随缓存失效撤销，但不能再被旧组件提交到当前页面。
 let routeDataGeneration = 0;
 
@@ -206,6 +214,30 @@ export async function fetchDocsRouteData(
       return data;
     }
 
+    const guardKey = [routeView, activeId ?? '', offset ?? '', searchQuery].join('|');
+    const now = Date.now();
+    let guard = workspaceFetchGuards.get(guardKey);
+    if (!guard) {
+      guard = { attempts: [], cooldownUntil: 0 };
+      workspaceFetchGuards.set(guardKey, guard);
+      if (workspaceFetchGuards.size > 32) {
+        const oldest = workspaceFetchGuards.keys().next().value;
+        if (oldest !== undefined) workspaceFetchGuards.delete(oldest);
+      }
+    }
+    if (guard.cooldownUntil > now && guard.lastData) return guard.lastData;
+    if (guard.cooldownUntil > 0 && guard.cooldownUntil <= now) {
+      guard.cooldownUntil = 0;
+      guard.attempts = [];
+    }
+    guard.attempts = guard.attempts.filter((attempt) => now - attempt < WORKSPACE_BURST_WINDOW_MS);
+    guard.attempts.push(now);
+    if (guard.attempts.length > WORKSPACE_BURST_LIMIT && guard.lastData) {
+      guard.cooldownUntil = now + WORKSPACE_COOLDOWN_MS;
+      console.warn('[docs] workspace 请求过于频繁，已暂停重复加载 30 秒');
+      return guard.lastData;
+    }
+
     const response = await api.getWorkspace({
       activeId: activeId ?? undefined,
       query: searchQuery,
@@ -226,6 +258,7 @@ export async function fetchDocsRouteData(
       user: response.user,
       view: routeView,
     };
+    guard.lastData = data;
     if (generation !== routeDataGeneration && docsRouteDataCurrent(data)) {
       return fetchDocsRouteData(query, signal, generation);
     }

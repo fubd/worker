@@ -3,6 +3,7 @@ import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import type { AuthUser, WorkspaceBootstrapResponse } from '../../src/shared/types';
 import { api } from '../../src/client/api/client';
 import {
+  fetchDocsRouteData,
   invalidateDocsRouteCache,
   loadDocsRouteData,
   prefetchDocsRouteData,
@@ -106,4 +107,18 @@ test('退出后迟到的账号响应不会进入新登录用户的路由缓存',
   await stale;
   expect(readCachedDocsRouteData(request)).toBeNull();
   expect((await loadDocsRouteData(request)).user?.id).toBe(2);
+});
+
+test('同一 workspace 请求短时间暴增时触发客户端熔断，冷却期内复用上次数据不再请求接口', async () => {
+  g.window = { __swanActiveUserId: user.id };
+  const getWorkspace = spyOn(api, 'getWorkspace').mockResolvedValue(workspace('正常响应'));
+  const query = { activeId: null, searchQuery: '__breaker_test__', view: 'documents' as const };
+  for (let index = 0; index < 8; index += 1) {
+    const data = await fetchDocsRouteData(query);
+    expect(data.user?.name).toBe('正常响应');
+  }
+  expect(getWorkspace).toHaveBeenCalledTimes(8);
+  const cooled = await fetchDocsRouteData(query);
+  expect(cooled.user?.name).toBe('正常响应');
+  expect(getWorkspace).toHaveBeenCalledTimes(8);
 });
