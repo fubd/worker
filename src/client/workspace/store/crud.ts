@@ -1,16 +1,11 @@
 import type { StoreContext } from './types';
 
 import type { PublicId } from '@/shared/ids';
-import type { DocumentSummary } from '@/shared/types';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../../errors';
-import {
-  compareManualDocuments,
-  docsRoute,
-  insertDocumentInManualOrder,
-  toSummary,
-} from '../document-utils';
+import { compareManualDocuments, docsRoute, toSummary } from '../document-utils';
+import { addSummaryToTree, removeSummariesFromTree } from './tree';
 import type { WorkspaceState } from './types';
 
 export function createCrudSlice(
@@ -67,42 +62,12 @@ export function createCrudSlice(
         const summary = toSummary(document);
         const hadParentChildren = parent ? get().documentChildren[parent.id] !== undefined : true;
         set((state) => {
-          const additions: DocumentSummary[] = [];
-          // 与 Worker 的 manual 排序保持一致（置顶 > 收藏 > sort_order），
-          // 不能简单 prepend：否则新建的普通文档会先出现在置顶文档之上，刷新后再跳走。
-          // 子文档只进入父节点的 children 缓存；documents 始终是顶层列表。
-          const documents = parent
-            ? state.documents
-            : insertDocumentInManualOrder(state.documents, summary);
-          for (const addition of additions) documents.unshift(addition);
-          const documentChildren: Record<PublicId, DocumentSummary[]> = {
-            ...state.documentChildren,
-          };
-          const key = parent?.id;
-          if (key) {
-            documentChildren[key] = insertDocumentInManualOrder(
-              documentChildren[key] ?? [],
-              summary,
-            );
-          }
-          if (parent) {
-            const incrementChildCount = (items: DocumentSummary[]) =>
-              items.map((item) =>
-                item.id === parent.id ? { ...item, childCount: item.childCount + 1 } : item,
-              );
-            for (const parentKey of Object.keys(documentChildren) as PublicId[]) {
-              documentChildren[parentKey] = incrementChildCount(documentChildren[parentKey] ?? []);
-            }
-            return {
-              documents: incrementChildCount(state.documents),
-              documentChildren,
-              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parent.id),
-              documentModes: { ...state.documentModes, [document.id]: 'edit' },
-            };
-          }
+          const nextTree = addSummaryToTree(state, summary, parent?.id ?? null);
           return {
-            documents,
-            documentChildren,
+            ...nextTree,
+            expandedDocumentIds: parent
+              ? new Set(state.expandedDocumentIds).add(parent.id)
+              : state.expandedDocumentIds,
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
@@ -139,32 +104,13 @@ export function createCrudSlice(
         const summary = toSummary(document);
         const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
         set((state) => {
-          const documentModes = { ...state.documentModes, [document.id]: 'edit' };
-          if (parentId) {
-            const documentChildren: Record<PublicId, DocumentSummary[]> = {
-              ...state.documentChildren,
-              [parentId]: insertDocumentInManualOrder(
-                state.documentChildren[parentId] ?? [],
-                summary,
-              ),
-            };
-            const incrementChildCount = (items: DocumentSummary[]) =>
-              items.map((item) =>
-                item.id === parentId ? { ...item, childCount: item.childCount + 1 } : item,
-              );
-            for (const key of Object.keys(documentChildren) as PublicId[]) {
-              documentChildren[key] = incrementChildCount(documentChildren[key] ?? []);
-            }
-            return {
-              documents: incrementChildCount(state.documents),
-              documentChildren,
-              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
-              documentModes,
-            };
-          }
+          const nextTree = addSummaryToTree(state, summary, parentId);
           return {
-            documents: insertDocumentInManualOrder(state.documents, summary),
-            documentModes,
+            ...nextTree,
+            expandedDocumentIds: parentId
+              ? new Set(state.expandedDocumentIds).add(parentId)
+              : state.expandedDocumentIds,
+            documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
         if (parentId && !hadParentChildren) {
@@ -200,32 +146,13 @@ export function createCrudSlice(
         const parentId = duplicate.parentId;
         const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
         set((state) => {
-          const documentModes = { ...state.documentModes, [duplicate.id]: 'edit' };
-          if (parentId) {
-            const documentChildren: Record<PublicId, DocumentSummary[]> = {
-              ...state.documentChildren,
-              [parentId]: insertDocumentInManualOrder(
-                state.documentChildren[parentId] ?? [],
-                summary,
-              ),
-            };
-            const incrementChildCount = (items: DocumentSummary[]) =>
-              items.map((item) =>
-                item.id === parentId ? { ...item, childCount: item.childCount + 1 } : item,
-              );
-            for (const key of Object.keys(documentChildren) as PublicId[]) {
-              documentChildren[key] = incrementChildCount(documentChildren[key] ?? []);
-            }
-            return {
-              documents: incrementChildCount(state.documents),
-              documentChildren,
-              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
-              documentModes,
-            };
-          }
+          const nextTree = addSummaryToTree(state, summary, parentId);
           return {
-            documents: insertDocumentInManualOrder(state.documents, summary),
-            documentModes,
+            ...nextTree,
+            expandedDocumentIds: parentId
+              ? new Set(state.expandedDocumentIds).add(parentId)
+              : state.expandedDocumentIds,
+            documentModes: { ...state.documentModes, [duplicate.id]: 'edit' },
           };
         });
         if (parentId && !hadParentChildren) {
@@ -259,32 +186,14 @@ export function createCrudSlice(
         const response = await api.deleteDocument(document.id);
         const deletedIds = new Set<PublicId>(response.deletedIds ?? [document.id]);
         const before = get();
-        const allBefore = [...before.documents, ...Object.values(before.documentChildren).flat()];
-        const decrementChildCount = (items: DocumentSummary[]) =>
-          items.map((item) => {
-            const removedChildren = [...deletedIds].filter(
-              (id) => allBefore.find((doc) => doc.id === id)?.parentId === item.id,
-            ).length;
-            return removedChildren > 0 && item.childCount > 0
-              ? { ...item, childCount: Math.max(0, item.childCount - removedChildren) }
-              : item;
-          });
-        const remaining = decrementChildCount(
-          before.documents.filter((item) => !deletedIds.has(item.id)),
-        );
+        const nextTree = removeSummariesFromTree(before, deletedIds);
+        const remaining = nextTree.documents;
         set((state) => {
-          const documentChildren = Object.fromEntries(
-            Object.entries(state.documentChildren).map(([parentId, items]) => [
-              parentId,
-              decrementChildCount(items.filter((item) => !deletedIds.has(item.id))),
-            ]),
-          );
-          for (const id of deletedIds) delete documentChildren[id];
+          const tree = removeSummariesFromTree(state, deletedIds);
           const expandedDocumentIds = new Set(state.expandedDocumentIds);
           for (const id of deletedIds) expandedDocumentIds.delete(id);
           return {
-            documents: remaining,
-            documentChildren,
+            ...tree,
             expandedDocumentIds,
             documentModes: [...deletedIds].reduce(omitMode, state.documentModes),
             hydratedDocument:

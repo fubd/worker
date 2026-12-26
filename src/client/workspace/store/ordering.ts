@@ -1,18 +1,22 @@
-import { isPublicId, type PublicId } from '@/shared/ids';
-import type { DocumentSummary } from '@/shared/types';
-import type { StoreContext } from './types';
+import type { PublicId } from '@/shared/ids';
+import type { StoreContext, WorkspaceState } from './types';
 
 import { SEARCH_DELAY_MS } from './context';
 import { api } from '../../api/client';
 import { errorMessage, isUnauthorized } from '../../errors';
+import { docsRoute, toSummary } from '../document-utils';
 import {
-  compareManualDocuments,
-  docsRoute,
-  insertDocumentInManualOrder,
-  toSummary,
-} from '../document-utils';
-import type { WorkspaceState } from './types';
+  addSummaryToTree,
+  findDocumentSummary,
+  moveSummaryInTree,
+  reorderSummaryInTree,
+} from './tree';
 
+/**
+ * 文档树的移动/排序/重命名/副本与搜索动作。
+ * 所有对 documents/documentChildren 的变更都调用 tree.ts 的纯函数，
+ * 不在 slice 内重复手写父子列表与 childCount 更新。
+ */
 export function createOrderingSlice(
   ctx: StoreContext,
 ): Pick<
@@ -34,120 +38,11 @@ export function createOrderingSlice(
     presentCreatedDocument,
     searchParamsWithoutList,
     updateActiveDocument,
+    loadDocumentChildren,
   } = ctx.helpers;
 
-  const findDocumentSummary = (state: WorkspaceState, id: PublicId) =>
-    state.documents.find((item) => item.id === id) ??
-    Object.values(state.documentChildren)
-      .flat()
-      .find((item) => item.id === id);
-
-  const findParentId = (state: WorkspaceState, id: PublicId): PublicId | null => {
-    if (state.documents.some((item) => item.id === id)) return null;
-    for (const [parentId, items] of Object.entries(state.documentChildren)) {
-      if (isPublicId(parentId) && items.some((item) => item.id === id)) return parentId;
-    }
-    return null;
-  };
-
-  const adjustChildCount = (
-    items: DocumentSummary[],
-    id: PublicId,
-    delta: number,
-  ): DocumentSummary[] =>
-    items.map((item) =>
-      item.id === id ? { ...item, childCount: Math.max(0, item.childCount + delta) } : item,
-    );
-
-  const applyMovedDocument = (
-    state: WorkspaceState,
-    summary: ReturnType<typeof toSummary>,
-    parentId: PublicId | null,
-  ) => {
-    const previousParentId = findParentId(state, summary.id);
-    let documents = state.documents.filter((item) => item.id !== summary.id);
-    let documentChildren: Record<PublicId, DocumentSummary[]> = Object.fromEntries(
-      Object.entries(state.documentChildren).map(([key, items]) => [
-        key,
-        items.filter((item) => item.id !== summary.id),
-      ]),
-    );
-    if (previousParentId !== parentId) {
-      const adjustAll = (items: DocumentSummary[]) => {
-        if (previousParentId) items = adjustChildCount(items, previousParentId, -1);
-        if (parentId) items = adjustChildCount(items, parentId, 1);
-        return items;
-      };
-      documents = adjustAll(documents);
-      documentChildren = Object.fromEntries(
-        Object.entries(documentChildren).map(([key, items]) => [key, adjustAll(items)]),
-      );
-    }
-    const expandedDocumentIds = parentId
-      ? new Set(state.expandedDocumentIds).add(parentId)
-      : state.expandedDocumentIds;
-    if (parentId) {
-      documentChildren[parentId] = insertDocumentInManualOrder(
-        documentChildren[parentId] ?? [],
-        summary,
-      );
-      return { documents, documentChildren, expandedDocumentIds };
-    }
-    return {
-      documents: [...documents, summary].sort(compareManualDocuments),
-      documentChildren,
-      expandedDocumentIds,
-    };
-  };
-
-  const applyReorderedDocument = (
-    state: WorkspaceState,
-    summary: ReturnType<typeof toSummary>,
-    target: { id: PublicId },
-    placement: 'before' | 'after',
-    parentId: PublicId | null,
-  ) => {
-    const previousParentId = findParentId(state, summary.id);
-    const moveWithin = (items: ReturnType<typeof toSummary>[]) => {
-      const sourceIndex = items.findIndex((item) => item.id === summary.id);
-      const targetIndex = items.findIndex((item) => item.id === target.id);
-      if (targetIndex < 0) {
-        return sourceIndex < 0 ? items : items.filter((item) => item.id !== summary.id);
-      }
-      const next = items.filter((item) => item.id !== summary.id);
-      const nextTargetIndex = next.findIndex((item) => item.id === target.id);
-      next.splice(nextTargetIndex + (placement === 'after' ? 1 : 0), 0, summary);
-      return next;
-    };
-    let documents = moveWithin(state.documents);
-    let documentChildren = Object.fromEntries(
-      Object.entries(state.documentChildren).map(([parentKey, items]) => [
-        parentKey,
-        moveWithin(items),
-      ]),
-    );
-    if (previousParentId !== parentId) {
-      const adjustAll = (items: DocumentSummary[]) => {
-        if (previousParentId) items = adjustChildCount(items, previousParentId, -1);
-        if (parentId) items = adjustChildCount(items, parentId, 1);
-        return items;
-      };
-      documents = adjustAll(documents);
-      documentChildren = Object.fromEntries(
-        Object.entries(documentChildren).map(([key, items]) => [key, adjustAll(items)]),
-      );
-    }
-    if (parentId) {
-      documentChildren[parentId] = moveWithin(documentChildren[parentId] ?? []);
-    }
-    return {
-      documents,
-      documentChildren,
-      expandedDocumentIds: parentId
-        ? new Set(state.expandedDocumentIds).add(parentId)
-        : state.expandedDocumentIds,
-    };
-  };
+  const expandParent = (state: WorkspaceState, parentId: PublicId | null) =>
+    parentId ? new Set(state.expandedDocumentIds).add(parentId) : state.expandedDocumentIds;
 
   return {
     navigateFromCommandPalette: async (path) => {
@@ -159,24 +54,38 @@ export function createOrderingSlice(
       set({ commandPaletteOpen: false });
       if (await savePendingForCommandPalette()) await get().createDocument();
     },
+
     moveDocument: async (document, parentId) => {
       if (get().moving) return;
+      const source = findDocumentSummary(get(), document.id);
+      if (!source || source.parentId === parentId) return;
       const previous = {
         documents: get().documents,
         documentChildren: get().documentChildren,
         expandedDocumentIds: get().expandedDocumentIds,
       };
-      const source = findDocumentSummary(get(), document.id);
-      if (!source || source.parentId === parentId) return;
+      const targetParentWasLoaded =
+        parentId === null || get().documentChildren[parentId] !== undefined;
       const optimisticSummary = { ...source, parentId };
       set({ moving: true });
-      set((state) => applyMovedDocument(state, optimisticSummary, parentId));
+      set((state) => ({
+        ...moveSummaryInTree(state, optimisticSummary, parentId),
+        expandedDocumentIds: expandParent(state, parentId),
+      }));
       try {
         const updated = await api.moveDocument(document.id, parentId);
         updateActiveDocument(updated);
-        set((state) => applyMovedDocument(state, toSummary(updated), updated.parentId));
+        set((state) => ({
+          ...moveSummaryInTree(state, toSummary(updated), updated.parentId),
+          expandedDocumentIds: expandParent(state, updated.parentId),
+        }));
         void refreshWorkspace();
         if (updated.parentId) {
+          // 目标父级此前未加载时，乐观插入只放了被移动节点；必须重新拉取完整子树，
+          // 否则目标父级原有的其他子文档会从侧栏消失。
+          if (!targetParentWasLoaded) {
+            void loadDocumentChildren(updated.parentId).catch(() => {});
+          }
           void revealDocumentBranch(updated.parentId, {
             requireActive: false,
             expandDocument: true,
@@ -194,6 +103,7 @@ export function createOrderingSlice(
         set({ moving: false });
       }
     },
+
     renameDocument: async (document, rawTitle) => {
       const title = rawTitle.trim() || '无标题文档';
       const current = findDocumentSummary(get(), document.id);
@@ -206,7 +116,12 @@ export function createOrderingSlice(
         }
       }
       try {
-        const updated = await api.updateDocument(document.id, { version: document.version, title });
+        // 保存未落盘内容会推进版本号，重命名必须使用保存后的最新版本。
+        const latest = findDocumentSummary(get(), document.id) ?? current;
+        const updated = await api.updateDocument(document.id, {
+          version: latest.version,
+          title,
+        });
         updateActiveDocument(updated);
         if (get().activeDocument?.id === updated.id) set({ editorTitle: updated.title });
         feedback().message.success('已重命名');
@@ -218,6 +133,7 @@ export function createOrderingSlice(
         feedback().message.error(errorMessage(error, '重命名失败'));
       }
     },
+
     duplicateDocumentById: async (document) => {
       if (get().saveState === 'conflict') return;
       if (get().activeDocument?.id === document.id) {
@@ -232,39 +148,13 @@ export function createOrderingSlice(
         const summary = toSummary(duplicate);
         const parentId = duplicate.parentId;
         const hadParentChildren = parentId ? get().documentChildren[parentId] !== undefined : true;
-        set((state) => {
-          const documentModes = { ...state.documentModes, [duplicate.id]: 'edit' };
-          if (parentId) {
-            const documentChildren: Record<PublicId, DocumentSummary[]> = {
-              ...state.documentChildren,
-              [parentId]: insertDocumentInManualOrder(
-                state.documentChildren[parentId] ?? [],
-                summary,
-              ),
-            };
-            const incrementChildCount = (items: DocumentSummary[]) =>
-              items.map((item) =>
-                item.id === parentId ? { ...item, childCount: item.childCount + 1 } : item,
-              );
-            for (const key of Object.keys(documentChildren) as PublicId[]) {
-              documentChildren[key] = incrementChildCount(documentChildren[key] ?? []);
-            }
-            return {
-              documents: incrementChildCount(state.documents),
-              documentChildren,
-              expandedDocumentIds: new Set(state.expandedDocumentIds).add(parentId),
-              documentModes,
-            };
-          }
-          return {
-            documents: insertDocumentInManualOrder(state.documents, summary),
-            documentModes,
-          };
-        });
+        set((state) => ({
+          ...addSummaryToTree(state, summary, parentId),
+          expandedDocumentIds: expandParent(state, parentId),
+          documentModes: { ...state.documentModes, [duplicate.id]: 'edit' },
+        }));
         if (parentId && !hadParentChildren) {
-          void get()
-            .loadDocumentChildren(parentId)
-            .catch(() => {});
+          void loadDocumentChildren(parentId).catch(() => {});
         }
         const next = searchParamsWithoutList();
         if (runtime.route.view === 'shared') next.set('view', 'shared');
@@ -279,28 +169,43 @@ export function createOrderingSlice(
         feedback().message.error(errorMessage(error, '创建副本失败'));
       }
     },
+
     reorderDocument: async (document, target, placement) => {
       if (get().moving || document.id === target.id) return;
+      const source = findDocumentSummary(get(), document.id);
+      if (!source) return;
       const previous = {
         documents: get().documents,
         documentChildren: get().documentChildren,
         expandedDocumentIds: get().expandedDocumentIds,
       };
-      const source = findDocumentSummary(get(), document.id);
-      if (!source) return;
-      const optimisticSummary = { ...source, parentId: target.parentId };
+      const targetParentId = target.parentId;
+      const targetParentWasLoaded =
+        targetParentId === null || get().documentChildren[targetParentId] !== undefined;
+      const optimisticSummary = { ...source, parentId: targetParentId };
       set({ moving: true });
-      set((state) =>
-        applyReorderedDocument(state, optimisticSummary, target, placement, target.parentId),
-      );
+      set((state) => ({
+        ...reorderSummaryInTree(state, optimisticSummary, target.id, placement, targetParentId),
+        expandedDocumentIds: expandParent(state, targetParentId),
+      }));
       try {
         const updated = await api.reorderDocument(document.id, target.id, placement);
         updateActiveDocument(updated);
-        set((state) =>
-          applyReorderedDocument(state, toSummary(updated), target, placement, updated.parentId),
-        );
+        set((state) => ({
+          ...reorderSummaryInTree(
+            state,
+            toSummary(updated),
+            target.id,
+            placement,
+            updated.parentId,
+          ),
+          expandedDocumentIds: expandParent(state, updated.parentId),
+        }));
         void refreshWorkspace();
         if (updated.parentId) {
+          if (!targetParentWasLoaded) {
+            void loadDocumentChildren(updated.parentId).catch(() => {});
+          }
           void revealDocumentBranch(updated.parentId, {
             requireActive: false,
             expandDocument: true,
@@ -317,6 +222,7 @@ export function createOrderingSlice(
         set({ moving: false });
       }
     },
+
     changeSearch: (value) => {
       set({ searchDraft: value });
       if (runtime.searchTimer !== null) clearTimeout(runtime.searchTimer);

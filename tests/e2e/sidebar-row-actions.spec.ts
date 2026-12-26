@@ -326,6 +326,53 @@ test('打开更多或加号菜单后鼠标移入弹层仍保持当前行按钮�
   await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
+test('移动到未展开且缓存未加载的父文档时保留目标原有子文档', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const target = await createDocument(page, '目标父文档');
+  await createDocument(page, '目标已有子文档', target.id);
+  const source = await createDocument(page, '待移动文档');
+  await createDocument(page, '其他根文档');
+  await page.goto('/docs');
+  const sourceItem = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '待移动文档' })
+    .first();
+  await sourceItem.locator(':scope > .swan-sidebar-doc').hover();
+  await sourceItem.getByRole('button', { name: '更多操作 待移动文档' }).click();
+  await page.getByRole('menuitem', { name: '移动...' }).click();
+  const dialog = page.getByRole('dialog', { name: '移动文档' });
+  await dialog.locator('.ant-select').click();
+  await page
+    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')
+    .filter({ hasText: '目标父文档' })
+    .click();
+  const moved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${source.id}/move`,
+  );
+  await dialog.locator('.ant-modal-footer .ant-btn-primary').click();
+  expect((await moved).status()).toBe(200);
+  const targetItem = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '目标父文档' })
+    .first();
+  const children = targetItem.locator('.swan-document-children > .swan-sidebar-doc-item');
+  await expect(children).toHaveCount(2);
+  await expect(children.filter({ hasText: '目标已有子文档' })).toBeVisible();
+  await expect(children.filter({ hasText: '待移动文档' })).toBeVisible();
+  await page.reload();
+  const reloadedTarget = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '目标父文档' })
+    .first();
+  await reloadedTarget.getByRole('button', { name: '展开子文档' }).click();
+  await expect(
+    reloadedTarget.locator('.swan-document-children > .swan-sidebar-doc-item'),
+  ).toHaveCount(2);
+});
+
 test('子文档拖到根标题显示顶部落点并移到根文档顶部', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);

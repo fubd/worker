@@ -6,9 +6,10 @@ import {
   invalidateDocsRouteCache,
   type DocsRouteData,
 } from '../../docs-loader';
-import { isPublicId, type PublicId } from '@/shared/ids';
+import { type PublicId } from '@/shared/ids';
 import type { DocumentRecord, DocumentSummary } from '@/shared/types';
 import { docsRoute, toSummary } from '../document-utils';
+import { mergeWorkspaceTree } from './tree';
 import type {
   Feedback,
   StoreGet,
@@ -170,49 +171,15 @@ export function createStoreHelpers(
     }
     if (data.user) runtime.currentUser = data.user;
     set((state) => {
-      // workspace 接口只返回当前活动文档分支的 documentChildren；不能用它整体替换缓存，
-      // 否则在删除其他分支的子文档后，会把未请求的兄弟分支（如展开的 t2）从侧栏暂时清空。
-      // 服务端返回的每个父级键仍然权威覆盖旧缓存，包括空数组（最后一个子文档被删除的场景）。
-      const documentChildren: Record<PublicId, DocumentSummary[]> = {
-        ...state.documentChildren,
-      };
-      for (const [parentId, items] of Object.entries(data.documentChildren)) {
-        if (isPublicId(parentId)) documentChildren[parentId] = items;
-      }
-      const rootIds = new Set(data.documents.map((document) => document.id));
-      const parentByChild = new Map<PublicId, PublicId>();
-      for (const [parentId, items] of Object.entries(state.documentChildren)) {
-        if (!isPublicId(parentId)) continue;
-        for (const item of items) parentByChild.set(item.id, parentId);
-      }
-      for (const key of Object.keys(documentChildren)) {
-        if (!isPublicId(key) || Object.hasOwn(data.documentChildren, key) || rootIds.has(key)) {
-          continue;
-        }
-        // 保留仍挂在现存根分支下的嵌套展开缓存；仅清理根分支已消失的缓存。
-        let current: PublicId | undefined = key;
-        const visited = new Set<PublicId>();
-        let hasLiveRoot = false;
-        while (current && !visited.has(current)) {
-          visited.add(current);
-          const parentId = parentByChild.get(current);
-          if (!parentId) break;
-          if (rootIds.has(parentId)) {
-            hasLiveRoot = true;
-            break;
-          }
-          current = parentId;
-        }
-        if (!hasLiveRoot) delete documentChildren[key];
-      }
-      const liveIds = new Set<PublicId>(rootIds);
-      for (const items of Object.values(documentChildren)) {
+      const nextTree = mergeWorkspaceTree(state, data.documents, data.documentChildren);
+      const liveIds = new Set<PublicId>(nextTree.documents.map((document) => document.id));
+      for (const items of Object.values(nextTree.documentChildren)) {
         for (const item of items) liveIds.add(item.id);
       }
       return {
-        documents: data.documents,
+        documents: nextTree.documents,
         nextCursor: data.nextCursor,
-        documentChildren,
+        documentChildren: nextTree.documentChildren,
         expandedDocumentIds: new Set(
           [...state.expandedDocumentIds].filter((id) => liveIds.has(id)),
         ),

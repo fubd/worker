@@ -383,6 +383,33 @@ describe('导入与副本', () => {
   });
 });
 
+describe('重命名', () => {
+  test('重命名当前有未保存内容的文档时先保存并使用最新版本', async () => {
+    const { workspace, feedback } = setup();
+    openDocument(workspace, record('a', '原标题'));
+    const { useStore } = workspace;
+    const state = () => useStore.getState();
+    state().changeTitle('已保存标题');
+    const calls: Array<{ version: number; title?: string }> = [];
+    apiState.updateDocument.mockImplementation(async (_id, payload) => {
+      calls.push({ version: payload.version, title: payload.title });
+      if (calls.length === 1) return record('a', '已保存标题', 2);
+      return record('a', '重命名标题', 3);
+    });
+
+    await state().renameDocument(state().activeDocument!, '重命名标题');
+
+    expect(calls).toEqual([
+      { version: 1, title: '已保存标题' },
+      { version: 2, title: '重命名标题' },
+    ]);
+    expect(state().activeDocument?.title).toBe('重命名标题');
+    expect(state().activeDocument?.version).toBe(3);
+    expect(state().editorTitle).toBe('重命名标题');
+    expect(feedback.message.success).toHaveBeenCalledWith('已重命名');
+  });
+});
+
 describe('编辑模式', () => {
   test('完成编辑后清掉新建标记，不再自动回到编辑模式', async () => {
     const { workspace } = setup();
