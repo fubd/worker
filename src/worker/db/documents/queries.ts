@@ -322,33 +322,19 @@ export async function getDocument(
   return row ? toDocument(row) : null;
 }
 
-/** 同一篇文档短时间内重复打开/刷新不必反复写 last_viewed_at，减少无意义的 D1 行写入。 */
-export const RECENT_VIEW_WRITE_INTERVAL_MS = 60_000;
-
-export function shouldRecordRecentView(lastViewedAt: string | null, now = Date.now()): boolean {
-  if (!lastViewedAt) return true;
-  const viewedAt = Date.parse(lastViewedAt);
-  return !Number.isFinite(viewedAt) || now - viewedAt >= RECENT_VIEW_WRITE_INTERVAL_MS;
-}
-
 export function markDocumentViewed(
   db: D1Queryable,
   ownerId: number,
   id: PublicId,
   viewedAt = new Date().toISOString(),
 ): Promise<D1Result> {
-  const viewedAtMs = Date.parse(viewedAt);
-  const cutoff = new Date(
-    (Number.isFinite(viewedAtMs) ? viewedAtMs : Date.now()) - RECENT_VIEW_WRITE_INTERVAL_MS,
-  ).toISOString();
   return db
     .prepare(
       `UPDATE documents
        SET last_viewed_at = ?
-       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL
-         AND (last_viewed_at IS NULL OR last_viewed_at < ?)`,
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
     )
-    .bind(viewedAt, id, ownerId, cutoff)
+    .bind(viewedAt, id, ownerId)
     .run();
 }
 

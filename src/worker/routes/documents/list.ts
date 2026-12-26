@@ -11,10 +11,8 @@ import {
   listDocumentMoveTargets,
   listDocumentChildren,
   listDocuments,
-  shouldRecordRecentView,
 } from '../../db/documents/queries';
-import { enqueueOrRun } from '../../queues/dispatch';
-import { claimRecentViewWrite } from '../../recent-views';
+import { enqueueRecentView } from '../../governance/recent-view';
 
 import type { AppEnv } from '../../types';
 import { parsePublicId } from '../../../shared/ids';
@@ -119,20 +117,12 @@ export const listRoutes = new Hono<AppEnv>()
     if (access instanceof Response) return access;
     const document = await wrapTime(c, 'db', getDocument(c.get('db'), access.ownerId, id));
     if (!document) return c.json({ error: '文档不存在' }, 404);
-    if (
-      access.role === 'owner' &&
-      shouldRecordRecentView(document.lastViewedAt) &&
-      claimRecentViewWrite(access.ownerId, document.id)
-    ) {
-      const viewedAt = new Date().toISOString();
-      c.executionCtx.waitUntil(
-        enqueueOrRun(c.env, {
-          kind: 'index.recent',
-          ownerId: access.ownerId,
-          documentId: id,
-          viewedAt,
-        }),
-      );
+    if (access.role === 'owner') {
+      enqueueRecentView(c.env, c.executionCtx, {
+        ownerId: access.ownerId,
+        documentId: id,
+        viewedAt: new Date().toISOString(),
+      });
     }
     return c.json(withDocumentAccess(document, access));
   })

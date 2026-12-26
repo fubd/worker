@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
-import { isD1DailyWriteLimitError, secondsUntilD1WriteReset } from './d1-errors';
+import {
+  GovernanceError,
+  isD1DailyWriteLimitError,
+  secondsUntilD1WriteReset,
+} from './governance/errors';
+import { governanceErrorResponse } from './governance/http';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
@@ -97,6 +102,9 @@ app.onError((err, c) => {
   }
 
   const rayId = c.req.header('cf-ray') ?? 'local';
+  if (err instanceof GovernanceError) {
+    return governanceErrorResponse(err, rayId);
+  }
   console.error(`[worker] unhandled error (ray=${rayId}):`, err);
 
   if (isD1DailyWriteLimitError(err)) {

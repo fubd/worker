@@ -17,6 +17,7 @@ import {
 import { checkAttachmentQuota } from '../quota';
 import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
 import { parsePublicId } from '../../shared/ids';
+import { governR2 } from '../governance/r2';
 import type { AppEnv } from '../types';
 
 export function safeFileName(value: string): string {
@@ -55,6 +56,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     if (access instanceof Response) return access;
 
     const ownerId = access.ownerId;
+    const attachments = governR2(c.env.ATTACHMENTS, `user:${c.get('user').id}`);
     const form = await c.req.raw.formData().catch(() => null);
     const file = form?.get('file');
     if (!(file instanceof File)) return c.json({ error: '请选择要上传的文件' }, 400);
@@ -85,7 +87,7 @@ export const attachmentRoutes = new Hono<AppEnv>()
     const attachmentId = createPublicId();
     const objectKey = `documents/${ownerId}/${documentId}/${attachmentId}`;
     const contentType = file.type.trim().slice(0, 127) || 'application/octet-stream';
-    await c.env.ATTACHMENTS.put(objectKey, file.stream(), {
+    await attachments.put(objectKey, file.stream(), {
       httpMetadata: { contentType },
       customMetadata: {
         ownerId: String(ownerId),
@@ -108,12 +110,12 @@ export const attachmentRoutes = new Hono<AppEnv>()
         }),
       );
     } catch (error) {
-      await c.env.ATTACHMENTS.delete(objectKey).catch(() => undefined);
+      await attachments.delete(objectKey).catch(() => undefined);
       throw error;
     }
 
     if (!attachment) {
-      await c.env.ATTACHMENTS.delete(objectKey);
+      await attachments.delete(objectKey);
       return c.json({ error: '文档不存在' }, 404);
     }
     return c.json(attachment, 201);
@@ -135,7 +137,9 @@ export const attachmentRoutes = new Hono<AppEnv>()
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 
-    const object = await c.env.ATTACHMENTS.get(row.object_key);
+    const object = await governR2(c.env.ATTACHMENTS, `user:${c.get('user').id}`).get(
+      row.object_key,
+    );
     if (!object) return c.json({ error: '附件文件不存在' }, 404);
 
     const headers = new Headers();
@@ -164,8 +168,10 @@ export const attachmentRoutes = new Hono<AppEnv>()
     );
     if (!row) return c.json({ error: '附件不存在' }, 404);
 
-    await c.env.ATTACHMENTS.delete(row.object_key).catch((error: unknown) => {
-      console.error(`[attachments] failed to delete R2 object ${row.object_key}`, error);
-    });
+    await governR2(c.env.ATTACHMENTS, `user:${c.get('user').id}`)
+      .delete(row.object_key)
+      .catch((error: unknown) => {
+        console.error(`[attachments] failed to delete R2 object ${row.object_key}`, error);
+      });
     return c.json({ ok: true, id: attachmentId });
   });

@@ -1,7 +1,19 @@
-/**
- * D1 免费套餐每天有行写入额度（UTC 零点重置）。
- * 额度耗尽时所有写语句都会抛 D1_ERROR，需要返回明确的可操作提示而不是笼统的 500。
- */
+/** 资源治理相关错误：统一映射为 429/503，不把内部细节暴露给客户端。 */
+export class GovernanceError extends Error {
+  readonly code: string;
+  readonly status: number;
+  readonly retryAfterSeconds: number;
+
+  constructor(code: string, message: string, status: number, retryAfterSeconds = 0) {
+    super(message);
+    this.name = 'GovernanceError';
+    this.code = code;
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/** D1 免费套餐每天有行写入额度（UTC 零点重置）。 */
 export function isD1DailyWriteLimitError(error: unknown): boolean {
   const message =
     error instanceof Error
@@ -18,5 +30,5 @@ export function isD1DailyWriteLimitError(error: unknown): boolean {
 export function secondsUntilD1WriteReset(now = Date.now()): number {
   const nextMidnightUtc = new Date(now);
   nextMidnightUtc.setUTCHours(24, 0, 0, 0);
-  return Math.max(1, Math.ceil((nextMidnightUtc.getTime() - now) / 1000));
+  return Math.max(1, Math.ceil((nextMidnightUtc.getTime() - now) / 1_000));
 }

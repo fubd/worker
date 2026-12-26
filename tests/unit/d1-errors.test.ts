@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import { shouldRecordRecentView } from '../../src/worker/db/documents/queries';
-import { isD1DailyWriteLimitError, secondsUntilD1WriteReset } from '../../src/worker/d1-errors';
-import { claimRecentViewWrite, resetRecentViewWriteThrottle } from '../../src/worker/recent-views';
+import {
+  isD1DailyWriteLimitError,
+  secondsUntilD1WriteReset,
+} from '../../src/worker/governance/errors';
+import { governance } from '../../src/worker/governance/governor';
 
 describe('D1 写入额度错误识别', () => {
   test('识别 D1 每日行写入额度耗尽错误', () => {
@@ -22,25 +24,17 @@ describe('D1 写入额度错误识别', () => {
   });
 });
 
-describe('最近浏览写入节流', () => {
-  test('首次打开或超过 60 秒才记录，短时间内重复打开/刷新跳过写入', () => {
+describe('统一治理器 recentView.write', () => {
+  test('同一文档冷却窗口内只允许一次后台写入尝试，不同文档/用户互不影响', () => {
+    governance.reset();
     const now = Date.parse('2026-12-26T10:00:00.000Z');
-    expect(shouldRecordRecentView(null, now)).toBe(true);
-    expect(shouldRecordRecentView('2026-12-26T09:59:30.000Z', now)).toBe(false);
-    expect(shouldRecordRecentView('2026-12-26T09:59:00.000Z', now)).toBe(true);
-    expect(shouldRecordRecentView('invalid', now)).toBe(true);
-  });
-});
-
-describe('最近浏览写入 isolate 熔断', () => {
-  test('同一文档冷却窗口内只允许一次写入尝试，不同文档互不影响', () => {
-    resetRecentViewWriteThrottle();
-    const now = Date.parse('2026-12-26T10:00:00.000Z');
-    expect(claimRecentViewWrite(1, 'doc-a', now)).toBe(true);
-    expect(claimRecentViewWrite(1, 'doc-a', now + 10_000)).toBe(false);
-    expect(claimRecentViewWrite(1, 'doc-b', now + 10_000)).toBe(true);
-    expect(claimRecentViewWrite(2, 'doc-a', now + 10_000)).toBe(true);
-    expect(claimRecentViewWrite(1, 'doc-a', now + 60_000)).toBe(true);
-    resetRecentViewWriteThrottle();
+    const consume = (subject: string, time: number) =>
+      governance.consume('recentView.write', subject, 1, time);
+    expect(consume('1:doc-a', now).allowed).toBe(true);
+    expect(consume('1:doc-a', now + 10_000).allowed).toBe(false);
+    expect(consume('1:doc-b', now + 10_000).allowed).toBe(true);
+    expect(consume('2:doc-a', now + 10_000).allowed).toBe(true);
+    expect(consume('1:doc-a', now + 71_000).allowed).toBe(true);
+    governance.reset();
   });
 });
