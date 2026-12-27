@@ -2,10 +2,16 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
-import { deleteDocument, restoreDocument } from '../../src/worker/db/documents/lifecycle';
+import {
+  deleteDocument,
+  permanentlyDeleteDocument,
+  restoreDocument,
+} from '../../src/worker/db/documents/lifecycle';
 import type { D1Queryable } from '../../src/worker/types';
 
 type Stmt = {
+  sql: string;
+  params: unknown[];
   bind: (...params: unknown[]) => Stmt;
   all: <T>() => Promise<{ results: T[] }>;
   first: <T>() => Promise<T | null>;
@@ -14,6 +20,8 @@ type Stmt = {
 
 function d1(database: Database): D1Queryable {
   const statement = (sql: string, params: unknown[] = []): Stmt => ({
+    sql,
+    params,
     bind: (...next) => statement(sql, next),
     all: async <T>() => ({ results: database.query(sql).all(...params) as T[] }),
     first: async <T>() => database.query(sql).get(...params) as T | null,
@@ -22,7 +30,26 @@ function d1(database: Database): D1Queryable {
       meta: { changes: database.query(sql).run(...params).changes },
     }),
   });
-  return { prepare: (sql: string) => statement(sql) } as unknown as D1Queryable;
+  return {
+    prepare: (sql: string) => statement(sql),
+    batch: async (statements: Stmt[]) =>
+      database.transaction(() =>
+        statements.map((item) => {
+          if (/\bRETURNING\b/i.test(item.sql)) {
+            const results = database.query(item.sql).all(...item.params);
+            return {
+              success: true,
+              meta: { changes: results.length },
+              results,
+            };
+          }
+          return {
+            success: true,
+            meta: { changes: database.query(item.sql).run(...item.params).changes },
+          };
+        }),
+      )(),
+  } as unknown as D1Queryable;
 }
 
 function schema(): Database {
@@ -38,6 +65,15 @@ function schema(): Database {
       version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z',
       updated_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z', deleted_at TEXT
     );
+    CREATE TABLE document_attachments (
+      owner_id INTEGER NOT NULL, document_id INTEGER NOT NULL, object_key TEXT NOT NULL
+    );
+    CREATE TABLE document_collaboration_projections (document_id INTEGER NOT NULL);
+    CREATE TABLE document_versions (owner_id INTEGER NOT NULL, document_id INTEGER NOT NULL);
+    CREATE TABLE notifications (document_id INTEGER NOT NULL);
+    CREATE TABLE document_members (document_id INTEGER NOT NULL);
+    CREATE TABLE document_comments (document_id INTEGER NOT NULL);
+    CREATE TABLE collaboration_tickets (document_id INTEGER NOT NULL);
   `);
   return db;
 }
@@ -104,5 +140,70 @@ describe('文档树生命周期', () => {
       .query('SELECT COUNT(*) AS count FROM documents WHERE deleted_at IS NULL')
       .get() as { count: number };
     expect(active.count).toBe(2);
+  });
+
+  test('恢复根节点按真实祖先层级选择，不依赖自增 id 大小', async () => {
+    const db = schema();
+    insert(db, 10, 'parent000000000000000010');
+    insert(db, 1, 'child000000000000000001', 10);
+    const d = d1(db);
+    await deleteDocument(d, 1, asId('parent000000000000000010'));
+
+    const restored = await restoreDocument(d, 1, asId('child000000000000000001'));
+    expect(restored?.parentId).toBe('parent000000000000000010');
+    const active = db
+      .query('SELECT COUNT(*) AS count FROM documents WHERE deleted_at IS NULL')
+      .get() as { count: number };
+    expect(active.count).toBe(2);
+  });
+
+  test('永久删除执行前被恢复的子树不会被误删', async () => {
+    const db = schema();
+    insert(db, 1, 'parent000000000000000001');
+    insert(db, 2, 'child1000000000000000002', 1);
+    insert(db, 3, 'child2000000000000000003', 1);
+    const base = d1(db);
+    await deleteDocument(base, 1, asId('parent000000000000000001'));
+    db.exec(`
+      INSERT INTO document_attachments (owner_id, document_id, object_key)
+      VALUES (1, 1, 'keep-parent'), (1, 2, 'keep-child'), (1, 3, 'delete-child');
+      INSERT INTO document_comments (document_id) VALUES (1), (2), (3);
+    `);
+    const racing: D1Queryable = {
+      prepare: (query) => base.prepare(query),
+      batch: async (statements) => {
+        db.query('UPDATE documents SET deleted_at = NULL WHERE id IN (1, 2)').run();
+        return base.batch(statements);
+      },
+    };
+
+    const result = await permanentlyDeleteDocument(racing, 1, asId('parent000000000000000001'));
+
+    expect(result?.deletedIds).toEqual(['child2000000000000000003']);
+    expect(result?.objectKeys).toEqual(['delete-child']);
+    expect(db.query('SELECT id FROM documents ORDER BY id').all()).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(
+      db.query('SELECT object_key FROM document_attachments ORDER BY object_key').all(),
+    ).toEqual([{ object_key: 'keep-child' }, { object_key: 'keep-parent' }]);
+    expect(
+      db.query('SELECT document_id FROM document_comments ORDER BY document_id').all(),
+    ).toEqual([{ document_id: 1 }, { document_id: 2 }]);
+  });
+
+  test('永久删除大量回收站后代时不受绑定参数数量限制', async () => {
+    const db = schema();
+    insert(db, 1, 'parent000000000000000001');
+    for (let index = 2; index <= 150; index += 1) {
+      insert(db, index, `child${String(index).padStart(19, '0')}`, 1);
+    }
+    const d = d1(db);
+    await deleteDocument(d, 1, asId('parent000000000000000001'));
+
+    const result = await permanentlyDeleteDocument(d, 1, asId('parent000000000000000001'));
+    expect(result?.deletedIds).toHaveLength(150);
+    const remaining = db.query('SELECT COUNT(*) AS count FROM documents').get() as {
+      count: number;
+    };
+    expect(remaining.count).toBe(0);
   });
 });

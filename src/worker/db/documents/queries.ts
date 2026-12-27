@@ -38,7 +38,7 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
       const pinned = options.cursor.pinned ? 1 : 0;
       const favorite = options.cursor.favorite ? 1 : 0;
       const sortOrder = options.cursor.sortOrder ?? 0;
-      // 排序为 pinned DESC, favorite DESC, sort_order ASC, updated_at DESC, id DESC；
+      // 排序为 pinned DESC, favorite DESC, sort_order ASC, updated_at DESC, public_id DESC；
       // 行值比较只能统一方向，这里按每一列实际方向展开。
       conditions.push(
         `(
@@ -48,7 +48,7 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
            OR (d.is_pinned = ? AND d.is_favorite = ? AND d.sort_order = ? AND d.updated_at < ?)
            OR (
              d.is_pinned = ? AND d.is_favorite = ? AND d.sort_order = ?
-             AND d.updated_at = ? AND d.id < ?
+             AND d.updated_at = ? AND d.public_id < ?
            )
          )`,
       );
@@ -72,12 +72,12 @@ function buildDocumentListQuery(ownerId: number, options: DocumentListOptions) {
     } else {
       conditions.push(
         editedOrder
-          ? '(d.is_pinned, d.is_favorite, d.updated_at, d.id) < (?, ?, ?, ?)'
+          ? '(d.is_pinned, d.is_favorite, d.updated_at, d.public_id) < (?, ?, ?, ?)'
           : `(
                d.is_pinned,
                d.is_favorite,
                COALESCE(d.last_viewed_at, d.updated_at),
-               d.id
+               d.public_id
              ) < (?, ?, ?, ?)`,
       );
       params.push(
@@ -104,12 +104,12 @@ function documentListOrder(order: DocumentListSort): string {
       d.is_favorite DESC,
       d.sort_order ASC,
       d.updated_at DESC,
-      d.id DESC`;
+      d.public_id DESC`;
   }
   return `d.is_pinned DESC,
     d.is_favorite DESC,
     ${order === 'edited' ? 'd.updated_at DESC' : 'COALESCE(d.last_viewed_at, d.updated_at) DESC'},
-    d.id DESC`;
+    d.public_id DESC`;
 }
 
 /**
@@ -119,6 +119,7 @@ function documentListOrder(order: DocumentListSort): string {
 export async function loadDocumentAncestorTitles(
   db: D1Queryable,
   documentIds: number[],
+  allowedAncestorIds?: ReadonlySet<number>,
 ): Promise<Map<number, string[]>> {
   const titlesByDocument = new Map<number, string[]>();
   const uniqueIds = [...new Set(documentIds)];
@@ -127,8 +128,8 @@ export async function loadDocumentAncestorTitles(
     const placeholders = chunk.map(() => '?').join(', ');
     const result = await db
       .prepare(
-        `WITH RECURSIVE ancestors(start_id, owner_id, parent_document_id, title, depth) AS (
-           SELECT child.id, child.owner_id, parent.parent_document_id, parent.title, 0
+        `WITH RECURSIVE ancestors(start_id, id, owner_id, parent_document_id, title, depth) AS (
+           SELECT child.id, parent.id, child.owner_id, parent.parent_document_id, parent.title, 0
            FROM documents child
            JOIN documents parent
              ON parent.id = child.parent_document_id
@@ -137,6 +138,7 @@ export async function loadDocumentAncestorTitles(
            WHERE child.id IN (${placeholders})
            UNION ALL
            SELECT ancestors.start_id,
+                  parent.id,
                   ancestors.owner_id,
                   parent.parent_document_id,
                   parent.title,
@@ -147,13 +149,14 @@ export async function loadDocumentAncestorTitles(
             AND parent.owner_id = ancestors.owner_id
             AND parent.deleted_at IS NULL
          )
-         SELECT start_id, title
+         SELECT start_id, id AS ancestor_id, title
          FROM ancestors
          ORDER BY start_id ASC, depth DESC`,
       )
       .bind(...chunk)
-      .all<{ start_id: number; title: string }>();
+      .all<{ start_id: number; ancestor_id: number; title: string }>();
     for (const row of result.results ?? []) {
+      if (allowedAncestorIds && !allowedAncestorIds.has(row.ancestor_id)) continue;
       const titles = titlesByDocument.get(row.start_id) ?? [];
       titles.push(row.title);
       titlesByDocument.set(row.start_id, titles);
@@ -208,7 +211,7 @@ export async function listDocuments(
               favorite: last.is_favorite === 1,
               activityAt:
                 order === 'activity' ? (last.last_viewed_at ?? last.updated_at) : last.updated_at,
-              id: last.id,
+              id: last.public_id,
               ...(order === 'manual' ? { sortOrder: last.sort_order } : {}),
             },
             order === 'manual' ? 'sortOrder' : order === 'edited' ? 'updatedAt' : 'activityAt',
@@ -248,7 +251,7 @@ export async function listDeletedDocuments(
   const conditions = ['d.owner_id = ?', 'd.deleted_at IS NOT NULL'];
   const params: unknown[] = [ownerId];
   if (options.cursor) {
-    conditions.push('(d.deleted_at, d.id) < (?, ?)');
+    conditions.push('(d.deleted_at, d.public_id) < (?, ?)');
     params.push(options.cursor.activityAt, options.cursor.id);
   }
 
@@ -258,7 +261,7 @@ export async function listDeletedDocuments(
        FROM documents d
        ${DOCUMENT_JOINS}
        WHERE ${conditions.join(' AND ')}
-       ORDER BY d.deleted_at DESC, d.id DESC
+       ORDER BY d.deleted_at DESC, d.public_id DESC
        LIMIT ? OFFSET ?`,
     )
     .bind(...params, limit + 1, offset)
@@ -275,7 +278,7 @@ export async function listDeletedDocuments(
             pinned: false,
             favorite: false,
             activityAt: last.deleted_at,
-            id: last.id,
+            id: last.public_id,
           })
         : null,
   };
@@ -363,7 +366,7 @@ export async function listDocumentChildren(
                 d.is_favorite DESC,
                 d.sort_order ASC,
                 d.updated_at DESC,
-                d.id DESC`,
+                d.public_id DESC`,
     )
     .bind(ownerId, parent.id)
     .all<DocumentRow>();
@@ -396,7 +399,7 @@ export async function listDescendantDocuments(
                 d.is_favorite DESC,
                 d.sort_order ASC,
                 d.updated_at DESC,
-                d.id DESC`,
+                d.public_id DESC`,
     )
     .bind(ownerId, rootId, ownerId, ownerId)
     .all<DocumentRow & { tree_depth: number }>();
@@ -423,7 +426,7 @@ export async function listDocumentMoveTargets(
                 d.is_favorite DESC,
                 d.sort_order ASC,
                 d.updated_at DESC,
-                d.id DESC`,
+                d.public_id DESC`,
     )
     .bind(ownerId)
     .all<DocumentRow>();

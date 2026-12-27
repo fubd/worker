@@ -1,10 +1,11 @@
 import { fromBase64Url, toBase64Url } from './base64url';
+import { isPublicId, type PublicId } from './ids';
 
 export interface DocumentListCursor {
   pinned: boolean;
   favorite: boolean;
   activityAt: string;
-  id: number;
+  id: PublicId;
   sortOrder?: number;
 }
 
@@ -65,12 +66,12 @@ export function decodeDocumentListCursor(value: string): DocumentListCursor | nu
       const id = parsed[5];
       if (typeof sortOrder !== 'number' || !Number.isFinite(sortOrder)) return null;
       if (typeof time !== 'string' || time.length === 0 || time.length > 64) return null;
-      if (!Number.isSafeInteger(id) || (id as number) <= 0) return null;
+      if (!isPublicId(id)) return null;
       return {
         pinned: parsed[0] === 1,
         favorite: parsed[1] === 1,
         activityAt: time,
-        id: id as number,
+        id,
         sortOrder,
       };
     }
@@ -79,13 +80,13 @@ export function decodeDocumentListCursor(value: string): DocumentListCursor | nu
     const time = parsed[2 + offset];
     const id = parsed[3 + offset];
     if (typeof time !== 'string' || time.length === 0 || time.length > 64) return null;
-    if (!Number.isSafeInteger(id) || (id as number) <= 0) return null;
+    if (!isPublicId(id)) return null;
 
     return {
       pinned: parsed[0] === 1,
       favorite: parsed[1] === 1,
       activityAt: time,
-      id: id as number,
+      id,
     };
   } catch {
     return null;

@@ -16,6 +16,100 @@ interface ScopeDocumentRow {
   sort_order: number;
 }
 
+interface OrderingScope {
+  parentId: number | null;
+  isPinned: number;
+  isFavorite: number;
+}
+
+function scopeCondition(scope: OrderingScope): string {
+  return scope.parentId === null ? 'parent_document_id IS NULL' : 'parent_document_id = ?';
+}
+
+function scopeParams(scope: OrderingScope): unknown[] {
+  const params: unknown[] = [];
+  if (scope.parentId !== null) params.push(scope.parentId);
+  params.push(scope.isPinned, scope.isFavorite);
+  return params;
+}
+
+async function loadScope(
+  db: D1Queryable,
+  ownerId: number,
+  scope: OrderingScope,
+): Promise<ScopeDocumentRow[]> {
+  const result = await db
+    .prepare(
+      `SELECT public_id, sort_order
+       FROM documents
+       WHERE owner_id = ? AND deleted_at IS NULL
+         AND ${scopeCondition(scope)}
+         AND is_pinned = ? AND is_favorite = ?
+       ORDER BY sort_order ASC, updated_at DESC, public_id DESC`,
+    )
+    .bind(ownerId, ...scopeParams(scope))
+    .all<ScopeDocumentRow>();
+  return result.results ?? [];
+}
+
+function calculateSortOrder(
+  siblings: ScopeDocumentRow[],
+  id: PublicId,
+  targetId: PublicId,
+  placement: DocumentPlacement,
+): number | null {
+  const targetIndex = siblings.findIndex((document) => document.public_id === targetId);
+  if (targetIndex < 0) return null;
+  const remaining = siblings.filter((document) => document.public_id !== id);
+  const remainingTargetIndex = remaining.findIndex((document) => document.public_id === targetId);
+  // 先摘除源再定位目标：源在目标之前时，目标下标已经左移。
+  // 例如 A、C、B 中把 C 放到 A 后面，仍得到 A、C、B，避免按原始下标重复加一。
+  const insertionIndex = remainingTargetIndex + (placement === 'after' ? 1 : 0);
+  const previous = remaining[insertionIndex - 1];
+  const next = remaining[insertionIndex];
+
+  if (!previous && !next) return 1024;
+  if (!previous) return next.sort_order - 1024;
+  if (!next) return previous.sort_order + 1024;
+  const sortOrder = (previous.sort_order + next.sort_order) / 2;
+  if (
+    !Number.isFinite(sortOrder) ||
+    sortOrder <= previous.sort_order ||
+    sortOrder >= next.sort_order
+  ) {
+    return null;
+  }
+  return sortOrder;
+}
+
+async function renumberScope(
+  db: D1Queryable,
+  ownerId: number,
+  scope: OrderingScope,
+): Promise<void> {
+  await db
+    .prepare(
+      `WITH ranked AS (
+         SELECT
+           id,
+           ROW_NUMBER() OVER (
+             ORDER BY sort_order ASC, updated_at DESC, public_id DESC
+           ) * 1024.0 AS position
+         FROM documents
+         WHERE owner_id = ?
+           AND ${scopeCondition(scope)}
+           AND is_pinned = ? AND is_favorite = ?
+       )
+       UPDATE documents
+       SET sort_order = (
+         SELECT position FROM ranked WHERE ranked.id = documents.id
+       )
+       WHERE id IN (SELECT id FROM ranked)`,
+    )
+    .bind(ownerId, ...scopeParams(scope))
+    .run();
+}
+
 /**
  * 把文档移动到目标文档前后；跨分组或跨父文档时，位置和顺序在同一次更新中完成。
  * 使用稀疏小数位置；移动带子文档的节点时，子树会一起切换到目标分组。
@@ -63,55 +157,19 @@ export async function reorderDocument(
     if (cycle) return null;
   }
 
-  const scopeConditions = [
-    'owner_id = ?',
-    'deleted_at IS NULL',
-    target.parent_document_id === null ? 'parent_document_id IS NULL' : 'parent_document_id = ?',
-    'is_pinned = ?',
-    'is_favorite = ?',
-  ];
-  const scopeParams: unknown[] = [ownerId];
-  if (target.parent_document_id !== null) scopeParams.push(target.parent_document_id);
-  scopeParams.push(target.is_pinned, target.is_favorite);
-
-  const scope = await db
-    .prepare(
-      `SELECT public_id, sort_order
-       FROM documents
-       WHERE ${scopeConditions.join(' AND ')}
-       ORDER BY sort_order ASC, updated_at DESC, id DESC`,
-    )
-    .bind(...scopeParams)
-    .all<ScopeDocumentRow>();
-  const siblings = scope.results ?? [];
-  const targetIndex = siblings.findIndex((document) => document.public_id === targetId);
-  if (targetIndex < 0) return null;
-
-  const remaining = siblings.filter((document) => document.public_id !== id);
-  const remainingTargetIndex = remaining.findIndex((document) => document.public_id === targetId);
-  // 先摘除源再定位目标：源在目标之前时，目标下标已经左移。
-  // 例如 A、C、B 中把 C 放到 A 后面，仍得到 A、C、B，避免按原始下标重复加一。
-  const insertionIndex = remainingTargetIndex + (placement === 'after' ? 1 : 0);
-  const previous = remaining[insertionIndex - 1];
-  const next = remaining[insertionIndex];
-
-  let sortOrder: number;
-  if (!previous && !next) {
-    sortOrder = 1024;
-  } else if (!previous) {
-    sortOrder = next.sort_order - 1024;
-  } else if (!next) {
-    sortOrder = previous.sort_order + 1024;
-  } else {
-    sortOrder = (previous.sort_order + next.sort_order) / 2;
+  const scope: OrderingScope = {
+    parentId: target.parent_document_id,
+    isPinned: target.is_pinned,
+    isFavorite: target.is_favorite,
+  };
+  let siblings = await loadScope(db, ownerId, scope);
+  let sortOrder = calculateSortOrder(siblings, id, targetId, placement);
+  if (sortOrder === null) {
+    await renumberScope(db, ownerId, scope);
+    siblings = await loadScope(db, ownerId, scope);
+    sortOrder = calculateSortOrder(siblings, id, targetId, placement);
   }
-  if (
-    !Number.isFinite(sortOrder) ||
-    (previous && sortOrder <= previous.sort_order) ||
-    (next && sortOrder >= next.sort_order)
-  ) {
-    return null;
-  }
+  if (sortOrder === null) return null;
 
   const moved = await db
     .prepare(

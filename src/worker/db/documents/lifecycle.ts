@@ -66,25 +66,22 @@ export async function restoreDocumentWithIds(
 
   const ancestors = await db
     .prepare(
-      `WITH RECURSIVE chain(id, parent_document_id, deleted_at) AS (
-         SELECT id, parent_document_id, deleted_at FROM documents
+      `WITH RECURSIVE chain(id, parent_document_id, deleted_at, depth) AS (
+         SELECT id, parent_document_id, deleted_at, 0 FROM documents
          WHERE owner_id = ? AND id = ?
          UNION ALL
-         SELECT parent.id, parent.parent_document_id, parent.deleted_at
+         SELECT parent.id, parent.parent_document_id, parent.deleted_at, chain.depth + 1
          FROM documents parent
          JOIN chain ON parent.id = chain.parent_document_id
          WHERE parent.owner_id = ? AND parent.deleted_at = ?
        )
-       SELECT id FROM chain WHERE deleted_at = ? ORDER BY id LIMIT 1`,
+       SELECT id FROM chain WHERE deleted_at = ? ORDER BY depth DESC LIMIT 1`,
     )
     .bind(ownerId, target.id, ownerId, target.deleted_at, target.deleted_at)
     .all<{ id: number }>();
   // 同一删除批次（deleted_at 相同）中层级最高的祖先作为恢复根；若父文档已被永久删除，
   // 递归自然止于当前文档。
-  const rootId = (ancestors.results ?? []).reduce(
-    (lowest, row) => (lowest === null || row.id < lowest ? row.id : lowest),
-    null as number | null,
-  );
+  const rootId = ancestors.results?.[0]?.id ?? target.id;
   const batch = target.deleted_at;
 
   const restored = await db
@@ -178,52 +175,106 @@ export async function permanentlyDeleteDocument(
     .bind(ownerId, document.id, ownerId)
     .all<{ id: number; public_id: PublicId }>();
   const ids = (descendants.results ?? []).map((row) => row.id);
-  const deletedIds = (descendants.results ?? []).map((row) => row.public_id);
   if (ids.length === 0) return null;
-  const placeholders = ids.map(() => '?').join(', ');
-
-  const attachmentRows = await db
-    .prepare(
-      `SELECT object_key FROM document_attachments
-       WHERE owner_id = ? AND document_id IN (${placeholders})`,
-    )
-    .bind(ownerId, ...ids)
-    .all<{ object_key: string }>();
-  const objectKeys = (attachmentRows.results ?? []).map((row) => row.object_key);
+  const idsJson = JSON.stringify(ids);
 
   const results = await db.batch([
     db
       .prepare(
-        `DELETE FROM document_collaboration_projections WHERE document_id IN (${placeholders})`,
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM document_collaboration_projections
+         WHERE document_id IN (SELECT id FROM targets)`,
       )
-      .bind(...ids),
+      .bind(ownerId, idsJson),
     db
       .prepare(
-        `DELETE FROM document_versions WHERE owner_id = ? AND document_id IN (${placeholders})`,
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM document_versions
+         WHERE owner_id = ? AND document_id IN (SELECT id FROM targets)`,
       )
-      .bind(ownerId, ...ids),
-    db.prepare(`DELETE FROM notifications WHERE document_id IN (${placeholders})`).bind(...ids),
-    db.prepare(`DELETE FROM document_members WHERE document_id IN (${placeholders})`).bind(...ids),
-    db.prepare(`DELETE FROM document_comments WHERE document_id IN (${placeholders})`).bind(...ids),
-    db
-      .prepare(`DELETE FROM collaboration_tickets WHERE document_id IN (${placeholders})`)
-      .bind(...ids),
+      .bind(ownerId, idsJson, ownerId),
     db
       .prepare(
-        `DELETE FROM document_attachments WHERE owner_id = ? AND document_id IN (${placeholders})`,
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM notifications
+         WHERE document_id IN (SELECT id FROM targets)`,
       )
-      .bind(ownerId, ...ids),
+      .bind(ownerId, idsJson),
     db
-      .prepare(`DELETE FROM documents WHERE owner_id = ? AND id IN (${placeholders})`)
-      .bind(ownerId, ...ids),
+      .prepare(
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM document_members
+         WHERE document_id IN (SELECT id FROM targets)`,
+      )
+      .bind(ownerId, idsJson),
+    db
+      .prepare(
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM document_comments
+         WHERE document_id IN (SELECT id FROM targets)`,
+      )
+      .bind(ownerId, idsJson),
+    db
+      .prepare(
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM collaboration_tickets
+         WHERE document_id IN (SELECT id FROM targets)`,
+      )
+      .bind(ownerId, idsJson),
+    db
+      .prepare(
+        `WITH targets AS (
+           SELECT id FROM documents
+           WHERE owner_id = ? AND deleted_at IS NOT NULL
+             AND id IN (SELECT value FROM json_each(?))
+         )
+         DELETE FROM document_attachments
+         WHERE owner_id = ? AND document_id IN (SELECT id FROM targets)
+         RETURNING object_key`,
+      )
+      .bind(ownerId, idsJson, ownerId),
+    db
+      .prepare(
+        `DELETE FROM documents
+         WHERE owner_id = ? AND deleted_at IS NOT NULL
+           AND id IN (SELECT value FROM json_each(?))
+         RETURNING public_id`,
+      )
+      .bind(ownerId, idsJson),
   ]);
 
-  const attachmentResult = results[6];
-  const documentResult = results[7];
-  if ((documentResult.meta.changes ?? 0) === 0) return null;
+  const attachmentResult = results[6] as D1Result<{ object_key: string }>;
+  const documentResult = results[7] as D1Result<{ public_id: PublicId }>;
+  const objectKeys = (attachmentResult.results ?? []).map((row) => row.object_key);
+  const actuallyDeletedIds = (documentResult.results ?? []).map((row) => row.public_id);
+  if (actuallyDeletedIds.length === 0) return null;
   return {
-    deletedAttachmentCount: attachmentResult.meta.changes ?? 0,
-    deletedIds,
+    deletedAttachmentCount: objectKeys.length,
+    deletedIds: actuallyDeletedIds,
     objectKeys,
   };
 }
