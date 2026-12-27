@@ -38,17 +38,7 @@ export const collaborationRoutes = new Hono<AppEnv>()
       );
       return access;
     }
-    if (access.role !== 'owner' && access.role !== 'editor') {
-      c.executionCtx.waitUntil(
-        recordCollaborationEvent(c.get('db'), {
-          documentId: id,
-          userId: c.get('user').id,
-          type: 'ticket_rejected',
-          details: { reason: 'role_not_editable', role: access.role },
-        }),
-      );
-      return c.json({ error: '没有实时编辑权限' }, 403);
-    }
+    const role = access.role === 'owner' ? 'owner' : 'editor';
     if (!canUseCollaboration(c.env, c.get('user').id)) {
       c.executionCtx.waitUntil(
         recordCollaborationEvent(c.get('db'), {
@@ -65,7 +55,7 @@ export const collaborationRoutes = new Hono<AppEnv>()
     const ticket = await issueCollaborationTicket(c.get('db'), {
       documentId: access.id,
       userId: c.get('user').id,
-      role: access.role,
+      role,
       expiresAt,
     });
     c.executionCtx.waitUntil(
@@ -73,14 +63,9 @@ export const collaborationRoutes = new Hono<AppEnv>()
         documentId: id,
         userId: c.get('user').id,
         type: 'ticket_issued',
-        details: { role: access.role },
+        details: { role },
       }),
     );
 
-    return c.json({
-      token: ticket.token,
-      documentId: id,
-      role: access.role,
-      expiresAt: ticket.expiresAt,
-    });
+    return c.json({ token: ticket.token });
   });

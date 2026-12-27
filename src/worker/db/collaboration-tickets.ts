@@ -13,7 +13,6 @@ interface CollaborationTicketRecord {
 
 interface IssuedCollaborationTicket {
   token: string;
-  expiresAt: string;
 }
 
 export function collaborationTicketExpiresAt(
@@ -39,21 +38,16 @@ export async function issueCollaborationTicket(
     .bind(tokenHash, record.documentId, record.userId, record.role, record.expiresAt)
     .run();
 
-  return { token, expiresAt: record.expiresAt };
+  return { token };
 }
 
 interface ConsumedTicketRow {
-  document_id: number;
   user_id: number;
   role: string;
-  expires_at: string;
 }
 
 interface ConsumedCollaborationTicket {
-  documentId: number;
   userId: number;
-  role: 'owner' | 'editor';
-  expiresAt: string;
 }
 
 export async function consumeCollaborationTicket(
@@ -71,16 +65,11 @@ export async function consumeCollaborationTicket(
            SELECT id FROM documents
            WHERE public_id = ? AND deleted_at IS NULL
          )
-       RETURNING document_id, user_id, role, expires_at`,
+       RETURNING user_id, role`,
     )
     .bind(tokenHash, documentPublicId)
     .first<ConsumedTicketRow>();
 
   if (!row || (row.role !== 'owner' && row.role !== 'editor')) return null;
-  return {
-    documentId: row.document_id,
-    userId: row.user_id,
-    role: row.role,
-    expiresAt: row.expires_at,
-  };
+  return { userId: row.user_id };
 }

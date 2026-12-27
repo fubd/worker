@@ -76,7 +76,7 @@ type LookupCallback = (
   family?: number,
 ) => void;
 
-export function lookupForIp(ip: string) {
+function lookupForIp(ip: string) {
   function lookup(hostname: string, callback: LookupCallback): void;
   function lookup(hostname: string, options: LookupOptions, callback: LookupCallback): void;
   function lookup(

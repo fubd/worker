@@ -103,7 +103,7 @@ export async function restoreDocumentWithIds(
          AND id IN (SELECT id FROM restore_tree)
        RETURNING public_id`,
     )
-    .bind(ownerId, rootId ?? target.id, batch, ownerId, batch, ownerId, batch)
+    .bind(ownerId, rootId, batch, ownerId, batch, ownerId, batch)
     .all<{ public_id: PublicId }>();
 
   const restoredIds = (restored.results ?? []).map((row) => row.public_id);
@@ -122,19 +122,11 @@ export async function restoreDocumentWithIds(
              AND parent.deleted_at IS NULL
          )`,
     )
-    .bind(ownerId, rootId ?? target.id)
+    .bind(ownerId, rootId)
     .run();
 
   const document = await getDocument(db, ownerId, id);
   return document ? { document, restoredIds } : null;
-}
-
-export async function restoreDocument(
-  db: D1Queryable,
-  ownerId: number,
-  id: PublicId,
-): Promise<DocumentRecord | null> {
-  return (await restoreDocumentWithIds(db, ownerId, id))?.document ?? null;
 }
 
 interface PermanentDeleteResult {

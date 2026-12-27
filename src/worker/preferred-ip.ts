@@ -630,8 +630,6 @@ interface PreferredIpClientReportSummary {
   medianTtfbMs: number | null;
   p95TtfbMs?: number | null;
   p95DurationMs?: number | null;
-  failureRate?: number;
-  sampleCount?: number;
 }
 
 export async function getPreferredIpClientReportSummary(
@@ -640,7 +638,7 @@ export async function getPreferredIpClientReportSummary(
 ): Promise<PreferredIpClientReportSummary[]> {
   const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
   const result = await env.DB.prepare(
-    `SELECT host, ip, ok, ws_open_ms, sync_ms, ttfb_ms, duration_ms, api_status
+    `SELECT host, ip, ok, ws_open_ms, sync_ms, ttfb_ms, duration_ms
      FROM preferred_ip_client_reports
      WHERE created_at >= ?
      ORDER BY created_at DESC
@@ -655,7 +653,6 @@ export async function getPreferredIpClientReportSummary(
       sync_ms: number | null;
       ttfb_ms: number | null;
       duration_ms?: number | null;
-      api_status?: number | null;
     }>();
   const rowsByHost = new Map<string, typeof result.results>();
   for (const row of result.results ?? []) {
@@ -692,4 +689,4 @@ export async function getPreferredIpClientReportSummary(
   });
 }
 
-export const PREFERRED_IP_APEX_HOST = 'deephos.com';
+const PREFERRED_IP_APEX_HOST = 'deephos.com';

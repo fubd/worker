@@ -26,7 +26,6 @@ export const createRoutes = new Hono<AppEnv>()
     const { title, content, contentHtml, contentText } = parsed.data;
     const parentId = parsed.data.parentId ?? null;
     let ownerId = c.get('user').id;
-    let accessRole: 'owner' | 'editor' = 'owner';
     if (parentId !== null) {
       const parentAccess = await authorizeDocument(c, parentId, 'editor');
       if (parentAccess instanceof Response) return parentAccess;
@@ -34,7 +33,6 @@ export const createRoutes = new Hono<AppEnv>()
         return c.json({ error: '仅所有者可以在独立文档下创建子文档' }, 403);
       }
       ownerId = parentAccess.ownerId;
-      accessRole = 'owner';
     }
 
     const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
@@ -82,7 +80,7 @@ export const createRoutes = new Hono<AppEnv>()
         viewedAt,
       }),
     );
-    return c.json({ ...document, accessRole }, 201);
+    return c.json({ ...document, accessRole: 'owner' as const }, 201);
   })
   .post('/:id/duplicate', documentCreateRateLimit, async (c) => {
     const id = parsePublicId(c.req.param('id'));
@@ -126,7 +124,6 @@ export const createRoutes = new Hono<AppEnv>()
     const title = parsed.data.title ?? '无标题文档';
     const parentId = parsed.data.parentId ?? null;
     let ownerId = c.get('user').id;
-    let accessRole: 'owner' | 'editor' = 'owner';
     if (parentId !== null) {
       const parentAccess = await authorizeDocument(c, parentId, 'editor');
       if (parentAccess instanceof Response) return parentAccess;
@@ -140,7 +137,6 @@ export const createRoutes = new Hono<AppEnv>()
         return c.json({ error: '仅所有者可以在独立文档下创建子文档' }, 403);
       }
       ownerId = parentAccess.ownerId;
-      accessRole = parentAccess.role === 'owner' ? 'owner' : 'editor';
     }
 
     const quota = await wrapTime(c, 'db', checkDocumentQuota(c.get('db'), ownerId));
@@ -169,5 +165,5 @@ export const createRoutes = new Hono<AppEnv>()
         409,
       );
     }
-    return c.json({ ...document, accessRole }, 201);
+    return c.json({ ...document, accessRole: 'owner' as const }, 201);
   });

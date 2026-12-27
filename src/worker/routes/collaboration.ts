@@ -66,7 +66,6 @@ export const collaborationRoutes = new Hono<AppEnv>()
     url.searchParams.delete('ticket');
     const headers = new Headers(c.req.raw.headers);
     headers.set('x-yuyan-collaboration-user-id', String(ticket.userId));
-    headers.set('x-yuyan-collaboration-role', access.role);
     return stub.fetch(
       new Request(url, {
         method: c.req.raw.method,

@@ -11,3 +11,9 @@ export const API_WRITES_PER_MINUTE = 120;
 export const PUBLIC_READS_PER_MINUTE = 120;
 export const DOCUMENT_CREATES_PER_MINUTE = 60;
 export const ATTACHMENT_UPLOADS_PER_MINUTE = 20;
+export const MAX_SEARCH_LENGTH = 100;
+
+export function parseVersion(value: string): number | null {
+  const version = Number(value);
+  return Number.isInteger(version) && version > 0 ? version : null;
+}

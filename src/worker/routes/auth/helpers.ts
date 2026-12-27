@@ -64,7 +64,7 @@ export const githubAuthorizationServer: oauth.AuthorizationServer = {
   code_challenge_methods_supported: ['S256'],
 };
 
-export type LoginProvider = 'google' | 'github';
+type LoginProvider = 'google' | 'github';
 
 function publicOrigin(c: Context<AppEnv>): string {
   return (c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, '');

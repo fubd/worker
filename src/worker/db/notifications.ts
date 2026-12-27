@@ -35,12 +35,10 @@ function parsePayload(value: string): NotificationItem['payload'] {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const role = (parsed as { role?: unknown }).role;
     const excerpt = (parsed as { excerpt?: unknown }).excerpt;
-    const removed = (parsed as { removed?: unknown }).removed;
     const reply = (parsed as { reply?: unknown }).reply;
     return {
       ...(role === 'editor' || role === 'commenter' || role === 'viewer' ? { role } : {}),
       ...(typeof excerpt === 'string' ? { excerpt: excerpt.slice(0, 180) } : {}),
-      ...(removed === true ? { removed: true } : {}),
       ...(reply === true ? { reply: true } : {}),
     };
   } catch {
@@ -137,7 +135,7 @@ export async function updateNotificationPreferences(
   return preferences;
 }
 
-function toNotification(row: NotificationRow, _recipientUserId: number): NotificationItem | null {
+function toNotification(row: NotificationRow): NotificationItem | null {
   const payload = parsePayload(row.payload_json);
   const documentRole = accessRole(row.access_role);
   if (!row.document_public_id) return null;
@@ -285,7 +283,7 @@ export async function listNotifications(
   return {
     items: rows
       .slice(0, limit)
-      .map((row) => toNotification(row, recipientUserId))
+      .map((row) => toNotification(row))
       .filter((item): item is NotificationItem => item !== null),
     nextOffset: rows.length > limit ? offset + limit : null,
     unreadCount: Number(unread?.count ?? 0),

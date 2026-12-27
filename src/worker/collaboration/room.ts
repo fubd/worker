@@ -140,13 +140,7 @@ export class CollaborationRoom extends YServer {
       const connections = [...this.getConnections()] as Array<
         Connection<CollaborationConnectionState>
       >;
-      const userIds = new Set(
-        connections
-          .map((connection) => connection.state?.userId)
-          .filter((userId): userId is number => typeof userId === 'number'),
-      );
       return Response.json({
-        onlineCount: userIds.size,
         connectionCount: connections.length,
       });
     }

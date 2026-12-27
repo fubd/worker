@@ -40,7 +40,6 @@ describe('collaboration tickets', () => {
     });
 
     expect(ticket.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(ticket.expiresAt).toBe(expiresAt);
     expect(statements).toHaveLength(1);
     expect(statements[0]?.sql).toContain('INSERT INTO collaboration_tickets');
     expect(statements[0]?.values).toEqual([
@@ -60,10 +59,8 @@ describe('collaboration tickets', () => {
           first: async () => {
             calls.push([sql, ...values]);
             return {
-              document_id: 12,
               user_id: 7,
               role: 'editor',
-              expires_at: '2026-12-05T10:01:30.000Z',
             };
           },
         }),
@@ -72,12 +69,7 @@ describe('collaboration tickets', () => {
 
     const ticket = await consumeCollaborationTicket(db, 'ticket-token', DOCUMENT_ID);
 
-    expect(ticket).toEqual({
-      documentId: 12,
-      userId: 7,
-      role: 'editor',
-      expiresAt: '2026-12-05T10:01:30.000Z',
-    });
+    expect(ticket).toEqual({ userId: 7 });
     expect(String(calls[0]?.[0])).toContain('DELETE FROM collaboration_tickets');
     expect(calls[0]?.at(-1)).toBe(DOCUMENT_ID);
   });
@@ -87,10 +79,8 @@ describe('collaboration tickets', () => {
       prepare: () => ({
         bind: () => ({
           first: async () => ({
-            document_id: 12,
             user_id: 7,
             role: 'viewer',
-            expires_at: '2026-12-05T10:01:30.000Z',
           }),
         }),
       }),

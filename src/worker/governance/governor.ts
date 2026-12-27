@@ -1,6 +1,6 @@
 import { GOVERNANCE_POLICIES, type GovernanceOperation, type GovernanceResource } from './policy';
 
-export type GovernanceDecision =
+type GovernanceDecision =
   | { allowed: true; operation: GovernanceOperation; resource: GovernanceResource }
   | {
       allowed: false;
@@ -15,20 +15,12 @@ interface BucketState {
   cooldownUntil: number;
 }
 
-export interface GovernanceSnapshotEntry {
-  operation: GovernanceOperation;
-  resource: GovernanceResource;
-  priority: string;
-  activeSubjects: number;
-  blockedSubjects: number;
-}
-
 /**
  * 隔离级治理器：统一的滑动窗口 + 冷却状态机。
  * 内存态在单个 Worker isolate 生效，用于保护 D1/R2 等共享资源不被单个用户/标签页打爆；
  * 它不替代 Cloudflare 账户级硬额度，后者由平台告警/套餐和错误映射兜底。
  */
-export class Governor {
+class Governor {
   private readonly buckets = new Map<string, BucketState>();
 
   consume(
@@ -71,25 +63,6 @@ export class Governor {
     }
     for (let index = 0; index < cost; index += 1) bucket.hits.push(now);
     return { allowed: true, operation, resource: policy.resource };
-  }
-
-  snapshot(): GovernanceSnapshotEntry[] {
-    const counts = new Map<GovernanceOperation, { active: number; blocked: number }>();
-    for (const [key, bucket] of this.buckets) {
-      const operation = key.split(':')[0] as GovernanceOperation;
-      if (!(operation in GOVERNANCE_POLICIES)) continue;
-      const entry = counts.get(operation) ?? { active: 0, blocked: 0 };
-      if (bucket.cooldownUntil > 0 || bucket.hits.length > 0) entry.active += 1;
-      if (bucket.cooldownUntil > 0) entry.blocked += 1;
-      counts.set(operation, entry);
-    }
-    return (Object.keys(GOVERNANCE_POLICIES) as GovernanceOperation[]).map((operation) => ({
-      operation,
-      resource: GOVERNANCE_POLICIES[operation].resource,
-      priority: GOVERNANCE_POLICIES[operation].priority,
-      activeSubjects: counts.get(operation)?.active ?? 0,
-      blockedSubjects: counts.get(operation)?.blocked ?? 0,
-    }));
   }
 
   reset(): void {

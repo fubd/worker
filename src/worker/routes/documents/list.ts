@@ -1,5 +1,6 @@
 import type { DocumentListSort } from '../../../shared/types';
 import { decodeDocumentListCursor } from '../../../shared/pagination';
+import { MAX_SEARCH_LENGTH } from '../../../shared/limits';
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument, withDocumentAccess } from '../../authz/documents';
@@ -16,8 +17,6 @@ import { enqueueRecentView } from '../../governance/recent-view';
 
 import type { AppEnv } from '../../types';
 import { parsePublicId } from '../../../shared/ids';
-
-import { MAX_SEARCH_LENGTH } from './helpers';
 
 export const listRoutes = new Hono<AppEnv>()
   .get('/', async (c) => {

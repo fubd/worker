@@ -27,23 +27,6 @@ export async function replaceRecoveryCodes(
   ]);
 }
 
-export async function consumeRecoveryCode(
-  db: D1Queryable,
-  userId: number,
-  codeHash: string,
-): Promise<boolean> {
-  const updated = await db
-    .prepare(
-      `UPDATE recovery_codes
-       SET used_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-       WHERE user_id = ? AND code_hash = ? AND used_at IS NULL
-       RETURNING id`,
-    )
-    .bind(userId, codeHash)
-    .first<{ id: number }>();
-  return Boolean(updated);
-}
-
 export async function resetPasswordWithRecoveryCode(
   db: D1Queryable,
   userId: number,

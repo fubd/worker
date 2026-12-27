@@ -7,8 +7,7 @@ import { createDocumentCheckpoint, restoreDocumentVersion } from '../../db/docum
 
 import type { AppEnv } from '../../types';
 import { parsePublicId } from '../../../shared/ids';
-
-import { parseVersion } from './helpers';
+import { parseVersion } from '../../../shared/limits';
 
 export const versionsRoutes = new Hono<AppEnv>()
   .get('/:id/versions', async (c) => {

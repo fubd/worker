@@ -152,16 +152,11 @@ export interface UpdateMemberRoleInput {
 
 export interface CollaborationTicketResponse {
   token: string;
-  documentId: PublicId;
-  role: 'owner' | 'editor';
-  expiresAt?: string;
 }
 
 /** 轻量协作状态查询响应（不签发 ticket，不建立 WebSocket）。 */
 export interface CollaborationPresenceResponse {
   hasCollaborators: boolean;
-  collaboratorCount: number;
-  onlineCount: number;
   connectionCount: number;
 }
 
@@ -249,7 +244,6 @@ export interface NotificationItem {
   payload: {
     role?: AssignableDocumentRole;
     excerpt?: string;
-    removed?: boolean;
     reply?: boolean;
   };
   readAt: string | null;

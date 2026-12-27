@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 
 import { isPublicId, type PublicId } from '../../shared/ids';
+import { MAX_SEARCH_LENGTH } from '../../shared/limits';
 import type { DocumentListSort, DocumentSummary } from '../../shared/types';
 import { requireAuth } from '../auth/session';
 import {
@@ -16,7 +17,6 @@ import { enqueueRecentView } from '../governance/recent-view';
 import { governanceMiddleware } from '../governance/http';
 import type { AppEnv } from '../types';
 
-const MAX_SEARCH_LENGTH = 100;
 const INITIAL_DOCUMENT_LIMIT = 24;
 
 function buildDocumentChildren(items: DocumentSummary[]): Record<PublicId, DocumentSummary[]> {

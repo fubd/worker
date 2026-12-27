@@ -190,11 +190,9 @@ async function siteResponse(env: Env, request: Request): Promise<Response | null
   headers.set('cdn-cache-control', 'public, s-maxage=60, stale-while-revalidate=300');
   headers.set('x-content-type-options', 'nosniff');
   if (url.pathname.startsWith('/share/')) headers.set('x-robots-tag', 'noindex, nofollow');
-  if (route.file !== 'visitor.html') {
-    headers.set('vary', 'Cookie');
-    if (hasSessionCookie(request.headers.get('cookie'))) {
-      headers.set('cdn-cache-control', 'no-store, max-age=0');
-    }
+  headers.set('vary', 'Cookie');
+  if (hasSessionCookie(request.headers.get('cookie'))) {
+    headers.set('cdn-cache-control', 'no-store, max-age=0');
   }
   return new Response(request.method === 'HEAD' ? null : response.body, {
     status: response.status,

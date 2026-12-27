@@ -7,7 +7,6 @@ import {
   normalizeRecoveryCode,
 } from '../../src/worker/auth/password';
 import {
-  consumeRecoveryCode,
   countUnusedRecoveryCodes,
   replaceRecoveryCodes,
   resetPasswordWithRecoveryCode,
@@ -57,7 +56,7 @@ describe('recovery codes', () => {
     expect(await hashRecoveryCode('ABCDE-FGHIK')).not.toBe(first);
   });
 
-  test('恢复码只能消费一次并支持整组替换', async () => {
+  test('恢复码支持整组替换并统计未使用数量', async () => {
     const database = new Database(':memory:');
     database.exec(`
       CREATE TABLE recovery_codes (
@@ -74,15 +73,10 @@ describe('recovery codes', () => {
 
     await replaceRecoveryCodes(db, 7, hashes);
     expect(await countUnusedRecoveryCodes(db, 7)).toBe(2);
-    expect(await consumeRecoveryCode(db, 7, hashes[0]!)).toBe(true);
-    expect(await consumeRecoveryCode(db, 7, hashes[0]!)).toBe(false);
-    expect(await countUnusedRecoveryCodes(db, 7)).toBe(1);
 
     const replacement = await Promise.all(['VWXYZ-23456'].map(hashRecoveryCode));
     await replaceRecoveryCodes(db, 7, replacement);
     expect(await countUnusedRecoveryCodes(db, 7)).toBe(1);
-    expect(await consumeRecoveryCode(db, 7, hashes[1]!)).toBe(false);
-    expect(await consumeRecoveryCode(db, 7, replacement[0]!)).toBe(true);
   });
 
   test('恢复码消费、改密和会话失效在同一事务内完成', async () => {

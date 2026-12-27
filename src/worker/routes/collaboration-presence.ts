@@ -26,7 +26,6 @@ export const collaborationPresenceRoutes = new Hono<AppEnv>().get(
     );
 
     // 在线状态从房间 DO 读取（只读，不消费票据，不触发房间创建也可以：stub 会按需唤醒）。
-    let onlineCount = 0;
     let connectionCount = 0;
     try {
       const { getServerByName } = await import('partyserver');
@@ -37,11 +36,7 @@ export const collaborationPresenceRoutes = new Hono<AppEnv>().get(
         method: 'GET',
       });
       if (response.ok) {
-        const payload = (await response.json()) as {
-          onlineCount?: unknown;
-          connectionCount?: unknown;
-        };
-        onlineCount = typeof payload.onlineCount === 'number' ? payload.onlineCount : 0;
+        const payload = (await response.json()) as { connectionCount?: unknown };
         connectionCount = typeof payload.connectionCount === 'number' ? payload.connectionCount : 0;
       }
     } catch {
@@ -50,8 +45,6 @@ export const collaborationPresenceRoutes = new Hono<AppEnv>().get(
 
     return c.json<CollaborationPresenceResponse>({
       hasCollaborators: collaboratorCount > 0 || connectionCount > 1,
-      collaboratorCount,
-      onlineCount,
       connectionCount,
     });
   },

@@ -17,7 +17,6 @@ interface CommentRow {
   body_json: string;
   body_text: string;
   anchor_json: string | null;
-  parent_comment_id: number | null;
   parent_public_id: PublicId | null;
   created_at: string;
   updated_at: string;
@@ -28,7 +27,7 @@ interface CommentRow {
 }
 
 const COMMENT_COLUMNS = `
-  c.id, c.public_id, c.author_id, c.body_json, c.body_text, c.anchor_json, c.parent_comment_id,
+  c.id, c.public_id, c.author_id, c.body_json, c.body_text, c.anchor_json,
   parent.public_id AS parent_public_id,
   c.created_at, c.updated_at, c.deleted_at,
   u.username, u.display_name, u.avatar_url

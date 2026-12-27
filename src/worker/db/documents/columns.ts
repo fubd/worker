@@ -39,7 +39,6 @@ export interface VersionSourceRow {
   content_json: string;
   content_html: string;
   content_text: string;
-  created_at: string;
   updated_at: string;
 }
 
@@ -87,7 +86,7 @@ export async function getVersionSource(
     .prepare(
       `SELECT
          id, owner_id, version, content_revision, title,
-         content_json, content_html, content_text, created_at, updated_at
+         content_json, content_html, content_text, updated_at
        FROM documents
        WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
     )
