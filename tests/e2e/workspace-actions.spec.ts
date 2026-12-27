@@ -25,8 +25,8 @@ test('keeps document creation focused on create actions', async ({ page }) => {
 
   const createMain = page.getByRole('button', { name: '新建', exact: true });
   const mainBox = await createMain.boundingBox();
-  expect(mainBox?.width ?? 0).toBeGreaterThanOrEqual(40);
-  expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(40);
+  expect(mainBox?.width ?? 0).toBeGreaterThanOrEqual(32);
+  expect(mainBox?.height ?? 0).toBeGreaterThanOrEqual(32);
 
   await page.getByRole('button', { name: '新建', exact: true }).click();
   const createMenu = page.getByRole('menu');
@@ -35,6 +35,37 @@ test('keeps document creation focused on create actions', async ({ page }) => {
   await expect(createMenu.getByRole('menuitem', { name: '批量选择' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: '新建', exact: true })).toBeVisible();
+});
+
+test('creates a document with N outside editable fields', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  const response = await page.context().request.post('/api/documents', {
+    data: { title: '已有文档' },
+  });
+  expect(response.status()).toBe(201);
+  const existingId = ((await response.json()) as { id: string }).id;
+
+  await page.goto(`/docs/${existingId}`);
+  await expect(page.getByRole('heading', { name: '已有文档' })).toBeVisible();
+  await page.locator('.swan-workspace-topbar').click({ position: { x: 8, y: 8 } });
+  await page.keyboard.press('n');
+
+  const title = page.getByRole('textbox', { name: '无标题文档' });
+  await expect(title).toBeVisible();
+  const createdUrl = page.url();
+  const documentCount = await page
+    .locator('.swan-sidebar-root-documents .swan-sidebar-doc')
+    .count();
+
+  await title.fill('快捷键标题');
+  await title.press('n');
+  await expect(title).toHaveValue('快捷键标题n');
+  await expect(page).toHaveURL(createdUrl);
+  await expect(page.locator('.swan-sidebar-root-documents .swan-sidebar-doc')).toHaveCount(
+    documentCount,
+  );
 });
 
 test('separates frequent document actions from the more menu', async ({ page }) => {

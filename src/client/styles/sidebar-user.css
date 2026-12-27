@@ -287,8 +287,13 @@
   display: grid;
   width: 100%;
   place-items: center;
+  gap: 6px;
   margin-top: 8px;
   padding-inline: 0;
+}
+
+.swan-navigation-rail .swan-sidebar-footer .swan-sidebar-search-trigger {
+  margin-top: 0;
 }
 
 .swan-navigation-rail .swan-sidebar-footer::before {

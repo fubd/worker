@@ -20,6 +20,7 @@ import { SidebarDocumentRows, type SidebarRowContext } from './sidebar/SidebarDo
 import type { SidebarSectionContext } from './sidebar/SidebarDocumentSection';
 import { documentMenuItems } from './sidebar/sidebar-menus';
 import { MoveDocumentModal } from './sidebar/MoveDocumentModal';
+import { SidebarCreateControl } from './sidebar/SidebarCreateControl';
 import { WorkspaceSidebarPanel } from './sidebar/WorkspaceSidebarPanel';
 import { WorkspaceSidebarRail } from './sidebar/WorkspaceSidebarRail';
 import type { DocumentView } from '../workspace-utils';
@@ -151,7 +152,6 @@ export function WorkspaceSidebar({
   const onTogglePinned = (document: DocumentSummary) => void togglePinned(document);
 
   const hasSearch = searchValue.trim().length > 0;
-  const [notificationUnread, setNotificationUnread] = useState(0);
   const [moveDialog, setMoveDialog] = useState<DocumentSummary | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const drag = useSidebarDrag({
@@ -251,6 +251,14 @@ export function WorkspaceSidebar({
   const sectionContext: SidebarSectionContext = {
     documents,
     dropTarget: drag.dropTarget,
+    headerAction: (
+      <SidebarCreateControl
+        creating={creating}
+        saveState={saveState}
+        onCreate={onCreate}
+        onImport={onImport}
+      />
+    ),
     hasMore,
     hasSearch,
     listLoading,
@@ -276,16 +284,10 @@ export function WorkspaceSidebar({
     >
       <WorkspaceSidebarRail
         activeId={activeId}
-        creating={creating}
         documents={documents}
-        notificationUnread={notificationUnread}
-        onCreate={onCreate}
-        onImport={onImport}
         onNavigate={onNavigate}
-        onNotificationUnreadChange={setNotificationUnread}
         onSearchTrigger={focusSearch}
         onSignOut={onSignOut}
-        saveState={saveState}
         searchValue={searchValue}
         user={user}
         view={view}

@@ -30,12 +30,6 @@ export function DocsHydrateFallback() {
           <span className="swan-sidebar-search-trigger" aria-hidden="true">
             <Search size={18} strokeWidth={1.8} />
           </span>
-          <span className="swan-sidebar-create-control" aria-hidden="true">
-            <span className="swan-sidebar-create-main">
-              <Plus className="swan-sidebar-create-icon" size={16} strokeWidth={1.8} />
-              <span className="swan-sidebar-create-label">新建</span>
-            </span>
-          </span>
           <nav className="swan-sidebar-nav" aria-label="文档视图">
             <Link
               className={view === 'documents' ? 'is-selected' : undefined}
@@ -88,6 +82,16 @@ export function DocsHydrateFallback() {
             <Search size={15} strokeWidth={1.8} />
             <span>搜索标题和正文</span>
             <kbd>⌘K</kbd>
+          </div>
+          <div className="swan-sidebar-section-head">
+            <span className="swan-sidebar-section-copy">
+              <span className="swan-sidebar-section-title">{viewLabel}</span>
+            </span>
+            <span className="swan-sidebar-create-control" aria-hidden="true">
+              <span className="swan-sidebar-create-main">
+                <Plus className="swan-sidebar-create-icon" size={16} strokeWidth={1.8} />
+              </span>
+            </span>
           </div>
           <SidebarListSkeleton label="正在读取文档列表" />
         </div>

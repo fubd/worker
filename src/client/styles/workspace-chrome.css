@@ -79,25 +79,6 @@
   font-size: 12px;
 }
 
-.swan-sidebar-user-notification {
-  position: absolute;
-  top: 4px;
-  left: 33px;
-  z-index: 2;
-  display: grid;
-  min-width: 16px;
-  height: 16px;
-  place-items: center;
-  padding: 0 4px;
-  border: 2px solid var(--swan-navigation-bg);
-  border-radius: 99px;
-  background: var(--swan-icon-rose);
-  color: #fff;
-  font-size: 8px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .swan-presentation-exit.ant-btn:hover {
   background: var(--swan-icon-violet-bg);
   color: var(--swan-icon-violet);

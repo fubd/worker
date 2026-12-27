@@ -6,10 +6,9 @@ import { BRAND } from '@/shared/brand';
 import type { PublicId } from '@/shared/ids';
 import type { AuthUser, DocumentSummary } from '@/shared/types';
 import { prefetchDocsRouteData } from '../../docs-loader';
-import type { DocumentView, SaveState } from '../../workspace-utils';
+import type { DocumentView } from '../../workspace-utils';
 import { docsRoute } from '../../workspace/document-utils';
 import { BrandMark } from '../BrandMark';
-import { SidebarCreateControl } from './SidebarCreateControl';
 import { SidebarUserMenu } from './SidebarUserMenu';
 
 const NotificationCenter = lazy(() =>
@@ -20,16 +19,10 @@ const NotificationCenter = lazy(() =>
 
 interface WorkspaceSidebarRailProps {
   activeId: PublicId | null;
-  creating: boolean;
   documents: DocumentSummary[];
-  notificationUnread: number;
-  onCreate: () => void;
-  onImport: () => void;
   onNavigate: () => void;
-  onNotificationUnreadChange: (count: number) => void;
   onSearchTrigger: () => void;
   onSignOut: () => void;
-  saveState: SaveState;
   searchValue: string;
   user: AuthUser;
   view: DocumentView;
@@ -37,16 +30,10 @@ interface WorkspaceSidebarRailProps {
 
 export function WorkspaceSidebarRail({
   activeId,
-  creating,
   documents,
-  notificationUnread,
-  onCreate,
-  onImport,
   onNavigate,
-  onNotificationUnreadChange,
   onSearchTrigger,
   onSignOut,
-  saveState,
   searchValue,
   user,
   view,
@@ -96,22 +83,6 @@ export function WorkspaceSidebarRail({
       >
         <Search aria-hidden="true" size={18} strokeWidth={1.8} />
       </button>
-      <Suspense
-        fallback={
-          <button type="button" className="swan-sidebar-search-trigger" aria-label="通知" disabled>
-            <Bell aria-hidden="true" size={18} strokeWidth={1.8} />
-          </button>
-        }
-      >
-        <NotificationCenter onUnreadCountChange={onNotificationUnreadChange} />
-      </Suspense>
-
-      <SidebarCreateControl
-        creating={creating}
-        saveState={saveState}
-        onCreate={onCreate}
-        onImport={onImport}
-      />
 
       <nav className="swan-sidebar-nav" aria-label="站点导航">
         <Link
@@ -195,12 +166,21 @@ export function WorkspaceSidebarRail({
       <div className="swan-navigation-rail-spacer" />
 
       <div className="swan-sidebar-footer">
-        <SidebarUserMenu
-          user={user}
-          notificationUnread={notificationUnread}
-          onSignOut={onSignOut}
-          onNavigate={onNavigate}
-        />
+        <Suspense
+          fallback={
+            <button
+              type="button"
+              className="swan-sidebar-search-trigger"
+              aria-label="通知"
+              disabled
+            >
+              <Bell aria-hidden="true" size={18} strokeWidth={1.8} />
+            </button>
+          }
+        >
+          <NotificationCenter />
+        </Suspense>
+        <SidebarUserMenu user={user} onSignOut={onSignOut} onNavigate={onNavigate} />
       </div>
     </div>
   );

@@ -63,98 +63,57 @@
 
 .swan-sidebar-section-copy {
   display: grid;
+  flex: 1;
   min-width: 0;
   gap: 3px;
 }
 
 .swan-sidebar-create-control {
-  min-height: 36px;
-  margin: 8px 0 0;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    width 280ms var(--swan-motion-spring),
-    margin 280ms var(--swan-motion-spring);
-}
-
-.swan-navigation-rail .swan-sidebar-create-control {
-  width: 40px;
-  min-height: 40px;
-  margin: 8px auto 0;
-}
-
-.swan-sidebar-create-control + .swan-sidebar-nav {
-  margin-top: 10px;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
 }
 
 .swan-sidebar-create-main {
-  display: flex;
-  width: 100%;
-  min-height: 36px;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--swan-brand);
-  box-shadow: 0 2px 7px rgba(47, 111, 232, 0.18);
-  color: #fff;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #d7e6ff;
+  border-radius: 50%;
+  background: #eef5ff;
+  box-shadow: none;
+  color: var(--swan-brand);
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  text-align: center;
   transition:
+    border-color 0.16s ease,
     background-color 0.18s ease,
     color 0.18s ease,
     box-shadow 0.18s ease,
-    width 280ms var(--swan-motion-spring),
-    min-height 280ms var(--swan-motion-spring),
-    gap 260ms var(--swan-motion-spring),
-    padding 260ms var(--swan-motion-spring);
-}
-
-.swan-navigation-rail .swan-sidebar-create-main {
-  width: 40px;
-  min-height: 40px;
-  gap: 0;
-  padding: 0;
-  border-radius: 11px;
-}
-
-.swan-navigation-rail .swan-sidebar-create-label {
-  display: none;
-}
-
-.swan-sidebar-create-label {
-  display: inline-block;
-  max-width: 80px;
-  overflow: hidden;
-  opacity: 1;
-  transform: translateX(0);
-  white-space: nowrap;
-  transition:
-    max-width 240ms var(--swan-motion-spring),
-    opacity 140ms ease 60ms,
-    transform 240ms var(--swan-motion-spring);
+    transform 0.14s ease;
 }
 
 .swan-sidebar-create-main:hover {
-  background: var(--swan-brand-deep);
-  box-shadow: 0 3px 9px rgba(47, 111, 232, 0.22);
+  border-color: var(--swan-brand);
+  background: var(--swan-brand);
+  box-shadow: 0 3px 8px rgba(47, 111, 232, 0.18);
   color: #fff;
+}
+
+.swan-sidebar-create-main:active {
+  transform: scale(0.96);
 }
 
 .swan-sidebar-create-main:disabled {
   cursor: wait;
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
 .swan-sidebar-create-icon {
-  flex: 0 0 17px;
-  color: #fff;
+  color: currentColor;
 }
 
 .swan-sidebar-create-main:focus-visible {

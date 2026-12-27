@@ -50,7 +50,7 @@ export function SidebarCreateControl({
     <div className="swan-sidebar-create-control">
       <Dropdown
         trigger={['click']}
-        placement="bottomLeft"
+        placement="bottomRight"
         overlayClassName="swan-create-menu"
         menu={{
           items: createMenuItems,
@@ -64,7 +64,8 @@ export function SidebarCreateControl({
           type="button"
           className="swan-sidebar-create-main"
           aria-label="新建"
-          title="新建"
+          aria-keyshortcuts="N"
+          title="新建（N）"
           disabled={busy}
         >
           <Plus
@@ -73,7 +74,6 @@ export function SidebarCreateControl({
             size={16}
             strokeWidth={1.8}
           />
-          <span className="swan-sidebar-create-label">新建</span>
         </button>
       </Dropdown>
     </div>

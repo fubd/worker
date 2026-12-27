@@ -56,11 +56,7 @@ function notificationIcon(type: NotificationType) {
   return <MessageSquareText className="swan-icon-tone-teal" aria-hidden="true" size={16} />;
 }
 
-export function NotificationCenter({
-  onUnreadCountChange,
-}: {
-  onUnreadCountChange: (count: number) => void;
-}) {
+export function NotificationCenter() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -82,11 +78,10 @@ export function NotificationCenter({
       }
       const result = await unreadCountInFlight;
       setUnreadCount(result.unreadCount);
-      onUnreadCountChange(result.unreadCount);
     } catch {
       // 未读角标是辅助信息，不打断当前编辑。
     }
-  }, [onUnreadCountChange]);
+  }, []);
 
   useEffect(() => {
     void refreshUnread();
@@ -114,7 +109,6 @@ export function NotificationCenter({
         setItems(result.items);
         setNextOffset(result.nextOffset);
         setUnreadCount(result.unreadCount);
-        onUnreadCountChange(result.unreadCount);
       } catch (error) {
         if (requestId === notificationLoadSequence) {
           message.error(errorMessage(error, '通知加载失败'));
@@ -123,7 +117,7 @@ export function NotificationCenter({
         if (requestId === notificationLoadSequence) setLoading(false);
       }
     },
-    [message, onUnreadCountChange, typeFilter, unreadOnly],
+    [message, typeFilter, unreadOnly],
   );
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -172,7 +166,6 @@ export function NotificationCenter({
         );
         const nextCount = Math.max(0, unreadCount - 1);
         setUnreadCount(nextCount);
-        onUnreadCountChange(nextCount);
       } catch {
         // 打开目标优先，已读失败不阻塞导航。
       }
@@ -195,7 +188,6 @@ export function NotificationCenter({
         current.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })),
       );
       setUnreadCount(0);
-      onUnreadCountChange(0);
     } catch (error) {
       message.error(errorMessage(error, '全部已读失败'));
     } finally {
@@ -328,7 +320,7 @@ export function NotificationCenter({
       arrow={false}
       content={content}
       open={open}
-      placement="rightTop"
+      placement="rightBottom"
       trigger="click"
       rootClassName="swan-notification-popover"
       onOpenChange={handleOpenChange}

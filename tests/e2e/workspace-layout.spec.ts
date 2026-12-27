@@ -57,7 +57,7 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const navigationRail = sidebar.locator('.swan-navigation-rail');
   const documentsPanel = sidebar.locator('.swan-documents-panel');
   const main = page.locator('.swan-workspace-main');
-  const createButton = sidebar.locator('.swan-sidebar-create-main');
+  const createButton = documentsPanel.locator('.swan-sidebar-create-main');
   const searchButton = sidebar.getByRole('button', { name: '搜索文档' });
   const editorPage = page.locator('.swan-editor-page');
   const editorStage = page.locator('.swan-editor-stage');
@@ -76,8 +76,10 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   await expect.poll(async () => (await avatar.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
   await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
   await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
+  await expect(navigationRail.locator('.swan-sidebar-create-main')).toHaveCount(0);
+  await expect(createButton).toHaveCount(1);
+  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(32, 0);
+  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
   await expect
     .poll(async () => (await sidebar.locator('.swan-sidebar-brand-mark').boundingBox())?.width ?? 0)
     .toBeCloseTo(30, 0);
