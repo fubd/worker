@@ -498,25 +498,7 @@ export async function recordPasswordFailure(
     blockMs: number;
   },
 ): Promise<PasswordRateLimit> {
-  const current = await getPasswordRateLimit(db, key);
-  const windowExpired = !current || now - current.windowStartedAt >= policy.windowMs;
-  const attempts = windowExpired ? 1 : current.attempts + 1;
-  const windowStartedAt = windowExpired ? now : current.windowStartedAt;
-  const blockedUntil = attempts >= policy.maxAttempts ? now + policy.blockMs : 0;
-
-  await db
-    .prepare(
-      `INSERT INTO auth_rate_limits (key, attempts, window_started_at, blocked_until)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(key) DO UPDATE SET
-         attempts = excluded.attempts,
-         window_started_at = excluded.window_started_at,
-         blocked_until = excluded.blocked_until`,
-    )
-    .bind(key, attempts, windowStartedAt, blockedUntil)
-    .run();
-
-  return { attempts, windowStartedAt, blockedUntil };
+  return recordAuthRateLimitAttempt(db, key, now, policy, policy.maxAttempts);
 }
 
 export async function recordRegistrationAttempt(
@@ -529,25 +511,74 @@ export async function recordRegistrationAttempt(
     blockMs: number;
   },
 ): Promise<PasswordRateLimit> {
-  const current = await getPasswordRateLimit(db, key);
-  const windowExpired = !current || now - current.windowStartedAt >= policy.windowMs;
-  const attempts = windowExpired ? 1 : current.attempts + 1;
-  const windowStartedAt = windowExpired ? now : current.windowStartedAt;
-  const blockedUntil = attempts > policy.maxAttempts ? now + policy.blockMs : 0;
+  return recordAuthRateLimitAttempt(db, key, now, policy, policy.maxAttempts + 1);
+}
 
-  await db
+async function recordAuthRateLimitAttempt(
+  db: D1Queryable,
+  key: string,
+  now: number,
+  policy: {
+    windowMs: number;
+    blockMs: number;
+  },
+  blockAtAttempts: number,
+): Promise<PasswordRateLimit> {
+  const windowStartedAtCutoff = now - policy.windowMs;
+  const nextBlockedUntil = now + policy.blockMs;
+  const row = await db
     .prepare(
       `INSERT INTO auth_rate_limits (key, attempts, window_started_at, blocked_until)
-       VALUES (?, ?, ?, ?)
+       VALUES (?, 1, ?, CASE WHEN 1 >= ? THEN ? ELSE 0 END)
        ON CONFLICT(key) DO UPDATE SET
-         attempts = excluded.attempts,
-         window_started_at = excluded.window_started_at,
-         blocked_until = excluded.blocked_until`,
+         attempts = CASE
+           WHEN blocked_until > ? THEN attempts
+           WHEN window_started_at <= ? THEN 1
+           ELSE attempts + 1
+         END,
+         window_started_at = CASE
+           WHEN blocked_until > ? THEN window_started_at
+           WHEN window_started_at <= ? THEN ?
+           ELSE window_started_at
+         END,
+         blocked_until = CASE
+           WHEN blocked_until > ? THEN blocked_until
+           WHEN (
+             CASE
+               WHEN window_started_at <= ? THEN 1
+               ELSE attempts + 1
+             END
+           ) >= ? THEN ?
+           ELSE 0
+         END
+       RETURNING attempts, window_started_at, blocked_until`,
     )
-    .bind(key, attempts, windowStartedAt, blockedUntil)
-    .run();
-
-  return { attempts, windowStartedAt, blockedUntil };
+    .bind(
+      key,
+      now,
+      blockAtAttempts,
+      nextBlockedUntil,
+      now,
+      windowStartedAtCutoff,
+      now,
+      windowStartedAtCutoff,
+      now,
+      now,
+      windowStartedAtCutoff,
+      blockAtAttempts,
+      nextBlockedUntil,
+    )
+    .first<{
+      attempts: number;
+      window_started_at: number;
+      blocked_until: number;
+    }>();
+  if (!row) throw new Error('Password rate limit state was not returned');
+  return {
+    attempts: row.attempts,
+    windowStartedAt: row.window_started_at,
+    blockedUntil: row.blocked_until,
+  };
 }
 
 export async function clearPasswordRateLimit(db: D1Queryable, key: string): Promise<void> {
@@ -606,8 +637,4 @@ export async function deleteOtherSessions(
     .prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?')
     .bind(userId, currentTokenHash)
     .run();
-}
-
-export async function deleteUserSessions(db: D1Queryable, userId: number): Promise<void> {
-  await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
 }

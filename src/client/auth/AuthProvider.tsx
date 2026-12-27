@@ -112,6 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const recoverWithCode = useCallback(async (input: AuthRecoverInput) => {
     const session = await api.recoverWithRecoveryCode(input);
+    window.__swanActiveUserId = session.user.id;
+    invalidateDocsRouteCache();
     setUser(session.user);
     setStatus('authenticated');
   }, []);

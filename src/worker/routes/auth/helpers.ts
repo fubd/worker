@@ -163,7 +163,11 @@ export async function beginOAuth(
   if (bindUserId !== null) {
     setCookie(c, cookies.bind, String(bindUserId), cookieOptions);
   } else {
-    deleteCookie(c, cookies.bind, { path: cookieOptions.path, secure: cookieOptions.secure });
+    deleteCookie(c, cookies.bind, {
+      path: cookieOptions.path,
+      secure: cookieOptions.secure,
+      ...(cookieOptions.domain ? { domain: cookieOptions.domain } : {}),
+    });
   }
   return c.redirect(authorizationUrl.toString());
 }

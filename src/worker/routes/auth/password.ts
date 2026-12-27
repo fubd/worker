@@ -3,7 +3,6 @@ import { Hono } from 'hono';
 import {
   clearPasswordRateLimit,
   createLocalUser,
-  deleteUserSessions,
   findUserByEmail,
   findUserByUsername,
   getPasswordCredential,
@@ -12,7 +11,7 @@ import {
   recordRegistrationAttempt,
   setPasswordCredential,
 } from '../../db/auth';
-import { consumeRecoveryCode } from '../../db/recovery-codes';
+import { resetPasswordWithRecoveryCode } from '../../db/recovery-codes';
 import { clearSessionUserCache, invalidateOtherSessions, requireAuth } from '../../auth/session';
 import {
   createPasswordCredential,
@@ -171,7 +170,11 @@ export const passwordRoutes = new Hono<AppEnv>()
 
     const user = await findUserByUsername(c.get('db'), username);
     const codeHash = await hashRecoveryCode(recoveryCode);
-    const consumed = user ? await consumeRecoveryCode(c.get('db'), user.id, codeHash) : false;
+    const credential = user ? await createPasswordCredential(password) : null;
+    const consumed =
+      user && credential
+        ? await resetPasswordWithRecoveryCode(c.get('db'), user.id, codeHash, credential)
+        : false;
     if (!user || !consumed) {
       const failures = [
         recordPasswordFailure(c.get('db'), ipRateLimitKey, now, PASSWORD_RATE_LIMIT),
@@ -195,9 +198,6 @@ export const passwordRoutes = new Hono<AppEnv>()
       clearPasswordRateLimit(c.get('db'), ipRateLimitKey),
       clearPasswordRateLimit(c.get('db'), accountRateLimitKey),
     ]);
-    const credential = await createPasswordCredential(password);
-    await setPasswordCredential(c.get('db'), user.id, credential);
-    await deleteUserSessions(c.get('db'), user.id);
     clearSessionUserCache();
     await issueSession(c, user.id);
     return c.json({ user: { ...user, hasPassword: true } });
