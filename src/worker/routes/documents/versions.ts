@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../../authz/documents';
+import { notifyCollaborationDocumentReset } from '../../collaboration/notify';
 import { getDocumentVersion, listDocumentVersions } from '../../db/document-versions';
 import { createDocumentCheckpoint, restoreDocumentVersion } from '../../db/documents/update';
 
@@ -81,5 +82,6 @@ export const versionsRoutes = new Hono<AppEnv>()
         409,
       );
     }
+    c.executionCtx.waitUntil(notifyCollaborationDocumentReset(c.env, [id]));
     return c.json(result.document);
   });

@@ -162,6 +162,7 @@ export interface CollaborationPresenceResponse {
   hasCollaborators: boolean;
   collaboratorCount: number;
   onlineCount: number;
+  connectionCount: number;
 }
 
 export type CollaborationEventType =

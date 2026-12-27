@@ -83,7 +83,7 @@ export function useCollaboration(
           let shouldConnect: boolean;
           try {
             const presence = await loadPresence(documentId, currentUser.id, presenceVersion > 0);
-            shouldConnect = presence.hasCollaborators || presence.onlineCount > 1;
+            shouldConnect = presence.hasCollaborators || presence.connectionCount > 1;
           } catch {
             // 状态查询失败时保守回退为连接协作，保证多人场景正常。
             shouldConnect = true;

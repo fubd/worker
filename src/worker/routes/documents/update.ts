@@ -5,7 +5,10 @@ import {
   clearDocumentAccessCache,
   withDocumentAccess,
 } from '../../authz/documents';
-import { notifyCollaborationAccessChanged } from '../../collaboration/notify';
+import {
+  notifyCollaborationAccessChanged,
+  notifyCollaborationDocumentReset,
+} from '../../collaboration/notify';
 import { moveDocument, setDocumentFavorite } from '../../db/documents/mutations';
 import { reorderDocument } from '../../db/documents/ordering';
 import { getDocument } from '../../db/documents/queries';
@@ -40,6 +43,12 @@ export const updateRoutes = new Hono<AppEnv>()
     ) {
       return c.json({ error: '当前保存方式只能更新标题，请刷新页面后重试' }, 400);
     }
+    const contentFieldCount = [content, contentHtml, contentText].filter(
+      (value) => value !== undefined,
+    ).length;
+    if (contentFieldCount > 0 && contentFieldCount < 3) {
+      return c.json({ error: '正文保存参数不完整，请刷新页面后重试' }, 400);
+    }
 
     const input: UpdateDocumentInput = {
       skipVersionCheck: collaboration === true,
@@ -63,6 +72,9 @@ export const updateRoutes = new Hono<AppEnv>()
         },
         409,
       );
+    }
+    if (content !== undefined || contentHtml !== undefined || contentText !== undefined) {
+      c.executionCtx.waitUntil(notifyCollaborationDocumentReset(c.env, [id]));
     }
     return c.json(withDocumentAccess(result.document, access));
   })

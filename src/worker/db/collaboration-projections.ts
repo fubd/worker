@@ -75,7 +75,7 @@ export async function projectCollaborationContent(
   }
 
   // 只有本次正文更新成功后，才把投影记录推进到新修订号；避免并发写入污染 content_hash。
-  await db
+  const projected = await db
     .prepare(
       `INSERT INTO document_collaboration_projections (
          document_id, content_hash, projected_version, projected_at
@@ -90,6 +90,19 @@ export async function projectCollaborationContent(
     )
     .bind(projection.contentHash, target.id, expectedContentRevision + 1)
     .run();
+  if ((projected.meta.changes ?? 0) === 0) {
+    const latest = await db
+      .prepare(
+        `SELECT content_revision
+         FROM documents
+         WHERE id = ? AND deleted_at IS NULL`,
+      )
+      .bind(target.id)
+      .first<{ content_revision: number }>();
+    return latest
+      ? { kind: 'conflict', contentRevision: latest.content_revision }
+      : { kind: 'missing' };
+  }
 
   const current = await getVersionSource(db, target.owner_id, publicId);
   if (current) await captureVersionIfDue(db, current);

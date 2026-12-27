@@ -56,6 +56,9 @@ function parseDocumentContent(value: string): Record<string, unknown> | null {
  */
 export class CollaborationRoom extends YServer {
   private contentRevision: number | null = null;
+  private projectionFlush: Promise<void> | null = null;
+  private projectionFlushRequested = false;
+  private projectionEpoch = 0;
 
   static options = {
     hibernate: true,
@@ -128,16 +131,24 @@ export class CollaborationRoom extends YServer {
       await this.revalidateConnections();
       return new Response(null, { status: 204 });
     }
+    if (request.method === 'POST' && pathname === '/reset-from-database') {
+      await this.resetFromDatabase(this.name);
+      return new Response(null, { status: 204 });
+    }
     if (request.method === 'GET' && pathname === '/__presence') {
-      // 只读在线人数：不签发票据、不建立 WebSocket，用于前端按需决定是否连接协作。
-      const userIds = new Set<number>();
-      for (const connection of this.getConnections() as Array<
+      // 只读在线状态：不签发票据、不建立 WebSocket。
+      const connections = [...this.getConnections()] as Array<
         Connection<CollaborationConnectionState>
-      >) {
-        const userId = connection.state?.userId;
-        if (typeof userId === 'number') userIds.add(userId);
-      }
-      return Response.json({ onlineCount: userIds.size });
+      >;
+      const userIds = new Set(
+        connections
+          .map((connection) => connection.state?.userId)
+          .filter((userId): userId is number => typeof userId === 'number'),
+      );
+      return Response.json({
+        onlineCount: userIds.size,
+        connectionCount: connections.length,
+      });
     }
     return new Response('Not Found', { status: 404 });
   }
@@ -242,13 +253,16 @@ export class CollaborationRoom extends YServer {
   }
 
   async onSave(): Promise<void> {
+    const epoch = this.projectionEpoch;
     if (this.contentRevision === null) {
       const row = await this.loadDocumentRow(this.name);
       if (!row) return;
       this.contentRevision = row.content_revision;
     }
+    if (epoch !== this.projectionEpoch) return;
     const snapshot = Y.encodeStateAsUpdate(this.document);
     await this.saveSnapshot(snapshot, this.contentRevision);
+    if (epoch !== this.projectionEpoch) return;
     await this.ctx.storage.put(PROJECTION_OUTBOX_KEY, {
       attempts: 0,
       nextAttemptAt: Date.now(),
@@ -257,9 +271,34 @@ export class CollaborationRoom extends YServer {
     await this.flushProjection();
   }
 
-  private async flushProjection(): Promise<void> {
+  private flushProjection(): Promise<void> {
+    if (this.projectionFlush) {
+      this.projectionFlushRequested = true;
+      return this.projectionFlush;
+    }
+    const run = async () => {
+      do {
+        this.projectionFlushRequested = false;
+        await this.flushProjectionOnce();
+      } while (this.projectionFlushRequested);
+    };
+    const promise = run();
+    this.projectionFlush = promise;
+    void promise.then(
+      () => {
+        if (this.projectionFlush === promise) this.projectionFlush = null;
+      },
+      () => {
+        if (this.projectionFlush === promise) this.projectionFlush = null;
+      },
+    );
+    return promise;
+  }
+
+  private async flushProjectionOnce(): Promise<void> {
     const pending = await this.ctx.storage.get<ProjectionOutbox>(PROJECTION_OUTBOX_KEY);
     if (!pending) return;
+    const epoch = this.projectionEpoch;
     const documentId = this.name;
     if (!isPublicId(documentId)) {
       await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
@@ -272,17 +311,20 @@ export class CollaborationRoom extends YServer {
         await this.clearSnapshotAndOutbox();
         return;
       }
+      if (epoch !== this.projectionEpoch) return;
       this.contentRevision = row.content_revision;
     }
 
     try {
       const projection = await projectCollaborationDocument(this.document);
+      if (epoch !== this.projectionEpoch) return;
       const result = await projectCollaborationContent(
         this.env.DB,
         documentId,
         projection,
         this.contentRevision,
       );
+      if (epoch !== this.projectionEpoch) return;
       if (result.kind === 'missing') {
         await this.clearSnapshotAndOutbox();
         return;
@@ -298,13 +340,14 @@ export class CollaborationRoom extends YServer {
           },
         });
         await this.resetFromDatabase(documentId);
-        await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
         return;
       }
 
       this.contentRevision = result.contentRevision;
       await this.updateSnapshotRevision(result.contentRevision);
-      await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
+      if (!this.projectionFlushRequested) {
+        await this.ctx.storage.delete(PROJECTION_OUTBOX_KEY);
+      }
       if (pending.attempts > 0) {
         await recordCollaborationEvent(this.env.DB, {
           documentId,
@@ -313,6 +356,7 @@ export class CollaborationRoom extends YServer {
         });
       }
     } catch (error) {
+      if (epoch !== this.projectionEpoch) return;
       const attempts = pending.attempts + 1;
       const delay = Math.min(
         PROJECTION_RETRY_BASE_MS * 2 ** Math.min(attempts - 1, 4),
@@ -368,6 +412,8 @@ export class CollaborationRoom extends YServer {
   }
 
   private async resetFromDatabase(documentId: string): Promise<void> {
+    this.projectionEpoch += 1;
+    this.projectionFlushRequested = false;
     const row = await this.loadDocumentRow(documentId);
     if (!row) {
       await this.clearSnapshotAndOutbox();
