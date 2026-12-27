@@ -12,6 +12,20 @@ interface QuotaResult {
   limit: number;
 }
 
+export class DocumentQuotaExceededError extends Error {
+  constructor() {
+    super('文档数量已达到上限');
+    this.name = 'DocumentQuotaExceededError';
+  }
+}
+
+export class AttachmentQuotaExceededError extends Error {
+  constructor() {
+    super('附件数量或容量已达到上限');
+    this.name = 'AttachmentQuotaExceededError';
+  }
+}
+
 export async function checkDocumentQuota(db: D1Queryable, ownerId: number): Promise<QuotaResult> {
   const row = await db
     .prepare('SELECT COUNT(*) AS count FROM documents WHERE owner_id = ?')

@@ -1,6 +1,8 @@
 import type { PublicId } from '../../shared/ids';
+import { DOCUMENT_ATTACHMENT_LIMIT, USER_ATTACHMENT_BYTES_LIMIT } from '../../shared/limits';
 import type { DocumentAttachment } from '../../shared/types';
 import type { AttachmentRow, D1Queryable } from '../types';
+import { AttachmentQuotaExceededError } from '../quota';
 import { toIso } from './row-values';
 
 function toAttachment(row: AttachmentRow): DocumentAttachment {
@@ -61,6 +63,16 @@ export async function createAttachment(
        SELECT ?, ?, d.id, ?, ?, ?, ?
        FROM documents d
        WHERE d.public_id = ? AND d.owner_id = ? AND d.deleted_at IS NULL
+         AND (
+           SELECT COUNT(*)
+           FROM document_attachments owned
+           WHERE owned.document_id = d.id
+         ) < ?
+         AND (
+           SELECT COALESCE(SUM(owned.size), 0)
+           FROM document_attachments owned
+           WHERE owned.owner_id = ?
+         ) + ? <= ?
        RETURNING ${RETURNING_ATTACHMENT_COLUMNS}`,
     )
     .bind(
@@ -72,9 +84,25 @@ export async function createAttachment(
       input.size,
       documentId,
       ownerId,
+      DOCUMENT_ATTACHMENT_LIMIT,
+      ownerId,
+      input.size,
+      USER_ATTACHMENT_BYTES_LIMIT,
     )
-    .first<AttachmentRow>();
-  return created ? toAttachment(created) : null;
+    .all<AttachmentRow>();
+  const row = created.results?.[0];
+  if (row) return toAttachment(row);
+
+  const document = await db
+    .prepare(
+      `SELECT id
+       FROM documents
+       WHERE public_id = ? AND owner_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(documentId, ownerId)
+    .first<{ id: number }>();
+  if (document) throw new AttachmentQuotaExceededError();
+  return null;
 }
 
 export async function getAttachment(

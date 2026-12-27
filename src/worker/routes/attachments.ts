@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { wrapTime } from 'hono/timing';
 import { authorizeDocument } from '../authz/documents';
-import { requireAuth } from '../auth/session';
 import {
   createAttachment,
   deleteAttachment,
@@ -14,8 +13,8 @@ import {
   DOCUMENT_ATTACHMENT_LIMIT,
   USER_ATTACHMENT_BYTES_LIMIT,
 } from '../../shared/limits';
-import { checkAttachmentQuota } from '../quota';
-import { apiWriteRateLimit, attachmentUploadRateLimit } from '../rate-limit';
+import { AttachmentQuotaExceededError, checkAttachmentQuota } from '../quota';
+import { attachmentUploadRateLimit } from '../rate-limit';
 import { parsePublicId } from '../../shared/ids';
 import { governR2 } from '../governance/r2';
 import type { AppEnv } from '../types';
@@ -37,8 +36,6 @@ function contentDisposition(fileName: string): string {
 }
 
 export const attachmentRoutes = new Hono<AppEnv>()
-  .use('*', requireAuth)
-  .use('*', apiWriteRateLimit)
   .get('/:id/attachments', async (c) => {
     const documentId = parsePublicId(c.req.param('id'));
     if (!documentId) return c.json({ error: '文档不存在或链接已失效' }, 400);
@@ -111,6 +108,9 @@ export const attachmentRoutes = new Hono<AppEnv>()
       );
     } catch (error) {
       await attachments.delete(objectKey).catch(() => undefined);
+      if (error instanceof AttachmentQuotaExceededError) {
+        return c.json({ error: '附件数量或总容量已达到上限，请先删除不再需要的附件' }, 413);
+      }
       throw error;
     }
 

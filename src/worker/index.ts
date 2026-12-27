@@ -14,7 +14,6 @@ import { timing, wrapTime } from 'hono/timing';
 import { hasSessionCookie, isSiteHost, resolveSiteRoute } from './site';
 import { D1_BOOKMARK_HEADER } from '../shared/d1-bookmark';
 import { accountRoutes } from './routes/account';
-import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
 import { avatarRoutes } from './routes/avatars';
 import { collaborationRoutes } from './routes/collaboration';
@@ -85,7 +84,6 @@ const app = new Hono<AppEnv>()
   .route('/api/account', accountRoutes)
   .route('/api/auth', authRoutes)
   .route('/api/avatars', avatarRoutes)
-  .route('/api/documents', attachmentRoutes)
   .route('/api/documents', documentRoutes)
   .route('/api/notifications', notificationRoutes)
   .route('/api/preferred-ip', preferredIpRoutes)

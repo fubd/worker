@@ -9,10 +9,11 @@ import {
 import { getDocument } from '../../db/documents/queries';
 import { enqueueOrRun } from '../../queues/dispatch';
 
-import { checkDocumentQuota } from '../../quota';
+import { DocumentQuotaExceededError, checkDocumentQuota } from '../../quota';
 import { documentCreateRateLimit } from '../../rate-limit';
 import { createDocumentBody, firstIssue, importDocumentBody } from '../../validation';
 import { parsePublicId } from '../../../shared/ids';
+import { USER_DOCUMENT_LIMIT } from '../../../shared/limits';
 
 import type { AppEnv } from '../../types';
 
@@ -48,17 +49,30 @@ export const createRoutes = new Hono<AppEnv>()
       );
     }
 
-    const document = await wrapTime(
-      c,
-      'db',
-      createImportedDocument(c.get('db'), ownerId, {
-        title,
-        content,
-        contentHtml,
-        contentText,
-        parentId,
-      }),
-    );
+    let document;
+    try {
+      document = await wrapTime(
+        c,
+        'db',
+        createImportedDocument(c.get('db'), ownerId, {
+          title,
+          content,
+          contentHtml,
+          contentText,
+          parentId,
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof DocumentQuotaExceededError)) throw error;
+      return c.json(
+        {
+          error: `每位用户最多保存 ${USER_DOCUMENT_LIMIT} 篇文档，请先永久删除不再需要的文档`,
+          used: USER_DOCUMENT_LIMIT,
+          limit: USER_DOCUMENT_LIMIT,
+        },
+        409,
+      );
+    }
     const viewedAt = new Date().toISOString();
     c.executionCtx.waitUntil(
       enqueueOrRun(c.env, {
@@ -88,7 +102,20 @@ export const createRoutes = new Hono<AppEnv>()
       );
     }
 
-    const document = await wrapTime(c, 'db', duplicateDocument(c.get('db'), access.ownerId, id));
+    let document;
+    try {
+      document = await wrapTime(c, 'db', duplicateDocument(c.get('db'), access.ownerId, id));
+    } catch (error) {
+      if (!(error instanceof DocumentQuotaExceededError)) throw error;
+      return c.json(
+        {
+          error: `每位用户最多保存 ${USER_DOCUMENT_LIMIT} 篇文档，请先永久删除不再需要的文档`,
+          used: USER_DOCUMENT_LIMIT,
+          limit: USER_DOCUMENT_LIMIT,
+        },
+        409,
+      );
+    }
     if (!document) return c.json({ error: '文档不存在' }, 404);
     return c.json(document, 201);
   })
@@ -128,6 +155,19 @@ export const createRoutes = new Hono<AppEnv>()
       );
     }
 
-    const document = await wrapTime(c, 'db', createDocument(c.get('db'), ownerId, title, parentId));
+    let document;
+    try {
+      document = await wrapTime(c, 'db', createDocument(c.get('db'), ownerId, title, parentId));
+    } catch (error) {
+      if (!(error instanceof DocumentQuotaExceededError)) throw error;
+      return c.json(
+        {
+          error: `每位用户最多保存 ${USER_DOCUMENT_LIMIT} 篇文档，请先永久删除不再需要的文档`,
+          used: USER_DOCUMENT_LIMIT,
+          limit: USER_DOCUMENT_LIMIT,
+        },
+        409,
+      );
+    }
     return c.json({ ...document, accessRole }, 201);
   });
