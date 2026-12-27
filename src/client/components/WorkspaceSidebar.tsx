@@ -150,10 +150,14 @@ export function WorkspaceSidebar({
   const [moveDialog, setMoveDialog] = useState<DocumentSummary | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const drag = useSidebarDrag({
+    view,
+    hasSearch,
     documentChildren,
     documents,
+    expandedDocumentIds,
     onMoveDocumentToParent,
     onReorderDocument,
+    onToggleDocumentExpanded,
   });
   const resize = useSidebarResize({
     onSidebarWidthChange,
@@ -204,7 +208,7 @@ export function WorkspaceSidebar({
 
   const rowContext: SidebarRowContext = {
     view,
-    dropTargetId: drag.dropTargetId,
+    dropTarget: drag.dropTarget,
     activeId,
     expandedDocumentIds,
     saveState,
@@ -212,21 +216,12 @@ export function WorkspaceSidebar({
     draggingItem: drag.draggingItem,
     flatDocumentLocations,
     flat: hasSearch || view !== 'documents',
-    allowDocumentReorder: !hasSearch && (view === 'documents' || view === 'favorites'),
-    documents,
-    allChildDocuments: sidebarData.allChildDocuments,
     documentChildren,
     getDocumentMenuItems: documentMenuItems,
     onRenameDocument: (document, title) => void renameDocument(document, title),
     onDuplicateDocument: (document) => void duplicateDocumentById(document),
     onOpenMoveDialog: (document) => setMoveDialog(document),
     onExportDocument: (document, key) => void exportDocument(document, key),
-    onBeginDrag: drag.beginDrag,
-    onDropDocument: drag.finishDocumentDrop,
-    onDragEnd: drag.handleDragEnd,
-    onDragOverTarget: drag.handleDragOverTarget,
-    onDragLeaveTarget: drag.handleDragLeaveTarget,
-    onRememberDocumentDrop: drag.rememberDocumentDrop,
     onDeleteDocument,
     onCreateChildDocument,
     onImportIntoDocument: (parent) => {
@@ -237,7 +232,6 @@ export function WorkspaceSidebar({
       const template = DOCUMENT_TEMPLATES.find((item) => item.id === templateId);
       if (template) void importDocument({ ...template.input, parentId: parent.id });
     },
-    onMoveDocumentToParent,
     onPrefetchDocument,
     onCancelDocumentPrefetch,
     onSelect,
@@ -250,8 +244,7 @@ export function WorkspaceSidebar({
   );
   const sectionContext: SidebarSectionContext = {
     documents,
-    dropTargetId: drag.dropTargetId,
-    draggingItem: drag.draggingItem,
+    dropTarget: drag.dropTarget,
     hasMore,
     hasSearch,
     listLoading,
@@ -261,13 +254,6 @@ export function WorkspaceSidebar({
     showDocumentTree: sidebarData.showDocumentTree,
     view,
     renderDocumentRows,
-    onBeginDrag: drag.beginDrag,
-    onDragEnd: drag.handleDragEnd,
-    onDragLeaveTarget: drag.handleDragLeaveTarget,
-    onDragOverTarget: drag.handleDragOverTarget,
-    onDropTarget: drag.finishDrop,
-    hasPendingDocumentDrop: drag.hasPendingDocumentDrop,
-    onFinishPendingDocumentDrop: drag.finishPendingDocumentDrop,
     onLoadMore,
   };
 
@@ -277,6 +263,10 @@ export function WorkspaceSidebar({
       className={['swan-sidebar', isOpen && 'is-open', sidebarCollapsed && 'is-collapsed']
         .filter(Boolean)
         .join(' ')}
+      onDragStart={drag.handleDragStart}
+      onDragOver={drag.handleDragOver}
+      onDrop={drag.handleDrop}
+      onDragEnd={drag.handleDragEnd}
     >
       <WorkspaceSidebarRail
         activeId={activeId}

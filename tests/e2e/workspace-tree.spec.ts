@@ -70,6 +70,42 @@ test('根文档可以拖到另一篇根文档前后并持久化手动顺序', as
     .toEqual(['文档 B', '文档 C', '文档 A']);
 });
 
+test('嵌套文档可以拖到根目录标题区域并脱离父级', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await createDocument(page, '父文档');
+  const child = await createDocument(page, '待移回根目录', parent.id);
+  await openWorkspace(page);
+
+  const rootItems = page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item');
+  const parentItem = rootItems.filter({ hasText: '父文档' }).first();
+  await parentItem.getByRole('button', { name: '展开子文档' }).click();
+  const childItem = parentItem
+    .locator('.swan-document-children > .swan-sidebar-doc-item')
+    .filter({ hasText: '待移回根目录' });
+  const source = childItem.locator(':scope > .swan-sidebar-doc');
+  const header = page.locator('.swan-sidebar-section-head');
+  const sourceBox = await source.boundingBox();
+  const headerBox = await header.boundingBox();
+  expect(sourceBox && headerBox).toBeTruthy();
+
+  const moved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${child.id}/move`,
+  );
+  await page.mouse.move(sourceBox!.x + 80, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(headerBox!.x + 80, headerBox!.y + headerBox!.height / 2, {
+    steps: 16,
+  });
+  await page.mouse.up();
+  expect((await moved).status()).toBe(200);
+
+  await expect(rootItems.filter({ hasText: '待移回根目录' })).toHaveCount(1);
+  await expect(childItem).toHaveCount(0);
+});
+
 test('文档可以拖入另一篇文档成为子文档，并可以再拖回根层', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
@@ -92,7 +128,11 @@ test('文档可以拖入另一篇文档成为子文档，并可以再拖回根�
     .locator('.swan-document-children .swan-sidebar-doc-item')
     .filter({ hasText: '待移动文档' });
   await expect(childItem).toBeVisible();
-  await expect(page.locator('.swan-sidebar-root-documents').getByText('待移动文档')).toHaveCount(0);
+  await expect(
+    rootItems
+      .locator(':scope > .swan-sidebar-doc .swan-overflow-text')
+      .filter({ hasText: '待移动文档' }),
+  ).toHaveCount(0);
 
   const movedBack = await page.context().request.patch(`/api/documents/${moving.id}/move`, {
     data: { parentId: null },
@@ -100,6 +140,45 @@ test('文档可以拖入另一篇文档成为子文档，并可以再拖回根�
   expect(movedBack.status()).toBe(200);
   expect((await movedBack.json()).parentId).toBeNull();
   expect(parent.id).toHaveLength(24);
+});
+
+test('悬停折叠父文档会自动展开并保持拖入目标', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const parent = await createDocument(page, '自动展开父文档');
+  await createDocument(page, '已有子文档', parent.id);
+  const moving = await createDocument(page, '悬停拖入文档');
+  await openWorkspace(page);
+
+  const rootItems = page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item');
+  const source = rootItems
+    .filter({ hasText: '悬停拖入文档' })
+    .locator(':scope > .swan-sidebar-doc');
+  const parentItem = rootItems.filter({ hasText: '自动展开父文档' }).first();
+  const target = parentItem.locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(sourceBox && targetBox).toBeTruthy();
+
+  const moved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${moving.id}/move`,
+  );
+  await page.mouse.move(sourceBox!.x + 80, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox!.x + 80, targetBox!.y + targetBox!.height / 2, {
+    steps: 16,
+  });
+  await expect(parentItem).toHaveClass(/is-expanded/);
+  await page.mouse.up();
+  expect((await moved).status()).toBe(200);
+
+  await expect(
+    parentItem
+      .locator('.swan-document-children > .swan-sidebar-doc-item')
+      .filter({ hasText: '悬停拖入文档' }),
+  ).toBeVisible();
 });
 
 test('文档菜单移动目标只列出文档树中的文档并可移动', async ({ page }) => {

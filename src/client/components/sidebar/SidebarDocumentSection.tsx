@@ -1,18 +1,16 @@
-import { useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from 'antd';
 import { ChevronDown, Clock3, FileText, SearchX, Star, Users } from 'lucide-react';
 
 import type { DocumentSummary } from '@/shared/types';
-import type { SidebarDragPayload } from '../../sidebar-drag';
-import { clearSidebarDragPlaceholder } from '../../sidebar-drag';
+import type { SidebarDropTarget } from '../../document-drop-zone';
 import type { DocumentView } from '../../workspace-utils';
 import { SidebarListSkeleton } from '../LoadingSkeletons';
 import { OverflowText } from '../OverflowText';
 
 export interface SidebarSectionContext {
   documents: DocumentSummary[];
-  dropTargetId: string | null;
-  draggingItem: SidebarDragPayload | null;
+  dropTarget: SidebarDropTarget | null;
   hasMore: boolean;
   hasSearch: boolean;
   listLoading: boolean;
@@ -22,21 +20,13 @@ export interface SidebarSectionContext {
   showDocumentTree: boolean;
   view: DocumentView;
   renderDocumentRows: (items: DocumentSummary[], depth?: number) => ReactNode;
-  onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
-  onDragEnd: () => void;
-  onDragLeaveTarget: (targetId?: string) => void;
-  onDragOverTarget: (targetId: string) => void;
-  onDropTarget: (event: ReactDragEvent<HTMLElement>, parentId: null) => void;
-  hasPendingDocumentDrop: () => boolean;
-  onFinishPendingDocumentDrop: (event: ReactDragEvent<HTMLElement>) => void;
   onLoadMore: () => void;
 }
 
 export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) {
   const {
     documents,
-    dropTargetId,
-    draggingItem,
+    dropTarget,
     hasMore,
     hasSearch,
     listLoading,
@@ -46,85 +36,10 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     showDocumentTree,
     view,
     renderDocumentRows,
-    onDragLeaveTarget,
-    onDragOverTarget,
-    onDropTarget,
-    hasPendingDocumentDrop,
-    onFinishPendingDocumentDrop,
     onLoadMore,
   } = ctx;
-  const [rootDropEdge, setRootDropEdge] = useState<'top' | 'bottom'>('bottom');
-  const draggingDocument = draggingItem?.kind === 'document';
-  const canDropToRoot =
-    draggingDocument && !rootDocuments.some((document) => document.id === draggingItem?.id);
-  const rootIsDropTarget = dropTargetId === 'root' && canDropToRoot;
-
-  const inRootGap = (event: ReactDragEvent<HTMLElement>) => {
-    if (
-      !draggingDocument ||
-      !event.currentTarget.classList.contains('swan-sidebar-root-documents') ||
-      event.target !== event.currentTarget
-    ) {
-      return false;
-    }
-    const items = event.currentTarget.querySelectorAll<HTMLElement>(
-      ':scope > .swan-sidebar-doc-item',
-    );
-    const lastItem = items[items.length - 1];
-    return Boolean(lastItem && event.clientY < lastItem.getBoundingClientRect().bottom + 4);
-  };
-
-  const handleRootDragOver = (event: ReactDragEvent<HTMLElement>) => {
-    if (!draggingDocument) return;
-    if (inRootGap(event)) {
-      if (dropTargetId?.startsWith('document:') && hasPendingDocumentDrop()) {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-        return;
-      }
-      onDragLeaveTarget('root');
-      return;
-    }
-    if (!canDropToRoot) return;
-    let edge: 'top' | 'bottom' = 'bottom';
-    if (event.currentTarget.classList.contains('swan-sidebar-section-head')) {
-      edge = 'top';
-    } else if (event.currentTarget.classList.contains('swan-sidebar-root-documents')) {
-      const firstItem = event.currentTarget.querySelector<HTMLElement>(
-        ':scope > .swan-sidebar-doc-item',
-      );
-      const firstRect = firstItem?.getBoundingClientRect();
-      if (firstRect && event.clientY < firstRect.top + firstRect.height / 2) edge = 'top';
-    }
-    if (rootDropEdge !== edge) setRootDropEdge(edge);
-    event.preventDefault();
-    clearSidebarDragPlaceholder();
-    event.dataTransfer.dropEffect = 'move';
-    onDragOverTarget('root');
-  };
-
-  const handleRootDrop = (event: ReactDragEvent<HTMLElement>) => {
-    if (!draggingDocument) return;
-    if (
-      event.currentTarget.classList.contains('swan-sidebar-root-documents') &&
-      event.target instanceof Element &&
-      event.target.closest('.swan-document-children') &&
-      dropTargetId?.startsWith('document:') &&
-      hasPendingDocumentDrop()
-    ) {
-      event.preventDefault();
-      onFinishPendingDocumentDrop(event);
-      return;
-    }
-    if (inRootGap(event) && dropTargetId?.startsWith('document:') && hasPendingDocumentDrop()) {
-      event.preventDefault();
-      onFinishPendingDocumentDrop(event);
-      return;
-    }
-    if (!canDropToRoot) return;
-    event.preventDefault();
-    onDropTarget(event, null);
-  };
+  const rootDropEdge = dropTarget?.kind === 'root' ? dropTarget.edge : null;
+  const rootIsDropTarget = rootDropEdge !== null;
 
   const emptyState =
     view === 'favorites'
@@ -163,8 +78,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         className={['swan-sidebar-section-head', rootIsDropTarget ? 'is-drop-target' : '']
           .filter(Boolean)
           .join(' ')}
-        onDragOver={handleRootDragOver}
-        onDrop={handleRootDrop}
       >
         <span className="swan-sidebar-section-copy">
           <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
@@ -182,14 +95,12 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
                   ? 'swan-sidebar-root-documents is-drop-target'
                   : 'swan-sidebar-root-documents'
               }
-              onDragOver={handleRootDragOver}
-              onDrop={handleRootDrop}
             >
               {renderDocumentRows(rootDocuments)}
               {rootIsDropTarget && (
                 <span
                   className={
-                    rootDropEdge === 'top'
+                    rootDropEdge === 'before'
                       ? 'swan-doc-drop-indicator is-before swan-root-drop-indicator is-top'
                       : 'swan-doc-drop-indicator is-after swan-root-drop-indicator'
                   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dropdown, type MenuProps } from 'antd';
 import { ChevronRight, FileText, MoreVertical, Pin, Plus, Star } from 'lucide-react';
 
@@ -10,22 +10,16 @@ import {
   type DocumentView,
   type SaveState,
 } from '../../workspace-utils';
-import { isDocumentInSubtree } from '../../workspace/document-utils';
-import { documentDropPlacement } from '../../document-drop-zone';
+import type { SidebarDropTarget } from '../../document-drop-zone';
 import { documentCreateMenuItems } from './sidebar-menus';
 import { OverflowText } from '../OverflowText';
-import {
-  clearSidebarDragPlaceholder,
-  updateSidebarDragPlaceholder,
-  type DocumentDropPlacement,
-  type SidebarDragPayload,
-} from '../../sidebar-drag';
+import type { SidebarDragPayload } from '../../sidebar-drag';
 
 const DOCUMENT_PREFETCH_INTENT_MS = 120;
 
 export interface SidebarRowContext {
   view: DocumentView;
-  dropTargetId: string | null;
+  dropTarget: SidebarDropTarget | null;
   activeId: PublicId | null;
   expandedDocumentIds: ReadonlySet<PublicId>;
   saveState: SaveState;
@@ -35,24 +29,8 @@ export interface SidebarRowContext {
   flatDocumentLocations: ReadonlyMap<PublicId, string>;
   /** 搜索/收藏/最近/共享是扁平结果，不再按 expandedDocumentIds 递归渲染子节点 */
   flat: boolean;
-  allowDocumentReorder: boolean;
-  documents: DocumentSummary[];
-  allChildDocuments: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;
   getDocumentMenuItems: (document: DocumentSummary) => MenuProps['items'];
-  onBeginDrag: (event: ReactDragEvent<HTMLElement>, payload: SidebarDragPayload) => void;
-  onDropDocument: (
-    event: ReactDragEvent<HTMLElement>,
-    target: DocumentSummary,
-    placement: DocumentDropPlacement,
-  ) => void;
-  onDragEnd: () => void;
-  onDragOverTarget: (targetId: string) => void;
-  onDragLeaveTarget: (targetId?: string) => void;
-  onRememberDocumentDrop: (
-    target: DocumentSummary,
-    placement: DocumentDropPlacement | null,
-  ) => void;
   onDeleteDocument: (document: DocumentSummary) => void;
   onRenameDocument: (document: DocumentSummary, title: string) => void;
   onDuplicateDocument: (document: DocumentSummary) => void;
@@ -61,7 +39,6 @@ export interface SidebarRowContext {
   onCreateChildDocument: (parent: DocumentSummary) => void;
   onImportIntoDocument: (parent: DocumentSummary) => void;
   onCreateFromTemplate: (parent: DocumentSummary, templateId: string) => void;
-  onMoveDocumentToParent: (document: DocumentSummary, parentId: PublicId | null) => void;
   onPrefetchDocument: (documentId: PublicId) => void;
   onCancelDocumentPrefetch: (documentId: PublicId) => void;
   onSelect: (id: PublicId) => void;
@@ -81,7 +58,7 @@ function SidebarDocumentRow({
 }) {
   const {
     view,
-    dropTargetId,
+    dropTarget,
     activeId,
     expandedDocumentIds,
     saveState,
@@ -89,17 +66,8 @@ function SidebarDocumentRow({
     draggingItem,
     flatDocumentLocations,
     flat,
-    allowDocumentReorder,
-    documents,
-    allChildDocuments,
     documentChildren: initialDocumentChildren,
     getDocumentMenuItems,
-    onBeginDrag: beginDrag,
-    onDropDocument,
-    onDragEnd: resetDrag,
-    onDragOverTarget: setDragOverTarget,
-    onDragLeaveTarget: clearDragOverTarget,
-    onRememberDocumentDrop: rememberDocumentDrop,
     onDeleteDocument,
     onRenameDocument,
     onDuplicateDocument,
@@ -118,39 +86,10 @@ function SidebarDocumentRow({
   const shared = isSharedDocument(document.accessRole);
   const location = flatDocumentLocations.get(document.id);
   const dragging = draggingItem?.kind === 'document' && draggingItem.id === document.id;
-  const dragSource =
-    draggingItem?.kind === 'document'
-      ? [...documents, ...allChildDocuments].find((item) => item.id === draggingItem.id)
-      : null;
-  const canReorder =
-    allowDocumentReorder &&
-    Boolean(dragSource) &&
-    dragSource?.id !== document.id &&
-    // 收藏视图可能同时列出不同层级的文档；在那里拖拽只调整同级顺序，不能改变父子或分组。
-    (view !== 'favorites' || dragSource?.parentId === document.parentId) &&
-    !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id) &&
-    dragSource?.pinned === document.pinned &&
-    dragSource?.favorite === document.favorite;
-  const canNest =
-    !flat &&
-    view === 'documents' &&
-    !shared &&
-    Boolean(dragSource) &&
-    dragSource?.id !== document.id &&
-    !isDocumentInSubtree(allChildDocuments, dragSource?.id ?? document.id, document.id);
-  const canDropOnDocument = canReorder || canNest;
-  const draggingOwnDescendant = Boolean(
-    dragSource && isDocumentInSubtree(allChildDocuments, document.id, dragSource.id),
-  );
   const canCreateChild = !flat && view === 'documents' && !shared;
   const documentDisabled = saveState === 'saving' || deletingDocumentId === document.id;
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefetchStartedRef = useRef(false);
-  const itemRef = useRef<HTMLDivElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
-  const expandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const draggingItemRef = useRef(draggingItem);
-  draggingItemRef.current = draggingItem;
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -170,15 +109,8 @@ function SidebarDocumentRow({
     setRenaming(false);
     if (renameDraft.trim() !== document.title) void onRenameDocument(document, renameDraft);
   };
-  const [dropTarget, setDropTarget] = useState<{
-    dragId: PublicId;
-    placement: DocumentDropPlacement;
-  } | null>(null);
   const dropPlacement =
-    dropTarget &&
-    draggingItem?.kind === 'document' &&
-    draggingItem.id === dropTarget.dragId &&
-    dropTargetId === `document:${document.id}`
+    dropTarget?.kind === 'document' && dropTarget.documentId === document.id
       ? dropTarget.placement
       : null;
 
@@ -212,93 +144,13 @@ function SidebarDocumentRow({
   useEffect(
     () => () => {
       if (prefetchTimerRef.current !== null) clearTimeout(prefetchTimerRef.current);
-      if (expandTimerRef.current !== null) clearTimeout(expandTimerRef.current);
       if (prefetchStartedRef.current) onCancelDocumentPrefetch(document.id);
     },
     [document.id, onCancelDocumentPrefetch],
   );
 
-  const clearExpandIntent = () => {
-    if (expandTimerRef.current === null) return;
-    clearTimeout(expandTimerRef.current);
-    expandTimerRef.current = null;
-  };
-
-  const placementAt = (
-    event: ReactDragEvent<HTMLElement>,
-    previous: DocumentDropPlacement | null = null,
-  ): DocumentDropPlacement | null => {
-    if (!canDropOnDocument) return null;
-    const row = rowRef.current?.getBoundingClientRect();
-    if (!row) return null;
-    const transform = window.getComputedStyle(rowRef.current!).transform;
-    const translateY = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m42 : 0;
-    return documentDropPlacement(
-      event.clientY,
-      row.top - translateY,
-      row.height,
-      canReorder,
-      canNest,
-      previous,
-    );
-  };
-
-  const updateDropTarget = (placement: DocumentDropPlacement | null, dragId: PublicId) => {
-    setDropTarget((previous) => {
-      if (!placement) return previous === null ? previous : null;
-      if (previous && previous.dragId === dragId && previous.placement === placement) {
-        return previous;
-      }
-      return { dragId, placement };
-    });
-    if (placement === 'before' || placement === 'after') {
-      updateSidebarDragPlaceholder(itemRef.current, placement);
-    } else {
-      clearSidebarDragPlaceholder();
-    }
-    if (
-      placement === 'inside' &&
-      document.childCount > 0 &&
-      !expandedDocumentIds.has(document.id) &&
-      expandTimerRef.current === null
-    ) {
-      expandTimerRef.current = setTimeout(() => {
-        expandTimerRef.current = null;
-        if (
-          draggingItemRef.current?.kind === 'document' &&
-          !itemRef.current?.classList.contains('is-expanded')
-        ) {
-          onToggleDocumentExpanded(document.id);
-        }
-      }, 550);
-    } else if (placement !== 'inside') {
-      clearExpandIntent();
-    }
-  };
-
-  const handleRowDrag = (event: ReactDragEvent<HTMLElement>) => {
-    if (draggingItem?.kind !== 'document') return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!canDropOnDocument) {
-      event.dataTransfer.dropEffect = 'none';
-      setDropTarget((previous) => (previous === null ? previous : null));
-      clearExpandIntent();
-      clearSidebarDragPlaceholder();
-      clearDragOverTarget();
-      rememberDocumentDrop(document, null);
-      return;
-    }
-    event.dataTransfer.dropEffect = 'move';
-    const placement = placementAt(event, dropPlacement);
-    updateDropTarget(placement, draggingItem.id);
-    rememberDocumentDrop(document, placement);
-    setDragOverTarget(`document:${document.id}`);
-  };
-
   return (
     <div
-      ref={itemRef}
       data-document-id={document.id}
       className={[
         'swan-sidebar-doc-item',
@@ -327,7 +179,6 @@ function SidebarDocumentRow({
         </button>
       )}
       <div
-        ref={rowRef}
         role="button"
         tabIndex={documentDisabled ? -1 : 0}
         draggable={!shared && !flat && !renaming}
@@ -341,16 +192,7 @@ function SidebarDocumentRow({
         ]
           .filter(Boolean)
           .join(' ')}
-        onDragStart={(event) => {
-          if (shared) {
-            event.preventDefault();
-            return;
-          }
-          cancelPrefetchIntent();
-          event.stopPropagation();
-          beginDrag(event, { kind: 'document', id: document.id, label: document.title });
-        }}
-        onDragEnd={resetDrag}
+        onDragStart={cancelPrefetchIntent}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') schedulePrefetchIntent();
         }}
@@ -358,50 +200,6 @@ function SidebarDocumentRow({
         onPointerCancel={cancelPrefetchIntent}
         onFocus={schedulePrefetchIntent}
         onBlur={cancelPrefetchIntent}
-        onDragEnter={handleRowDrag}
-        onDragOver={handleRowDrag}
-        onDragLeave={(event) => {
-          if (draggingItem?.kind !== 'document') return;
-          if (
-            event.relatedTarget instanceof Node &&
-            event.currentTarget.contains(event.relatedTarget)
-          ) {
-            return;
-          }
-          if (
-            event.relatedTarget instanceof Element &&
-            event.relatedTarget.closest('.swan-sidebar-root-documents, .swan-document-children')
-          ) {
-            return;
-          }
-          const row = rowRef.current?.getBoundingClientRect();
-          if (
-            row &&
-            event.clientX >= row.left &&
-            event.clientX <= row.right &&
-            event.clientY >= row.top &&
-            event.clientY <= row.bottom
-          ) {
-            return;
-          }
-          setDropTarget((previous) => (previous === null ? previous : null));
-          clearExpandIntent();
-          clearSidebarDragPlaceholder();
-          clearDragOverTarget(`document:${document.id}`);
-          rememberDocumentDrop(document, null);
-        }}
-        onDrop={(event) => {
-          if (draggingItem?.kind !== 'document') return;
-          const placement = placementAt(event, dropPlacement);
-          event.preventDefault();
-          event.stopPropagation();
-          setDropTarget((previous) => (previous === null ? previous : null));
-          clearExpandIntent();
-          clearDragOverTarget(`document:${document.id}`);
-          if (placement) {
-            onDropDocument(event, document, placement);
-          }
-        }}
         onClick={() => {
           if (!documentDisabled && !renaming) onSelect(document.id);
         }}
@@ -585,26 +383,7 @@ function SidebarDocumentRow({
         </div>
       )}
       {!flat && expandedDocumentIds.has(document.id) && (
-        <div
-          className="swan-document-children"
-          // 展开的子行是父节点的一部分：命中期间仍由父节点结算，不能把内部子行误当投放目标。
-          onDragOverCapture={(event) => {
-            if (!draggingItem || !canDropOnDocument || draggingOwnDescendant) return;
-            if (event.target instanceof Node && rowRef.current?.contains(event.target)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            event.dataTransfer.dropEffect = 'move';
-          }}
-          onDropCapture={(event) => {
-            if (!draggingItem || !canDropOnDocument || draggingOwnDescendant) return;
-            if (event.target instanceof Node && rowRef.current?.contains(event.target)) return;
-            const placement = placementAt(event);
-            if (!placement) return;
-            event.preventDefault();
-            event.stopPropagation();
-            onDropDocument(event, document, placement);
-          }}
-        >
+        <div className="swan-document-children">
           {(initialDocumentChildren[document.id] ?? [])
             .filter((child) => child.parentId === document.id)
             .map((child) => (
