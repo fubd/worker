@@ -23,7 +23,7 @@ test('paginates documents and isolates ownership', async ({ browser }) => {
       Array.from({ length: Math.min(10, documentCount - start) }, async (_, offset) => {
         const index = start + offset;
         const response = await firstContext.request.post('/api/documents', {
-          data: { title: `分页文档 ${index + 1}`, folderId: null },
+          data: { title: `分页文档 ${index + 1}` },
         });
         expect(response.status()).toBe(201);
         createdIds[index] = ((await response.json()) as { id: string }).id;
@@ -74,7 +74,7 @@ test('enforces document creation limits for a single account', async ({ browser 
     await Promise.all(
       Array.from({ length: 10 }, async (_, offset) => {
         const response = await context.request.post('/api/documents', {
-          data: { title: `限流文档 ${start + offset + 1}`, folderId: null },
+          data: { title: `限流文档 ${start + offset + 1}` },
         });
         expect(response.status()).toBe(201);
       }),
@@ -83,7 +83,7 @@ test('enforces document creation limits for a single account', async ({ browser 
 
   // 本地与 CI 明确走 D1 限流，因此第 61 次请求必须确定性返回 429。
   const rateLimited = await context.request.post('/api/documents', {
-    data: { title: '超过创建频率', folderId: null },
+    data: { title: '超过创建频率' },
   });
   expect(rateLimited.status()).toBe(429);
   expect(Number(rateLimited.headers()['retry-after'])).toBeGreaterThan(0);

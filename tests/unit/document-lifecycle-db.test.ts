@@ -5,7 +5,7 @@ import type { PublicId } from '../../src/shared/ids';
 import {
   deleteDocument,
   permanentlyDeleteDocument,
-  restoreDocument,
+  restoreDocumentWithIds,
 } from '../../src/worker/db/documents/lifecycle';
 import type { D1Queryable } from '../../src/worker/types';
 
@@ -55,11 +55,10 @@ function d1(database: Database): D1Queryable {
 function schema(): Database {
   const db = new Database(':memory:');
   db.exec(`
-    CREATE TABLE folders (id INTEGER PRIMARY KEY, public_id TEXT NOT NULL, owner_id INTEGER NOT NULL, name TEXT);
     CREATE TABLE documents (
       id INTEGER PRIMARY KEY, public_id TEXT NOT NULL UNIQUE, owner_id INTEGER NOT NULL,
       title TEXT NOT NULL, content_json TEXT NOT NULL DEFAULT '{}', content_html TEXT NOT NULL DEFAULT '',
-      content_text TEXT NOT NULL DEFAULT '', folder_id INTEGER, parent_document_id INTEGER,
+      content_text TEXT NOT NULL DEFAULT '', parent_document_id INTEGER,
       is_favorite INTEGER NOT NULL DEFAULT 0, is_pinned INTEGER NOT NULL DEFAULT 0,
       sort_order REAL NOT NULL DEFAULT 0, last_viewed_at TEXT, share_id TEXT,
       version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z',
@@ -118,8 +117,8 @@ describe('文档树生命周期', () => {
     insert(db, 3, 'child2000000000000000003', 1);
     const d = d1(db);
     await deleteDocument(d, 1, asId('parent000000000000000001'));
-    const restored = await restoreDocument(d, 1, asId('parent000000000000000001'));
-    expect(restored?.id).toBe('parent000000000000000001');
+    const restored = await restoreDocumentWithIds(d, 1, asId('parent000000000000000001'));
+    expect(restored?.document.id).toBe('parent000000000000000001');
     const rows = db
       .query('SELECT public_id, deleted_at FROM documents ORDER BY id')
       .all() as Array<{ public_id: string; deleted_at: string | null }>;
@@ -134,8 +133,8 @@ describe('文档树生命周期', () => {
     insert(db, 2, 'child1000000000000000002', 1);
     const d = d1(db);
     await deleteDocument(d, 1, asId('parent000000000000000001'));
-    const restored = await restoreDocument(d, 1, asId('child1000000000000000002'));
-    expect(restored?.id).toBe('child1000000000000000002');
+    const restored = await restoreDocumentWithIds(d, 1, asId('child1000000000000000002'));
+    expect(restored?.document.id).toBe('child1000000000000000002');
     const active = db
       .query('SELECT COUNT(*) AS count FROM documents WHERE deleted_at IS NULL')
       .get() as { count: number };
@@ -149,8 +148,8 @@ describe('文档树生命周期', () => {
     const d = d1(db);
     await deleteDocument(d, 1, asId('parent000000000000000010'));
 
-    const restored = await restoreDocument(d, 1, asId('child000000000000000001'));
-    expect(restored?.parentId).toBe('parent000000000000000010');
+    const restored = await restoreDocumentWithIds(d, 1, asId('child000000000000000001'));
+    expect(restored?.document.parentId).toBe('parent000000000000000010');
     const active = db
       .query('SELECT COUNT(*) AS count FROM documents WHERE deleted_at IS NULL')
       .get() as { count: number };

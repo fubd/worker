@@ -83,7 +83,7 @@ test('returning from account reuses the workspace snapshot without refetching', 
   });
 
   const response = await page.context().request.post('/api/documents', {
-    data: { title: '账号返回缓存验证', folderId: null },
+    data: { title: '账号返回缓存验证' },
   });
   expect(response.status()).toBe(201);
 

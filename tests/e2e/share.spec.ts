@@ -16,7 +16,7 @@ test('sharing exposes a read-only page and revocation invalidates it', async ({
   await registerByApi(page);
 
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '公开分享验收', folderId: null },
+    data: { title: '公开分享验收' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };

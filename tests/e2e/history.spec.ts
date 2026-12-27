@@ -57,7 +57,7 @@ test('switching documents stays in one history entry', async ({ page }) => {
   for (let index = 1; index <= 6; index += 1) {
     const title = `返回历史文档 ${index}`;
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
     documents.push({ id: ((await response.json()) as { id: string }).id, title });

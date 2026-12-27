@@ -68,7 +68,7 @@ test('home and direct document links keep the active login', async ({ page }) =>
   await expect(page).toHaveURL(DOCS_URL);
   // 这条用例验证的是登录态；从侧栏新建会以编辑态打开并记进 sessionStorage，刷新后就没有标题元素
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '无标题文档', folderId: null },
+    data: { title: '无标题文档' },
   });
   expect(created.status()).toBe(201);
   const documentUrl = `/docs/${((await created.json()) as { id: string }).id}`;
@@ -89,7 +89,7 @@ test('static docs shell hydrates as the only top-level workspace', async ({ page
   await isolateClient(page);
   await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '水合验证文档', folderId: null },
+    data: { title: '水合验证文档' },
   });
   expect(created.status()).toBe(201);
 

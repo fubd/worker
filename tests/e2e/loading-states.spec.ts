@@ -61,7 +61,7 @@ test('docs reader does not load the editor runtime @smoke', async ({ page }) => 
   const title = `快速加载 ${Date.now()}`;
   const contentText = '静态阅读模式不应等待编辑器。';
   const created = await page.context().request.post('/api/documents', {
-    data: { title, folderId: null },
+    data: { title },
   });
   expect(created.ok()).toBe(true);
   const document = (await created.json()) as { id: string; version: number };

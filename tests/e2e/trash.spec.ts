@@ -7,7 +7,7 @@ async function createTrashedDocument(
   title: string,
 ): Promise<string> {
   const created = await page.context().request.post('/api/documents', {
-    data: { title, folderId: null },
+    data: { title },
   });
   expect(created.status()).toBe(201);
   const id = ((await created.json()) as { id: string }).id;
@@ -65,12 +65,12 @@ test('groups cascading deletions by batch and restores the whole batch', async (
   await isolateClient(page);
   await registerByApi(page);
   const parentResponse = await page.context().request.post('/api/documents', {
-    data: { title: '批次父文档', folderId: null },
+    data: { title: '批次父文档' },
   });
   expect(parentResponse.status()).toBe(201);
   const parent = (await parentResponse.json()) as { id: string };
   const childResponse = await page.context().request.post('/api/documents', {
-    data: { title: '批次子文档', folderId: null, parentId: parent.id },
+    data: { title: '批次子文档', parentId: parent.id },
   });
   expect(childResponse.status()).toBe(201);
   const deleted = await page.context().request.delete(`/api/documents/${parent.id}`);

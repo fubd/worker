@@ -18,7 +18,7 @@ test('version checkpoints restore content and reject stale restores', async ({
   await registerByApi(page);
 
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '版本初始标题', folderId: null },
+    data: { title: '版本初始标题' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };

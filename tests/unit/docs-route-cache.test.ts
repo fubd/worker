@@ -24,7 +24,6 @@ const user: AuthUser = {
 function workspace(name: string): WorkspaceBootstrapResponse {
   return {
     user: { ...user, name },
-    folders: [],
     documents: { items: [], nextCursor: null },
     activeDocument: null,
     documentChildren: {},

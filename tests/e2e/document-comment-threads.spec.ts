@@ -11,7 +11,7 @@ async function createDocument(page: Page) {
   await isolateClient(page);
   await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '划词评论测试文档', folderId: null },
+    data: { title: '划词评论测试文档' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };

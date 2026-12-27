@@ -6,7 +6,7 @@ test('permanently deletes a trashed document and its attachment metadata', async
   await isolateClient(page);
   await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '永久删除验收', folderId: null },
+    data: { title: '永久删除验收' },
   });
   expect(created.status()).toBe(201);
   const documentId = ((await created.json()) as { id: string }).id;
@@ -55,7 +55,7 @@ test('typing right after creating a document keeps the typed title', async ({ pa
   await registerByApi(page);
   // 竞态需要一次「已打开文档 → 新文档」的切换，空账号不会触发
   const existing = await page.context().request.post('/api/documents', {
-    data: { title: '根目录文档', folderId: null },
+    data: { title: '根目录文档' },
   });
   expect(existing.status()).toBe(201);
 
@@ -77,7 +77,7 @@ test('typing right after importing a document edits the imported one and keeps t
   await registerByApi(page);
   // 导入前先打开一篇文档：导入后必须切到新文档，输入不能落到旧文档上
   const existing = await page.context().request.post('/api/documents', {
-    data: { title: '导入前的文档', folderId: null },
+    data: { title: '导入前的文档' },
   });
   expect(existing.status()).toBe(201);
   await page.goto('/docs');

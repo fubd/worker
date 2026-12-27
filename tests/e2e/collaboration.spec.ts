@@ -18,12 +18,12 @@ test('shows REST content and preserves scroll while collaboration connects', asy
   await registerByApi(page);
 
   const initial = await page.context().request.post('/api/documents', {
-    data: { title: '已有文档', folderId: null },
+    data: { title: '已有文档' },
   });
   expect(initial.status()).toBe(201);
 
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '协作连接前的预览', folderId: null },
+    data: { title: '协作连接前的预览' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };
@@ -156,11 +156,11 @@ test('keeps the newest document selected when an older request finishes late', a
   await registerByApi(page);
 
   const initial = await page.context().request.post('/api/documents', {
-    data: { title: '初始文档', folderId: null },
+    data: { title: '初始文档' },
   });
   expect(initial.status()).toBe(201);
   const first = await page.context().request.post('/api/documents', {
-    data: { title: '迟到的文档', folderId: null },
+    data: { title: '迟到的文档' },
   });
   expect(first.status()).toBe(201);
   const firstDocument = (await first.json()) as {
@@ -182,7 +182,7 @@ test('keeps the newest document selected when an older request finishes late', a
   const firstRecord = (await firstUpdate.json()) as Record<string, unknown>;
 
   const second = await page.context().request.post('/api/documents', {
-    data: { title: '最新文档', folderId: null },
+    data: { title: '最新文档' },
   });
   expect(second.status()).toBe(201);
   const secondDocument = (await second.json()) as { id: string };
@@ -248,7 +248,7 @@ test('two editors receive live document updates and presence', async ({
   await isolateClient(page);
   await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '实时协作测试', folderId: null },
+    data: { title: '实时协作测试' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string };

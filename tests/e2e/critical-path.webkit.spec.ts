@@ -13,7 +13,7 @@ test('WebKit covers the public entry, editor save and reload @webkit @smoke', as
   await isolateClient(page);
   await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: 'WebKit 验收文档', folderId: null },
+    data: { title: 'WebKit 验收文档' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string };

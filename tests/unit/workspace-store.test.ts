@@ -32,7 +32,6 @@ function summary(char: string, title: string, overrides: Partial<DocumentSummary
     id: id(char),
     title,
     excerpt: '',
-    folderId: null,
     parentId: null,
     childCount: 0,
     favorite: false,
@@ -127,7 +126,6 @@ describe('初始化', () => {
         documentChildren: {},
         documents: [summary('a', '首篇文档')],
         error: null,
-        folders: [],
         nextCursor: null,
         unauthorized: false,
         user: null,
@@ -333,14 +331,12 @@ describe('导入与副本', () => {
   test('导入后直接使用接口返回的记录，不再请求文档', async () => {
     const { workspace, navigate, feedback } = setup();
     openDocument(workspace, record('a', '甲'));
-    workspace.runtime.route.folderScope = 'unfiled';
     const imported = record('b', '导入的文档');
     const input: DocumentImportInput = {
       title: '导入的文档',
       content: {},
       contentHtml: '',
       contentText: '',
-      folderId: null,
     };
     apiState.importDocument.mockImplementation(async () => imported);
 
@@ -502,7 +498,6 @@ describe('删除文档', () => {
       documentChildren: { [id('a')]: [] },
       documents: [summary('a', '父文档')],
       error: null,
-      folders: [],
       nextCursor: null,
       unauthorized: false,
       user: null,
@@ -611,7 +606,6 @@ describe('移动文档顺序', () => {
     const spy = spyOn(api, 'moveDocument').mockResolvedValue({
       ...record('b', '子文档'),
       parentId: null,
-      folderId: null,
       sortOrder: 512,
     });
     try {

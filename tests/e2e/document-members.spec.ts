@@ -17,7 +17,7 @@ test('document members follow viewer, commenter, and editor permissions', async 
   await isolateClient(page);
   const owner = await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '成员权限测试', folderId: null },
+    data: { title: '成员权限测试' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };

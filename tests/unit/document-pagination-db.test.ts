@@ -36,18 +36,12 @@ function sqliteD1(database: Database): D1Queryable {
 function createSchema(): Database {
   const database = new Database(':memory:');
   database.exec(`
-    CREATE TABLE folders (
-      id INTEGER PRIMARY KEY,
-      public_id TEXT NOT NULL,
-      owner_id INTEGER NOT NULL
-    );
     CREATE TABLE documents (
       id INTEGER PRIMARY KEY,
       public_id TEXT NOT NULL UNIQUE,
       owner_id INTEGER NOT NULL,
       title TEXT NOT NULL,
       content_text TEXT NOT NULL,
-      folder_id INTEGER,
       parent_document_id INTEGER,
       is_favorite INTEGER NOT NULL DEFAULT 0,
       is_pinned INTEGER NOT NULL DEFAULT 0,
@@ -71,10 +65,10 @@ function insertDocument(
   database
     .query(
       `INSERT INTO documents (
-         id, public_id, owner_id, title, content_text, folder_id, parent_document_id,
+         id, public_id, owner_id, title, content_text, parent_document_id,
          is_favorite, is_pinned, sort_order, last_viewed_at, share_id, version,
          created_at, updated_at, deleted_at
-       ) VALUES (?, ?, 1, ?, '', NULL, NULL, ?, ?, ?, NULL, NULL, 1, ?, ?, NULL)`,
+       ) VALUES (?, ?, 1, ?, '', NULL, ?, ?, ?, NULL, NULL, 1, ?, ?, NULL)`,
     )
     .run(
       id,
@@ -123,7 +117,6 @@ describe('新建文档排序（与前端 prepend 一致）', () => {
     insertDocument(database, 1, { sortOrder: 1024 });
     insertDocument(database, 2, { sortOrder: 2048 });
     const d1 = sqliteD1(database);
-    database.exec('ALTER TABLE folders ADD COLUMN name TEXT;');
     database.exec("ALTER TABLE documents ADD COLUMN content_json TEXT NOT NULL DEFAULT '{}';");
     database.exec("ALTER TABLE documents ADD COLUMN content_html TEXT NOT NULL DEFAULT '';");
     const created = await createDocument(d1, 1, '新根文档');

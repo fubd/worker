@@ -11,7 +11,7 @@ test('prefetches a document after hover intent and reuses the request on click',
   const documents: Array<{ id: string; title: string }> = [];
   for (const title of ['当前文档', '待打开文档']) {
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
     documents.push((await response.json()) as { id: string; title: string });

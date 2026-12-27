@@ -50,19 +50,11 @@ function createSchema(): Database {
       display_name TEXT NOT NULL,
       avatar_url TEXT NOT NULL
     );
-    CREATE TABLE folders (
-      id INTEGER PRIMARY KEY,
-      public_id TEXT NOT NULL,
-      parent_id INTEGER,
-      name TEXT NOT NULL,
-      owner_id INTEGER NOT NULL
-    );
     CREATE TABLE documents (
       id INTEGER PRIMARY KEY,
       public_id TEXT NOT NULL,
       title TEXT NOT NULL,
       owner_id INTEGER NOT NULL,
-      folder_id INTEGER,
       deleted_at TEXT
     );
     CREATE TABLE document_comments (
@@ -83,11 +75,6 @@ function createSchema(): Database {
       user_id INTEGER NOT NULL,
       role TEXT NOT NULL
     );
-    CREATE TABLE folder_members (
-      folder_id INTEGER NOT NULL,
-      user_id INTEGER NOT NULL,
-      role TEXT NOT NULL
-    );
     CREATE TABLE notifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       public_id TEXT NOT NULL UNIQUE,
@@ -95,7 +82,6 @@ function createSchema(): Database {
       actor_user_id INTEGER NOT NULL,
       type TEXT NOT NULL,
       document_id INTEGER,
-      folder_id INTEGER,
       comment_id INTEGER,
       payload_json TEXT NOT NULL,
       dedupe_key TEXT NOT NULL,
@@ -107,23 +93,14 @@ function createSchema(): Database {
       (1, 'owner', '所有者', ''),
       (2, 'editor', '协作者', ''),
       (3, 'commenter', '回复者', '');
-    INSERT INTO documents (id, public_id, title, owner_id, folder_id, deleted_at)
-      VALUES (10, 'DocumentAAAAAAAAAAAAAA', '评论通知测试', 1, NULL, NULL);
+    INSERT INTO documents (id, public_id, title, owner_id, deleted_at)
+      VALUES (10, 'DocumentAAAAAAAAAAAAAA', '评论通知测试', 1, NULL);
     INSERT INTO document_members (document_id, user_id, role) VALUES
       (10, 2, 'editor'),
       (10, 3, 'commenter');
     INSERT INTO document_comments (id, public_id, document_id, author_id, parent_comment_id) VALUES
       (100, 'CommentRootAAAAAAAAAAAAA', 10, 2, NULL),
       (101, 'CommentReplyAAAAAAAAAAAA', 10, 3, 100);
-    INSERT INTO folders (id, public_id, parent_id, name, owner_id) VALUES
-      (2, 'FolderBBBBBBBBBBBBBBBBBB', NULL, '共享分组', 1);
-    INSERT INTO folder_members (folder_id, user_id, role) VALUES (2, 2, 'editor');
-    INSERT INTO notifications (
-      public_id, recipient_user_id, actor_user_id, type, folder_id,
-      payload_json, dedupe_key, created_at
-    ) VALUES
-      ('NotificationAAAAAAAAAAAA', 2, 1, 'invite', 2, '{"role":"editor"}', 'invite:1', '2026-12-14T00:00:00.000Z'),
-      ('NotificationBBBBBBBBBBBB', 2, 1, 'invite', 99, '{"role":"editor"}', 'invite:2', '2026-12-14T00:01:00.000Z');
   `);
   return database;
 }

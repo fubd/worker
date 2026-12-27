@@ -12,7 +12,6 @@ function trashed(char: string, title: string, deletedAt: string, parentId: Publi
     id: id(char),
     title,
     excerpt: '',
-    folderId: null,
     parentId,
     childCount: 0,
     favorite: false,

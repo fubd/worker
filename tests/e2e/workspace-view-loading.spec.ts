@@ -47,7 +47,7 @@ test('selects a document view immediately when its list request is slow', async 
   await isolateClient(page);
   await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '慢速视图切换', folderId: null },
+    data: { title: '慢速视图切换' },
   });
   expect(created.status()).toBe(201);
 

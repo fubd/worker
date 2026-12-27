@@ -23,20 +23,17 @@ function fakeDatabase(
     owner_avatar_url?: string | null;
   } | null,
   member: { role: string } | null = null,
-  folderRole: { role: string } | null = null,
   ancestorRole: { role: string } | null = null,
 ): D1Queryable {
   return {
     prepare: (sql: string) => ({
       bind: () => ({
         first: async () =>
-          sql.includes('JOIN folder_members')
-            ? folderRole
-            : sql.includes('WITH RECURSIVE ancestors')
-              ? ancestorRole
-              : sql.includes('FROM document_members')
-                ? member
-                : row,
+          sql.includes('WITH RECURSIVE ancestors')
+            ? ancestorRole
+            : sql.includes('FROM document_members')
+              ? member
+              : row,
       }),
     }),
   } as unknown as D1Queryable;
@@ -145,7 +142,6 @@ describe('document authorization roles', () => {
           deleted_at: null,
         },
         null,
-        null,
         { role: 'commenter' },
       ),
       8,
@@ -154,7 +150,7 @@ describe('document authorization roles', () => {
     expect(access).toMatchObject({ ownerId: 7, role: 'commenter' });
   });
 
-  test('uses the highest role when direct, ancestor and folder roles differ', async () => {
+  test('uses the highest role when direct and ancestor roles differ', async () => {
     const access = await resolveDocumentRole(
       fakeDatabase(
         {
@@ -164,7 +160,6 @@ describe('document authorization roles', () => {
           deleted_at: null,
         },
         { role: 'viewer' },
-        { role: 'commenter' },
         { role: 'editor' },
       ),
       8,

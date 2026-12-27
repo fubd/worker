@@ -11,7 +11,7 @@ test('document comments are plain text and can be posted, edited, and deleted in
   await isolateClient(page);
   const { username } = await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '评论测试文档', folderId: null },
+    data: { title: '评论测试文档' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string };

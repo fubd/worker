@@ -58,7 +58,7 @@ test('another user cannot read, update, delete or inspect a document', async ({
     await registerByApi(stranger.page);
 
     const created = await owner.page.context().request.post('/api/documents', {
-      data: { title: '隔离验证文档', folderId: null },
+      data: { title: '隔离验证文档' },
     });
     expect(created.status()).toBe(201);
     const document = (await created.json()) as { id: string; version: number };
@@ -95,7 +95,7 @@ test('write APIs reject invalid mutation payloads', async ({ page }) => {
   await registerByApi(page);
 
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '参数验证文档', folderId: null },
+    data: { title: '参数验证文档' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };

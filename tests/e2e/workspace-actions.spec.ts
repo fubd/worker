@@ -9,7 +9,7 @@ test('keeps document creation focused on create actions', async ({ page }) => {
   let firstDocumentId = '';
   for (const title of ['批量文档一', '批量文档二']) {
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
     if (!firstDocumentId) {
@@ -42,7 +42,7 @@ test('separates frequent document actions from the more menu', async ({ page }) 
   await registerByApi(page);
 
   const response = await page.context().request.post('/api/documents', {
-    data: { title: '文档操作分层', folderId: null },
+    data: { title: '文档操作分层' },
   });
   expect(response.status()).toBe(201);
   const documentId = ((await response.json()) as { id: string }).id;
@@ -115,7 +115,7 @@ test('keeps the create entry available in aggregated views', async ({ page }) =>
   await registerByApi(page);
 
   const response = await page.context().request.post('/api/documents', {
-    data: { title: '跨视图新建入口', folderId: null },
+    data: { title: '跨视图新建入口' },
   });
   expect(response.status()).toBe(201);
 
@@ -135,7 +135,7 @@ test('switches between document views without waiting for workspace requests', a
 
   for (const title of ['快速切换一', '快速切换二', '快速切换三']) {
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
   }
@@ -189,7 +189,7 @@ test('does not reload the active document when its view is clicked repeatedly', 
   const documents: Array<{ id: string; title: string }> = [];
   for (const title of ['视图点击一', '视图点击二']) {
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
     const document = (await response.json()) as { id: string; title: string };
@@ -251,7 +251,7 @@ test('keeps recent and favorite views selected when opening a document from thei
   const documents: Array<{ id: string; title: string }> = [];
   for (const title of ['保留视图一', '保留视图二']) {
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
     const document = (await response.json()) as { id: string; title: string };
@@ -296,7 +296,7 @@ test('keeps the active document when switching between document views', async ({
   const documents: Array<{ id: string; title: string }> = [];
   for (const title of ['最近顺序一', '最近顺序二', '最近顺序三']) {
     const response = await page.context().request.post('/api/documents', {
-      data: { title, folderId: null },
+      data: { title },
     });
     expect(response.status()).toBe(201);
     documents.push((await response.json()) as { id: string; title: string });

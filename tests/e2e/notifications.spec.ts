@@ -10,7 +10,7 @@ test('creates deduplicated invite, role, comment, and mention notifications', as
   await isolateClient(page);
   const owner = await registerByApi(page);
   const created = await page.context().request.post('/api/documents', {
-    data: { title: '通知测试文档', folderId: null },
+    data: { title: '通知测试文档' },
   });
   expect(created.status()).toBe(201);
   const document = (await created.json()) as { id: string; version: number };
@@ -156,7 +156,7 @@ test('filters notifications and persists notification preferences', async ({
   await isolateClient(page);
   await registerByApi(page);
   const firstDocumentResponse = await page.context().request.post('/api/documents', {
-    data: { title: '通知偏好文档一', folderId: null },
+    data: { title: '通知偏好文档一' },
   });
   expect(firstDocumentResponse.status()).toBe(201);
   const firstDocument = (await firstDocumentResponse.json()) as { id: string };
@@ -221,7 +221,7 @@ test('filters notifications and persists notification preferences', async ({
       },
     });
     const secondDocumentResponse = await page.context().request.post('/api/documents', {
-      data: { title: '通知偏好文档二', folderId: null },
+      data: { title: '通知偏好文档二' },
     });
     expect(secondDocumentResponse.status()).toBe(201);
     const secondDocument = (await secondDocumentResponse.json()) as { id: string };
