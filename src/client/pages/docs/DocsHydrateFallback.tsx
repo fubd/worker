@@ -1,4 +1,13 @@
-import { Clock3, FileText, PanelLeftOpen, Plus, Search, Star, UsersRound } from 'lucide-react';
+import {
+  ChevronDown,
+  Clock3,
+  FileText,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Star,
+  UsersRound,
+} from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -27,9 +36,6 @@ export function DocsHydrateFallback() {
               <BrandMark size={30} />
             </span>
           </div>
-          <span className="swan-sidebar-search-trigger" aria-hidden="true">
-            <Search size={18} strokeWidth={1.8} />
-          </span>
           <nav className="swan-sidebar-nav" aria-label="文档视图">
             <Link
               className={view === 'documents' ? 'is-selected' : undefined}
@@ -78,19 +84,23 @@ export function DocsHydrateFallback() {
           </div>
         </div>
         <div className="swan-documents-panel">
-          <div className="swan-sidebar-search" aria-hidden="true">
-            <Search size={15} strokeWidth={1.8} />
-            <span>搜索标题和正文</span>
-            <kbd>⌘K</kbd>
+          <div className="swan-sidebar-toolbar" aria-hidden="true">
+            <span className="swan-sidebar-quick-open">
+              <Search size={15} strokeWidth={1.8} />
+              <span>搜索</span>
+              <kbd>⌘K</kbd>
+            </span>
+            <span className="swan-sidebar-create-control">
+              <span className="swan-sidebar-create-main">
+                <Plus className="swan-sidebar-create-icon" size={16} strokeWidth={1.8} />
+                <span>新建</span>
+                <ChevronDown className="swan-sidebar-create-chevron" size={13} strokeWidth={2} />
+              </span>
+            </span>
           </div>
           <div className="swan-sidebar-section-head">
             <span className="swan-sidebar-section-copy">
               <span className="swan-sidebar-section-title">{viewLabel}</span>
-            </span>
-            <span className="swan-sidebar-create-control" aria-hidden="true">
-              <span className="swan-sidebar-create-main">
-                <Plus className="swan-sidebar-create-icon" size={16} strokeWidth={1.8} />
-              </span>
             </span>
           </div>
           <SidebarListSkeleton label="正在读取文档列表" />

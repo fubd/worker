@@ -1,5 +1,5 @@
 import { lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
-import { Bell, Clock3, FileText, Search, Star, Users } from 'lucide-react';
+import { Bell, Clock3, FileText, Star, Users } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { BRAND } from '@/shared/brand';
@@ -21,7 +21,6 @@ interface WorkspaceSidebarRailProps {
   activeId: PublicId | null;
   documents: DocumentSummary[];
   onNavigate: () => void;
-  onSearchTrigger: () => void;
   onSignOut: () => void;
   searchValue: string;
   user: AuthUser;
@@ -32,7 +31,6 @@ export function WorkspaceSidebarRail({
   activeId,
   documents,
   onNavigate,
-  onSearchTrigger,
   onSignOut,
   searchValue,
   user,
@@ -73,16 +71,6 @@ export function WorkspaceSidebarRail({
           <BrandMark size={30} />
         </span>
       </div>
-
-      <button
-        type="button"
-        className="swan-sidebar-search-trigger"
-        aria-label="搜索文档"
-        title="搜索文档"
-        onClick={onSearchTrigger}
-      >
-        <Search aria-hidden="true" size={18} strokeWidth={1.8} />
-      </button>
 
       <nav className="swan-sidebar-nav" aria-label="站点导航">
         <Link

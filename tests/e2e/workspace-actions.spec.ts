@@ -68,6 +68,22 @@ test('creates a document with N outside editable fields', async ({ page }) => {
   );
 });
 
+test('opens global quick find from the sidebar search button', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  await page.goto('/docs');
+  await page.getByRole('button', { name: '搜索或跳转' }).click();
+
+  const input = page.getByPlaceholder('搜索文档，或输入操作...');
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
+  await input.fill('新建');
+  await expect(page.getByRole('group', { name: '操作' }).getByText('新建文档')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveCount(0);
+});
+
 test('separates frequent document actions from the more menu', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
@@ -158,6 +174,21 @@ test('keeps the create entry available in aggregated views', async ({ page }) =>
     await expect(page.getByRole('menuitem', { name: '新建文档' })).toBeVisible();
     await page.keyboard.press('Escape');
   }
+});
+
+test('lands global creation in All Documents from Shared view', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+
+  await page.goto('/docs?view=shared');
+  await page.getByRole('button', { name: '新建', exact: true }).click();
+  await page.getByRole('menuitem', { name: '新建文档' }).click();
+
+  await expect(page).toHaveURL(/\/docs\/[A-Za-z0-9]{24}$/);
+  await expect(page.locator('.swan-navigation-rail a.is-selected')).toHaveAttribute(
+    'aria-label',
+    '全部文档',
+  );
 });
 
 test('switches between document views without waiting for workspace requests', async ({ page }) => {

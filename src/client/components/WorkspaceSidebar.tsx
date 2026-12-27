@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { App } from 'antd';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -59,7 +59,6 @@ export function WorkspaceSidebar({
   const {
     activeId,
     cancelDocumentPrefetch,
-    changeSearch,
     createDocument,
     creating,
     deletingDocumentId,
@@ -88,7 +87,6 @@ export function WorkspaceSidebar({
     useShallow((state) => ({
       activeId: state.activeId,
       cancelDocumentPrefetch: state.cancelDocumentPrefetch,
-      changeSearch: state.changeSearch,
       createDocument: state.createDocument,
       creating: state.creating,
       deletingDocumentId: state.deletingDocumentId,
@@ -118,6 +116,7 @@ export function WorkspaceSidebar({
 
   const hasMore = nextCursor !== null;
   const closeSidebar = () => patch({ sidebarOpen: false });
+  const openSearch = () => patch({ commandPaletteOpen: true });
   const onCreate = () => {
     closeSidebar();
     void createDocument();
@@ -140,7 +139,6 @@ export function WorkspaceSidebar({
     target: DocumentSummary,
     placement: DocumentPlacement,
   ) => reorderDocument(document, target, placement);
-  const onSearchChange = changeSearch;
   const onPrefetchDocument = prefetchDocument;
   const onCancelDocumentPrefetch = cancelDocumentPrefetch;
   const onToggleFavorite = (document: DocumentSummary) => void toggleFavorite(document);
@@ -153,7 +151,6 @@ export function WorkspaceSidebar({
 
   const hasSearch = searchValue.trim().length > 0;
   const [moveDialog, setMoveDialog] = useState<DocumentSummary | null>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const drag = useSidebarDrag({
     view,
     hasSearch,
@@ -181,13 +178,6 @@ export function WorkspaceSidebar({
     event.currentTarget.blur();
     onToggleSidebar();
   };
-  const focusSearch = () => {
-    if (sidebarCollapsed) onToggleSidebar();
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    });
-  };
-
   const exportDocument = async (document: DocumentSummary, key: string) => {
     const hideLoading = message.loading('正在准备导出...', 0);
     try {
@@ -251,14 +241,6 @@ export function WorkspaceSidebar({
   const sectionContext: SidebarSectionContext = {
     documents,
     dropTarget: drag.dropTarget,
-    headerAction: (
-      <SidebarCreateControl
-        creating={creating}
-        saveState={saveState}
-        onCreate={onCreate}
-        onImport={onImport}
-      />
-    ),
     hasMore,
     hasSearch,
     listLoading,
@@ -286,7 +268,6 @@ export function WorkspaceSidebar({
         activeId={activeId}
         documents={documents}
         onNavigate={onNavigate}
-        onSearchTrigger={focusSearch}
         onSignOut={onSignOut}
         searchValue={searchValue}
         user={user}
@@ -302,13 +283,19 @@ export function WorkspaceSidebar({
           resize.resizeSidebar(300);
           onSidebarWidthCommit();
         }}
-        onSearchChange={onSearchChange}
+        onOpenSearch={openSearch}
         onSidebarWidthCommit={resize.finishSidebarResize}
-        searchInputRef={searchInputRef}
-        searchValue={searchValue}
         sectionContext={sectionContext}
         sidebarCollapsed={sidebarCollapsed}
         sidebarWidth={sidebarWidth}
+        toolbarAction={
+          <SidebarCreateControl
+            creating={creating}
+            saveState={saveState}
+            onCreate={onCreate}
+            onImport={onImport}
+          />
+        }
       />
       <button
         type="button"

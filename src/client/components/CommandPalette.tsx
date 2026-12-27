@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Modal } from 'antd';
 import { Command } from 'cmdk';
-import { Clock3, FilePlus2, FileText, LoaderCircle, Search, Star, Trash2 } from 'lucide-react';
+import {
+  Clock3,
+  FilePlus2,
+  FileText,
+  LoaderCircle,
+  Search,
+  Star,
+  Trash2,
+  Users,
+} from 'lucide-react';
 
 import type { PublicId } from '@/shared/ids';
 import type { DocumentSummary } from '@/shared/types';
@@ -12,7 +21,6 @@ interface CommandPaletteProps {
   onClose: () => void;
   onCreateDocument: () => void;
   onNavigate: (path: string) => void;
-  onOpenDocument: (id: PublicId) => void;
 }
 
 function commandDocumentTarget(id: PublicId): string {
@@ -24,7 +32,6 @@ export function CommandPalette({
   onClose,
   onCreateDocument,
   onNavigate,
-  onOpenDocument,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedValue, setSelectedValue] = useState('');
@@ -47,7 +54,20 @@ export function CommandPalette({
         setLoading(true);
         api
           .listDocuments({ query, signal: controller.signal })
-          .then(({ items }) => setDocuments(items))
+          .then(async (owned) => {
+            if (controller.signal.aborted) return [];
+            const shared = await api
+              .listSharedDocuments({ query, signal: controller.signal })
+              .catch(() => ({ items: [] }));
+            if (controller.signal.aborted) return [];
+            const seen = new Set<PublicId>();
+            return [...owned.items, ...shared.items].filter((document) => {
+              if (seen.has(document.id)) return false;
+              seen.add(document.id);
+              return true;
+            });
+          })
+          .then(setDocuments)
           .catch(() => {
             if (!controller.signal.aborted) setDocuments([]);
           })
@@ -85,6 +105,13 @@ export function CommandPalette({
       tone: 'amber',
     },
     {
+      value: 'navigate-shared',
+      label: '共享给我',
+      path: '/docs?view=shared',
+      icon: Users,
+      tone: 'violet',
+    },
+    {
       value: 'navigate-trash',
       label: '回收站',
       path: '/trash',
@@ -92,8 +119,9 @@ export function CommandPalette({
       tone: 'rose',
     },
   ].filter((item) => matches(item.label));
+  const showCreateAction = matches('新建文档', '新建', '创建');
   const commandValues = [
-    ...(!normalizedQuery ? ['action-new-document'] : []),
+    ...(showCreateAction ? ['action-new-document'] : []),
     ...navigationItems.map((item) => item.value),
     ...documents.map((document) => commandDocumentTarget(document.id)),
   ];
@@ -103,11 +131,6 @@ export function CommandPalette({
 
   const navigate = (path: string) => {
     onNavigate(path);
-    onClose();
-  };
-
-  const openDocument = (id: PublicId) => {
-    onOpenDocument(id);
     onClose();
   };
 
@@ -150,7 +173,7 @@ export function CommandPalette({
         <Command.List className="swan-command-list">
           <Command.Empty className="swan-command-empty">没有匹配的文档或操作</Command.Empty>
 
-          {!normalizedQuery && (
+          {showCreateAction && (
             <Command.Group heading="操作">
               <Command.Item
                 value="action-new-document"
@@ -199,7 +222,13 @@ export function CommandPalette({
               <Command.Item
                 key={document.id}
                 value={commandDocumentTarget(document.id)}
-                onSelect={() => openDocument(document.id)}
+                onSelect={() => {
+                  if (document.accessRole && document.accessRole !== 'owner') {
+                    navigate(`/docs/${document.id}?view=shared`);
+                    return;
+                  }
+                  navigate(commandDocumentTarget(document.id));
+                }}
               >
                 <FileText
                   className="swan-icon-tone-blue"
@@ -210,6 +239,7 @@ export function CommandPalette({
                 <span className="swan-command-document-copy">
                   <strong>{document.title}</strong>
                   <small>
+                    {document.accessRole && document.accessRole !== 'owner' ? '共享给我 · ' : ''}
                     {document.ancestorTitles?.length
                       ? `${document.ancestorTitles.join(' / ')} · `
                       : ''}

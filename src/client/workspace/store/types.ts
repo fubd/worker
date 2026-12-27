@@ -48,6 +48,7 @@ export interface WorkspaceRuntime {
   saveTimer: ReturnType<typeof setTimeout> | null;
   savePromise: Promise<boolean> | null;
   saveDocumentId: PublicId | null;
+  presentedDocumentId: PublicId | null;
   searchTimer: ReturnType<typeof setTimeout> | null;
   childrenVersions: Map<PublicId, number>;
   childrenLoads: Map<PublicId, Promise<DocumentSummary[]>>;

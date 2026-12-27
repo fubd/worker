@@ -196,6 +196,7 @@ export function createStoreHelpers(
     search: URLSearchParams = searchParamsWithoutList(),
   ) => {
     invalidateDocsRouteCache();
+    runtime.presentedDocumentId = document.id;
     if (runtime.searchTimer !== null) {
       clearTimeout(runtime.searchTimer);
       runtime.searchTimer = null;

@@ -310,6 +310,7 @@ export function createDocumentsSlice(
 
     selectDocument: async (id) => {
       if (get().activeId === id) return;
+      runtime.presentedDocumentId = null;
       markPerformance('workspace.document-select.start', id);
       if (get().saveState === 'conflict') {
         feedback().message.error('请先重新加载最新内容，再继续操作');

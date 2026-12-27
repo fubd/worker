@@ -184,7 +184,6 @@ export function createOrderingSlice(
           void loadDocumentChildren(parentId).catch(() => {});
         }
         const next = searchParamsWithoutList();
-        if (runtime.route.view === 'shared') next.set('view', 'shared');
         presentCreatedDocument(duplicate, true, next);
         get().changeSearch('');
         feedback().message.success('副本已创建');

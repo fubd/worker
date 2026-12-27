@@ -46,6 +46,7 @@ export function createWorkspace() {
     saveTimer: null,
     savePromise: null,
     saveDocumentId: null,
+    presentedDocumentId: null,
     searchTimer: null,
     childrenVersions: new Map(),
     childrenLoads: new Map(),
@@ -109,6 +110,7 @@ export function createWorkspace() {
       saveTimer: null,
       savePromise: null,
       saveDocumentId: null,
+      presentedDocumentId: null,
       searchTimer: null,
     });
     runtime.childrenVersions = new Map();

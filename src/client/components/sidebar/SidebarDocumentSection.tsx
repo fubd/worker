@@ -11,7 +11,6 @@ import { OverflowText } from '../OverflowText';
 export interface SidebarSectionContext {
   documents: DocumentSummary[];
   dropTarget: SidebarDropTarget | null;
-  headerAction: ReactNode;
   hasMore: boolean;
   hasSearch: boolean;
   listLoading: boolean;
@@ -28,7 +27,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
   const {
     documents,
     dropTarget,
-    headerAction,
     hasMore,
     hasSearch,
     listLoading,
@@ -84,7 +82,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
         <span className="swan-sidebar-section-copy">
           <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
         </span>
-        {headerAction}
       </div>
 
       <div className={showDocumentTree ? 'swan-sidebar-doc-list is-tree' : 'swan-sidebar-doc-list'}>

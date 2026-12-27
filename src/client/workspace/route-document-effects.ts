@@ -121,6 +121,9 @@ export function useWorkspaceDocumentEffects({
     const store = useWorkspaceStore;
     if (store.getState().selectingDocument) return;
     const nextActiveId = store.getState().activeId ?? store.getState().documents[0]?.id ?? null;
+    if (workspaceRuntime.presentedDocumentId === nextActiveId && urlActiveId !== nextActiveId) {
+      return;
+    }
     if (!nextActiveId || nextActiveId === urlActiveId) return;
     const next = new URLSearchParams(searchParams);
     next.delete('id');

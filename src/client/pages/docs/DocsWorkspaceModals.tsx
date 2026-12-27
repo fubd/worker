@@ -125,10 +125,6 @@ export function DocsWorkspaceModals({
             onClose={() => workspace.patch({ commandPaletteOpen: false })}
             onCreateDocument={() => void workspace.createFromCommandPalette()}
             onNavigate={(path) => void workspace.navigateFromCommandPalette(path)}
-            onOpenDocument={(id) => {
-              workspace.patch({ commandPaletteOpen: false });
-              void workspace.selectDocument(id);
-            }}
           />
         </Suspense>
       )}

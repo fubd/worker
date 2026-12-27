@@ -65,7 +65,6 @@ export function createCrudSlice(
           void loadDocumentChildren(parent.id).catch(() => {});
         }
         const nextSearch = searchParamsWithoutList();
-        if (runtime.route.view === 'shared') nextSearch.set('view', 'shared');
         presentCreatedDocument(document, true, nextSearch);
         feedback().message.success('已新建文档');
       } catch (error) {

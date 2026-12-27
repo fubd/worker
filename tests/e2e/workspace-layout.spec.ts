@@ -58,7 +58,7 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const documentsPanel = sidebar.locator('.swan-documents-panel');
   const main = page.locator('.swan-workspace-main');
   const createButton = documentsPanel.locator('.swan-sidebar-create-main');
-  const searchButton = sidebar.getByRole('button', { name: '搜索文档' });
+  const searchButton = documentsPanel.getByRole('button', { name: '搜索或跳转' });
   const editorPage = page.locator('.swan-editor-page');
   const editorStage = page.locator('.swan-editor-stage');
   const collapseButton = page.getByRole('button', { name: '收起文档列表' });
@@ -74,12 +74,20 @@ test('desktop sidebar collapses without moving the editor and expands on demand'
   const avatar = page.locator('.swan-sidebar-user-avatar');
   await expect.poll(async () => (await avatar.boundingBox())?.width ?? 0).toBeCloseTo(32, 0);
   await expect.poll(async () => (await avatar.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
-  await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeCloseTo(40, 0);
-  await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(40, 0);
+  await expect.poll(async () => (await searchButton.boundingBox())?.width ?? 0).toBeGreaterThan(90);
+  await expect.poll(async () => (await searchButton.boundingBox())?.height ?? 0).toBeCloseTo(36, 0);
+  await expect(navigationRail.getByRole('button', { name: '搜索文档' })).toHaveCount(0);
   await expect(navigationRail.locator('.swan-sidebar-create-main')).toHaveCount(0);
-  await expect(createButton).toHaveCount(1);
-  await expect.poll(async () => (await createButton.boundingBox())?.width ?? 0).toBeCloseTo(32, 0);
-  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(32, 0);
+  await expect(
+    documentsPanel.locator('.swan-sidebar-section-head .swan-sidebar-create-main'),
+  ).toHaveCount(0);
+  await expect(
+    documentsPanel.locator('.swan-sidebar-toolbar .swan-sidebar-create-main'),
+  ).toHaveCount(1);
+  await expect
+    .poll(async () => (await createButton.boundingBox())?.width ?? 0)
+    .toBeGreaterThanOrEqual(72);
+  await expect.poll(async () => (await createButton.boundingBox())?.height ?? 0).toBeCloseTo(36, 0);
   await expect
     .poll(async () => (await sidebar.locator('.swan-sidebar-brand-mark').boundingBox())?.width ?? 0)
     .toBeCloseTo(30, 0);

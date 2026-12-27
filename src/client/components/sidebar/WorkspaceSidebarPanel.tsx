@@ -1,9 +1,9 @@
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
-  RefObject,
+  ReactNode,
 } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 import { MIN_SIDEBAR_WIDTH } from '../../sidebar-layout';
 import { SidebarDocumentSection, type SidebarSectionContext } from './SidebarDocumentSection';
@@ -15,13 +15,12 @@ interface WorkspaceSidebarPanelProps {
   onResizeMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeToDefault: () => void;
-  onSearchChange: (value: string) => void;
+  onOpenSearch: () => void;
   onSidebarWidthCommit: () => void;
-  searchInputRef: RefObject<HTMLInputElement | null>;
-  searchValue: string;
   sectionContext: SidebarSectionContext;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
+  toolbarAction: ReactNode;
 }
 
 export function WorkspaceSidebarPanel({
@@ -31,16 +30,13 @@ export function WorkspaceSidebarPanel({
   onResizeMove,
   onResizeStart,
   onResizeToDefault,
-  onSearchChange,
+  onOpenSearch,
   onSidebarWidthCommit,
-  searchInputRef,
-  searchValue,
   sectionContext,
   sidebarCollapsed,
   sidebarWidth,
+  toolbarAction,
 }: WorkspaceSidebarPanelProps) {
-  const hasSearch = searchValue.trim().length > 0;
-
   return (
     <>
       <div
@@ -48,29 +44,19 @@ export function WorkspaceSidebarPanel({
         className="swan-documents-panel"
         aria-hidden={sidebarCollapsed}
       >
-        <div className="swan-sidebar-search">
-          <Search aria-hidden="true" size={15} strokeWidth={1.8} />
-          <input
-            ref={searchInputRef}
-            type="search"
-            value={searchValue}
-            aria-label="搜索文档"
-            placeholder="搜索标题和正文"
-            onChange={(event) => onSearchChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                onSearchChange('');
-                event.currentTarget.blur();
-              }
-            }}
-          />
-          {hasSearch ? (
-            <button type="button" aria-label="清除搜索" onClick={() => onSearchChange('')}>
-              <X className="swan-icon-tone-slate" aria-hidden="true" size={13} strokeWidth={1.8} />
-            </button>
-          ) : (
+        <div className="swan-sidebar-toolbar">
+          <button
+            type="button"
+            className="swan-sidebar-quick-open"
+            aria-label="搜索或跳转"
+            aria-keyshortcuts="Meta+K Control+K"
+            onClick={onOpenSearch}
+          >
+            <Search aria-hidden="true" size={15} strokeWidth={1.8} />
+            <span>搜索</span>
             <kbd>⌘K</kbd>
-          )}
+          </button>
+          {toolbarAction}
         </div>
 
         <SidebarDocumentSection ctx={sectionContext} />
