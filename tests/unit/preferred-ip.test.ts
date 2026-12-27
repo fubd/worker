@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   choosePreferredIps,
+  evaluatePreferredIps,
   sameIpSet,
   summarizeSamples,
   type PreferredIpSample,
@@ -226,5 +227,35 @@ describe('preferred ip API RUM parsing', () => {
       bytes: 900,
     });
     expect(parsePreferredIpClientReport({ host: 'evil.example', ok: true })).toBeNull();
+  });
+
+  test('RUM 上报不进入优选 IP 评分样本', async () => {
+    const queries: string[] = [];
+    const state = JSON.stringify({
+      activeIps: ['a', 'b'],
+      updatedAt: '2026-12-19T00:00:00.000Z',
+    });
+    const statement = (sql: string) => {
+      queries.push(sql);
+      const current = {
+        bind: () => current,
+        first: async () => (sql.includes('FROM preferred_ip_state') ? { value: state } : null),
+        all: async () =>
+          sql.includes('FROM preferred_ip_candidates')
+            ? { results: [{ ip: 'a' }, { ip: 'b' }] }
+            : { results: [] },
+        run: async () => ({ success: true, meta: { changes: 0 } }),
+      };
+      return current;
+    };
+    const db = { prepare: statement };
+
+    await evaluatePreferredIps({ DB: db } as never);
+
+    expect(
+      queries.some(
+        (sql) => sql.includes('FROM preferred_ip_client_reports') && sql.includes('SELECT ip, ok'),
+      ),
+    ).toBe(false);
   });
 });

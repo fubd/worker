@@ -396,36 +396,8 @@ export async function evaluatePreferredIps(env: Env): Promise<PreferredIpEvaluat
     )
     .bind(since)
     .all<PreferredIpSample>();
-  const rumRows = await db
-    .prepare(
-      `SELECT ip, ok, ttfb_ms, duration_ms, created_at
-       FROM preferred_ip_client_reports
-       WHERE ip IS NOT NULL AND created_at >= ?
-       ORDER BY created_at DESC
-       LIMIT 2000`,
-    )
-    .bind(since)
-    .all<{
-      ip: string;
-      ok: number;
-      ttfb_ms: number | null;
-      duration_ms?: number | null;
-      created_at: string;
-    }>();
-  const rumSamples: PreferredIpSample[] = (rumRows.results ?? []).map((row) => ({
-    ip: row.ip,
-    probe_id: 'rum',
-    ok: row.ok,
-    connect_ms: null,
-    tls_ms: null,
-    ttfb_ms: row.ttfb_ms,
-    ws_open_ms: null,
-    sync_ms: null,
-    download_ms: row.duration_ms ?? null,
-    colo: null,
-    measured_at: row.created_at,
-  }));
-  const stats = summarizeSamples(candidateIps, [...(samples.results ?? []), ...rumSamples]);
+  // 真实用户 RUM 只用于观测和前端熔断，不进入候选 IP 的评分样本。
+  const stats = summarizeSamples(candidateIps, samples.results ?? []);
   const state = await readPreferredIpState(db);
   const decision = choosePreferredIps(stats, state);
   const previousActiveIps = state.activeIps;
