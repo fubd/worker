@@ -101,6 +101,7 @@ export function DocsWorkspaceMain({
             reloadingActiveDocument={topbar.reloadingActiveDocument}
             onEditorReady={workspace.setEditor}
             onOpenAttachments={() => workspace.patch({ attachmentsOpen: true })}
+            onSaveDocument={workspace.saveDocument}
             onTitleChange={workspace.changeTitle}
             onUpdate={workspace.markDirty}
           />

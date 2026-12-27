@@ -30,6 +30,7 @@ type DocsDocumentViewProps = {
   reloadingActiveDocument: boolean;
   onEditorReady: (editor: import('@tiptap/react').Editor | null, runtimeId: symbol) => void;
   onOpenAttachments: () => void;
+  onSaveDocument: () => Promise<boolean>;
   onTitleChange: (value: string) => void;
   onUpdate: () => void;
 };
@@ -45,6 +46,7 @@ export default function DocsDocumentView({
   reloadingActiveDocument,
   onEditorReady,
   onOpenAttachments,
+  onSaveDocument,
   onTitleChange,
   onUpdate,
 }: DocsDocumentViewProps) {
@@ -165,6 +167,7 @@ export default function DocsDocumentView({
               editorTitle={editorTitle}
               onEditorReady={handleEditorReady}
               onOpenAttachments={onOpenAttachments}
+              onSaveDocument={onSaveDocument}
               onTitleChange={onTitleChange}
               onUpdate={onUpdate}
             />

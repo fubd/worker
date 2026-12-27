@@ -10,6 +10,7 @@ import { useWorkspaceStore } from '../workspace/store';
 import type { WorkspaceState } from '../workspace/store/types';
 import { useDocumentActions } from '../workspace/useDocumentActions';
 import { useWorkspaceRoute } from '../workspace/useWorkspaceRoute';
+import { WorkspaceNavigationGuard } from '../workspace/WorkspaceNavigationGuard';
 import { DocsHydrateFallback } from './docs/DocsHydrateFallback';
 import { DocsWorkspaceMain } from './docs/DocsWorkspaceMain';
 import { DocsWorkspaceModals } from './docs/DocsWorkspaceModals';
@@ -140,6 +141,11 @@ function DocsPageContent() {
           ? '共享给我'
           : '全部文档';
   const closeSidebar = () => workspace.patch({ sidebarOpen: false });
+  const handleSignOut = async () => {
+    const saved = await useWorkspaceStore.getState().savePendingChanges();
+    if (!saved) return;
+    await signOut();
+  };
   const workspaceClassName = [
     'swan-workspace',
     workspace.sidebarOpen && 'is-sidebar-open',
@@ -151,6 +157,7 @@ function DocsPageContent() {
 
   return (
     <div className={workspaceClassName} style={workspaceStyle}>
+      <WorkspaceNavigationGuard />
       <WorkspaceSidebar
         isOpen={workspace.sidebarOpen}
         searchValue={workspace.searchDraft}
@@ -159,7 +166,7 @@ function DocsPageContent() {
         user={user}
         view={view}
         onDeleteDocument={requestDeleteDocument}
-        onSignOut={() => void signOut()}
+        onSignOut={() => void handleSignOut()}
         onSidebarWidthChange={changeSidebarWidth}
         onSidebarWidthCommit={commitSidebarWidth}
         onToggleSidebar={toggleSidebarLayout}

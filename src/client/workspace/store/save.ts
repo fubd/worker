@@ -150,6 +150,7 @@ export function createSaveSlice(
         const editor = get().editor;
         set({
           activeDocument: document,
+          hydratedDocument: { id: document.id, data: document },
           editorTitle: document.title,
           revision: 0,
           savedRevision: 0,
@@ -186,6 +187,13 @@ export function createSaveSlice(
           ]),
         ),
         activeDocument: current ? { ...current, title } : current,
+        hydratedDocument:
+          state.hydratedDocument && current && state.hydratedDocument.id === current.id
+            ? {
+                id: current.id,
+                data: { ...state.hydratedDocument.data, title },
+              }
+            : state.hydratedDocument,
       }));
       get().markDirty();
     },

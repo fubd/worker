@@ -37,6 +37,7 @@ export function createBatchSlice(
       if (get().activeId === restored.id) {
         set({
           activeDocument: restored,
+          hydratedDocument: { id: restored.id, data: restored },
           createdDocumentId: null,
           editorTitle: restored.title,
           revision: 0,

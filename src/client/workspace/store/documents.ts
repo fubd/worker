@@ -210,9 +210,6 @@ export function createDocumentsSlice(
         pendingContent: unsaved
           ? state.pendingContent
           : { docId: document.id, content: document.content as JSONContent },
-        documentChildren: state.documentChildren[document.id]
-          ? state.documentChildren
-          : { ...state.documentChildren, [document.id]: [] },
       });
       patchDocumentSummaries(document);
       void revealDocumentBranch(document.id);
@@ -316,13 +313,9 @@ export function createDocumentsSlice(
         feedback().message.error('请先重新加载最新内容，再继续操作');
         return;
       }
-      if (hasUnsavedChanges(get())) {
-        get().markDirty();
-        const saved = await get().saveDocument();
-        if (!saved) {
-          feedback().message.error('当前文档保存失败，请重试后再切换');
-          return;
-        }
+      if (hasUnsavedChanges(get()) && !(await get().savePendingChanges())) {
+        feedback().message.error('当前文档保存失败，请重试后再切换');
+        return;
       }
 
       const requestId = get().requestId + 1;

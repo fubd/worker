@@ -194,11 +194,16 @@ export function createStoreHelpers(
     search: URLSearchParams = searchParamsWithoutList(),
   ) => {
     invalidateDocsRouteCache();
+    if (runtime.searchTimer !== null) {
+      clearTimeout(runtime.searchTimer);
+      runtime.searchTimer = null;
+    }
     set({
       hydratedDocument: { id: document.id, data: document },
       activeDocument: document,
       activeId: document.id,
       editorTitle: document.title,
+      searchDraft: '',
       revision: 0,
       savedRevision: 0,
       saveState: 'idle',
@@ -321,7 +326,16 @@ export function createStoreHelpers(
   };
 
   const updateActiveDocument = (updated: DocumentRecord) => {
-    if (get().activeDocument?.id === updated.id) set({ activeDocument: updated });
+    const state = get();
+    if (state.activeDocument?.id === updated.id) {
+      set({
+        activeDocument: updated,
+        hydratedDocument:
+          state.hydratedDocument?.id === updated.id
+            ? { id: updated.id, data: updated }
+            : state.hydratedDocument,
+      });
+    }
     patchDocumentSummaries(updated);
   };
 

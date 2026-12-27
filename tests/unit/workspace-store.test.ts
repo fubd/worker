@@ -448,6 +448,23 @@ describe('搜索', () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(navigate).toHaveBeenLastCalledWith({ pathname: '/docs', search: '' }, { replace: true });
   });
+
+  test('搜索结果中新建文档后不会被清空搜索的延迟导航带回空文档', async () => {
+    const { workspace, navigate } = setup();
+    workspace.runtime.route.searchQuery = '关键词';
+    workspace.runtime.route.searchParams = new URLSearchParams('q=关键词');
+    apiState.createDocument.mockResolvedValue(record('a', '无标题文档'));
+
+    await workspace.useStore.getState().createDocument();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      { pathname: `/docs/${id('a')}`, search: '' },
+      { replace: true },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
 });
 describe('删除文档', () => {
   test('删除子文档后立即从文档树移除并同步父节点计数', async () => {
@@ -685,6 +702,23 @@ describe('子文档新建与副本', () => {
 });
 
 describe('展开子文档缓存', () => {
+  test('打开文档不会把未加载子节点写成已加载的空数组', () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const active = { ...record('a', '父文档'), childCount: 1 };
+    useStore.setState({
+      activeId: id('a'),
+      activeDocument: null,
+      hydratedDocument: null,
+      documents: [summary('a', '父文档', { childCount: 1 })],
+      documentChildren: {},
+    });
+
+    useStore.getState().applyDocument(active);
+
+    expect(useStore.getState().documentChildren[id('a')]).toBeUndefined();
+  });
+
   test('直接打开多层子文档时自动展开文档父链并补齐兄弟缓存', async () => {
     const { workspace } = setup();
     const { useStore } = workspace;
@@ -755,5 +789,17 @@ describe('展开子文档缓存', () => {
     } finally {
       treeSpy.mockRestore();
     }
+  });
+});
+
+describe('当前文档缓存', () => {
+  test('修改标题后 hydratedDocument 同步更新，避免切换视图回滚标题', () => {
+    const { workspace } = setup();
+    const document = record('a', '原标题');
+    openDocument(workspace, document);
+
+    workspace.useStore.getState().changeTitle('新标题');
+
+    expect(workspace.useStore.getState().hydratedDocument?.data.title).toBe('新标题');
   });
 });

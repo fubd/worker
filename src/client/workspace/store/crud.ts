@@ -77,7 +77,6 @@ export function createCrudSlice(
         const nextSearch = searchParamsWithoutList();
         if (runtime.route.view === 'shared') nextSearch.set('view', 'shared');
         presentCreatedDocument(document, true, nextSearch);
-        get().changeSearch('');
         feedback().message.success('已新建文档');
       } catch (error) {
         if (isUnauthorized(error)) {
@@ -118,7 +117,6 @@ export function createCrudSlice(
         }
         presentCreatedDocument(document, false);
         scheduleIdleRefresh();
-        get().changeSearch('');
         feedback().message.success('文档已导入');
       } catch (error) {
         if (isUnauthorized(error)) {
@@ -161,7 +159,6 @@ export function createCrudSlice(
 
         const next = searchParamsWithoutList();
         presentCreatedDocument(duplicate, true, next);
-        get().changeSearch('');
         feedback().message.success('副本已创建');
       } catch (error) {
         if (isUnauthorized(error)) {

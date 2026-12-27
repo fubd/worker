@@ -50,6 +50,7 @@ type DocsEditorRuntimeProps = {
   editorTitle: string;
   onEditorReady: (editor: Editor | null, runtimeId: symbol) => void;
   onOpenAttachments: () => void;
+  onSaveDocument: () => Promise<boolean>;
   onTitleChange: (value: string) => void;
   onUpdate: () => void;
 };
@@ -63,13 +64,25 @@ export default function DocsEditorRuntime({
   editorTitle,
   onEditorReady,
   onOpenAttachments,
+  onSaveDocument,
   onTitleChange,
   onUpdate,
 }: DocsEditorRuntimeProps) {
   const runtimeIdRef = useRef(Symbol('docs-editor-runtime'));
+  const editorRef = useRef<Editor | null>(null);
+  const latestContentRef = useRef<JSONContent | null>(null);
+  const previousCollaborativeRef = useRef<boolean>(false);
   const onEditorReadyRef = useRef(onEditorReady);
+  const onSaveDocumentRef = useRef(onSaveDocument);
   const onUpdateRef = useRef(onUpdate);
   const collaborative = collaboration.status === 'active';
+  const preservedCollaborativeContent =
+    !collaborative &&
+    editorRef.current &&
+    !editorRef.current.isDestroyed &&
+    editorRef.current.storage?.collaboration
+      ? (editorRef.current.getJSON() as JSONContent)
+      : latestContentRef.current;
 
   useEffect(() => {
     onEditorReadyRef.current = onEditorReady;
@@ -79,52 +92,78 @@ export default function DocsEditorRuntime({
     onUpdateRef.current = onUpdate;
   }, [onUpdate]);
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        undoRedo: collaborative ? false : undefined,
-      }),
-      CharacterCount,
-      Placeholder.configure({
-        placeholder: '开始写点什么，内容会自动保存。',
-      }),
-      ...(collaborative && collaboration.document
-        ? [
-            Collaboration.configure({
-              document: collaboration.document,
-              field: 'default',
-              provider: collaboration.provider,
-            }),
-            CollaborationCaret.configure({
-              provider: collaboration.provider,
-              user: collaboration.user ?? { name: '协作者', color: '#2f6fe8' },
-            }),
-          ]
-        : []),
-    ],
-    // 挂载时优先使用待注入内容；pendingContent 已被消费或切换视图后为空时，
-    // 用当前文档的持久化正文兜底，避免编辑器以空段落挂载后一直空白。
-    content: collaborative
-      ? undefined
-      : (content ?? (activeDocument.content as JSONContent | undefined) ?? EMPTY_CONTENT),
-    immediatelyRender: true,
-    onCreate: ({ editor: currentEditor }) =>
-      onEditorReadyRef.current(currentEditor, runtimeIdRef.current),
-    onDestroy: () => onEditorReadyRef.current(null, runtimeIdRef.current),
-    shouldRerenderOnTransaction: false,
-    editorProps: {
-      attributes: {
-        class: 'swan-prosemirror',
-        role: 'textbox',
-        'aria-label': '文档正文',
-        spellcheck: 'false',
+  useEffect(() => {
+    onSaveDocumentRef.current = onSaveDocument;
+  }, [onSaveDocument]);
+
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit.configure({
+          undoRedo: collaborative ? false : undefined,
+        }),
+        CharacterCount,
+        Placeholder.configure({
+          placeholder: '开始写点什么，内容会自动保存。',
+        }),
+        ...(collaborative && collaboration.document
+          ? [
+              Collaboration.configure({
+                document: collaboration.document,
+                field: 'default',
+                provider: collaboration.provider,
+              }),
+              CollaborationCaret.configure({
+                provider: collaboration.provider,
+                user: collaboration.user ?? { name: '协作者', color: '#2f6fe8' },
+              }),
+            ]
+          : []),
+      ],
+      // 挂载时优先使用待注入内容；pendingContent 已被消费或切换视图后为空时，
+      // 用当前文档的持久化正文兜底，避免编辑器以空段落挂载后一直空白。
+      content: collaborative
+        ? undefined
+        : (preservedCollaborativeContent ??
+          content ??
+          (activeDocument.content as JSONContent | undefined) ??
+          EMPTY_CONTENT),
+      immediatelyRender: true,
+      onCreate: ({ editor: currentEditor }) =>
+        onEditorReadyRef.current(currentEditor, runtimeIdRef.current),
+      onDestroy: () => onEditorReadyRef.current(null, runtimeIdRef.current),
+      shouldRerenderOnTransaction: false,
+      editorProps: {
+        attributes: {
+          class: 'swan-prosemirror',
+          role: 'textbox',
+          'aria-label': '文档正文',
+          spellcheck: 'false',
+        },
+      },
+      onUpdate: ({ editor: currentEditor }) => {
+        latestContentRef.current = currentEditor.getJSON() as JSONContent;
+        if (collaborative) return;
+        onUpdateRef.current();
       },
     },
-    onUpdate: () => {
-      if (collaborative) return;
-      onUpdateRef.current();
-    },
-  });
+    [collaborative, collaboration.document, collaboration.provider],
+  );
+
+  useLayoutEffect(() => {
+    editorRef.current = editor;
+    if (editor && !editor.isDestroyed) {
+      latestContentRef.current = editor.getJSON() as JSONContent;
+    }
+  }, [editor]);
+
+  useEffect(() => {
+    const wasCollaborative = previousCollaborativeRef.current;
+    previousCollaborativeRef.current = collaborative;
+    if (!wasCollaborative || collaborative) return;
+    onUpdateRef.current();
+    void onSaveDocumentRef.current();
+  }, [collaborative]);
 
   useLayoutEffect(() => {
     if (!editor) return;
