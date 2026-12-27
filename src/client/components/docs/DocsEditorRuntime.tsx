@@ -29,17 +29,13 @@ import StarterKit from '@tiptap/starter-kit';
 
 import type { DocumentRecord } from '@/shared/types';
 import type { CollaborationSession } from '../../collaboration/session';
+import { EMPTY_DOCUMENT_CONTENT } from '../../document-content';
 import { markPerformance } from '../../performance';
 import { formatUpdatedAt, type DocumentMode } from '../../workspace-utils';
 import { DocumentLoading } from '../LoadingSkeletons';
 import { DocumentTitleInput } from './DocsEditor';
 import { DocumentOutline, type DocumentOutlineHeading } from './DocumentOutline';
 import { EditorInsertMenu } from './EditorInsertMenu';
-
-const EMPTY_CONTENT: JSONContent = {
-  type: 'doc',
-  content: [{ type: 'paragraph' }],
-};
 
 type DocsEditorRuntimeProps = {
   activeDocument: DocumentRecord;
@@ -127,7 +123,7 @@ export default function DocsEditorRuntime({
         : (preservedCollaborativeContent ??
           content ??
           (activeDocument.content as JSONContent | undefined) ??
-          EMPTY_CONTENT),
+          EMPTY_DOCUMENT_CONTENT),
       immediatelyRender: true,
       onCreate: ({ editor: currentEditor }) =>
         onEditorReadyRef.current(currentEditor, runtimeIdRef.current),

@@ -12,7 +12,6 @@ interface SidebarDataOptions {
 interface SidebarData {
   allChildDocuments: DocumentSummary[];
   rootDocuments: DocumentSummary[];
-  sectionSummary: string | null;
   sectionTitle: string;
   showDocumentTree: boolean;
 }
@@ -51,7 +50,6 @@ export function buildSidebarData({
   return {
     allChildDocuments: Object.values(documentChildren).flat(),
     rootDocuments,
-    sectionSummary: null,
     sectionTitle,
     showDocumentTree: !hasSearch && view === 'documents',
   };

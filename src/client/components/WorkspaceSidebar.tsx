@@ -257,7 +257,6 @@ export function WorkspaceSidebar({
     listLoading,
     loadingMore,
     rootDocuments: sidebarData.rootDocuments,
-    sectionSummary: sidebarData.sectionSummary,
     sectionTitle: sidebarData.sectionTitle,
     showDocumentTree: sidebarData.showDocumentTree,
     view,

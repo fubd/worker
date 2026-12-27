@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, App, Dropdown } from 'antd';
-import {
-  ArrowLeft,
-  Clock3,
-  FileText,
-  Folder,
-  Info,
-  MoreHorizontal,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react';
+import { ArrowLeft, Clock3, FileText, Info, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { Link, Navigate, useLoaderData, useRevalidator, type LoaderFunction } from 'react-router';
 
 import type { AccountUsage, DocumentSummary } from '@/shared/types';
@@ -459,7 +450,7 @@ function TrashPageContent() {
                   </strong>
                   <p>
                     {items.length === 0
-                      ? '删除的文档会出现在这里，恢复后会回到原分组。'
+                      ? '删除的文档会出现在这里，恢复后会回到原父级或根目录。'
                       : '调整筛选条件后重试。'}
                   </p>
                   {items.length === 0 ? (
@@ -509,7 +500,7 @@ function TrashPageContent() {
                     <RotateCcw aria-hidden="true" size={15} strokeWidth={1.8} />
                   </span>
                   <div>
-                    <strong>恢复原分组</strong>
+                    <strong>恢复原位置</strong>
                     <p>
                       随父文档一起删除的子文档会整批恢复；父级仍在回收站或已永久删除时，会恢复为根目录文档。
                     </p>
@@ -526,7 +517,7 @@ function TrashPageContent() {
                 </div>
                 <div className="swan-trash-side-tip">
                   <span>
-                    <Folder aria-hidden="true" size={15} strokeWidth={1.8} />
+                    <FileText aria-hidden="true" size={15} strokeWidth={1.8} />
                   </span>
                   <div>
                     <strong>仍计入文档数量</strong>

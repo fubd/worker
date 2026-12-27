@@ -11,7 +11,7 @@ import { compareManualDocuments, insertDocumentInManualOrder } from '../document
  * 3. 任意节点的 childCount 在 documents 与所有 documentChildren 列表中保持一致；
  * 4. 移动/删除同时影响旧父与新父，不能只改被操作节点所在的列表。
  */
-export interface DocumentTreeCache {
+interface DocumentTreeCache {
   documents: DocumentSummary[];
   documentChildren: Record<PublicId, DocumentSummary[]>;
 }
@@ -29,7 +29,7 @@ export function findDocumentSummary(
   );
 }
 
-export function findParentId(state: DocumentTreeCache, id: PublicId): PublicId | null {
+function findParentId(state: DocumentTreeCache, id: PublicId): PublicId | null {
   if (state.documents.some((item) => item.id === id)) return null;
   for (const [parentId, items] of Object.entries(state.documentChildren)) {
     if (items.some((item) => item.id === id)) return parentId as PublicId;
@@ -48,7 +48,7 @@ function adjustItemsChildCount(
 }
 
 /** 在所有已缓存列表里同步某个父节点的 childCount。 */
-export function adjustChildCount(
+function adjustChildCount(
   state: DocumentTreeCache,
   parentId: PublicId,
   delta: number,

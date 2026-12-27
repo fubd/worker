@@ -19,10 +19,6 @@ import type {
   WorkspaceRuntime,
 } from './types';
 
-export const EMPTY_CONTENT: JSONContent = {
-  type: 'doc',
-  content: [{ type: 'paragraph' }],
-};
 export const EDITOR_MODE_STORAGE_KEY = 'swan:document-modes';
 const SAVE_DELAY_MS = 900;
 export const SEARCH_DELAY_MS = 240;

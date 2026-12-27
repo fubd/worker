@@ -1,7 +1,8 @@
 import type { JSONContent } from '@tiptap/react';
 import type { StoreContext } from './types';
 
-import { EMPTY_CONTENT, EDITOR_MODE_STORAGE_KEY } from './context';
+import { EMPTY_DOCUMENT_CONTENT } from '../../document-content';
+import { EDITOR_MODE_STORAGE_KEY } from './context';
 import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../../errors';
@@ -174,7 +175,7 @@ export function createDocumentsSlice(
       }));
       const editor = get().editor;
       if (editor && !editor.storage?.collaboration) {
-        editor.commands.setContent(EMPTY_CONTENT, { emitUpdate: false });
+        editor.commands.setContent(EMPTY_DOCUMENT_CONTENT, { emitUpdate: false });
       }
     },
 

@@ -18,7 +18,6 @@ export interface SidebarSectionContext {
   listLoading: boolean;
   loadingMore: boolean;
   rootDocuments: DocumentSummary[];
-  sectionSummary: string | null;
   sectionTitle: string;
   showDocumentTree: boolean;
   view: DocumentView;
@@ -43,7 +42,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
     listLoading,
     loadingMore,
     rootDocuments,
-    sectionSummary,
     sectionTitle,
     showDocumentTree,
     view,
@@ -170,7 +168,6 @@ export function SidebarDocumentSection({ ctx }: { ctx: SidebarSectionContext }) 
       >
         <span className="swan-sidebar-section-copy">
           <OverflowText text={sectionTitle} className="swan-sidebar-section-title" />
-          {sectionSummary && <small>{sectionSummary}</small>}
         </span>
       </div>
 
