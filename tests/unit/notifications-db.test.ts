@@ -2,7 +2,10 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 
 import type { PublicId } from '../../src/shared/ids';
-import { createCommentNotifications } from '../../src/worker/db/notifications';
+import {
+  createCommentNotifications,
+  getUnreadNotificationCount,
+} from '../../src/worker/db/notifications';
 import type { D1Queryable } from '../../src/worker/types';
 
 type SqliteStatement = {
@@ -150,5 +153,19 @@ describe('notification listing', () => {
     expect(JSON.parse(rows[0].payload)).toEqual({ excerpt: '同意，我稍后补充' });
     expect(rows[1]).toMatchObject({ recipient: 2, type: 'comment' });
     expect(JSON.parse(rows[1].payload)).toEqual({ excerpt: '同意，我稍后补充', reply: true });
+  });
+
+  test('未读数量只统计仍存在的文档通知', async () => {
+    const database = createSchema();
+    database
+      .query(
+        `INSERT INTO notifications (
+           public_id, recipient_user_id, actor_user_id, type, document_id,
+           payload_json, dedupe_key, created_at
+         ) VALUES (?, 2, 1, 'comment', 10, '{}', 'comment:1', ?)`,
+      )
+      .run('NotificationCCCCCCCCCCCC', '2026-12-14T00:02:00.000Z');
+
+    expect(await getUnreadNotificationCount(sqliteD1(database), 2)).toBe(1);
   });
 });

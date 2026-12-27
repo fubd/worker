@@ -303,7 +303,7 @@ export async function getUnreadNotificationCount(
        LEFT JOIN documents d ON d.id = n.document_id
        WHERE n.recipient_user_id = ?
          AND n.read_at IS NULL
-         AND (d.id IS NOT NULL OR f.id IS NOT NULL)`,
+         AND d.id IS NOT NULL`,
     )
     .bind(recipientUserId)
     .first<{ count: number }>();
