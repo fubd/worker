@@ -77,6 +77,41 @@ export async function listDocumentMembers(
   return items;
 }
 
+export async function countDocumentCollaborators(
+  db: D1Queryable,
+  documentId: number,
+  ownerId: number,
+  currentUserId: number,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `WITH RECURSIVE chain(id, parent_document_id) AS (
+         SELECT id, parent_document_id
+         FROM documents
+         WHERE id = ? AND owner_id = ? AND deleted_at IS NULL
+         UNION ALL
+         SELECT parent.id, parent.parent_document_id
+         FROM documents parent
+         JOIN chain ON parent.id = chain.parent_document_id
+         WHERE parent.owner_id = ? AND parent.deleted_at IS NULL
+       )
+       SELECT COUNT(DISTINCT user_id) AS count
+       FROM (
+         SELECT ? AS user_id
+         UNION
+         SELECT dm.user_id
+         FROM document_members dm
+         JOIN users u ON u.id = dm.user_id
+         WHERE dm.document_id IN (SELECT id FROM chain)
+           AND u.username IS NOT NULL AND u.username != ''
+       )
+       WHERE user_id != ?`,
+    )
+    .bind(documentId, ownerId, ownerId, ownerId, currentUserId)
+    .first<{ count: number }>();
+  return Number(row?.count ?? 0);
+}
+
 export async function listDocumentMentionCandidates(
   db: D1Queryable,
   documentId: number,
@@ -292,6 +327,7 @@ export async function listSharedDocuments(
     pageRows
       .filter((row) => row.parent_public_id !== null && accessibleIds.has(row.parent_public_id))
       .map((row) => row.numeric_id),
+    new Set(rows.map((row) => row.numeric_id)),
   );
   return {
     items: pageRows.map((row) => {

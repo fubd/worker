@@ -5,7 +5,9 @@ import {
   clearDocumentAccessCache,
   resolveDocumentRole,
   roleAllows,
+  withDocumentAccess,
 } from '../../src/worker/authz/documents';
+import type { DocumentRecord } from '../../src/shared/types';
 import type { D1Queryable } from '../../src/worker/types';
 
 const DOCUMENT_ID = 'VkErq0SWezxelboOgIQq80kt' as PublicId;
@@ -212,5 +214,51 @@ describe('document role short cache', () => {
     clearDocumentAccessCache();
     await resolveDocumentRole(db, 8, DOCUMENT_ID);
     expect(calls).toBe(6); // 清除后重新查询
+  });
+});
+
+describe('document response access shaping', () => {
+  const document = {
+    id: DOCUMENT_ID,
+    title: '文档',
+    excerpt: '',
+    parentId: null,
+    childCount: 0,
+    favorite: false,
+    pinned: false,
+    sortOrder: 0,
+    lastViewedAt: null,
+    shareId: 'ShareAAAAAAAAAAAAAAAAAAA',
+    version: 1,
+    createdAt: '2026-12-19T00:00:00.000Z',
+    updatedAt: '2026-12-19T00:00:00.000Z',
+    deletedAt: null,
+    content: {},
+    contentHtml: '',
+    contentText: '',
+  } satisfies DocumentRecord;
+
+  test('共享成员拿不到所有者的公开分享 token', () => {
+    const access = {
+      id: 12,
+      publicId: DOCUMENT_ID,
+      ownerId: 7,
+      role: 'editor' as const,
+      deletedAt: null,
+      owner: { username: 'owner', name: '所有者', avatarUrl: '' },
+    };
+    expect(withDocumentAccess(document, access).shareId).toBeNull();
+  });
+
+  test('所有者仍能看到自己的分享 token', () => {
+    const access = {
+      id: 12,
+      publicId: DOCUMENT_ID,
+      ownerId: 7,
+      role: 'owner' as const,
+      deletedAt: null,
+      owner: { username: 'owner', name: '所有者', avatarUrl: '' },
+    };
+    expect(withDocumentAccess(document, access).shareId).toBe(document.shareId);
   });
 });

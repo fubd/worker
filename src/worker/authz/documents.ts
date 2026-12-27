@@ -45,6 +45,7 @@ interface DocumentAccessCacheEntry {
 }
 
 const DOCUMENT_ACCESS_CACHE_TTL_MS = 10_000;
+const DOCUMENT_ACCESS_CACHE_MAX_ENTRIES = 1000;
 const documentAccessCache = new Map<string, DocumentAccessCacheEntry>();
 
 /** 成员/角色/账号/删除变更时主动作废所有文档权限短缓存。 */
@@ -161,7 +162,14 @@ export async function resolveDocumentRole(
   const cached = documentAccessCache.get(cacheKey);
   if (cached && Date.now() - cached.at < DOCUMENT_ACCESS_CACHE_TTL_MS) return cached.value;
   const value = await resolveDocumentRoleUncached(db, userId, publicId, options);
-  documentAccessCache.set(cacheKey, { value, at: Date.now() });
+  if (value) {
+    documentAccessCache.delete(cacheKey);
+    if (documentAccessCache.size >= DOCUMENT_ACCESS_CACHE_MAX_ENTRIES) {
+      const oldestKey = documentAccessCache.keys().next().value;
+      if (oldestKey !== undefined) documentAccessCache.delete(oldestKey);
+    }
+    documentAccessCache.set(cacheKey, { value, at: Date.now() });
+  }
   return value;
 }
 
@@ -171,6 +179,7 @@ export function withDocumentAccess(
 ): DocumentRecord {
   return {
     ...document,
+    shareId: access.role === 'owner' ? document.shareId : null,
     accessRole: access.role,
     owner: access.owner,
   };

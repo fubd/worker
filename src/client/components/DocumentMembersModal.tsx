@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { App, Button, Input, Modal, Select } from 'antd';
 import { Search, Trash2, UserPlus, UsersRound } from 'lucide-react';
 
@@ -40,6 +40,7 @@ export default function DocumentMembersModal({
   const [adding, setAdding] = useState(false);
   const [busyUsername, setBusyUsername] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const lookupRequestRef = useRef(0);
 
   const createShare = async (document: { id: PublicId; shareId: PublicId | null } | undefined) => {
     if (!document || sharing) return;
@@ -110,16 +111,19 @@ export default function DocumentMembersModal({
   const findUser = async () => {
     const value = username.trim();
     if (!value || lookingUp) return;
+    const requestId = ++lookupRequestRef.current;
     setLookingUp(true);
     try {
       const result = await api.lookupUser(value);
+      if (requestId !== lookupRequestRef.current) return;
       setLookup(result.user);
       if (!result.user) message.warning('没有找到这个账号');
     } catch (error) {
+      if (requestId !== lookupRequestRef.current) return;
       setLookup(null);
       message.error(errorMessage(error, '账号查询失败'));
     } finally {
-      setLookingUp(false);
+      if (requestId === lookupRequestRef.current) setLookingUp(false);
     }
   };
 
@@ -211,6 +215,8 @@ export default function DocumentMembersModal({
               prefix={<Search aria-hidden="true" size={15} strokeWidth={1.8} />}
               placeholder="输入账号名"
               onChange={(event) => {
+                lookupRequestRef.current += 1;
+                setLookingUp(false);
                 setUsername(event.target.value);
                 setLookup(null);
               }}
