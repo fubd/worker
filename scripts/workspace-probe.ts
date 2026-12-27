@@ -21,9 +21,8 @@ type Sample = {
   bodyBytes: number;
   contentEncoding: string | null;
   serverTiming: string | null;
-  folders: number;
   documents: number;
-  childGroups: number;
+  childCollections: number;
   activeDocumentBytes: number;
 };
 
@@ -48,7 +47,6 @@ for (let index = 0; index < runs; index += 1) {
   const body = await response.text();
   const durationMs = performance.now() - startedAt;
   const parsed = JSON.parse(body) as {
-    folders?: unknown[];
     documents?: { items?: unknown[] };
     documentChildren?: Record<string, unknown[]>;
     activeDocument?: unknown;
@@ -60,9 +58,8 @@ for (let index = 0; index < runs; index += 1) {
     bodyBytes: new TextEncoder().encode(body).byteLength,
     contentEncoding: response.headers.get('content-encoding'),
     serverTiming: response.headers.get('server-timing'),
-    folders: parsed.folders?.length ?? 0,
     documents: parsed.documents?.items?.length ?? 0,
-    childGroups: Object.keys(parsed.documentChildren ?? {}).length,
+    childCollections: Object.keys(parsed.documentChildren ?? {}).length,
     activeDocumentBytes: parsed.activeDocument
       ? new TextEncoder().encode(JSON.stringify(parsed.activeDocument)).byteLength
       : 0,
@@ -93,9 +90,8 @@ console.log(
       contentEncoding: samples[0]?.contentEncoding ?? null,
       serverTiming: samples[0]?.serverTiming ?? null,
       responseShape: {
-        folders: samples[0]?.folders ?? 0,
         documents: samples[0]?.documents ?? 0,
-        childGroups: samples[0]?.childGroups ?? 0,
+        childCollections: samples[0]?.childCollections ?? 0,
         activeDocumentBytes: samples[0]?.activeDocumentBytes ?? 0,
       },
     },

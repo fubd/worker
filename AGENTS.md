@@ -4,7 +4,7 @@
 
 ## 项目是什么
 
-雨燕（deephos.com）是一个轻量知识库：公开首页、独立登录页 `/login`、登录后的私人文档工作区 `/docs`。文档按 owner 隔离，支持多层分组、嵌套文档、全文检索、版本历史、回收站、成员权限、评论通知、只读分享和 Yjs 实时协作。
+雨燕（deephos.com）是一个轻量知识库：公开首页、独立登录页 `/login`、登录后的私人文档工作区 `/docs`。文档按 owner 隔离，支持嵌套文档树、全文检索、版本历史、回收站、成员权限、评论通知、只读分享和 Yjs 实时协作。
 
 ## 技术栈
 
@@ -29,8 +29,8 @@ src/client/            前端
   pages/docs/            工作区首屏、主区域、提示与弹层组合
   workspace/store/       工作区状态（zustand，按域分 slice）
   components/docs/       编辑器、阅读器与协作在线状态
-  components/WorkspaceSidebar.tsx、SidebarFolderTree.tsx
-  components/sidebar/    侧栏区块、文档行、菜单与文件夹展开状态
+  components/WorkspaceSidebar.tsx
+  components/sidebar/    侧栏区块、文档行、菜单与文档展开状态
   collaboration/         Yjs 协作连接与编辑会话
   preferred-ip-config.ts 优选入口配置与 RUM 采样（无主站域名跳转）
   auth/AuthProvider.tsx  登录状态
@@ -40,14 +40,14 @@ src/client/            前端
     global.css          唯一入口，按级联顺序 import 各域文件
 src/worker/            API
   index.ts               入口与全局中间件
-  routes/                auth、documents、folders、attachments、comments、
+  routes/                auth、documents、attachments、comments、
                          members、notifications、shares、workspace
   auth/session.ts        会话 Cookie（deephos.com 共享域 + 旧 host-only 懒迁移）
   site.ts                主站路由解析（首页/壳/静态资源/API/旧路径跳转）
   preferred-ip.ts        优选 IP 评分、DNS 同步（apex deephos.com 与 api-cn）、RUM 熔断
   preferred-ip-config.ts 配置读取（内存+Cache API 15s 缓存）
   routes/preferred-ip.ts /api/preferred-ip/* 接口（config 带 15s 缓存）
-  authz/                 文档与分组角色解析及权限继承
+  authz/                 文档角色解析及父子权限继承
   collaboration/         Yjs Durable Object、投影、票据与权限通知
   queues/                Cloudflare Queues 任务定义、分发与消费
   db/                    数据访问
@@ -132,7 +132,7 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 ## 约定
 
 - 代码注释和用户可见文案用中文。
-- 所有文档、分组、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键。
+- 所有文档、附件的读写都要按 `owner_id` 校验归属；公开 ID 用 `src/shared/ids.ts` 的格式，不暴露自增主键，分页游标也只能携带公开 ID。
 - 站点与 API 均由 Cloudflare Worker 直接提供：取访客 IP 用 `src/worker/client-ip.ts`（只信任 Cloudflare 写入的 `cf-connecting-ip`，不再读旧的 x-real-ip/x-forwarded-for，防止伪造限流）。
 - 会话 Cookie 写入 `Domain=deephos.com`（主域为唯一站点入口）；OAuth state Cookie 也走共享域。本地 dev-home/dev-preview 代理会转发原始 `x-forwarded-host`，`requestHostname()` 依赖它还原真实域名，本地 localhost 不会拿到 Domain=deephos.com。
 - 主站只有 `deephos.com` 一个入口，不做任何主站域名跳转；`isSiteHost` 只认 `deephos.com`。
@@ -141,8 +141,8 @@ PLAYWRIGHT_REUSE_SERVER=1 bunx playwright test tests/e2e/workspace-layout.spec.t
 - 探针集成 Globalping：`scripts/preferred-ip-probe.ts` 默认启用（`GLOBALPING_PROBE=0` 可关闭），对每个候选的 `c-<ip>.deephos.com` 发起 Globalping HTTP 测量（中国节点，limit 2），按 `globalping-<国家>-<城市>-<ASN>` 作为独立 probeId 上报；失败自动跳过。Globalping 只是辅助信号，匿名限流与抽样不可控，不要作为评分唯一来源。
 - 工作区文档树缓存：`applyLoaderData` 和 `refreshWorkspace` 必须用服务端返回的 `documentChildren` 覆盖旧缓存（包括空数组），删除文档时同步清理 `documentChildren`/`expandedDocumentIds` 并递减父文档 `childCount`；`invalidateDocsRouteCache` 同时清掉进行中的 `routeCacheLoads` 防止旧响应写回。
 - 文档树生命周期：删除父文档会级联软删除全部后代（共享 `deleted_at`，接口返回 `deletedIds`）；恢复按同一 `deleted_at` 批次恢复祖先+后代，不复活更早单独删除的子文档，父级仍不可用（已删除或已不存在）时恢复根脱离父级成为顶层节点；永久删除父文档只连同仍在回收站中的后代一起删除，不能误删活跃子节点。
-- 手动排序：列表/子节点/收藏视图的本地即时更新必须与 Worker manual 顺序一致（`compareManualDocuments`：`pinned DESC, favorite DESC, sortOrder ASC, updatedAt DESC, id DESC`），新建/导入/副本服务端取 `MIN(sort_order)-1024`（按 owner 全部文档含回收站取极值，避免删除后重建/恢复同序并列），前端用 `insertDocumentInManualOrder` 而不是 raw prepend（避免越过置顶/收藏分组）；0038 迁移已做一次去重重排。
-- 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件。
+- 手动排序：列表/子节点/收藏视图的本地即时更新必须与 Worker manual 顺序一致（`compareManualDocuments`：`pinned DESC, favorite DESC, sortOrder ASC, updatedAt DESC, publicId DESC`），新建/导入/副本服务端取 `MIN(sort_order)-1024`（按 owner 全部文档含回收站取极值，避免删除后重建/恢复同序并列），前端用 `insertDocumentInManualOrder` 而不是 raw prepend（避免越过置顶/收藏分组）；0038 迁移已做一次去重重排。
+- 写接口有配额和限流（`quota.ts`、`rate-limit.ts`），新增写接口要沿用现有的中间件；路由预检只负责友好提示，数量和容量约束必须同时在数据库写入语句中原子校验。
 - 样式位于 `src/client/styles/`：`global.css` 只作为按顺序 import 的唯一入口，具体样式按业务域放到对应文件。`global.css` 的 import 顺序就是最终级联顺序，不要随意调整；新增样式优先放进对应域文件，跨域通用样式才放 `base.css`、`shared-controls.css` 或 `utilities.css`。类名继续使用 `swan-` 前缀，先看有没有现成的类和 Ant Design token，再新增。
 - E2E 用例之间靠随机 `cf-connecting-ip` 请求头隔离限流。用例点击后要等跳转或等接口返回再读状态，不要点击后立刻读地址栏。
 

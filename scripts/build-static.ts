@@ -119,13 +119,8 @@ function injectPageBootstrap(html: string, path: string): string {
         const activeId = activeValue && /^[A-Za-z0-9]{24}$/.test(activeValue)
           ? activeValue
           : null;
-        const rawFolder = params.get('folder');
         const query = new URLSearchParams();
         if (activeId) query.set('activeId', activeId);
-        if (view === 'documents') {
-          if (rawFolder === 'unfiled') query.set('folder', 'unfiled');
-          else if (rawFolder && /^[A-Za-z0-9]{24}$/.test(rawFolder)) query.set('folder', rawFolder);
-        }
         const search = (params.get('q') || '').trim();
         if (search) query.set('q', search);
         if (view === 'favorites') query.set('favorite', '1');

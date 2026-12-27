@@ -14,7 +14,7 @@ const runs = Number.isInteger(requestedRuns) && requestedRuns > 0 ? requestedRun
 const paths = [
   '/api/health',
   '/api/health/db',
-  ...(process.env.PERF_COOKIE ? ['/api/auth/me', '/api/folders', '/api/documents?limit=20'] : []),
+  ...(process.env.PERF_COOKIE ? ['/api/auth/me', '/api/workspace', '/api/documents?limit=20'] : []),
 ];
 
 interface Sample {

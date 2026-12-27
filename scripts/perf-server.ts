@@ -24,7 +24,6 @@ const DOCUMENTS = [
     id: 'PerformanceFixture000001',
     title: '雨燕编辑器验证',
     excerpt: '这是用于性能审计的文档快照。',
-    folderId: null,
     version: 3,
     createdAt: '2026-11-21T00:00:00.000Z',
     updatedAt: '2026-11-21T00:03:00.000Z',
@@ -65,7 +64,6 @@ const server = Bun.serve({
     if (url.pathname === '/api/workspace') {
       return Response.json(
         {
-          folders: [],
           documents: { items: DOCUMENTS, nextCursor: null },
           activeDocument: {
             ...DOCUMENTS[0],

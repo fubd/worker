@@ -11,7 +11,7 @@
 - 请求和响应默认使用 JSON；附件和头像上传使用 `multipart/form-data`。
 - 错误响应统一为 `{ "error": "可读错误信息" }`。版本冲突返回 `409` 和 `currentVersion`；
   限流返回 `429`、`retryAfter` 和 `Retry-After` 响应头。
-- 文档、分组、评论、通知和附件 ID 都是 24 位不透明字符串。格式错误返回 `400`，
+- 文档、评论、通知和附件 ID 都是 24 位不透明字符串。格式错误返回 `400`，
   不存在或无权访问统一返回 `404`。
 - 未认证返回 `401`。资源归属或角色不足时，优先按“不存在”处理，避免泄露其他用户数据。
 - 写请求受每用户限流；公开分享和用户查找按客户端 IP 限流。
@@ -28,7 +28,7 @@
 | `commenter` | 是   | 是   | 否             | 否             |
 | `viewer`    | 是   | 否   | 否             | 否             |
 
-分组成员权限会继承到分组下的文档。文档或分组的显式成员权限优先于继承权限；
+父文档成员权限会继承到全部子文档；直接成员和祖先成员角色同时存在时取最高角色。
 所有者始终拥有最高权限。成员管理接口只允许所有者调用。
 
 ### 分页约定
@@ -36,7 +36,8 @@
 - 文档列表和回收站使用稳定游标：请求传 `cursor`，响应返回 `nextCursor`。
 - 评论、共享给我和通知列表使用数值分页：请求传 `offset`，响应返回 `nextOffset`。
 
-游标或偏移量只能用于同一查询条件；切换分组、搜索词、排序或筛选后应重新加载。
+游标或偏移量只能用于同一查询条件；切换父文档、搜索词、排序或筛选后应重新加载。
+游标使用文档公开 ID 作为并列项，不包含数据库自增主键。
 
 ## 健康检查
 
@@ -134,14 +135,13 @@
 | 参数         | 说明                                   |
 | ------------ | -------------------------------------- |
 | `activeId`   | 当前打开的文档公开 ID                  |
-| `folder`     | 分组公开 ID；`unfiled` 表示未归档      |
 | `q`          | 标题和正文搜索，最多 100 个字符        |
 | `favorite=1` | 只返回收藏                             |
 | `recent=1`   | 只返回最近浏览                         |
 | `sort`       | `manual`（默认）、`activity`、`edited` |
 | `trash=1`    | 返回回收站视图                         |
 
-响应包含 `user`、`folders`、首批 `documents`、`activeDocument` 和 `documentChildren`。
+响应包含 `user`、首批 `documents`、`activeDocument` 和 `documentChildren`。
 首批最多 24 篇文档，后续通过 `GET /api/documents` 的游标加载。打开当前文档时会异步更新最近浏览时间。
 普通文档树只返回顶层节点，子文档通过 `/children` 或 `/tree` 按需展开；带 `q` 搜索，
 或收藏（`favorite=1`）、最近浏览（`recent=1`）这类扁平视图会同时返回匹配的嵌套文档。
@@ -159,7 +159,6 @@
 
 | 参数         | 说明                                   |
 | ------------ | -------------------------------------- |
-| `folder`     | 分组公开 ID；`unfiled` 表示未归档      |
 | `q`          | 标题和正文搜索，最多 100 个字符        |
 | `favorite=1` | 只返回收藏                             |
 | `recent=1`   | 只返回最近浏览                         |
@@ -200,7 +199,7 @@
 | `POST`   | `/api/documents/:id/duplicate` | `owner`  | 创建副本                     |
 | `GET`    | `/api/documents/:id/children`  | `owner`  | 读取直属子文档               |
 | `GET`    | `/api/documents/:id/tree`      | `owner`  | 读取全部后代文档             |
-| `PATCH`  | `/api/documents/:id/folder`    | `owner`  | 移动到分组或其他父文档下     |
+| `PATCH`  | `/api/documents/:id/move`      | `owner`  | 移动到其他父文档或顶层       |
 | `PATCH`  | `/api/documents/:id/order`     | `owner`  | 在同级文档前后排序           |
 | `PATCH`  | `/api/documents/:id/favorite`  | `owner`  | 设置收藏                     |
 | `PATCH`  | `/api/documents/:id/pin`       | `owner`  | 设置置顶                     |
@@ -211,7 +210,6 @@
 ```json
 {
   "title": "无标题文档",
-  "folderId": null,
   "parentId": null
 }
 ```
@@ -232,15 +230,15 @@
 `"collaboration": true` 跳过版本检查，但不能同时提交 `content`、`contentHtml` 或
 `contentText`。
 
-创建副本会复制正文和所在分组，并保留原文档的父文档，因此副本与原文档同级；副本不会复制
+创建副本会复制正文，并保留原文档的父文档，因此副本与原文档同级；副本不会复制
 子文档。新建、导入或副本的排序位置都在所属同级范围的最前面。
 
-移动文档时同时接受 `folderId` 和可选 `parentId`；`parentId: null` 表示移动到分组的当前层级。
-子文档必须和父文档位于同一分组，不能移动到自身或自己的子文档中。同级排序请求为
+移动文档使用 `PATCH /api/documents/:id/move`，请求体为 `{ "parentId": "..." }`；
+`parentId: null` 表示移动到顶层。不能移动到自身或自己的后代下。同级排序请求为
 `{ targetId, placement }`，其中 `placement` 为 `before` 或 `after`。目标文档定义目的地：
-源文档会移动到目标文档所在分组和父文档下，并排在目标前后；跨分组或跨父文档拖拽时，源文档
+源文档会移动到目标文档所在父级下，并排在目标前后；跨父文档拖拽时，源文档
 的整棵子树会一起移动。源和目标必须具有相同的置顶和收藏状态，不能排到自身或自己的后代旁。
-移动父文档（包括修改分组和拖拽排序）时，它下面仍在回收站里的后代也会同步到目标分组。
+移动父文档或拖拽排序时，它下面仍在回收站里的后代也会同步到新的父级和排序作用域。
 
 移入回收站会级联软删除该文档下所有未删除的后代（同一批共享 `deleted_at`），响应返回
 `{ ok, id, deletedIds }`；单独删除子文档不影响父文档。恢复时若文档随父文档一起被级联删除，
@@ -251,7 +249,7 @@
 并异步删除 R2 对象。
 
 文档摘要含 `sortOrder` 字段（手动排序位置）。列表 manual 顺序为
-`pinned DESC, favorite DESC, sortOrder ASC, updatedAt DESC, id DESC`；新建/导入/副本取
+`pinned DESC, favorite DESC, sortOrder ASC, updatedAt DESC, publicId DESC`；新建/导入/副本取
 `MIN(sortOrder) - 1024`（含回收站文档）排在同级最前，与前端即时插入顺序一致。
 
 ## 文档版本
@@ -352,24 +350,6 @@
 - 普通保存必须经过 `updateDocument`，协作投影必须经过 `projectCollaborationContent`；
   不要新增绕过修订号或版本检查的正文写路径。
 
-## 分组
-
-| 方法     | 路径                                 | 所需角色 | 说明                         |
-| -------- | ------------------------------------ | -------- | ---------------------------- |
-| `GET`    | `/api/folders`                       | 登录     | 当前账号的分组树和文档计数   |
-| `GET`    | `/api/folders/shared-with-me`        | 登录     | 其他账号共享给当前用户的分组 |
-| `POST`   | `/api/folders`                       | `editor` | 新建分组或子分组             |
-| `PATCH`  | `/api/folders/:id`                   | `owner`  | 分组改名                     |
-| `PATCH`  | `/api/folders/:id/move`              | `owner`  | 移动分组                     |
-| `DELETE` | `/api/folders/:id`                   | `owner`  | 递归删除分组，文档移到未归档 |
-| `GET`    | `/api/folders/:id/members`           | `owner`  | 分组成员列表                 |
-| `POST`   | `/api/folders/:id/members`           | `owner`  | 添加分组成员                 |
-| `PATCH`  | `/api/folders/:id/members/:username` | `owner`  | 修改分组成员角色             |
-| `DELETE` | `/api/folders/:id/members/:username` | `owner`  | 移除分组成员                 |
-
-分组最多五层，同一目录下不允许同名分组，也不能移动到自身或下属分组中。删除分组只删除分组结构，
-其中的文档回到未归档，不会删除文档。分组成员权限继承到分组下全部文档。
-
 ## 附件
 
 | 方法     | 路径                                                    | 所需角色 | 说明     |
@@ -427,7 +407,6 @@
 | 单附件大小          | 10 MB                  |
 | 每用户附件容量      | 200 MB                 |
 | 评论长度 / 提及数量 | 2,000 字符 / 20 个账号 |
-| 分组最大层级        | 5 层                   |
 | 协作票据有效期      | 90 秒                  |
 
 | 接口类别             | 限流                       |
