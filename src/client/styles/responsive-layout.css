@@ -284,95 +284,6 @@
     display: none;
   }
 
-  .swan-folder-item {
-    min-height: 44px;
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .swan-folder-item:has(.swan-folder-row.is-root) {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .swan-folder-item > .swan-folder-toggle {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .swan-folder-item:has(.swan-folder-row.is-root) > .swan-folder-toggle {
-    grid-column: 1;
-    position: relative;
-    z-index: 2;
-  }
-
-  .swan-folder-toggle,
-  .swan-folder-row {
-    min-height: 44px;
-  }
-
-  .swan-folder-toggle,
-  .swan-folder-edit,
-  .swan-folder-add {
-    width: 44px;
-    height: 44px;
-  }
-
-  .swan-folder-toggle {
-    margin-left: 0;
-  }
-
-  .swan-folder-actions {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr) 44px 44px;
-  }
-
-  .swan-folder-row {
-    grid-column: 1;
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-
-  .swan-folder-item:has(.swan-folder-add, .swan-folder-edit) .swan-folder-row,
-  .swan-folder-item:has(.swan-folder-add, .swan-folder-edit) .swan-folder-row.is-root {
-    padding-right: 4px;
-  }
-
-  .swan-folder-row small {
-    display: none;
-  }
-
-  .swan-folder-create {
-    min-height: 52px;
-    grid-template-columns: 16px minmax(0, 1fr) 44px;
-  }
-
-  .swan-folder-create button {
-    width: 44px;
-    height: 44px;
-  }
-
-  .swan-folder-edit {
-    position: static;
-    grid-column: 2;
-    opacity: 1;
-  }
-
-  .swan-folder-add {
-    position: static;
-    grid-column: 3;
-    opacity: 1;
-  }
-
-  .swan-folder-row.is-root {
-    padding-left: 4px;
-    padding-right: 4px;
-  }
-
-  .swan-folder-children {
-    margin-left: 6px;
-    padding-left: 8px;
-  }
-
   .swan-sidebar-doc-actions {
     top: 6px;
     right: 4px;
@@ -436,10 +347,6 @@
   .swan-sidebar-create-main {
     min-height: 48px;
     padding-inline: 10px;
-  }
-
-  .swan-sidebar-scroll > .swan-sidebar-section-head .swan-sidebar-section-copy small {
-    display: none;
   }
 
   .swan-sidebar-doc {

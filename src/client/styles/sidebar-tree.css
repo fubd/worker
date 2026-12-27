@@ -1,5 +1,5 @@
 /*
- * 侧栏文档树：滚动区、创建菜单、分组树、文档行、空状态与加载更多。
+ * 侧栏文档树：滚动区、创建菜单、文档行、空状态与加载更多。
  * 级联顺序由 global.css 的 import 顺序决定，不要随意调整。
  */
 
@@ -65,19 +65,6 @@
   display: grid;
   min-width: 0;
   gap: 3px;
-}
-
-.swan-sidebar-section-copy small {
-  display: block;
-  overflow: hidden;
-  color: var(--swan-text-muted);
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  text-transform: none;
-  white-space: nowrap;
 }
 
 .swan-sidebar-create-control {
@@ -225,315 +212,6 @@
   gap: 1px;
 }
 
-.swan-folder-tree-node {
-  min-width: 0;
-}
-
-.swan-folder-children {
-  position: relative;
-  margin-left: 13px;
-  padding-left: 12px;
-}
-
-.swan-folder-children::before {
-  position: absolute;
-  inset: 4px auto 6px 0;
-  width: 1px;
-  background: #e6e9eb;
-  content: '';
-}
-
-/* ---------- 分组树 ---------- */
-
-.swan-folder-item {
-  position: relative;
-  display: grid;
-  min-height: 34px;
-  grid-template-columns: 36px minmax(0, 1fr);
-  align-items: center;
-  border-radius: 6px;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    opacity 0.15s ease;
-}
-
-.swan-folder-item > .swan-folder-actions {
-  min-width: 0;
-  grid-column: 2;
-}
-
-.swan-folder-item:hover,
-.swan-folder-item:focus-within {
-  background: var(--swan-list-hover);
-}
-
-.swan-folder-item.is-drop-target {
-  background: var(--swan-list-hover);
-  box-shadow: inset 0 0 0 1.5px #2f8ef4;
-  color: inherit;
-}
-
-.swan-folder-item.is-dragging {
-  opacity: 0.28;
-}
-
-.swan-folder-toggle {
-  display: grid;
-  width: 24px;
-  height: 30px;
-  margin-left: 8px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #626b74;
-  cursor: pointer;
-  transition:
-    background-color 200ms ease,
-    color 200ms ease;
-}
-
-.swan-folder-toggle svg {
-  transition:
-    transform 0.15s ease,
-    color 200ms ease;
-}
-
-.swan-folder-toggle.is-expanded svg {
-  transform: rotate(90deg);
-}
-
-.swan-folder-toggle:hover:not(:disabled),
-.swan-folder-toggle:focus-visible:not(:disabled) {
-  background: #dfe4e8;
-  color: #18202a;
-}
-
-.swan-folder-toggle:active:not(:disabled) {
-  background: #d2d9df;
-  color: #18202a;
-}
-
-.swan-folder-toggle:disabled {
-  cursor: default;
-  opacity: 0;
-}
-
-.swan-folder-row {
-  display: grid;
-  width: 100%;
-  height: 34px;
-  min-width: 0;
-  grid-template-columns: 15px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-  padding: 0 28px 0 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #4f5a64;
-  font-size: 12.5px;
-  font-weight: 550;
-  text-align: left;
-  cursor: inherit;
-}
-
-.swan-folder-item[draggable='true'] {
-  cursor: grab;
-}
-
-.swan-folder-item[draggable='true']:active {
-  cursor: grabbing;
-}
-
-.swan-folder-row:hover {
-  background: var(--swan-list-hover);
-  color: var(--swan-text);
-}
-
-.swan-folder-item > .swan-folder-row:hover {
-  background: transparent;
-}
-
-.swan-folder-row span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.swan-folder-row .swan-overflow-text {
-  min-width: 0;
-}
-
-.swan-folder-row small {
-  color: #8a939a;
-  font-size: 9.5px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  transition: opacity 0.15s ease;
-}
-
-.swan-folder-meta {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 2px;
-}
-
-.swan-folder-row.is-root {
-  padding-left: 0;
-  padding-right: 57px;
-}
-
-.swan-folder-item:has(.swan-folder-add, .swan-folder-edit) .swan-folder-row {
-  padding-right: 64px;
-}
-
-.swan-folder-create {
-  position: relative;
-  display: grid;
-  height: 36px;
-  margin-bottom: 3px;
-  grid-template-columns: 16px minmax(0, 1fr) 24px 24px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 10px;
-  border: 1px solid rgba(47, 111, 232, 0.38);
-  border-radius: 7px;
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(47, 111, 232, 0.08);
-  color: var(--swan-text-muted);
-}
-
-.swan-folder-create:focus-within {
-  border-color: rgba(47, 111, 232, 0.7);
-  box-shadow: 0 0 0 3px rgba(47, 111, 232, 0.12);
-}
-
-.swan-folder-create:focus-within > svg {
-  color: var(--swan-brand);
-}
-
-.swan-folder-create input {
-  width: 100%;
-  height: 34px;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--swan-text);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.swan-folder-create input::placeholder {
-  color: var(--swan-text-muted);
-}
-
-.swan-folder-create button {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: var(--swan-brand);
-  color: #fff;
-  cursor: pointer;
-}
-
-.swan-folder-create button:hover:not(:disabled) {
-  background: var(--swan-brand-deep);
-  color: #fff;
-}
-
-.swan-folder-create button:disabled {
-  cursor: wait;
-  opacity: 0.55;
-}
-
-.swan-folder-create > button[aria-label='取消新建分组'] {
-  background: transparent;
-  color: var(--swan-text-muted);
-}
-
-.swan-folder-create > button[aria-label='取消新建分组']:hover:not(:disabled) {
-  background: var(--swan-list-hover);
-  color: var(--swan-text);
-}
-
-.swan-folder-item.is-selected,
-.swan-folder-row.is-selected {
-  background: #e9edef;
-  color: #202a34;
-  font-weight: 620;
-}
-
-.swan-folder-item > .swan-folder-row {
-  border-radius: 0;
-}
-
-.swan-folder-edit,
-.swan-folder-add {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  z-index: 2;
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #262626;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.swan-folder-add {
-  right: 4px;
-}
-
-.swan-folder-edit {
-  right: 36px;
-}
-
-.swan-folder-item:hover .swan-folder-edit,
-.swan-folder-edit:focus-visible,
-.swan-folder-item:hover .swan-folder-add,
-.swan-folder-add:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.swan-folder-item:hover .swan-folder-row small,
-.swan-folder-item:focus-within .swan-folder-row small {
-  opacity: 0;
-}
-
-.swan-folder-edit:hover,
-.swan-folder-edit:focus-visible,
-.swan-folder-add:hover,
-.swan-folder-add:focus-visible {
-  background: #eceef0;
-  color: #262626;
-}
-
-.swan-folder-edit:active,
-.swan-folder-add:active {
-  background: #e2e5e8;
-  color: #262626;
-}
-
 /* ---------- 文档行 ---------- */
 
 .swan-sidebar-doc-list {
@@ -568,18 +246,6 @@
 
 .swan-sidebar-root-documents.is-drop-target {
   border-radius: 8px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.swan-sidebar-root-drop-surface {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-radius: 8px;
-}
-
-.swan-sidebar-root-drop-surface.is-drop-target {
   background: transparent;
   box-shadow: none;
 }
@@ -706,8 +372,7 @@
   transition: padding-bottom 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.swan-drag-preview .swan-sidebar-doc,
-.swan-drag-preview .swan-folder-row {
+.swan-drag-preview .swan-sidebar-doc {
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -716,9 +381,7 @@
   color: #262626;
 }
 
-.swan-drag-preview .swan-sidebar-doc-actions,
-.swan-drag-preview .swan-folder-edit,
-.swan-drag-preview .swan-folder-add {
+.swan-drag-preview .swan-sidebar-doc-actions {
   display: none;
 }
 

@@ -337,20 +337,12 @@
   color: var(--swan-icon-violet);
 }
 
-.swan-folder-row > svg {
-  color: var(--swan-icon-amber);
-}
-
 .swan-sidebar-doc-icon {
   fill: rgba(79, 127, 232, 0.1);
 }
 
 .swan-menu-icon.is-document {
   color: var(--swan-icon-blue);
-}
-
-.swan-menu-icon.is-folder {
-  color: var(--swan-icon-amber);
 }
 
 .swan-menu-icon.is-import {
