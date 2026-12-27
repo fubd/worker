@@ -120,7 +120,7 @@ export function resolveDocumentDropOnRow({
 }: {
   source: DocumentSummary;
   target: DocumentSummary;
-  allDocuments: readonly DocumentSummary[];
+  allDocuments: readonly DocumentSummary[] | ReadonlyMap<PublicId, DocumentSummary>;
   pointerY: number;
   targetTop: number;
   targetHeight: number;
@@ -128,7 +128,7 @@ export function resolveDocumentDropOnRow({
   rules: DocumentDropRules;
 }): SidebarDropResolution | null {
   if (source.id === target.id) return null;
-  const targetIsDescendant = isDocumentInSubtree([...allDocuments], source.id, target.id);
+  const targetIsDescendant = isDocumentInSubtree(allDocuments, source.id, target.id);
   const canReorder =
     rules.allowReorder &&
     !targetIsDescendant &&

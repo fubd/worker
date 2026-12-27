@@ -145,7 +145,6 @@ export function useWorkspaceDocumentEffects({
     if (store.getState().pendingContent === pendingContent) {
       store.setState({ pendingContent: null });
     }
-    workspaceRuntime.childrenActivity.set(pendingContent.docId, Date.now());
   }, [editor, pendingContent]);
 
   useEffect(() => {

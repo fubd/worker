@@ -1,6 +1,10 @@
 import type { D1Queryable } from '../../types';
 import type { PublicId } from '../../../shared/ids';
-import type { DocumentPlacement, DocumentRecord } from '../../../shared/types';
+import type {
+  DocumentPlacement,
+  DocumentRecord,
+  DocumentSortOrderUpdate,
+} from '../../../shared/types';
 import { getDocument } from './queries';
 
 interface ReorderDocumentRow {
@@ -120,7 +124,11 @@ export async function reorderDocument(
   id: PublicId,
   targetId: PublicId,
   placement: DocumentPlacement,
-): Promise<{ document: DocumentRecord; locationChanged: boolean } | null> {
+): Promise<{
+  document: DocumentRecord;
+  locationChanged: boolean;
+  sortOrderUpdates?: DocumentSortOrderUpdate[];
+} | null> {
   if (id === targetId) return null;
 
   const documents = await db
@@ -164,8 +172,10 @@ export async function reorderDocument(
   };
   let siblings = await loadScope(db, ownerId, scope);
   let sortOrder = calculateSortOrder(siblings, id, targetId, placement);
+  let renumbered = false;
   if (sortOrder === null) {
     await renumberScope(db, ownerId, scope);
+    renumbered = true;
     siblings = await loadScope(db, ownerId, scope);
     sortOrder = calculateSortOrder(siblings, id, targetId, placement);
   }
@@ -208,8 +218,15 @@ export async function reorderDocument(
   if ((moved.meta.changes ?? 0) === 0) return null;
   const document = await getDocument(db, ownerId, id);
   if (!document) return null;
+  const sortOrderUpdates = renumbered
+    ? (await loadScope(db, ownerId, scope)).map(({ public_id, sort_order }) => ({
+        id: public_id,
+        sortOrder: sort_order,
+      }))
+    : undefined;
   return {
     document,
     locationChanged: source.parent_document_id !== target.parent_document_id,
+    ...(sortOrderUpdates ? { sortOrderUpdates } : {}),
   };
 }

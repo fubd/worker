@@ -4,8 +4,8 @@ import type { PublicId } from '@/shared/ids';
 import type { DocumentPlacement } from '@/shared/types';
 
 const SIDEBAR_DRAG_TYPE = 'application/x-swan-sidebar-item';
-const PLACEHOLDER_TRANSITION = 'transform 180ms cubic-bezier(0.2, 0, 0, 1)';
-const SETTLE_DURATION_MS = 160;
+const PLACEHOLDER_TRANSITION = 'transform 140ms cubic-bezier(0.2, 0, 0, 1)';
+const SETTLE_DURATION_MS = 120;
 
 export interface SidebarDragPayload {
   kind: 'document';

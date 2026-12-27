@@ -49,7 +49,8 @@ export interface WorkspaceRuntime {
   savePromise: Promise<boolean> | null;
   saveDocumentId: PublicId | null;
   searchTimer: ReturnType<typeof setTimeout> | null;
-  childrenActivity: Map<PublicId, number>;
+  childrenVersions: Map<PublicId, number>;
+  childrenLoads: Map<PublicId, Promise<DocumentSummary[]>>;
   workspaceRefreshRequestId: number;
   workspaceRefreshGeneration: number;
 }
@@ -168,6 +169,7 @@ export interface StoreHelpers {
   searchParamsWithoutList: () => URLSearchParams;
   scheduleSave: () => void;
   patchDocumentSummaries: (updated: DocumentRecord) => void;
+  invalidateDocumentChildren: (documentId: PublicId | null) => void;
   refreshWorkspace: () => Promise<void>;
   presentCreatedDocument: (
     document: DocumentRecord,

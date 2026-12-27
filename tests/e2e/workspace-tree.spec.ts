@@ -181,6 +181,66 @@ test('悬停折叠父文档会自动展开并保持拖入目标', async ({ page 
   ).toBeVisible();
 });
 
+test('多层嵌套文档可以逐级展开并跨父级拖拽，刷新后层级保持', async ({ page }) => {
+  await isolateClient(page);
+  await registerByApi(page);
+  const rootA = await createDocument(page, '多层根文档');
+  const child = await createDocument(page, '二级文档', rootA.id);
+  const grandchild = await createDocument(page, '三级文档', child.id);
+  await createDocument(page, '目标根文档');
+  await openWorkspace(page);
+
+  const rootItems = page.locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item');
+  const rootAItem = rootItems.filter({ hasText: '多层根文档' }).first();
+  await rootAItem.getByRole('button', { name: '展开子文档' }).click();
+  const childItem = rootAItem
+    .locator('.swan-document-children > .swan-sidebar-doc-item')
+    .filter({ hasText: '二级文档' });
+  await childItem.getByRole('button', { name: '展开子文档' }).click();
+  const grandchildItem = childItem
+    .locator('.swan-document-children > .swan-sidebar-doc-item')
+    .filter({ hasText: '三级文档' });
+  await expect(grandchildItem).toBeVisible();
+
+  const targetItem = rootItems.filter({ hasText: '目标根文档' }).first();
+  const source = grandchildItem.locator(':scope > .swan-sidebar-doc');
+  const target = targetItem.locator(':scope > .swan-sidebar-doc');
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  expect(sourceBox && targetBox).toBeTruthy();
+  const moved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === `/api/documents/${grandchild.id}/move`,
+  );
+  await page.mouse.move(sourceBox!.x + 80, sourceBox!.y + sourceBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox!.x + 80, targetBox!.y + targetBox!.height / 2, {
+    steps: 16,
+  });
+  await page.mouse.up();
+  expect((await moved).status()).toBe(200);
+
+  await expect(
+    targetItem
+      .locator('.swan-document-children > .swan-sidebar-doc-item')
+      .filter({ hasText: '三级文档' }),
+  ).toBeVisible();
+  await expect(grandchildItem).toHaveCount(0);
+
+  await page.reload();
+  const reloadedTarget = page
+    .locator('.swan-sidebar-root-documents > .swan-sidebar-doc-item')
+    .filter({ hasText: '目标根文档' })
+    .first();
+  await reloadedTarget.getByRole('button', { name: '展开子文档' }).click();
+  await expect(
+    reloadedTarget
+      .locator('.swan-document-children > .swan-sidebar-doc-item')
+      .filter({ hasText: '三级文档' }),
+  ).toBeVisible();
+});
+
 test('文档菜单移动目标只列出文档树中的文档并可移动', async ({ page }) => {
   await isolateClient(page);
   await registerByApi(page);
@@ -257,17 +317,10 @@ test('删除嵌套子文档时兄弟节点保持可见，刷新后不会消失�
         response.request().method() === 'DELETE' &&
         new URL(response.url()).pathname === `/api/documents/${id}`,
     );
-    const refreshed = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'GET' &&
-        new URL(response.url()).pathname === '/api/workspace',
-      { timeout: 10_000 },
-    );
     await confirm.locator('.ant-modal-confirm-btns .ant-btn-primary').click();
     const deleteResponse = await deleted;
     expect(deleteResponse.status()).toBe(200);
     expect(((await deleteResponse.json()) as { deletedIds: string[] }).deletedIds).toEqual([id]);
-    await refreshed;
     await expect(children).toHaveCount(remaining);
     await expect(parentItem).toHaveClass(/is-expanded/);
   };

@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../../errors';
 import { compareManualDocuments, docsRoute, toSummary } from '../document-utils';
-import { addSummaryToTree, removeSummariesFromTree } from './tree';
+import { addSummaryToTree, findDocumentSummary, removeSummariesFromTree } from './tree';
 import type { WorkspaceState } from './types';
 
 export function createCrudSlice(
@@ -29,21 +29,10 @@ export function createCrudSlice(
     patchDocumentSummaries,
     refreshWorkspace,
     loadDocumentChildren,
+    invalidateDocumentChildren,
     presentCreatedDocument,
     updateActiveDocument,
   } = ctx.helpers;
-
-  /** 新建/导入后的刷新延后到空闲时执行，避开编辑器首帧与自动保存竞争网络。 */
-  const scheduleIdleRefresh = () => {
-    const run = () => {
-      void refreshWorkspace();
-    };
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 1_500 });
-    } else {
-      setTimeout(run, 300);
-    }
-  };
 
   return {
     createDocument: async (parent = null) => {
@@ -71,6 +60,7 @@ export function createCrudSlice(
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
+        invalidateDocumentChildren(parent?.id ?? null);
         if (parent && !hadParentChildren) {
           void loadDocumentChildren(parent.id).catch(() => {});
         }
@@ -112,11 +102,11 @@ export function createCrudSlice(
             documentModes: { ...state.documentModes, [document.id]: 'edit' },
           };
         });
+        invalidateDocumentChildren(parentId);
         if (parentId && !hadParentChildren) {
           void loadDocumentChildren(parentId).catch(() => {});
         }
         presentCreatedDocument(document, false);
-        scheduleIdleRefresh();
         feedback().message.success('文档已导入');
       } catch (error) {
         if (isUnauthorized(error)) {
@@ -153,6 +143,7 @@ export function createCrudSlice(
             documentModes: { ...state.documentModes, [duplicate.id]: 'edit' },
           };
         });
+        invalidateDocumentChildren(parentId);
         if (parentId && !hadParentChildren) {
           void loadDocumentChildren(parentId).catch(() => {});
         }
@@ -183,6 +174,13 @@ export function createCrudSlice(
         const response = await api.deleteDocument(document.id);
         const deletedIds = new Set<PublicId>(response.deletedIds ?? [document.id]);
         const before = get();
+        const affectedParents = new Set<PublicId>();
+        for (const deletedId of deletedIds) {
+          const removed =
+            findDocumentSummary(before, deletedId) ??
+            (before.activeDocument?.id === deletedId ? before.activeDocument : null);
+          if (removed?.parentId) affectedParents.add(removed.parentId);
+        }
         const nextTree = removeSummariesFromTree(before, deletedIds);
         const remaining = nextTree.documents;
         set((state) => {
@@ -199,6 +197,8 @@ export function createCrudSlice(
                 : state.hydratedDocument,
           };
         });
+        for (const deletedId of deletedIds) invalidateDocumentChildren(deletedId);
+        for (const parentId of affectedParents) invalidateDocumentChildren(parentId);
 
         if (isActive || (before.activeId !== null && deletedIds.has(before.activeId))) {
           const nextActiveId = remaining[0]?.id ?? null;
@@ -207,7 +207,6 @@ export function createCrudSlice(
           next.delete('id');
           runtime.route.navigate(docsRoute(nextActiveId, next), { replace: true });
         }
-        scheduleIdleRefresh();
         feedback().message.success(
           deletedIds.size > 1 ? `已移入回收站，共 ${deletedIds.size} 篇文档` : '文档已移入回收站',
         );
@@ -226,6 +225,7 @@ export function createCrudSlice(
       try {
         const updated = await api.setDocumentFavorite(document.id, !document.favorite);
         invalidateDocsRouteCache();
+        invalidateDocumentChildren(updated.parentId);
         if (get().activeDocument?.id === updated.id) set({ activeDocument: updated });
         if (runtime.route.view === 'favorites' && !updated.favorite) {
           set((state) => ({
@@ -259,6 +259,7 @@ export function createCrudSlice(
       try {
         const updated = await api.setDocumentPinned(document.id, !document.pinned);
         invalidateDocsRouteCache();
+        invalidateDocumentChildren(updated.parentId);
         updateActiveDocument(updated);
         set((state) => ({
           documents: [...state.documents].sort(compareManualDocuments),

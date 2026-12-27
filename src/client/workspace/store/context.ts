@@ -124,6 +124,12 @@ export function createStoreHelpers(
     }, SAVE_DELAY_MS);
   };
 
+  const invalidateDocumentChildren = (documentId: PublicId | null) => {
+    if (!documentId) return;
+    runtime.childrenVersions.set(documentId, (runtime.childrenVersions.get(documentId) ?? 0) + 1);
+    runtime.childrenLoads.delete(documentId);
+  };
+
   const patchDocumentSummaries = (updated: DocumentRecord) => {
     const summary = toSummary(updated);
     const mergeSummary = (item: DocumentSummary) => ({ ...item, ...summary });
@@ -210,29 +216,52 @@ export function createStoreHelpers(
   };
 
   const loadDocumentChildren = async (documentId: PublicId): Promise<DocumentSummary[]> => {
-    const startedAt = Date.now();
-    const { items } = await api.listDocumentTree(documentId);
-    const updatedAt = runtime.childrenActivity.get(documentId) ?? 0;
-    const loaded = get().documentChildren;
-    if (updatedAt > startedAt && loaded[documentId]) return loaded[documentId];
-    const nextByParent = new Map<PublicId, DocumentSummary[]>();
-    for (const item of items) {
-      if (!item.parentId) continue;
-      const siblings = nextByParent.get(item.parentId) ?? [];
-      siblings.push(item);
-      nextByParent.set(item.parentId, siblings);
+    const pending = runtime.childrenLoads.get(documentId);
+    if (pending) return pending;
+
+    const request = (async () => {
+      const version = runtime.childrenVersions.get(documentId) ?? 0;
+      const { items } = await api.listDocumentTree(documentId);
+      const loaded = get().documentChildren;
+      if ((runtime.childrenVersions.get(documentId) ?? 0) !== version) {
+        return loaded[documentId] ?? [];
+      }
+      const nextByParent = new Map<PublicId, DocumentSummary[]>();
+      for (const item of items) {
+        if (!item.parentId || item.parentId === documentId) continue;
+        const siblings = nextByParent.get(item.parentId) ?? [];
+        siblings.push(item);
+        nextByParent.set(item.parentId, siblings);
+      }
+      for (const item of items) {
+        if (loaded[item.id] !== undefined) nextByParent.delete(item.id);
+      }
+      const currentById = new Map(
+        (loaded[documentId] ?? []).map((document) => [document.id, document]),
+      );
+      const directChildren = items
+        .filter((item) => item.parentId === documentId)
+        .map((item) => {
+          const current = currentById.get(item.id);
+          return current && current.version >= item.version ? { ...item, ...current } : item;
+        });
+      set({
+        documentChildren: {
+          ...loaded,
+          [documentId]: directChildren,
+          ...Object.fromEntries(nextByParent),
+        },
+      });
+      return items;
+    })();
+    runtime.childrenLoads.set(documentId, request);
+    try {
+      return await request;
+    } finally {
+      if (runtime.childrenLoads.get(documentId) === request) {
+        runtime.childrenLoads.delete(documentId);
+      }
     }
-    for (const item of items) {
-      if (loaded[item.id] !== undefined) nextByParent.delete(item.id);
-    }
-    set({
-      documentChildren: {
-        ...loaded,
-        [documentId]: items.filter((item) => item.parentId === documentId),
-        ...Object.fromEntries(nextByParent),
-      },
-    });
-    return items;
   };
 
   let revealIntent = 0;
@@ -344,6 +373,7 @@ export function createStoreHelpers(
     searchParamsWithoutList,
     scheduleSave,
     patchDocumentSummaries,
+    invalidateDocumentChildren,
     refreshWorkspace,
     presentCreatedDocument,
     loadDocumentChildren,

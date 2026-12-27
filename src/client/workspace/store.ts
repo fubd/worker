@@ -47,7 +47,8 @@ export function createWorkspace() {
     savePromise: null,
     saveDocumentId: null,
     searchTimer: null,
-    childrenActivity: new Map(),
+    childrenVersions: new Map(),
+    childrenLoads: new Map(),
     workspaceRefreshRequestId: 0,
     workspaceRefreshGeneration: 0,
   };
@@ -110,7 +111,8 @@ export function createWorkspace() {
       saveDocumentId: null,
       searchTimer: null,
     });
-    runtime.childrenActivity = new Map();
+    runtime.childrenVersions = new Map();
+    runtime.childrenLoads = new Map();
     // 编辑模式由 persist 从会话存储水合，重置状态时保留
     const documentModes = useStore.getState().documentModes;
     useStore.setState({ ...initialData(initial, urlActiveId), documentModes });

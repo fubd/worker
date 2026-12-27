@@ -156,7 +156,8 @@ export function createDocumentsSlice(
       if (clearModes && typeof window !== 'undefined') {
         window.sessionStorage.removeItem(EDITOR_MODE_STORAGE_KEY);
       }
-      runtime.childrenActivity.clear();
+      runtime.childrenVersions.clear();
+      runtime.childrenLoads.clear();
       set((state) => ({
         documentModes: clearModes ? {} : state.documentModes,
         requestId: state.requestId + 1,
@@ -412,15 +413,22 @@ export function createDocumentsSlice(
         });
         return;
       }
-      // 会话树/展开过的 children 已在 store 缓存时先本地展开，避免每次展开都等 /tree 请求。
+
+      const needsLoad = get().documentChildren[documentId] === undefined;
+      set((state) => ({
+        expandedDocumentIds: new Set(state.expandedDocumentIds).add(documentId),
+      }));
+      if (!needsLoad) return;
+
       try {
-        if (get().documentChildren[documentId] === undefined) {
-          await loadDocumentChildren(documentId);
-        }
-        set((state) => ({
-          expandedDocumentIds: new Set(state.expandedDocumentIds).add(documentId),
-        }));
+        await loadDocumentChildren(documentId);
       } catch (error) {
+        if (!get().expandedDocumentIds.has(documentId)) return;
+        set((state) => {
+          const next = new Set(state.expandedDocumentIds);
+          next.delete(documentId);
+          return { expandedDocumentIds: next };
+        });
         if (isUnauthorized(error)) {
           runtime.markUnauthenticated();
           return;

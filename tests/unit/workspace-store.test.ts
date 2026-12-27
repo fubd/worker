@@ -608,6 +608,7 @@ describe('移动文档顺序', () => {
       parentId: null,
       sortOrder: 512,
     });
+    const workspaceSpy = spyOn(api, 'getWorkspace').mockImplementation(unexpected);
     try {
       await useStore.getState().moveDocument({ id: id('b') }, null);
       const titles = useStore.getState().documents.map((doc) => doc.title);
@@ -615,6 +616,41 @@ describe('移动文档顺序', () => {
       // 同 sortOrder=1024 的并列项按 updatedAt DESC、id DESC，父文档 a 排在普通一 c 之后
       expect(titles).toEqual(['子文档', '普通一', '父文档', '普通二']);
       expect(useStore.getState().documentChildren[id('a')]).toEqual([]);
+      expect(workspaceSpy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      workspaceSpy.mockRestore();
+    }
+  });
+
+  test('服务端重排同级位置时同步权威 sortOrder，后续本地排序不漂移', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    useStore.setState({
+      documents: [
+        summary('a', '文档 A', { sortOrder: 1 }),
+        summary('b', '文档 B', { sortOrder: 1 + Number.EPSILON }),
+        summary('c', '文档 C', { sortOrder: 3 }),
+      ],
+    });
+    const updated = { ...record('c', '文档 C'), sortOrder: 1536 };
+    const spy = spyOn(api, 'reorderDocument').mockResolvedValue({
+      ...updated,
+      sortOrderUpdates: [
+        { id: id('a'), sortOrder: 1024 },
+        { id: id('c'), sortOrder: 1536 },
+        { id: id('b'), sortOrder: 2048 },
+      ],
+    });
+    try {
+      await useStore.getState().reorderDocument({ id: id('c') }, summary('b', '文档 B'), 'before');
+      expect(
+        useStore.getState().documents.map((document) => [document.id, document.sortOrder]),
+      ).toEqual([
+        [id('a'), 1024],
+        [id('c'), 1536],
+        [id('b'), 2048],
+      ]);
     } finally {
       spy.mockRestore();
     }
@@ -782,6 +818,147 @@ describe('展开子文档缓存', () => {
       expect(useStore.getState().expandedDocumentIds.has(id('a'))).toBe(true);
     } finally {
       treeSpy.mockRestore();
+    }
+  });
+
+  test('未缓存的父文档先立即展开，加载失败时回滚展开状态', async () => {
+    const { workspace, feedback } = setup();
+    const { useStore } = workspace;
+    useStore.setState({ documents: [summary('a', '父文档', { childCount: 1 })] });
+    const pending = deferred<{ items: DocumentSummary[] }>();
+    const treeSpy = spyOn(api, 'listDocumentTree').mockImplementation(() => pending.promise);
+    try {
+      const toggling = useStore.getState().toggleDocumentExpanded(id('a'));
+      expect(useStore.getState().expandedDocumentIds.has(id('a'))).toBe(true);
+      pending.reject(new Error('加载失败'));
+      await toggling;
+      expect(useStore.getState().expandedDocumentIds.has(id('a'))).toBe(false);
+      expect(feedback.message.error).toHaveBeenCalledWith('加载失败');
+    } finally {
+      treeSpy.mockRestore();
+    }
+  });
+
+  test('同一父节点并发加载子树时复用进行中的请求', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const child = summary('b', '子文档', { parentId: id('a') });
+    const pending = deferred<{ items: DocumentSummary[] }>();
+    const treeSpy = spyOn(api, 'listDocumentTree').mockImplementation(() => pending.promise);
+    try {
+      const first = useStore.getState().loadDocumentChildren(id('a'));
+      const second = useStore.getState().loadDocumentChildren(id('a'));
+      expect(treeSpy).toHaveBeenCalledTimes(1);
+      pending.resolve({ items: [child] });
+      await Promise.all([first, second]);
+      expect(useStore.getState().documentChildren[id('a')]).toEqual([child]);
+    } finally {
+      treeSpy.mockRestore();
+    }
+  });
+
+  test('子树加载期间移出节点时，旧响应不会把节点写回原父级', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { childCount: 1 });
+    const child = summary('b', '子文档', { parentId: id('a') });
+    useStore.setState({
+      documents: [parent],
+      documentChildren: { [id('a')]: [child] },
+    });
+    const pending = deferred<{ items: DocumentSummary[] }>();
+    const treeSpy = spyOn(api, 'listDocumentTree').mockImplementation(() => pending.promise);
+    const moveSpy = spyOn(api, 'moveDocument').mockResolvedValue({
+      ...record('b', '子文档'),
+      parentId: null,
+    });
+    try {
+      const loading = useStore.getState().loadDocumentChildren(id('a'));
+      await useStore.getState().moveDocument({ id: id('b') }, null);
+      pending.resolve({ items: [child] });
+      await loading;
+      expect(useStore.getState().documentChildren[id('a')]).toEqual([]);
+      expect(useStore.getState().documents.map((document) => document.id)).toContain(id('b'));
+    } finally {
+      treeSpy.mockRestore();
+      moveSpy.mockRestore();
+    }
+  });
+
+  test('移入尚未加载的父级时丢弃旧请求并重新拉取完整子树', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    useStore.setState({
+      documents: [
+        summary('a', '父文档'),
+        summary('b', '待移动文档'),
+        summary('c', '已有子文档', { parentId: id('a') }),
+      ],
+    });
+    const stale = deferred<{ items: DocumentSummary[] }>();
+    const fresh = deferred<{ items: DocumentSummary[] }>();
+    let calls = 0;
+    const treeSpy = spyOn(api, 'listDocumentTree').mockImplementation(() => {
+      calls += 1;
+      return calls === 1 ? stale.promise : fresh.promise;
+    });
+    const moveSpy = spyOn(api, 'moveDocument').mockResolvedValue({
+      ...record('b', '待移动文档'),
+      parentId: id('a'),
+    });
+    try {
+      const first = useStore.getState().loadDocumentChildren(id('a'));
+      await useStore.getState().moveDocument({ id: id('b') }, id('a'));
+      expect(treeSpy).toHaveBeenCalledTimes(2);
+      stale.resolve({ items: [summary('c', '已有子文档', { parentId: id('a') })] });
+      fresh.resolve({
+        items: [
+          summary('b', '待移动文档', { parentId: id('a') }),
+          summary('c', '已有子文档', { parentId: id('a') }),
+        ],
+      });
+      await first;
+      await Promise.resolve();
+      expect(useStore.getState().documentChildren[id('a')]?.map((document) => document.id)).toEqual(
+        [id('b'), id('c')],
+      );
+    } finally {
+      treeSpy.mockRestore();
+      moveSpy.mockRestore();
+    }
+  });
+
+  test('子树加载期间更新摘要时仍补齐兄弟节点，且不回滚较新的标题', async () => {
+    const { workspace } = setup();
+    const { useStore } = workspace;
+    const parent = summary('a', '父文档', { childCount: 2 });
+    const child = summary('b', '旧标题', { parentId: id('a') });
+    const sibling = summary('c', '兄弟文档', { parentId: id('a') });
+    useStore.setState({
+      documents: [parent],
+      documentChildren: { [id('a')]: [child] },
+    });
+    const pending = deferred<{ items: DocumentSummary[] }>();
+    const treeSpy = spyOn(api, 'listDocumentTree').mockImplementation(() => pending.promise);
+    apiState.updateDocument.mockResolvedValue({
+      ...record('b', '新标题', 2),
+      parentId: id('a'),
+    });
+    try {
+      const loading = useStore.getState().loadDocumentChildren(id('a'));
+      await useStore.getState().renameDocument(child, '新标题');
+      expect(useStore.getState().documentChildren[id('a')]?.[0]).toMatchObject({
+        title: '新标题',
+        version: 2,
+      });
+      pending.resolve({ items: [child, sibling] });
+      await loading;
+      const children = useStore.getState().documentChildren[id('a')];
+      expect(children?.map((document) => document.id)).toEqual([id('b'), id('c')]);
+      expect(children?.[0]).toMatchObject({ title: '新标题', version: 2 });
+    } finally {
+      treeSpy.mockRestore();
+      apiState.updateDocument.mockImplementation(unexpected);
     }
   });
 });

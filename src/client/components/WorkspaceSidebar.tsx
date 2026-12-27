@@ -66,6 +66,7 @@ export function WorkspaceSidebar({
     documents,
     expandedDocumentIds,
     listLoading,
+    loadDocumentChildren,
     loadMoreDocuments,
     loadingMore,
     moveDocument,
@@ -94,6 +95,7 @@ export function WorkspaceSidebar({
       documents: state.documents,
       expandedDocumentIds: state.expandedDocumentIds,
       listLoading: state.listLoading,
+      loadDocumentChildren: state.loadDocumentChildren,
       loadMoreDocuments: state.loadMoreDocuments,
       loadingMore: state.loadingMore,
       moveDocument: state.moveDocument,
@@ -143,6 +145,9 @@ export function WorkspaceSidebar({
   const onToggleFavorite = (document: DocumentSummary) => void toggleFavorite(document);
   const onToggleDocumentExpanded = (documentId: PublicId) =>
     void toggleDocumentExpanded(documentId);
+  const onPrepareDocumentChildren = (documentId: PublicId) => {
+    void loadDocumentChildren(documentId).catch(() => {});
+  };
   const onTogglePinned = (document: DocumentSummary) => void togglePinned(document);
 
   const hasSearch = searchValue.trim().length > 0;
@@ -158,6 +163,7 @@ export function WorkspaceSidebar({
     onMoveDocumentToParent,
     onReorderDocument,
     onToggleDocumentExpanded,
+    onPrepareDocumentChildren,
   });
   const resize = useSidebarResize({
     onSidebarWidthChange,

@@ -42,11 +42,16 @@ export function documentWebUrl(id: PublicId): string {
 }
 
 export function isDocumentInSubtree(
-  documents: DocumentSummary[],
+  documents: readonly DocumentSummary[] | ReadonlyMap<PublicId, DocumentSummary>,
   rootId: PublicId,
   candidateId: PublicId,
 ): boolean {
-  const byId = new Map(documents.map((document) => [document.id, document]));
+  const byId: ReadonlyMap<PublicId, DocumentSummary> =
+    documents instanceof Map
+      ? documents
+      : new Map(
+          (documents as readonly DocumentSummary[]).map((document) => [document.id, document]),
+        );
   const visited = new Set<PublicId>();
   let current = byId.get(candidateId);
 

@@ -128,7 +128,10 @@ export const updateRoutes = new Hono<AppEnv>()
     if (result.locationChanged) {
       c.executionCtx.waitUntil(notifyCollaborationAccessChanged(c.env, [id]));
     }
-    return c.json(result.document);
+    return c.json({
+      ...result.document,
+      ...(result.sortOrderUpdates ? { sortOrderUpdates: result.sortOrderUpdates } : {}),
+    });
   })
   .patch('/:id/favorite', async (c) => {
     const id = parsePublicId(c.req.param('id'));

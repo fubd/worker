@@ -15,7 +15,7 @@ import { documentCreateMenuItems } from './sidebar-menus';
 import { OverflowText } from '../OverflowText';
 import type { SidebarDragPayload } from '../../sidebar-drag';
 
-const DOCUMENT_PREFETCH_INTENT_MS = 120;
+const DOCUMENT_PREFETCH_INTENT_MS = 80;
 
 export interface SidebarRowContext {
   view: DocumentView;

@@ -33,6 +33,7 @@ import type {
   DocumentPlacement,
   DocumentRecord,
   DocumentReorderInput,
+  DocumentReorderResponse,
   DocumentSummary,
   DocumentUpdateInput,
   DocumentVersionListResponse,
@@ -603,7 +604,7 @@ export const api = {
 
   reorderDocument: (id: PublicId, targetId: PublicId, placement: DocumentPlacement) => {
     const input: DocumentReorderInput = { targetId, placement };
-    return requestJson<DocumentRecord>(documentPath(id, '/order'), {
+    return requestJson<DocumentReorderResponse>(documentPath(id, '/order'), {
       method: 'PATCH',
       json: input,
     });

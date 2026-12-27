@@ -152,6 +152,11 @@ describe('手动排序精度', () => {
     );
 
     expect(result?.document.sortOrder).toBe(1536);
+    expect(result?.sortOrderUpdates).toEqual([
+      { id: 'Document0000000000000001', sortOrder: 1024 },
+      { id: 'Document0000000000000003', sortOrder: 1536 },
+      { id: 'Document0000000000000002', sortOrder: 2048 },
+    ]);
     expect(
       database
         .query(

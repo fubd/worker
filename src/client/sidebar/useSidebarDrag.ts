@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { PublicId } from '@/shared/ids';
@@ -20,7 +20,8 @@ import {
 } from '../sidebar-drag';
 import type { DocumentView } from '../workspace-utils';
 
-const EXPAND_INTENT_MS = 550;
+const EXPAND_INTENT_MS = 320;
+const PREPARE_CHILDREN_INTENT_MS = 100;
 const ROOT_BOTTOM_GAP = 4;
 
 interface SidebarDragOptions {
@@ -39,6 +40,7 @@ interface SidebarDragOptions {
     placement: 'before' | 'after',
   ) => Promise<void> | void;
   onToggleDocumentExpanded: (documentId: PublicId) => void;
+  onPrepareDocumentChildren: (documentId: PublicId) => void;
 }
 
 interface DragRowLayout extends DocumentDropRow {
@@ -61,6 +63,8 @@ interface SidebarDragSession {
   layout: DragLayout;
   pointer: { clientX: number; clientY: number } | null;
   target: SidebarDropResolution | null;
+  prepareTimer: number | null;
+  prepareTargetId: PublicId | null;
   expandTimer: number | null;
   expandTargetId: PublicId | null;
 }
@@ -75,13 +79,16 @@ const EMPTY_DRAG_STATE: DragState = {
   dropTarget: null,
 };
 
-function collectDocuments(options: SidebarDragOptions): DocumentSummary[] {
-  const documents = new Map<PublicId, DocumentSummary>();
-  for (const document of options.documents) documents.set(document.id, document);
-  for (const items of Object.values(options.documentChildren)) {
-    for (const document of items) documents.set(document.id, document);
+function collectDocuments(
+  documents: readonly DocumentSummary[],
+  documentChildren: Record<PublicId, DocumentSummary[]>,
+): Map<PublicId, DocumentSummary> {
+  const byId = new Map<PublicId, DocumentSummary>();
+  for (const item of documents) byId.set(item.id, item);
+  for (const items of Object.values(documentChildren)) {
+    for (const item of items) byId.set(item.id, item);
   }
-  return [...documents.values()];
+  return byId;
 }
 
 function dropRules(options: SidebarDragOptions): DocumentDropRules {
@@ -166,9 +173,17 @@ function clearExpandTimer(session: SidebarDragSession) {
   session.expandTimer = null;
 }
 
+function clearPrepareTimer(session: SidebarDragSession) {
+  session.prepareTargetId = null;
+  if (session.prepareTimer === null) return;
+  window.clearTimeout(session.prepareTimer);
+  session.prepareTimer = null;
+}
+
 function resolveTargetAtPointer(
   session: SidebarDragSession,
   options: SidebarDragOptions,
+  allDocuments: ReadonlyMap<PublicId, DocumentSummary>,
   clientX: number,
   clientY: number,
 ): SidebarDropResolution | null {
@@ -182,8 +197,7 @@ function resolveTargetAtPointer(
     return null;
   }
 
-  const allDocuments = collectDocuments(options);
-  const source = allDocuments.find((document) => document.id === session.payload.id);
+  const source = allDocuments.get(session.payload.id);
   if (!source) return null;
   const rules = dropRules(options);
 
@@ -200,7 +214,7 @@ function resolveTargetAtPointer(
   const previousDocument = previousTarget?.kind === 'document' ? previousTarget.documentId : null;
   const row = documentDropRowAt(session.layout.rows, contentY, previousDocument);
   if (!row) return null;
-  const target = allDocuments.find((document) => document.id === row.id);
+  const target = allDocuments.get(row.id);
   if (!target) return null;
 
   const previousPlacement =
@@ -259,6 +273,12 @@ function settleRectFor(
 export function useSidebarDrag(options: SidebarDragOptions) {
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const allDocuments = useMemo(
+    () => collectDocuments(options.documents, options.documentChildren),
+    [options.documents, options.documentChildren],
+  );
+  const allDocumentsRef = useRef(allDocuments);
+  allDocumentsRef.current = allDocuments;
   const [dragState, setDragState] = useState<DragState>(EMPTY_DRAG_STATE);
   const sessionRef = useRef<SidebarDragSession | null>(null);
   const droppingRef = useRef(false);
@@ -292,16 +312,33 @@ export function useSidebarDrag(options: SidebarDragOptions) {
     const expanded = optionsRef.current.expandedDocumentIds;
     const insideId =
       target?.kind === 'document' && target.placement === 'inside' ? target.documentId : null;
-    const insideTarget = insideId
-      ? collectDocuments(optionsRef.current).find((document) => document.id === insideId)
-      : null;
+    const insideTarget = insideId ? allDocumentsRef.current.get(insideId) : null;
     const shouldExpand =
       insideId && insideTarget && insideTarget.childCount > 0 && !expanded.has(insideId);
     const expandTargetId = shouldExpand ? insideId : null;
     if (session.expandTargetId !== expandTargetId) {
       clearExpandTimer(session);
+      clearPrepareTimer(session);
       session.expandTargetId = expandTargetId;
       if (expandTargetId) {
+        if (optionsRef.current.documentChildren[expandTargetId] === undefined) {
+          session.prepareTargetId = expandTargetId;
+          session.prepareTimer = window.setTimeout(() => {
+            session.prepareTimer = null;
+            if (sessionRef.current !== session || session.prepareTargetId !== expandTargetId) {
+              return;
+            }
+            const current = session.target?.target;
+            if (
+              current?.kind !== 'document' ||
+              current.documentId !== expandTargetId ||
+              current.placement !== 'inside'
+            ) {
+              return;
+            }
+            optionsRef.current.onPrepareDocumentChildren(expandTargetId);
+          }, PREPARE_CHILDREN_INTENT_MS);
+        }
         session.expandTimer = window.setTimeout(() => {
           session.expandTimer = null;
           if (sessionRef.current !== session) return;
@@ -332,7 +369,13 @@ export function useSidebarDrag(options: SidebarDragOptions) {
     clientY: number,
   ) => {
     session.pointer = { clientX, clientY };
-    const resolution = resolveTargetAtPointer(session, optionsRef.current, clientX, clientY);
+    const resolution = resolveTargetAtPointer(
+      session,
+      optionsRef.current,
+      allDocumentsRef.current,
+      clientX,
+      clientY,
+    );
     applyTarget(session, resolution);
     return resolution;
   };
@@ -388,6 +431,7 @@ export function useSidebarDrag(options: SidebarDragOptions) {
       const session = sessionRef.current;
       if (!session) return;
       clearExpandTimer(session);
+      clearPrepareTimer(session);
       session.layer.remove();
       sessionRef.current = null;
     },
@@ -404,7 +448,7 @@ export function useSidebarDrag(options: SidebarDragOptions) {
     const item = row.closest<HTMLElement>('[data-document-id]');
     const id = item?.dataset.documentId as PublicId | undefined;
     if (!id) return;
-    const source = collectDocuments(optionsRef.current).find((document) => document.id === id);
+    const source = allDocumentsRef.current.get(id);
     const scroller = row.closest<HTMLElement>('.swan-sidebar-scroll');
     if (!source || !scroller) return;
     const layout = captureSidebarDragLayout(scroller);
@@ -418,6 +462,8 @@ export function useSidebarDrag(options: SidebarDragOptions) {
       layout,
       pointer: { clientX: event.clientX, clientY: event.clientY },
       target: null,
+      prepareTimer: null,
+      prepareTargetId: null,
       expandTimer: null,
       expandTargetId: null,
     };
@@ -442,6 +488,7 @@ export function useSidebarDrag(options: SidebarDragOptions) {
     const session = sessionRef.current;
     if (session) {
       clearExpandTimer(session);
+      clearPrepareTimer(session);
       session.layer.remove();
       sessionRef.current = null;
     }
@@ -458,14 +505,11 @@ export function useSidebarDrag(options: SidebarDragOptions) {
     }
     event.preventDefault();
 
-    const allDocuments = collectDocuments(optionsRef.current);
-    const source = allDocuments.find((document) => document.id === resolution.action.documentId);
+    const allDocuments = allDocumentsRef.current;
+    const source = allDocuments.get(resolution.action.documentId);
     const reorderTargetId =
       resolution.action.kind === 'reorder' ? resolution.action.targetId : null;
-    const targetDocument =
-      reorderTargetId === null
-        ? null
-        : allDocuments.find((document) => document.id === reorderTargetId);
+    const targetDocument = reorderTargetId === null ? null : allDocuments.get(reorderTargetId);
     if (!source || (reorderTargetId !== null && !targetDocument)) {
       handleDragEnd();
       return;
@@ -483,6 +527,7 @@ export function useSidebarDrag(options: SidebarDragOptions) {
 
     droppingRef.current = true;
     clearExpandTimer(session);
+    clearPrepareTimer(session);
     session.layer.settle(settleRect);
     session.layer.remove();
     sessionRef.current = null;

@@ -3,6 +3,7 @@ import type { StoreContext, WorkspaceState } from './types';
 
 import { SEARCH_DELAY_MS } from './context';
 import { api } from '../../api/client';
+import { invalidateDocsRouteCache } from '../../docs-loader';
 import { errorMessage, isUnauthorized } from '../../errors';
 import { docsRoute, toSummary } from '../document-utils';
 import {
@@ -32,17 +33,38 @@ export function createOrderingSlice(
   const { set, get, runtime } = ctx;
   const {
     feedback,
-    refreshWorkspace,
     revealDocumentBranch,
     savePendingForCommandPalette,
     presentCreatedDocument,
     searchParamsWithoutList,
     updateActiveDocument,
     loadDocumentChildren,
+    invalidateDocumentChildren,
   } = ctx.helpers;
 
   const expandParent = (state: WorkspaceState, parentId: PublicId | null) =>
     parentId ? new Set(state.expandedDocumentIds).add(parentId) : state.expandedDocumentIds;
+
+  const applySortOrderUpdates = (
+    tree: Pick<WorkspaceState, 'documents' | 'documentChildren'>,
+    updates: NonNullable<Awaited<ReturnType<typeof api.reorderDocument>>['sortOrderUpdates']>,
+  ) => {
+    const sortOrders = new Map(updates.map((update) => [update.id, update.sortOrder]));
+    const patchItems = (items: WorkspaceState['documents']) =>
+      items.map((item) => {
+        const sortOrder = sortOrders.get(item.id);
+        return sortOrder === undefined ? item : { ...item, sortOrder };
+      });
+    return {
+      documents: patchItems(tree.documents),
+      documentChildren: Object.fromEntries(
+        Object.entries(tree.documentChildren).map(([parentId, items]) => [
+          parentId,
+          patchItems(items),
+        ]),
+      ),
+    };
+  };
 
   return {
     navigateFromCommandPalette: async (path) => {
@@ -66,12 +88,15 @@ export function createOrderingSlice(
       };
       const targetParentWasLoaded =
         parentId === null || get().documentChildren[parentId] !== undefined;
+      const sourceParentId = source.parentId;
       const optimisticSummary = { ...source, parentId };
       set({ moving: true });
       set((state) => ({
         ...moveSummaryInTree(state, optimisticSummary, parentId),
         expandedDocumentIds: expandParent(state, parentId),
       }));
+      invalidateDocumentChildren(sourceParentId);
+      invalidateDocumentChildren(parentId);
       try {
         const updated = await api.moveDocument(document.id, parentId);
         updateActiveDocument(updated);
@@ -79,7 +104,8 @@ export function createOrderingSlice(
           ...moveSummaryInTree(state, toSummary(updated), updated.parentId),
           expandedDocumentIds: expandParent(state, updated.parentId),
         }));
-        void refreshWorkspace();
+        invalidateDocumentChildren(updated.parentId);
+        invalidateDocsRouteCache();
         if (updated.parentId) {
           // 目标父级此前未加载时，乐观插入只放了被移动节点；必须重新拉取完整子树，
           // 否则目标父级原有的其他子文档会从侧栏消失。
@@ -153,6 +179,7 @@ export function createOrderingSlice(
           expandedDocumentIds: expandParent(state, parentId),
           documentModes: { ...state.documentModes, [duplicate.id]: 'edit' },
         }));
+        invalidateDocumentChildren(parentId);
         if (parentId && !hadParentChildren) {
           void loadDocumentChildren(parentId).catch(() => {});
         }
@@ -182,26 +209,35 @@ export function createOrderingSlice(
       const targetParentId = target.parentId;
       const targetParentWasLoaded =
         targetParentId === null || get().documentChildren[targetParentId] !== undefined;
+      const sourceParentId = source.parentId;
       const optimisticSummary = { ...source, parentId: targetParentId };
       set({ moving: true });
       set((state) => ({
         ...reorderSummaryInTree(state, optimisticSummary, target.id, placement, targetParentId),
         expandedDocumentIds: expandParent(state, targetParentId),
       }));
+      invalidateDocumentChildren(sourceParentId);
+      invalidateDocumentChildren(targetParentId);
       try {
         const updated = await api.reorderDocument(document.id, target.id, placement);
         updateActiveDocument(updated);
-        set((state) => ({
-          ...reorderSummaryInTree(
+        set((state) => {
+          const reordered = reorderSummaryInTree(
             state,
             toSummary(updated),
             target.id,
             placement,
             updated.parentId,
-          ),
-          expandedDocumentIds: expandParent(state, updated.parentId),
-        }));
-        void refreshWorkspace();
+          );
+          return {
+            ...(updated.sortOrderUpdates
+              ? applySortOrderUpdates(reordered, updated.sortOrderUpdates)
+              : reordered),
+            expandedDocumentIds: expandParent(state, updated.parentId),
+          };
+        });
+        invalidateDocumentChildren(updated.parentId);
+        invalidateDocsRouteCache();
         if (updated.parentId) {
           if (!targetParentWasLoaded) {
             void loadDocumentChildren(updated.parentId).catch(() => {});

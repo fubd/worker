@@ -64,6 +64,16 @@ export interface DocumentReorderInput {
   placement: DocumentPlacement;
 }
 
+export interface DocumentSortOrderUpdate {
+  id: PublicId;
+  sortOrder: number;
+}
+
+export interface DocumentReorderResponse extends DocumentRecord {
+  /** 相邻位置无法再插入、服务端重排整个同级作用域时返回权威顺序。 */
+  sortOrderUpdates?: DocumentSortOrderUpdate[];
+}
+
 interface CursorPage<T> {
   items: T[];
   nextCursor: string | null;
