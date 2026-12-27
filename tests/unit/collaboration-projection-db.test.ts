@@ -4,7 +4,10 @@ import { describe, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
 import type { PublicId } from '../../src/shared/ids';
-import { projectCollaborationContent } from '../../src/worker/db/collaboration-projections';
+import {
+  projectCollaborationContent,
+  recordCollaborationProjectionBaseline,
+} from '../../src/worker/db/collaboration-projections';
 import { projectCollaborationDocument } from '../../src/worker/collaboration/projection';
 import { collaborationSeedFromContent } from '../../src/worker/collaboration/seed';
 import type { D1Queryable } from '../../src/worker/types';
@@ -161,6 +164,40 @@ describe('协作正文投影栅栏', () => {
 
     const result = await projectCollaborationContent(d1, DOCUMENT_ID, projection, 3);
     expect(result).toEqual({ kind: 'unchanged', contentRevision: 3 });
+  });
+
+  test('从数据库重置时登记基线，不把相同正文再次写成新版本', async () => {
+    const database = createSchema();
+    const d1 = sqliteD1(database);
+    const document = createDocument({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: '保存后的正文' }] }],
+    });
+    const projection = await projectCollaborationDocument(document);
+    database
+      .query(
+        `INSERT INTO documents (
+           id, public_id, owner_id, title, content_json, content_html, content_text,
+           version, content_revision, created_at, updated_at, deleted_at
+         ) VALUES (1, ?, 7, '协作文档', ?, ?, ?, 4, 4, ?, ?, NULL)`,
+      )
+      .run(
+        DOCUMENT_ID,
+        projection.contentJson,
+        projection.contentHtml,
+        projection.contentText,
+        '2026-12-27T00:00:00.000Z',
+        '2026-12-27T00:00:00.000Z',
+      );
+
+    expect(await recordCollaborationProjectionBaseline(d1, DOCUMENT_ID, projection, 4)).toBe(true);
+    const result = await projectCollaborationContent(d1, DOCUMENT_ID, projection, 4);
+
+    expect(result).toEqual({ kind: 'unchanged', contentRevision: 4 });
+    const stored = database
+      .query('SELECT version, content_revision FROM documents WHERE id = 1')
+      .get() as { version: number; content_revision: number };
+    expect(stored).toEqual({ version: 4, content_revision: 4 });
   });
 
   test('并发写入推进修订号后不写入错误的投影哈希', async () => {

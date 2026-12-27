@@ -5,7 +5,10 @@ import type { Connection, ConnectionContext } from 'partyserver';
 import { isPublicId } from '../../shared/ids';
 import { resolveDocumentRole, roleAllows } from '../authz/documents';
 import { recordCollaborationEvent } from '../db/collaboration-diagnostics';
-import { projectCollaborationContent } from '../db/collaboration-projections';
+import {
+  projectCollaborationContent,
+  recordCollaborationProjectionBaseline,
+} from '../db/collaboration-projections';
 import { canUseCollaboration } from './access';
 import { projectCollaborationDocument } from './projection';
 import { collaborationSeedFromContent } from './seed';
@@ -406,7 +409,8 @@ export class CollaborationRoom extends YServer {
   }
 
   private async resetFromDatabase(documentId: string): Promise<void> {
-    this.projectionEpoch += 1;
+    if (!isPublicId(documentId)) return;
+    const epoch = ++this.projectionEpoch;
     this.projectionFlushRequested = false;
     const row = await this.loadDocumentRow(documentId);
     if (!row) {
@@ -418,11 +422,24 @@ export class CollaborationRoom extends YServer {
       await this.clearSnapshotAndOutbox();
       return;
     }
+    const baselineDocument = new Y.Doc();
     try {
-      this.unstable_replaceDocument(collaborationSeedFromContent(content), () => 'XmlFragment');
+      const seed = collaborationSeedFromContent(content);
+      Y.applyUpdate(baselineDocument, seed);
+      const projection = await projectCollaborationDocument(baselineDocument);
+      const recorded = await recordCollaborationProjectionBaseline(
+        this.env.DB,
+        documentId,
+        projection,
+        row.content_revision,
+      );
+      if (epoch !== this.projectionEpoch || !recorded) return;
+      this.unstable_replaceDocument(seed, () => 'XmlFragment');
       this.contentRevision = row.content_revision;
     } catch (error) {
-      console.error(`[collaboration] failed to replace room ${documentId}:`, error);
+      console.error(`[collaboration] failed to reset room ${documentId}:`, error);
+    } finally {
+      baselineDocument.destroy();
     }
     await this.clearSnapshotAndOutbox();
   }

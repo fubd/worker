@@ -17,6 +17,30 @@ type ProjectionResult =
   | { kind: 'missing' }
   | { kind: 'conflict'; contentRevision: number };
 
+export async function recordCollaborationProjectionBaseline(
+  db: D1Queryable,
+  publicId: PublicId,
+  projection: ProjectedCollaborationContent,
+  expectedContentRevision: number,
+): Promise<boolean> {
+  const recorded = await db
+    .prepare(
+      `INSERT INTO document_collaboration_projections (
+         document_id, content_hash, projected_version, projected_at
+       )
+       SELECT id, ?, version, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       FROM documents
+       WHERE public_id = ? AND content_revision = ? AND deleted_at IS NULL
+       ON CONFLICT(document_id) DO UPDATE SET
+         content_hash = excluded.content_hash,
+         projected_version = excluded.projected_version,
+         projected_at = excluded.projected_at`,
+    )
+    .bind(projection.contentHash, publicId, expectedContentRevision)
+    .run();
+  return (recorded.meta.changes ?? 0) > 0;
+}
+
 export async function projectCollaborationContent(
   db: D1Queryable,
   publicId: PublicId,
